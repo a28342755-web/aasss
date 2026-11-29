@@ -2,7 +2,8 @@
 // back); the magazine runs dry and reloads itself; 2 swaps to the rifle, which fires on its own while the trigger is held, with both
 // gloves on it (each hand within 1 mm of where it belongs on the gun); the Backrooms creature staggers and the hard-mode entity
 // dissolves when hit. The sounds come from the recorded sound sheet: each shot, the reload's magazine and slide, the dry click.
-// In third person the rifle sling's strap runs from swivel to swivel, with the rifle in the hands and on the back.
+// In third person the rifle sling's strap runs from swivel to swivel, with the rifle in the hands and on the back. Running, the
+// rifle is carried low; a shot on the run brings it up and goes.
 // Exits 1 on any failure.
 // Run from anywhere: node poolrooms/test/gun.mjs   (needs Playwright: npm i -D playwright && npx playwright install chromium)
 import { chromium } from 'playwright';
@@ -50,6 +51,8 @@ async function open(card, hook) {
       return { shown: s.visible, nan: p.some(Number.isNaN), front: mid(0).distanceTo(rifle.localToWorld(new T.Vector3(...s.userData.ends[0]))), rear: mid(n - 8).distanceTo(rifle.localToWorld(new T.Vector3(...s.userData.ends[1]))) };
     };
     step(0.3); out.slingDrawn = sling(); g.toggle('rifle'); step(1.0); out.slingStowed = sling();
+    g.toggle('rifle'); step(0.6); pr.tp(1, 2, 5, -Math.PI / 2, 0); pr.keys.KeyW = pr.keys.ShiftLeft = true; step(1.0); out.carry = g.st.carry;
+    const a2 = g.st.ammo.rifle; g.trigger(true); step(0.3); g.trigger(false); out.runShots = a2 - g.st.ammo.rifle; out.carryFiring = g.st.carry; pr.keys.KeyW = pr.keys.ShiftLeft = false;
     return out;
   });
   if (!r.fired) bad.push('poolrooms: the drawn gun did not fire');
@@ -61,6 +64,7 @@ async function open(card, hook) {
   if (!(r.burst >= 9)) bad.push(`poolrooms: holding the trigger fired ${r.burst} rifle rounds in a second`);
   // sheet offsets (start - 10 ms): pistol takes 0.11 / 1.73, rifle 3.35 / 4.87, magazine out 7.655, in 8.548, slide 8.115, dry 8.863
   const played = (offs) => r.sfx.filter((o) => offs.some((x) => Math.abs(o - x) < 0.002)).length;
+  if (!(r.carry > 0.8) || !(r.runShots >= 1) || !(r.carryFiring < 0.3)) bad.push(`poolrooms: running carry ${r.carry && r.carry.toFixed(2)}, shots on the run ${r.runShots}, carry while firing ${r.carryFiring && r.carryFiring.toFixed(2)}`);
   for (const k of ['slingDrawn', 'slingStowed']) {
     const q = r[k];
     if (!q.shown || q.nan || !(q.front < 0.01 && q.rear < 0.01)) bad.push(`poolrooms: ${k}: strap shown ${q.shown}, NaN ${q.nan}, ends ${(q.front * 100).toFixed(1)} / ${(q.rear * 100).toFixed(1)} cm off the swivels`);
@@ -68,7 +72,7 @@ async function open(card, hook) {
   for (const [what, offs, n] of [['pistol shot', [0.11, 1.73], 6], ['rifle shot', [3.35, 4.87], 9], ['magazine out', [7.655], 1], ['magazine in', [8.548], 1], ['slide', [8.115], 1], ['dry click', [8.863], 1]])
     if (played(offs) < n) bad.push(`poolrooms: ${what} played ${played(offs)} times from the sound sheet (want ${n})`);
   console.log(`poolrooms: shot landed ${r.hit && r.hit.toFixed(3)} m ahead, wall drawn at ${r.wall && r.wall.toFixed(3)} m, reload ok ${r.reloading && r.ammo === 8}, ` +
-    `rifle burst ${r.burst} rounds, gloves off the rifle by ${Object.values(r.hands || {}).map((d) => (d * 1000).toFixed(2) + ' mm').join(' / ')}, ${r.sfx.length} recorded sounds, sling ends ${[r.slingDrawn, r.slingStowed].map((q) => (Math.max(q.front, q.rear) * 1000).toFixed(1) + ' mm').join(' / ')}`);
+    `rifle burst ${r.burst} rounds, gloves off the rifle by ${Object.values(r.hands || {}).map((d) => (d * 1000).toFixed(2) + ' mm').join(' / ')}, ${r.sfx.length} recorded sounds, sling ends ${[r.slingDrawn, r.slingStowed].map((q) => (Math.max(q.front, q.rear) * 1000).toFixed(1) + ' mm').join(' / ')}, run carry ${r.carry.toFixed(2)} -> ${r.carryFiring.toFixed(2)} firing (${r.runShots} shots)`);
   await page.close();
 }
 
