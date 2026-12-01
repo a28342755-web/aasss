@@ -1,0 +1,166 @@
+// Sim -> world glue: kills (EXP v2.64 table, party share, loot & Or), proficiency/behaviour-tag accrual on every valid
+// hit/guard/dodge, durability wear, death penalty with job/passive exemptions, pickups, Or-cost skills, utility skills.
+var O = globalThis.O || (globalThis.O = {});
+
+O.serverHooks = function (world) {
+  var T = O.DATA.T, W = O.DATA.world, U = O.util, C = O.content;
+  var subById = U.byId(W.subregions), jobById = U.byId(O.DATA.jobs.jobs), skillById = U.byId(O.DATA.skills);
+  function chOf(av) { return av && !av.companion ? world.state.chars[av.id] : null; }
+  function grade(inst) { return Math.max(1, inst.sub.grade || 1); }
+
+  function tagForHit(ch, av, m, hit) {
+    var st = av.st, w = st.wtype, d = Math.abs(av.x - m.x);
+    if (hit.summon) return ['T07', 'summonHit'];
+    if (hit.proc) return null;
+    if (w === 'unarmed') return ['T09', 'fistCombo'];
+    if (st.aType === 'magic' && hit.skill) return ['T06', 'spellHit'];
+    if (/신성|성화|정화|퇴마|빛/.test(hit.text || '') && (m.eco === 'undead' || m.eco === 'night')) return ['T08', 'holyHit'];
+    if (w === 'bow' || (st.ranged && !hit.melee)) return d >= 12 ? ['T04', 'snipe'] : d >= 6 ? ['T04', 'rangedHit'] : ['T04', 'kiteShot'];
+    if (hit.back && w === 'dagger') return ['T05', 'backCrit'];
+    if (w === 'spear') return d >= 3 ? ['T03', 'tipHit'] : !av.onGround ? ['T03', 'airHit'] : ['T03', 'dashHit'];
+    if (w === 'axe' || hit.kb) return ['T02', 'heavyHit'];
+    if (w === 'sword') return ['T11', 'swordHit'];
+    if (w === 'shield') return ['T01', 'aggroHold'];
+    if (/덫|폭탄|투척/.test(hit.text || '')) return ['T10', 'toolHit'];
+    return ['T02', 'heavyHit'];
+  }
+
+  return {
+    onKill: function (inst, m, killer) {
+      var g = m.grade, sub = inst.sub, clock = world.clock;
+      // contributors: avatars that dealt damage, plus their party members in the same map
+      var ids = Object.keys(m.dmgBy).filter(function (id) { return inst.avatars[id]; });
+      var party = {};
+      ids.forEach(function (id) { var a = inst.avatars[id]; var key = a.party || a.id; (party[key] = party[key] || []).push(id); });
+      var loot = [];
+      Object.keys(party).forEach(function (key) {
+        var members = [];
+        for (var aid in inst.avatars) { var a = inst.avatars[aid]; if ((a.party || a.id) === key && !a.dead) members.push(a); }
+        var size = members.length;
+        members.forEach(function (a) {
+          var ch = chOf(a);
+          if (!ch) return;
+          var wkey = a.st.wtype === 'unarmed' ? 'unarmed' : a.st.wtype;
+          var profLv = Math.max(O.prog.profLevel(ch, wkey), O.prog.maxCombatProf(ch));
+          var support = ch.job && jobById[ch.job].kind === 'special' && !m.dmgBy[a.id];
+          var exp = O.econ.combatExp(g, sub.depth, m.night || m.eco === 'night', size, profLv, ch.level, support);
+          if (clock.voidNight && clock.voidNight.active) exp *= 1;
+          world.addExp(ch, exp, m.name + ' 처치');
+          world.addProf(ch, 'job:' + (ch.job || 'adventurer'), T.profGain.jobKill, g);
+          world.addCounter(ch, 'kill:' + m.species, 1);
+          ch.codex[m.species] = (ch.codex[m.species] || 0) + 1;
+          if (g >= 3) world.addCounter(ch, 'boss_g3', 1);
+          if (m.raid) world.addCounter(ch, 'raid_kill', 1);
+          O.handlers._questKill.call(world, ch, m);
+          if (/타락|블라이트|섀도우 우드/.test(m.name) && sub.realm === 'erdeon') world.addCounter(ch, 'eco_restore', 1);
+          if (m.name === '트레저 미믹' && (ch.counters.mimic_hit || 0) >= 3) { ch.flags.mimic_capture = 1; world.toast(ch.id, '트레저 미믹을 포획했다!', 'rare'); }
+          if (a.hp < a.st.maxHP * 0.4) O.prog.addAS(ch, 'T02', 'lowHpKill', inst.time);
+          world.checkDiscovery(ch);
+        });
+      });
+      // species grudge (III-4): mass slaughter remembered by the pack leader
+      inst.grudge[m.species] = (inst.grudge[m.species] || 0) + 1;
+      // loot: Or (G1 0~1 suppressed), by-products, materials, rare drops; night/void drop rate x2
+      var luck = killer && killer.st ? 1 + killer.st.drop : 1;
+      var dropMul = (m.night || (clock.voidNight && clock.voidNight.active) ? 2 : 1) * luck;
+      var r = Math.random;
+      var or = O.econ.monsterOr(g, r);
+      if (or > 0) loot.push({ item: null, or: or });
+      if (r() < 0.55 * dropMul) loot.push({ item: 'mob_' + m.species, n: 1, inst: { grade: g } });
+      var rr = T.monsterGrades[g].rare;
+      if (r() < (rr[0] + r() * (rr[1] - rr[0])) * dropMul) loot.push({ item: 'rare_' + m.species, n: 1, inst: { grade: g } });
+      if (m.cls.beast || m.cls.body === 'serpent' || m.cls.body === 'boss_dragon') loot.push({ item: '_corpse', n: 1 });
+      if (/자동인형/.test(m.name) && r() < 0.6) loot.push({ item: 'mat_automaton_scrap', n: 1 });
+      if (g === 1 && r() < 0.015) loot.push({ item: 'wpn_' + U.pick(r, Object.keys(T.weapons)) + '_1', n: 1 });
+      if (g === 2 && r() < 0.02) loot.push({ item: 'wpn_' + U.pick(r, Object.keys(T.weapons)) + '_2', n: 1 });
+      if (g >= 4) { loot.push({ item: 'rare_' + m.species, n: 1 + Math.floor(r() * 2), inst: { grade: g } }); }
+      if (killer && killer.st && O.derive && chOf(killer) && chOf(killer).equip.weapon && chOf(killer).equip.weapon.onlyOne === 'ceres_scythe' && r() < 0.3) loot.push({ item: 'mat_herb_' + Math.min(5, sub.depth + 1), n: 1 });
+      var out = [];
+      loot.forEach(function (l) {
+        if (l.item === '_corpse') { O.worldEvents.addCorpse(world, inst, m); return; }
+        out.push(l);
+      });
+      // G5 Or is distributed among the raid
+      return out;
+    },
+    onPlayerHit: function (inst, av, m, hit, dmg, crit) {
+      var ch = chOf(av); if (!ch) return;
+      var g = m.grade, st = av.st;
+      var wkey = st.wtype === 'unarmed' ? 'unarmed' : st.wtype;
+      if (!hit.proc && !hit.summon) world.addProf(ch, wkey, hit.skill ? T.profGain.weaponSkill : T.profGain.weaponHit, g);
+      if (st.aType === 'magic' && hit.skill) world.addProf(ch, 'magic', T.profGain.weaponSkill, g);
+      if (hit.skill) O.prog.addSkillProf(ch, hit.skill, m.boss ? 2 : 1);
+      var tag = tagForHit(ch, av, m, hit);
+      if (tag) O.prog.addAS(ch, tag[0], tag[1], inst.time, m.id);
+      if (hit.kb) O.prog.addAS(ch, 'T02', 'knockback', inst.time, m.id);
+      var w = ch.equip.weapon;
+      if (w && !hit.proc && !hit.summon && O.econ.wear(w, 'hit')) { if (w.dur === Math.floor(w.maxDur * 0.2)) world.toast(ch.id, '무기 내구도 경고 (20% 이하)', 'bad'); world.refresh(ch); }
+      av.rage = Math.min(100, (av.rage || 0) + 2);
+      av.ki = Math.min(100, (av.ki || 0) + 1);
+    },
+    onPlayerHurt: function (inst, av, m, dmg, guarded, just) {
+      var ch = chOf(av); if (!ch) return;
+      var g = m.grade || 1;
+      world.addProf(ch, 'defense', guarded ? (just ? T.profGain.defParry : T.profGain.defGuard) : T.profGain.defHit, g, just ? T.frames.justGuard.profMult : 1);
+      if (m.name === '트레저 미믹' && av.hp > 0) { world.addCounter(ch, 'mimic_hit', 1); world.checkDiscovery(ch); }
+      av.rage = Math.min(100, (av.rage || 0) + Math.round(dmg / Math.max(1, av.st.maxHP) * 200));
+    },
+    onGuard: function (inst, av, m, just) {
+      var ch = chOf(av); if (!ch) return;
+      O.prog.addAS(ch, 'T01', just ? 'justGuard' : 'guard', inst.time, m.id);
+      if (just && av.st.wtype === 'sword') O.prog.addAS(ch, 'T11', 'parry', inst.time, m.id);
+      if (just && av.st.wtype === 'unarmed') O.prog.addAS(ch, 'T09', 'counter', inst.time, m.id);
+      var sh = ch.equip.offhand && ch.equip.offhand.wtype === 'shield' ? ch.equip.offhand : ch.equip.weapon && ch.equip.weapon.wtype === 'shield' ? ch.equip.weapon : null;
+      if (sh && O.econ.wear(sh, 'guard')) world.refresh(ch);
+    },
+    onDodge: function (inst, av, m) {
+      var ch = chOf(av); if (!ch || !m) return;
+      world.addProf(ch, 'defense', T.profGain.defGuard, m.grade || 1);
+      O.prog.addAS(ch, 'T05', 'iframeDodge', inst.time, m.id);
+    },
+    onCombo: function (inst, av, m, c) {
+      var ch = chOf(av); if (!ch) return;
+      O.prog.addAS(ch, 'T06', 'combo', inst.time);
+      world.addCounter(ch, 'combo:' + c.id, 1);
+    },
+    onCast: function (inst, av, skill, fx) {
+      var ch = chOf(av); if (!ch) return;
+      world.addProf(ch, 'job:' + ch.job, T.profGain.jobCast, grade(inst));
+      O.prog.addSkillProf(ch, skill.id, 1);
+      if (fx.summon) O.prog.addAS(ch, 'T07', 'multiCommand', inst.time);
+      if (fx.healPct || fx.healS) O.prog.addAS(ch, 'T08', 'heal', inst.time);
+      if (fx.cleanse) O.prog.addAS(ch, 'T08', 'cleanse', inst.time);
+      if (fx.deploy || fx.trap) O.prog.addAS(ch, fx.trap ? 'T10' : 'T12', fx.trap ? 'trap' : 'deploy', inst.time);
+      if (/스캔|분석|약점|간파/.test(skill.detail)) O.prog.addAS(ch, 'T12', 'scan', inst.time);
+      if (fx.party && !fx.S) O.prog.addAS(ch, 'T12', 'partyBuff', inst.time);
+      if (fx.teleport && ch.job && jobById[ch.job].family === 'mage') O.prog.addAS(ch, 'T06', 'blinkDodge', inst.time);
+      if (fx.stealth) O.prog.addAS(ch, 'T05', 'stealthOpen', inst.time);
+      // AoE in a safe zone damages buildings / businesses (III vandalism)
+      if (inst.sub.kind === 'safe' && fx.radius && fx.S > 0) O.handlers._vandal.call(world, ch, inst);
+    },
+    onDeath: function (inst, av, m) {
+      if (av.companion) { O.companions.died(world, inst, av); return; }
+      var ch = chOf(av); if (!ch) return;
+      O.handlers._death.call(world, ch, inst, m);
+    },
+    onPickup: function (inst, av, d) {
+      var ch = chOf(av);
+      if (!ch) return false;
+      if (d.or) { ch.or += d.or; world.send(ch.id, { t: 'loot', or: d.or }); world.pushChar(ch); return true; }
+      if (!world.give(ch, d.item, d.n, d.inst)) { if (!d.warned) { world.toast(ch.id, '인벤토리가 가득 찼다.', 'bad'); d.warned = 1; } return false; }
+      if (d.item === 'mat_automaton_scrap') { ch.collect.mat_automaton_scrap = (ch.collect.mat_automaton_scrap || 0) + 1; world.checkDiscovery(ch); }
+      world.send(ch.id, { t: 'loot', item: d.item, n: d.n, grade: d.inst && d.inst.grade });
+      world.pushChar(ch);
+      return true;
+    },
+    payOr: function (av, n) { var ch = chOf(av); if (!ch || ch.or < n) return false; ch.or -= n; world.pushChar(ch); return true; },
+    onUtility: function (inst, av, skill, fx) {
+      var ch = chOf(av); if (!ch) return;
+      O.handlers._utility.call(world, ch, inst, av, skill, fx);
+    },
+    revive: function (inst, av, fx) {
+      for (var id in inst.avatars) { var a = inst.avatars[id]; if (a.dead && a.companion && a.party === av.party) { a.dead = false; a.hp = a.st.maxHP * 0.4; inst.emit({ t: 'heal', id: a.id, v: Math.round(a.hp), x: a.x, y: a.y - 1.8 }); } }
+    },
+    onTrap: function (inst, av) { var ch = chOf(av); if (ch) O.prog.addAS(ch, 'T10', 'trap', inst.time); }
+  };
+};

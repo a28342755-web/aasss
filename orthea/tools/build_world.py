@@ -153,6 +153,13 @@ def race_of(npc_name, npc_type, realm):
         return 'dwarf'
     return 'human'
 
+# NPCs named elsewhere in the plan that mechanics need (IV 태너: 에르데온 피혁·가죽 공방 / 아르키비스트: 사서 NPC)
+EXTRA_NPCS = {'에우노스 마을': [("에르데온 피혁·가죽 공방 '가죽 공방 장인'", '장인'), ("에우노스 서고 '사서'", '학술')]}
+for realm in realms:
+    for reg in realm['regions']:
+        for s in reg['subregions']:
+            for nm, tp in EXTRA_NPCS.get(s['name'], []):
+                s['npcs'].append(nm); s.setdefault('typeOverride', {})[nm] = tp
 regions_out, subs_out, mon_index, npcs_out = [], [], {}, []
 
 def mon_id(name):
@@ -184,7 +191,7 @@ for realm in realms:
             for j, nn in enumerate(s['npcs']):
                 core, title = split_name(nn)
                 nid = 'n_%s_%d' % (sid, j + 1)
-                ntype = s['npcTypes'][min(j, len(s['npcTypes']) - 1)] if s['npcTypes'] else ''
+                ntype = s.get('typeOverride', {}).get(nn) or (s['npcTypes'][min(j, len(s['npcTypes']) - 1)] if s['npcTypes'] else '')
                 npcs_out.append({'id': nid, 'name': core, 'title': title, 'type': ntype, 'sub': sid,
                                  'faction': NPC_FACTION.get(nn, REGION_FACTION[num]),
                                  'race': race_of(nn, ntype, rid)})
