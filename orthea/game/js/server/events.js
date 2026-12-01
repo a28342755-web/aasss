@@ -14,7 +14,7 @@ O.worldEvents = (function () {
     obsidian: '흑요석 채굴', scrap: '잔해 수집', bone: '유골 발굴', coral: '산호 채집', pearl: '진주 채취', seaweed: '해초 채집', cloud: '구름 솜 채집', windcrystal: '바람 결정 채굴',
     voidshard: '공허 파편 채굴', shell: '조개 채집', stone: '석재 가공', fossil: '화석 발굴', rune: '룬 석판 회수', relic: '고대 유적 조사', score: '고대 악보', clue: '아페이론 단서',
     memory: '기억의 결정', shadow: '그림자 이상 현상', anomaly: '공간 붕괴', scenic: '절경 스케치', docs: '서고 열람', stage: '무대 (연주·춤·공연)', telescope: '천체 관측',
-    debris: '잔해 청소', penitent: '속죄를 원하는 무법자 (중재)', fire: '화재 구조', acro: '곡예 이동', sapling: '묘목 복원', tradegoods: '무역품 거래', gamble: '도박판 (화투)', farmplot: '농경지',
+    debris: '잔해 청소', spiritherb: '정령광 약초', fairy: '숲의 길잡이 요정', glowcoral: '발광 산호·심해 촉매', frozen: '결빙 히든 구역', chest: '잠긴 보물상자', runechest: '룬 결계 암호 상자', penitent: '속죄를 원하는 무법자 (중재)', fire: '화재 구조', acro: '곡예 이동', sapling: '묘목 복원', tradegoods: '무역품 거래', gamble: '도박판 (화투)', farmplot: '농경지',
     livestock: '가축 (사육·유도)', livestock_wild: '비선공 야수', injured: '부상자 응급 처치', onlyone: '정체불명의 유물', guardian: '수호신', gate: '숨겨진 차원문', meteor: '운석 광맥' };
   var FORBIDDEN = { '실바니아 고대 성소': 'erdeon', '아페이론의 공허 구덩이': 'katabra', '파괴신의 제단': 'katabra', '뒤틀린 시공간의 틈새': 'katabra', '천공의 끝 (타락한 천상룡 둥지)': 'aerion', '아비스의 심장 (폭주한 마력핵)': 'thalassia' };
   var NPC_STARS = ['광장의 음유시인 엘라', '떠돌이 곡예단장 피오', '천족 가수 세레나', '심해의 노래꾼 마리스', '드워프 북잡이 브론'];
@@ -48,6 +48,11 @@ O.worldEvents = (function () {
     W.guardians.forEach(function (g) { if (g.home === inst.id) { var x = inst.map.w * 0.55; inst.extraNodes.push({ id: inst.id + ':gd', type: 'guardian', gd: g.id, x: x, y: inst.map.surfAt(x) }); } });
     if (inst.sub.kind === 'field' && Math.random() < 0.5) { var ix = inst.map.w * (0.2 + Math.random() * 0.6); inst.extraNodes.push({ id: inst.id + ':inj', type: 'injured', x: ix, y: inst.map.surfAt(ix) }); }
     O.civic.onInstance(world, inst);
+    // locked chests: dungeons & bosses always, fields sometimes; ancient ruins carry rune-sealed cipher chests
+    if (/dungeon|boss/.test(inst.sub.kind) || (inst.sub.kind === 'field' && Math.random() < 0.15)) {
+      var cx = inst.map.w * (0.55 + Math.random() * 0.3), rune = /유적|고대|렐리아|아틀란|룬/.test(inst.sub.name);
+      inst.extraNodes.push({ id: inst.id + ':chest', type: rune ? 'runechest' : 'chest', x: cx, y: inst.map.surfAt(cx) });
+    }
   }
   function allNodes(inst) { return inst.map.nodes.concat(inst.extraNodes || [], inst.corpses || []); }
   function nodeState(world, inst) {
@@ -88,6 +93,7 @@ O.worldEvents = (function () {
       if (!spend()) return;
       var prof = NODE_PROF[n.type];
       var qty = 1 + (Math.random() < (st.life.yield || 0) / 100 ? 1 : 0) + (world.clock.season === 'autumn' && /herb|tree/.test(n.type) ? (Math.random() < 0.3 ? 1 : 0) : 0);
+      var yq = qty * O.regionTime.yieldMul(sub, world.clock, n.type); qty = Math.floor(yq) + (Math.random() < yq % 1 ? 1 : 0); // XIV 영역별 시간 보정 (확률 반올림)
       var gg = Math.min(5, g + (Math.random() < 0.08 + (st.life.rare || 0) / 100 ? 1 : 0));
       var item = n.type === 'scrap' ? 'mat_automaton_scrap' : 'mat_' + n.type + '_' + gg;
       world.give(ch, item, qty);
@@ -98,7 +104,7 @@ O.worldEvents = (function () {
       world.lifeAction(ch, { base: 40, grade: gg, prof: prof, pro: ch.job && /farmer|gardener|forester|jeweler/.test(ch.job), why: NODE_LABEL[n.type] });
       if (n.type === 'herb' || n.type === 'mushroom') world.addProf(ch, 'alchemy', 3, gg);
       world.send(ch.id, { t: 'loot', item: item, n: qty, grade: gg });
-      cd(45);
+      cd(45 * O.regionTime.regrowMul(sub, world.clock, n.type));
       world.checkDiscovery(ch); return;
     }
     var flagDay = function (k) { var key = k + '@' + dayKey(); if (ch.flags[key]) return false; ch.flags[key] = 1; return true; };
@@ -162,6 +168,26 @@ O.worldEvents = (function () {
       case 'tradegoods': world.send(ch.id, { t: 'ui', kind: 'shop', npc: 'trade:' + sub.realm, items: [tradeItem(sub)].map(function (id) { return { id: id, name: C.items[id].name, price: C.priceOf(id), grade: 2 }; }), mult: 1, sellMult: 0.5, trade: true }); return;
       case 'gamble': return world.send(ch.id, { t: 'ui', kind: 'gamble' });
       case 'penitent': return O.civic.mediateNpc(world, ch, inst, n);
+      case 'chest': case 'runechest': return openChest(world, ch, inst, n, av, st, null);
+      case 'spiritherb': case 'glowcoral': { // night-only gathering (Sylvania spirit light / Thalassia glow period)
+        if (!spend()) return;
+        var kind = n.type === 'spiritherb' ? 'herb' : 'coral', g2 = Math.min(5, 4 + (Math.random() < 0.2 + (st.life.rare || 0) / 100 ? 1 : 0));
+        world.give(ch, 'mat_' + kind + '_' + g2, 1);
+        world.lifeAction(ch, { base: 90, grade: g2, prof: NODE_PROF[kind] || 'harvest', why: NODE_LABEL[n.type] });
+        if (kind === 'herb') world.addProf(ch, 'alchemy', 4, g2);
+        world.send(ch.id, { t: 'loot', item: 'mat_' + kind + '_' + g2, n: 1, grade: g2 });
+        cd(120); world.checkDiscovery(ch); return;
+      }
+      case 'fairy': if (!flagDay(n.id)) return world.toast(ch.id, '요정은 오늘 이미 길을 알려 주었다.', 'info');
+        reveal(world, ch, inst); ch.buffs.push({ key: 'moveSpd', v: 10, until: now + 600000, src: 'fairy' }); world.refresh(ch);
+        O.prog.addAS(ch, 'T07', 'fairy', inst.time); world.addCounter(ch, 'pioneer', 1);
+        world.toast(ch.id, '숲의 길잡이 요정이 숨겨진 길과 약초를 비춰 준다. (이동 속도 +10%, 10분)', 'rare'); break;
+      case 'frozen': if (!flagDay(n.id)) return world.toast(ch.id, '오늘은 얼음 아래 더 볼 것이 없다.', 'info');
+        if (!spend()) return;
+        world.addCounter(ch, 'pioneer', 1); world.give(ch, 'mat_ice_4', 2); if (Math.random() < 0.3) world.give(ch, 'mat_ice_5', 1);
+        if (Math.random() < 0.35) { ch.collect.col_fossil = (ch.collect.col_fossil || 0) + 1; world.toast(ch.id, '얼음 속에 갇힌 고대 화석을 발견했다! (도감 ' + ch.collect.col_fossil + ')', 'rare'); }
+        world.lifeAction(ch, { base: 260, grade: 3, prof: 'research', why: '결빙 히든 구역 탐사' });
+        world.toast(ch.id, '얼어붙은 수면 위로 겨울에만 열리는 히든 구역을 탐사했다.', 'good'); world.checkDiscovery(ch); break;
       case 'farmplot': return farm(world, ch, inst, n);
       case 'livestock': case 'livestock_wild': return livestock(world, ch, inst, n);
       case 'stage': return world.send(ch.id, { t: 'ui', kind: 'stage' });
@@ -232,7 +258,10 @@ O.worldEvents = (function () {
       inst.alliesNear(av, 10).forEach(function (a) { a.buffs.push({ key: 'mpRegen', v: 30, until: inst.time + 60, src: 'perform' }); a.buffs.push({ key: 'moveSpd', v: 5, until: inst.time + 60, src: 'perform' }); });
       var npcs = W.npcs.filter(function (n) { return n.sub === sub.id && /요식업자|여관|루나/.test(n.title + n.name); });
       npcs.forEach(function (n) { world.repChange(ch, { npc: n.id }, 40, '연주 공연'); });
-      world.toast(ch.id, '♪ 연주했다. 관객 ' + audience + '명', 'good');
+      var tips = sub.kind === 'safe' ? Math.min(10, Math.ceil(audience / 2)) : 0; // 관중 팁 (바드 주점의 인기인 +20%)
+      if (ch.job === 'bard') tips = Math.round(tips * 1.2);
+      ch.or += tips;
+      world.toast(ch.id, '♪ 연주했다. 관객 ' + audience + '명' + (tips ? ' · 팁 +' + tips + ' Or' : ''), 'good');
     } else if (m.kind === 'dance') {
       if (av.end < 10) return world.toast(ch.id, '지구력 부족', 'bad'); av.end -= 10;
       world.addCounter(ch, 'dance', 1); world.addCounter(ch, 'popularity', 1);
@@ -435,7 +464,61 @@ O.worldEvents = (function () {
       for (var v = 0; v < 3; v++) { var vx = inst.map.w * (0.2 + Math.random() * 0.6); var mm = O.sim.spawnMonster(inst, { x: vx, y: inst.map.surfAt(vx), species: sub.monsters[v % sub.monsters.length], grade: Math.min(5, (sub.grade || 1) + 1) }, { night: true, minion: true }); if (mm) mm.aggressive = true; }
     }
     if (!voidOn) inst.voidSpawned = false;
+    var want = O.regionTime.timedNodes(sub, clock), key = want.join(',');
+    if (inst.timedKey !== key) {
+      inst.timedKey = key;
+      inst.extraNodes = inst.extraNodes.filter(function (n) { return !n.timed; });
+      want.forEach(function (t, k) { var tx = inst.map.w * (0.3 + 0.17 * k); inst.extraNodes.push({ id: inst.id + ':t' + k + t, type: t, x: tx, y: inst.map.surfAt(tx), timed: true }); });
+      pushNodes(world, inst);
+    }
+    if (O.regionTime.rockfall(sub, clock) && Math.random() < dt / 25) rockfall(world, inst);
     raidTick(world, inst, dt);
+  }
+  // 지각 활성기: rocks fall a second after the warning; step aside or take 8% max HP
+  function rockfall(world, inst) {
+    var ids = Object.keys(inst.avatars).filter(function (k) { return !inst.avatars[k].companion && !inst.avatars[k].dead; });
+    if (!ids.length) return;
+    var a0 = inst.avatars[U.pick(Math.random, ids)], x = a0.x + (Math.random() - 0.5) * 2;
+    inst.emit({ t: 'fx', k: 'mark', x: x, y: a0.y - 3, txt: '⚠ 낙석!' });
+    inst.later(1.0, function () {
+      for (var k in inst.avatars) {
+        var a = inst.avatars[k]; if (a.dead || Math.abs(a.x - x) > 1.5 || a.dodgeUntil > inst.time || a.invulnUntil > inst.time) continue;
+        var d = Math.round(a.st.maxHP * 0.08); a.hp -= d;
+        inst.emit({ t: 'hurt', id: a.id, v: d, x: a.x, y: a.y - 1.7, kb: 0, dir: 1, stun: 0.3 });
+        if (a.hp <= 0) inst.killPlayer(a, null);
+      }
+      inst.emit({ t: 'fx', k: 'slam', x: x, y: a0.y, r: 1.5 });
+    });
+  }
+  // locked chests (thief a2 함정·자물쇠 해체, runic decipherer a1 암호 상자, atlantis key opens everything)
+  function openChest(world, ch, inst, n, av, st, how) {
+    var now = Date.now(), rune = n.type === 'runechest', key = how === 'atlantis' || O.onlyone.on(av) === 'atlantis_key';
+    if (rune && !key && ch.job !== 'runic_decipherer') return world.toast(ch.id, '고대 룬 결계가 걸린 암호 상자다. (루닉 디사이퍼러 · 아틀란티스의 태엽 열쇠)', 'bad');
+    var g = grade(inst.sub), picking = (ch.lockpickUntil || 0) > now;
+    if (!rune && !key) {
+      var chance = [0, 0.7, 0.55, 0.4, 0.25, 0.1][g] + (/thief/.test(ch.job || '') ? 0.2 : 0) + (picking ? 0.35 : 0) + (st.E.DEX || 0) / 400;
+      if (Math.random() > chance) {
+        var d = Math.round(av.st.maxHP * 0.08); av.hp -= d; inst.nodeCd[n.id] = now + 60000;
+        inst.emit({ t: 'hurt', id: av.id, v: d, x: av.x, y: av.y - 1.7, kb: 0, dir: 1, stun: 0.4 });
+        if (av.hp <= 0) inst.killPlayer(av, null);
+        return world.toast(ch.id, '자물쇠 해체 실패 — 함정이 발동했다!', 'bad');
+      }
+    }
+    var or = Math.round((30 + Math.random() * 120) * g), mat = (inst.map.nodes.find(function (x) { return NODE_PROF[x.type] && x.type !== 'scrap'; }) || { type: 'ore' }).type;
+    ch.or += or; world.give(ch, 'mat_' + mat + '_' + Math.min(5, g + 1), 1 + Math.floor(Math.random() * 2));
+    if (Math.random() < 0.1) world.give(ch, 'art_ring_' + g, 1);
+    if (picking) world.give(ch, 'mat_automaton_scrap', 1 + Math.floor(Math.random() * 2)); // 함정 부품 회수
+    world.addCounter(ch, 'chest_open', 1);
+    inst.extraNodes = inst.extraNodes.filter(function (x) { return x !== n; }); pushNodes(world, inst);
+    world.toast(ch.id, (rune ? '룬 결계를 해제했다! ' : '보물상자를 열었다! ') + '+' + or + ' Or', 'rare'); world.pushChar(ch);
+    return true;
+  }
+  function openLocked(world, ch, inst) {
+    var av = inst.avatars[ch.id], st = O.derive.sheet(ch), n = 0;
+    allNodes(inst).filter(function (x) { return x.type === 'chest' || x.type === 'runechest'; }).forEach(function (x) { if (openChest(world, ch, inst, x, av, st, 'atlantis')) n++; });
+    inst.secretOpenUntil = Date.now() + 60000; // 비밀 문 60초 개방
+    world.pushChar(ch);
+    return n;
   }
   function raidTick(world, inst, dt) {
     var sub = inst.sub; if (sub.kind !== 'safe') return;
@@ -638,5 +721,5 @@ O.worldEvents = (function () {
   return { init: init, onInstance: onInstance, nodeState: nodeState, interactNode: interactNode, addCorpse: addCorpse, activity: activity,
     releaseOnlyOne: releaseOnlyOne, rumorLine: rumorLine, trialHint: trialHint, checkGuardian: checkGuardian, usePower: usePower,
     callGuards: callGuards, onEnter: onEnter, instanceTick: instanceTick, tick: tick, popRank: popRank, auctionList: auctionList,
-    auctionOp: auctionOp, reveal: reveal, treasure: treasure, partyOp: partyOp, NODE_LABEL: NODE_LABEL, pushNodes: pushNodes };
+    auctionOp: auctionOp, reveal: reveal, openLocked: openLocked, openChest: openChest, treasure: treasure, partyOp: partyOp, NODE_LABEL: NODE_LABEL, pushNodes: pushNodes };
 })();

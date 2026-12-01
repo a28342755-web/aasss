@@ -28,9 +28,22 @@ O.handlers = (function () {
     var r = O.sim.act(inst, ch.id, m.a);
     if (!r.ok && r.why) s.send({ t: 'msg', text: r.why, kind: 'bad', quiet: true });
     if (m.a.type === 'skill' && r.ok) s.send({ t: 'cast', id: m.a.id, cd: r.cd, cast: r.cast });
+    // III-3: killing livestock fixes the town at Stage -3 at once (domestic herds live in village farms/pastures, which count as town ground)
+    if (r.ok && (m.a.type === 'attack' || m.a.type === 'skill') && inst.map.nodes.some(function (n) { return n.type === 'livestock'; })) {
+      var av = inst.avatars[ch.id], now = Date.now(), reach = (av.st.range || 1.5) + 0.5;
+      var lv = inst.map.nodes.find(function (n) { return n.type === 'livestock' && !(inst.nodeCd[n.id] > now) && (n.x - av.x) * av.facing >= -0.3 && Math.abs(n.x - av.x) <= reach && Math.abs(n.y - av.y) < 2; });
+      if (lv) {
+        inst.nodeCd[lv.id] = now + 3600000; O.worldEvents.pushNodes(this, inst);
+        this.addCounter(ch, 'livestock_kill', 1);
+        H._crime.call(this, ch, 'crime', null);
+        O.rep.change(ch, { fac: regById[inst.sub.region].faction }, 0, { fixStage: -3 });
+        this.toast(ch.id, '마을의 가축을 해쳤다! 주민들이 당신을 적으로 기억한다. (즉시 Stage -3)', 'bad'); this.pushChar(ch);
+      }
+    }
   };
   H.fall = function (ch, m) {
     var av = this.avatarOf(ch); if (!av || av.dead) return;
+    if ((av.fallImmuneUntil || 0) > this.instances[ch.sub].time) return; // 조니어 공중 캐치
     var env = av.envFx || {};
     var dmg = O.physics.fallDamage(m.dist, av.st.maxHP, 1 + (env.fall || 0));
     if (dmg > 0) { av.hp -= dmg; this.instances[ch.sub].emit({ t: 'hurt', id: av.id, v: dmg, x: av.x, y: av.y - 1.7, stun: T.frames.fallStun, fall: 1 }); if (av.hp <= 0) this.instances[ch.sub].killPlayer(av, null); }
@@ -56,6 +69,7 @@ O.handlers = (function () {
     var av = this.avatarOf(ch); if (!av || av.dead) return;
     var map = O.mapgen.build(ch.sub), p = map.portals[m.idx];
     if (!p || !near(av, p.x, p.y, 2.5)) return;
+    if (p.secret && !H._secretOk.call(this, ch, p)) return this.toast(ch.id, '비밀 통로가 막혀 있다. (지역 평판 Stage 2 신뢰 · 커스텀 보물지도 · 카토그래퍼 우회 개방)', 'bad');
     if (p.transport) {
       var fee = p.fee;
       if (ch.job === 'postman') fee = Math.round(fee * 0.2);
@@ -66,6 +80,14 @@ O.handlers = (function () {
     }
     var side = p.side === 'gate' ? null : p.side;
     this.changeMap(ch, p.to, side);
+  };
+  // Stage 2 (신뢰) secret passages; a party member's custom treasure map opens the safe-zone shortcuts ("일부"),
+  // cartographer a2 opens all for 15 s, the atlantis key opens this instance's secret doors for 60 s
+  H._secretOk = function (ch, p) {
+    var self = this, now = Date.now(), sub = subById[ch.sub], inst = this.instances[ch.sub];
+    if (O.rep.stageOf(O.rep.fac(ch, regById[sub.region].faction)) >= 2) return true;
+    if ((ch.shortcutPass || 0) > now || (inst && inst.secretOpenUntil > now)) return true;
+    return !!p.back && Object.keys(this.state.chars).some(function (k) { var c = self.state.chars[k]; return (c === ch || (ch.party && c.party === ch.party && c.sub === ch.sub)) && self.countItem(c, 'map_treasure') > 0; });
   };
   H.respawn = function (ch) {
     var av = this.avatarOf(ch);
@@ -301,28 +323,37 @@ O.handlers = (function () {
   };
 
   // ---------------- shops (III price modifiers) ----------------
+  function shopMult(world, ch, npc) {
+    var mult = outlawNpc(npc) ? 1 : O.rep.buyMult(ch, npc.id); if (mult == null) return null;
+    var st = O.derive.sheet(ch), sub = subById[npc.sub];
+    mult *= 1 + (st.life.buy || 0) / 100;
+    if (C.shopFor(npc) === 'black') mult *= O.regionTime.blackMarket(sub, world.clock); // 침묵기 밀거래
+    var fest = (world.state.festivals || {})[sub.region];
+    if (fest && fest.until > Date.now()) mult *= world.clock.season === 'autumn' ? 0.8 : 0.9; // 시장 주최 축제 (가을 극대화)
+    return mult;
+  }
+  function unitPrice(world, id, mult) {
+    var p = C.priceOf(id), season = world.clock.season;
+    if (season === 'summer' && /heat|cold_dish/.test(id)) p *= 1.3; // XIV seasonal demand
+    if (season === 'winter' && /cold|fur|warm|campfire/.test(id)) p *= 1.3;
+    return Math.max(1, Math.round(p * mult));
+  }
   H._shopOpen = function (ch, npc) {
-    var type = C.shopFor(npc), list = C.SHOPS[type] || [];
-    var mult = outlawNpc(npc) ? 1 : O.rep.buyMult(ch, npc.id);
+    var self = this, type = C.shopFor(npc), list = C.SHOPS[type] || [];
+    var mult = shopMult(this, ch, npc);
     if (mult == null) return this.toast(ch.id, '현상수배범에게는 팔지 않는다!', 'bad');
-    var st = O.derive.sheet(ch); mult *= 1 + (st.life.buy || 0) / 100;
-    var season = this.clock.season;
-    var items = list.map(function (id) {
-      var d = C.items[id]; var p = C.priceOf(id);
-      if (season === 'summer' && /heat|cold_dish/.test(id)) p *= 1.3; // XIV seasonal demand
-      if (season === 'winter' && /cold|fur|warm|campfire/.test(id)) p *= 1.3;
-      return { id: id, name: d.name, price: Math.max(1, Math.round(p * mult)), grade: d.grade };
-    });
+    var st = O.derive.sheet(ch);
+    var items = list.map(function (id) { var d = C.items[id]; return { id: id, name: d.name, price: unitPrice(self, id, mult), grade: d.grade }; });
     this.send(ch.id, { t: 'ui', kind: 'shop', npc: npc.id, items: items, mult: mult, sellMult: 0.5 * (1 + (st.life.sell || 0) / 100) });
   };
   H.buy = function (ch, m) {
     var npc = npcById[m.npc]; if (!npc) return;
     var list = C.SHOPS[C.shopFor(npc)] || []; if (list.indexOf(m.item) < 0) return;
-    var mult = outlawNpc(npc) ? 1 : O.rep.buyMult(ch, npc.id); if (mult == null) return;
-    var st = O.derive.sheet(ch); mult *= 1 + (st.life.buy || 0) / 100;
+    var mult = shopMult(this, ch, npc); if (mult == null) return;
     var n = Math.max(1, Math.min(99, m.n || 1));
-    var price = Math.max(1, Math.round(C.priceOf(m.item) * mult)) * n;
+    var price = unitPrice(this, m.item, mult) * n;
     if (ch.or < price) return this.toast(ch.id, '오르가 부족하다.', 'bad');
+    H._commerceTax.call(this, ch, price);
     if (!this.give(ch, m.item, n)) return this.toast(ch.id, '인벤토리가 가득 찼다.', 'bad');
     ch.or -= price;
     this.addCounter(ch, 'trade_volume', price);
@@ -476,7 +507,10 @@ O.handlers = (function () {
     var st = O.derive.sheet(ch);
     var plv = O.prog.profLevel(ch, r.prof);
     var bJob = (ch.job === 'legendary_craftsman' ? 0.15 * (1 - O.DATA.T.craft.base[r.grade]) : 0) + st.life.craftSucc + (station && station.type === 'forge' && ch.job === 'blacksmith' ? 0.015 : 0);
-    var odds = O.econ.craftOdds(r.grade, plv, st.E.DEX, bJob, st.life.craftGreat);
+    var reg = subById[ch.sub].region, nowMs = Date.now(), fest = (this.state.festivals || {})[reg];
+    var bGreat = st.life.craftGreat + ((this.state.prosper || {})[reg] > nowMs ? 0.015 : 0) + (fest && fest.until > nowMs ? 0.01 : 0);
+    var odds = O.econ.craftOdds(r.grade, plv, st.E.DEX, bJob, bGreat);
+    H._commerceTax.call(this, ch, C.priceOf(r.out[0]) * r.out[1]);
     var res = O.econ.craftRoll(odds, Math.random);
     if (res === 'fail') {
       var ret = ch.job === 'legendary_craftsman' ? T.craft.returnLegend : (ch.job === 'blacksmith' || ch.job === 'artisan') ? T.craft.returnBlacksmith : T.craft.returnRate;
@@ -674,10 +708,20 @@ O.handlers = (function () {
   };
 
   // ---------------- appraisal (VI: only-one sealed until appraised) ----------------
-  H._appraise = function (ch, npc) {
+  // tycoon a2: system commerce tax (2%) on other players' crafting/trading in districts where a tycoon owns property
+  H._commerceTax = function (ch, value) {
+    var self = this, reg = subById[ch.sub].region;
+    this.state.tycoonTax = this.state.tycoonTax || {};
+    Object.keys(this.state.chars).forEach(function (k) {
+      var t = self.state.chars[k];
+      if (t === ch || t.job !== 'tycoon' || !t.house || subById[t.house.sub || 'r1_1'].region !== reg) return;
+      self.state.tycoonTax[t.id] = (self.state.tycoonTax[t.id] || 0) + Math.max(1, Math.round(value * 0.02));
+    });
+  };
+  H._appraise = function (ch, npc, self) {
     var it = [ch.equip.weapon].concat(ch.inv).find(function (x) { return x && x.onlyOne && x.sealed; });
     if (!it) return this.toast(ch.id, '감정할 봉인 아이템이 없다.', 'info');
-    var fee = 200; if (ch.or < fee) return this.toast(ch.id, '감정 수수료 200 Or', 'bad');
+    var fee = self ? 0 : 200; if (ch.or < fee) return this.toast(ch.id, '감정 수수료 200 Or', 'bad');
     ch.or -= fee; it.sealed = false;
     this.toast(ch.id, C.items['oo_' + it.onlyOne].name + '의 봉인이 풀렸다! 고유 기믹 발현.', 'rare');
     this.refresh(ch);

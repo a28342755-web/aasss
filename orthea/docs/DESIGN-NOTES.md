@@ -28,8 +28,11 @@ status combos), v2.64 (formulas, frame data, aggro, errata). Rule from v2.64: **
   discard{idx,n}, hotbar{slots}, interact{kind:npc|station|node|corpse,id}, dlg{npc,opt,sub2}, buy{npc,item,n}, shopStation,
   sell{npc,idx,n}, steal{npc}, craft{recipe}, repair{slot|idx}, modify, bank{do,amount}, house{do,idx}, rest, chooseJob{job,inherit},
   unlockChoice{job,now}, reclass{job}, party{do:hire|dismiss|invite|accept|leave}, chat{text,ch}, guardian, auction{do,...},
-  activity{kind:perform|dance|play|gamble,bet}, timewarp{hours}, mailbox{do}, journalRead.
+  activity{kind:perform|dance|play|gamble,bet}, timewarp{hours}, mailbox{do}, journalRead, ooPower (only-one gimmick),
+  arrest{target} / mediate{target} (online player actions), boardReq, election{do:run|vote|festival}.
 - events: chars, welcome{char,offline,registry}, char{char}, map{sub,x,y,snap,clock}, evt{list}, nodes{list}, msg{text,kind},
   exp, rep, loot, dlg{npc,name,title,lines,opts}, ui{kind:request|special|shop|repair|house|inn|bank|altar|craft|auction|gamble|stage|rep},
-  offer{offer}, unlock{job}, dead{protect,by,lostOO}, cast, craftres, tp, power, reveal, journal, invite, chat.
+  offer{offer}, unlock{job}, dead{protect,by,lostOO}, cast, craftres, tp, power{p:sky|updraft}, reveal, journal, invite, chat;
+  instance evt kinds add primer{win}, rhythm{ids,period,dur}, fx{k:mark|hwatu|power,txt}; ui kind board.
+- Snapshot avatars carry `ws` (worst faction stage) so online clients can offer 포박/중재 on Stage -3/-2 players.
 - Node loader: orthea/server/load.js (FILES order). Browser loads the same files in index.html.

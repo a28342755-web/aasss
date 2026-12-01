@@ -81,13 +81,13 @@ O.ui = (function () {
   function log(text, kind) { var l = $('log'); var d = document.createElement('div'); d.className = kind || ''; d.textContent = text; l.appendChild(d); while (l.children.length > 40) l.firstChild.remove(); l.scrollTop = l.scrollHeight; }
 
   // ---------------- panel (menu tabs) ----------------
-  var TABS = [['char', '캐릭터'], ['skills', '스킬'], ['job', '직업'], ['bag', '가방'], ['journal', '일지'], ['map', '지도'], ['rep', '평판'], ['party', '파티'], ['settings', '설정']];
+  var TABS = [['char', '캐릭터'], ['skills', '스킬'], ['job', '직업'], ['bag', '가방'], ['journal', '일지'], ['map', '지도'], ['lore', '연대기'], ['rep', '평판'], ['party', '파티'], ['settings', '설정']];
   function openPanel(tab) { curTab = tab || curTab; panelOpen = true; $('panel').classList.add('open'); O.input.setEnabled(false); renderPanel(); }
   function closePanel() { panelOpen = false; $('panel').classList.remove('open'); O.input.setEnabled(true); shopCtx = null; }
   function renderPanel() {
     var ch = G.char; if (!ch) return;
     var tabs = TABS.map(function (t) { return '<button class="tab' + (t[0] === curTab ? ' on' : '') + '" data-cmd="tab" data-arg=\'"' + t[0] + '"\'>' + t[1] + '</button>'; }).join('');
-    var body = ({ char: tabChar, skills: tabSkills, job: tabJob, bag: tabBag, journal: tabJournal, map: tabMap, rep: tabRep, party: tabParty, settings: tabSettings }[curTab] || tabChar)(ch);
+    var body = ({ char: tabChar, skills: tabSkills, job: tabJob, bag: tabBag, journal: tabJournal, map: tabMap, lore: tabLore, rep: tabRep, party: tabParty, settings: tabSettings }[curTab] || tabChar)(ch);
     $('panel').innerHTML = '<div class="phead">' + tabs + B('close', '✕', undefined, 'x') + '</div><div class="pbody">' + body + '</div>';
   }
   function tabChar(ch) {
@@ -213,6 +213,28 @@ O.ui = (function () {
     (ch.journal || []).slice(0, 40).forEach(function (j) { h += '<div class="small jl">' + esc(j.text) + '</div>'; });
     return h;
   }
+  // X. 세계관 상세 역사 및 국가·세력도 + 몬스터 도감 (condensed from the design document)
+  var LORE = [
+    ['창세의 시대', '네 창조주가 세계를 빚었다. 생명의 케레스는 지상 에르데온의 대지와 숲을, 지각과 시간의 크로노스는 빛이 닿지 않는 수직 지하 카타브라를, 폭풍의 아이올로스는 하늘의 부유섬 아에리온을, 심연의 오케아노스는 수압 아래 해저 탈라시아를 세웠다.'],
+    ['신들의 안식과 고대 문명', '창조주들은 직접 개입하지 않기로 하고 「균형의 법칙」을 정한 뒤, 권능을 담은 네 수호신(방랑 사슴·크리스탈 몰러 두더지·구름여우·펄 쉘 거북)을 Grade 1 생물로 위장시켜 남기고 안식에 들었다. 지하의 드워마르, 해저의 아틀란티스, 천공의 아스트라이아가 번성했다.'],
+    ['대붕괴 (The Great Schism)', '드워마르는 금지된 7층 타르타로스를 뚫었고, 아틀란티스는 생태계를 조작했으며, 아스트라이아는 시공간 마법에 손댔다. 금기가 깨지자 최심부의 재앙이 깨어나 문명을 짓밟았고, 언데드와 타락한 고대 병기가 폐허를 점거했다.'],
+    ['재앙의 잔재와 궁극 레이드', '아에리온의 오르페우스의 천상룡, 탈라시아의 아틀란티스의 심장, 그리고 각 대륙 최심부의 재앙들이 수하를 거느리고 잠들어 있다. 망령 현자 모르페우스가 심연을 감시한다.']
+  ];
+  function tabLore(ch) {
+    var h = LORE.map(function (l) { return '<h3>' + esc(l[0]) + '</h3><p class="small">' + esc(l[1]) + '</p>'; }).join('');
+    h += '<h3>국가·세력도</h3>' + W.factions.map(function (f) {
+      var v = O.rep.fac(ch, f.id), st = O.rep.stageOf(v), riv = W.factions.find(function (x) { return x.id === f.rival; });
+      return '<div class="li"><b>' + esc(f.name) + '</b> <small>' + esc((W.realms.find(function (r) { return r.id === f.realm; }) || {}).name || '') + ' · ' + esc(f.attitude || '') +
+        (riv ? ' · 적대: ' + esc(riv.name) : '') + '</small> <span class="tag">Stage ' + st + ' (' + v + ')</span></div>';
+    }).join('');
+    h += '<h3>수호신</h3>' + W.guardians.map(function (g) { return '<div class="li"><b>' + esc(g.name) + '</b> <small>' + esc(g.essence) + ' · ' + esc(g.title) + '</small></div>'; }).join('');
+    var seen = Object.keys(ch.codex || {});
+    h += '<h3>몬스터 도감 (' + seen.length + ' / ' + W.monsters.length + ')</h3><div class="small">' + W.realms.map(function (r) {
+      var list = W.monsters.filter(function (m) { return ch.codex && ch.codex[m.id] != null && W.subregions.some(function (s) { return s.realm === r.id && s.monsters.indexOf(m.id) >= 0; }); });
+      return '<p><b>' + esc(r.name) + '</b> ' + (list.length ? list.map(function (m) { return esc(m.name) + (ch.codex[m.id] ? '×' + ch.codex[m.id] : ''); }).join(', ') : '<span class="dim">미발견</span>') + '</p>';
+    }).join('') + '</div>';
+    return h;
+  }
   function tabMap(ch) {
     var h = '<div class="realms">';
     W.realms.forEach(function (r) {
@@ -332,7 +354,7 @@ O.ui = (function () {
     },
     board: function (m) { // town board: public requests + mayoral election (시장 해금: 시민 투표 당선)
       var d = m.data, h = '<h3>' + esc(d.region) + ' 마을 게시판</h3><div class="row">' + B('boardReq', '공공 의뢰 보기') + '</div><h3>시장 선거</h3>';
-      if (d.mayor) h += '<p>현 시장: <b>' + esc(d.mayor) + '</b></p>';
+      if (d.mayor) h += '<p>현 시장: <b>' + esc(d.mayor) + '</b>' + (d.festival ? ' · <span class="good">축제 진행 중 (상점가 할인)</span>' : '') + '</p>' + (d.canFestival ? B('elect', '지역 축제 개최 (1시간)', 'festival') : '');
       if (d.election) h += '<p>후보 <b>' + esc(d.election.name) + '</b> · 남은 시간 ' + Math.ceil(d.election.endsIn / 60000) + '분 · 유저 득표 ' + d.election.votes + '</p>' +
         (d.election.mine ? '<p class="small dim">개표 시 마을 평판·치안과 유저 표가 득표율에 반영된다.</p>' : d.election.voted ? '<p class="dim">투표 완료</p>' : B('elect', '투표하기', 'vote'));
       else h += d.canRun ? B('elect', '시장 선거 출마 (시민 투표 20분)', 'run') : '<p class="small dim">출마 자격: 행정관/치안관 숙련 50 + 이 마을 평판 Stage 3 (현재 Stage ' + d.townStage + ')</p>';

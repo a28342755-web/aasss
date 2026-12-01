@@ -96,15 +96,16 @@ O.sim = (function () {
     var cc = false;
     for (var ck in m.status) if (C.CC[ck]) cc = true;
     if ((m.stunUntil || 0) > now || (m.groggyUntil || 0) > now) cc = true;
-    m.atkNow = m.atk * (m.raidBuff || 1);
+    var rt = O.regionTime.monster(inst.sub, inst.clock, m);
+    m.atkNow = m.atk * (m.raidBuff || 1) * rt.atk;
     var input = { move: (m.cls.flying ? 0.75 : 0.55 + m.grade * 0.05) * (1 - slow), gravMul: 1 };
     var fly = (m.cls.flying || inst.map.water) && !(m.grounded > now);
     if (cc) { input.lock = true; m.windup = null; }
     if (O.onlyone && O.onlyone.charmedTick(inst, m)) { m.target = null; P.step(m, inst.map, dt, { lock: true }, now); return; }
     var t = cc ? null : C.pickTarget(inst, m);
     // acquire (pre-emptive aggression: G2+, night beasts, species grudge)
-    if (!t && !cc && (m.aggressive || (m.cls.beast && inst.clock && (inst.clock.phase === 'night' || inst.clock.phase === 'dusk')) || (inst.grudge && inst.grudge[m.species] > 30))) {
-      var sight = m.sight + (inst.clock && inst.clock.phase === 'dusk' ? 2 : 0) + Math.min(6, (inst.grudge && inst.grudge[m.species] || 0) / 20);
+    if (!t && !cc && (m.aggressive || rt.aggressive || (m.cls.beast && inst.clock && (inst.clock.phase === 'night' || inst.clock.phase === 'dusk')) || (inst.grudge && inst.grudge[m.species] > 30))) {
+      var sight = m.sight + rt.sight + (inst.clock && inst.clock.phase === 'dusk' ? 2 : 0) + Math.min(6, (inst.grudge && inst.grudge[m.species] || 0) / 20);
       for (var id in inst.avatars) {
         var a = inst.avatars[id];
         if (a.dead || a.stealthUntil > now || a.safeAura) continue;
@@ -231,7 +232,7 @@ O.sim = (function () {
     // regeneration (v2.64): HP 0.2%/1.5%/5% per s, END 4~8.2/10~20.5, MP 2/6 × (1+WIL·0.02)
     var hpR = (resting ? 0.05 : inCombat ? 0.002 : 0.015) * st.maxHP;
     var endR = (inCombat ? st.endRegenIn : st.endRegenOut) * (1 + (envFx ? envFx.endRegen : 0)) * (1 + C.modSum(av, 'endRegen', now) / 100);
-    var mpR = (inCombat ? st.mpRegenIn : st.mpRegenOut) * (1 + C.modSum(av, 'mpRegen', now) / 100);
+    var mpR = (inCombat ? st.mpRegenIn : st.mpRegenOut) * (1 + (C.modSum(av, 'mpRegen', now) + O.regionTime.avatar(inst.sub, inst.clock, av.job).mpRegen) / 100);
     av.hp = Math.min(st.maxHP, av.hp + hpR * dt);
     av.end = Math.min(st.maxEND, av.end + endR * dt);
     av.mp = Math.min(st.maxMP, av.mp + mpR * dt);

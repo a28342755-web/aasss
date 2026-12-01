@@ -207,6 +207,10 @@ O.mapgen = (function () {
       var p = placeOnGround(xm);
       portals.push({ x: p.x, y: p.y, to: lk.to, side: 'gate', label: lk.label, transport: lk.transport, fee: lk.fee, gate: true });
     });
+    // 평판 Stage 2(신뢰): 비밀 통로(허브 → 심층) / 안전지대 숏컷(심층 → 허브)
+    var hub = hubOf(reg), hi = chain.indexOf(hub), deep = chain.filter(function (id) { return !/boss|raid/.test(subById[id].kind) && id !== hub; }).pop();
+    if (subId === hub && deep && Math.abs(chain.indexOf(deep) - hi) >= 2) { var sp = placeOnGround(w * 0.82); portals.push({ x: sp.x, y: sp.y, to: deep, side: 'gate', label: '비밀 통로 → ' + subById[deep].name, secret: true, gate: true }); }
+    if (!safe && subId !== hub && hi >= 0 && Math.abs(idx - hi) >= 2) { var bp = placeOnGround(w * 0.62); portals.push({ x: bp.x, y: bp.y, to: hub, side: 'gate', label: '안전지대 숏컷 → ' + subById[hub].name, secret: true, back: true, gate: true }); }
     var entry = { x: idx > 0 ? 5 : w * 0.3, y: surfAt(idx > 0 ? 5 : w * 0.3) };
     var map = { id: subId, sub: sub, region: reg, w: w, h: h, tiles: tiles, sky: sky, water: water, cave: cave, safe: safe, arena: arena,
       spawns: spawns, npcs: npcs, stations: stations, nodes: nodes, portals: portals, entry: entry, platforms: platforms, islands: islands,

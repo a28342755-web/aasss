@@ -147,6 +147,7 @@ O.World = (function () {
       statusRes: st.statusRes, E: st.E, resist: st.resist, life: st.life };
     v.skillsActive = O.derive.activeSkills(ch);
     v.offer = O.prog.offers(ch);
+    var self = this; v.secretOk = O.mapgen.build(ch.sub).portals.map(function (p) { return !p.secret || O.handlers._secretOk.call(self, ch, p); });
     return v;
   };
   P.sheetExtra = function (ch) {

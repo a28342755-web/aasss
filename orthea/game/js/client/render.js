@@ -79,7 +79,8 @@ O.render = (function () {
     // tiles
     cx.drawImage(tileLayer, Math.round(cam.x), Math.round(cam.y), VW, VH, 0, 0, VW, VH);
     // portals
-    mapRef.portals.forEach(function (p) {
+    mapRef.portals.forEach(function (p, i) {
+      if (p.secret && !(st.secretOk || [])[i]) return; // Stage 2 secret passages stay hidden until usable
       var x = sx(p.x), y = sy(p.y);
       if (x < -20 || x > VW + 20) return;
       var t = (st.time * 3) % 6;
@@ -213,7 +214,7 @@ O.render = (function () {
     (st.avatars || []).forEach(function (a) { var x = sx(a.x), y = sy(a.y) - 31; label((a.title || a.tl ? '«' + (a.title || a.tl) + '» ' : '') + (a.name || a.n), x * k, y * k, a.companion || a.cp ? '#a0e0ff' : '#ffffff', 10 * k / 2.2); });
     if (st.me) label(st.me.name, sx(st.me.x) * k, (sy(st.me.y) - 31) * k, '#b0ffb0', 10 * k / 2.2);
     (st.monsters || []).forEach(function (m) { if (m.dead || m.d) return; var g = m.grade || m.g; if (g >= 3 || m.boss || m.b) label((m.title ? m.title + ' ' : '') + (m.name || m.n) + ' [G' + g + ']', sx(m.x) * k, (sy(m.y) - m.h * 16 - 8) * k, g >= 4 ? '#ffb347' : '#ff9090', 10 * k / 2.2); });
-    mapRef.portals.forEach(function (p) { var x = sx(p.x); if (x < -40 || x > VW + 40) return; label('▲ ' + p.label, x * k, (sy(p.y) - 28) * k, p.transport ? '#ffd860' : '#9fe7ff', 9 * k / 2.2); });
+    mapRef.portals.forEach(function (p, i) { var x = sx(p.x); if (x < -40 || x > VW + 40 || (p.secret && !(st.secretOk || [])[i])) return; label('▲ ' + p.label, x * k, (sy(p.y) - 28) * k, p.transport ? '#ffd860' : '#9fe7ff', 9 * k / 2.2); });
     mapRef.stations.forEach(function (s) { var x = sx(s.x); if (x < -40 || x > VW + 40) return; label(STATION_NAME[s.type] || s.type, x * k, (sy(s.y) - 27) * k, '#fff', 9 * k / 2.2); });
     if (st.nearLabel) label(st.nearLabel, sx(st.me.x) * k, (sy(st.me.y) - 42) * k, '#ffff80', 10 * k / 2.2);
     // floating damage / combo text

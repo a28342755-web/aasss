@@ -12,6 +12,8 @@ O.civic = (function () {
   var ALIAS = ['검은 이빨 바르크', '도주한 밀수꾼 렌', '독사 카일라', '붉은 망토 하스', '탈옥수 그림', '외눈 약탈자 도르크', '가면 강도 세릴'];
   var NEWBIE = ['피오', '니아', '단', '루루', '하나', '토비', '미르'];
   var CAPTAIN = W.npcs.find(function (n) { return n.name === '성벽 경비대장'; });
+  var FORESTER = W.npcs.find(function (n) { return n.name === '포레스터'; });
+  var BROKER = W.npcs.find(function (n) { return O.content.shopFor(n) === 'black'; });
   var ELECTION_MS = 20 * 60000, TERM_MS = 7 * 86400000;
 
   function chars(world) { return world.state.chars; }
@@ -31,7 +33,30 @@ O.civic = (function () {
     for (var id in inst.avatars) if (!inst.avatars[id].companion) world.toast(id, '⚠ ' + m.name + ' 출몰! 현상금 ' + m.wanted.bounty + ' Or', 'rumor');
     return m;
   }
+  // poachers stalk Erdeon's forests; stopping them is the protector side of the 밀렵꾼 vs 보호관 conflict (forester unlock)
+  function spawnPoacher(world, inst) {
+    if (inst.sub.kind !== 'field' || inst.sub.realm !== 'erdeon' || !/forest/.test(inst.sub.theme)) return null;
+    var x = inst.map.w * (0.3 + Math.random() * 0.5);
+    var m = O.sim.spawnMonster(inst, { species: 'm339', x: x, y: inst.map.surfAt(x), grade: Math.max(1, inst.sub.grade || 1) }, { minion: true });
+    if (m) { m.name = '밀렵꾼 ' + U.pick(Math.random, ['덫잡이', '가죽 사냥꾼', '벌목 도적']); m.poacher = true; m.aggressive = true; }
+    return m;
+  }
+  // wild-beast slaughter: the poacher side (constable trust falls, black-market broker warms up)
+  function onBeastKill(world, ch, m) {
+    if (!ch || !m.cls.beast || m.grade !== 1 || m.raid || m.poacher) return;
+    var key = 'poach@' + Math.floor(Date.now() / O.DATA.T.time.dayMs);
+    ch.flags[key] = (ch.flags[key] || 0) + 1;
+    if (ch.flags[key] <= 15) return; // 무분별한 사냥: 하루 15마리 초과부터
+    if (CAPTAIN) world.repChange(ch, { npc: CAPTAIN.id }, -20, '무분별한 밀렵');
+    if (BROKER) world.repChange(ch, { npc: BROKER.id }, 20, '밀렵 가죽 거래');
+    if (ch.flags[key] === 16) world.toast(ch.id, '야생 생물을 너무 많이 사냥했다… 치안관들이 눈살을 찌푸리고, 암시장 브로커가 관심을 보인다.', 'rumor');
+  }
   function onKill(world, ch, m, inst) {
+    if (m.poacher && ch) {
+      world.addCounter(ch, 'eco_restore', 1); world.addCounter(ch, 'devote:deer', 1);
+      if (FORESTER) world.repChange(ch, { npc: FORESTER.id }, 100, '밀렵꾼 처단');
+      world.toast(ch.id, m.name + ' 처단 — 숲이 안도한다.', 'good'); world.checkDiscovery(ch);
+    }
     if (!m.wanted || !ch) return;
     var pay = Math.round(m.wanted.bounty * bountyShare(ch));
     ch.or += pay;
@@ -176,7 +201,9 @@ O.civic = (function () {
     var canRun = O.prog.evalCond(ch, ['jobProf', ['administrator', 'constable'], 50], { clock: world.clock }) && townStage >= 3 && !e;
     return { region: regById[reg].name, canRun: canRun, townStage: townStage,
       election: e ? { name: e.name, endsIn: Math.max(0, e.end - Date.now()), votes: Object.keys(e.votes).length, mine: e.cand === ch.id, voted: !!e.votes[ch.id] } : null,
-      mayor: mayor && mayor.until > Date.now() ? mayor.name : null };
+      mayor: mayor && mayor.until > Date.now() ? mayor.name : null,
+      festival: !!(world.state.festivals && world.state.festivals[reg] && world.state.festivals[reg].until > Date.now()),
+      canFestival: !!(mayor && mayor.id === ch.id && mayor.until > Date.now() && !(world.state.festivals && world.state.festivals[reg] && world.state.festivals[reg].until > Date.now())) };
   }
   function election(world, ch, m) {
     var reg = subById[ch.sub].region;
@@ -188,6 +215,12 @@ O.civic = (function () {
       world.broadcast({ t: 'msg', text: '[' + regById[reg].name + '] ' + ch.name + '이(가) 시장 선거에 출마했다! 마을 게시판에서 투표할 수 있다.', kind: 'rumor' });
     }
     if (m.do === 'vote' && E[reg] && E[reg].cand !== ch.id) { E[reg].votes[ch.id] = 1; world.toast(ch.id, E[reg].name + '에게 투표했다.', 'good'); }
+    if (m.do === 'festival' && info.canFestival) { // 계절 축제: 1시간 상점가 -10% (가을 -20%)
+      world.state.festivals = world.state.festivals || {};
+      world.state.festivals[reg] = { until: Date.now() + 3600000, by: ch.id };
+      world.addCounter(ch, 'festival', 1); world.addCounter(ch, 'popularity', 5);
+      world.broadcast({ t: 'msg', text: '[' + regById[reg].name + '] ' + ch.name + ' 시장이 지역 축제를 열었다! 1시간 동안 상점가 할인' + (world.clock.season === 'autumn' ? ' (가을 축제 효과 극대화)' : ''), kind: 'rare' });
+    }
     world.send(ch.id, { t: 'ui', kind: 'board', data: boardInfo(world, ch) });
   }
   function resolveElections(world, now) {
@@ -212,6 +245,7 @@ O.civic = (function () {
   function onInstance(world, inst) {
     penitentNode(inst);
     if (Math.random() < 0.25) spawnWanted(world, inst);
+    if (Math.random() < 0.3) spawnPoacher(world, inst);
   }
   var acc = 0;
   function tick(world, dt) {
@@ -219,9 +253,19 @@ O.civic = (function () {
     resolveArrests(world, now);
     acc += dt; if (acc < 1) return; acc = 0;
     resolveElections(world, now);
+    // NPC foot traffic in a tycoon's district also pays commerce tax (offline there are no other players to tax)
+    // shortcut: flat 2 Or per resident NPC every 10 min (+25% during capital investment); upgrade with a real NPC economy sim
+    if (now >= (world.state.tycoonFlowAt || 0)) {
+      world.state.tycoonFlowAt = now + 600000; world.state.tycoonTax = world.state.tycoonTax || {};
+      for (var k in chars(world)) {
+        var t = chars(world)[k]; if (t.job !== 'tycoon' || !t.house) continue;
+        var hs = subById[t.house.sub], boost = (world.state.prosper || {})[hs.region] > now ? 1.25 : 1;
+        world.state.tycoonTax[t.id] = (world.state.tycoonTax[t.id] || 0) + Math.round(2 * W.npcs.filter(function (n) { return n.sub === hs.id; }).length * boost);
+      }
+    }
     // outlaws keep turning up in occupied fields (≈ one per 10 min per field)
     for (var id in world.instances) { var inst = world.instances[id]; if (inst.sub.kind === 'field' && Object.keys(inst.avatars).length && Math.random() < 1 / 600) spawnWanted(world, inst); }
   }
-  return { onKill: onKill, arrest: arrest, mediate: mediate, mediateNpc: mediateNpc, startEscort: startEscort, escortFailed: escortFailed, onEnter: onEnter,
+  return { broker: function () { return BROKER; }, onKill: onKill, onBeastKill: onBeastKill, spawnPoacher: spawnPoacher, arrest: arrest, mediate: mediate, mediateNpc: mediateNpc, startEscort: startEscort, escortFailed: escortFailed, onEnter: onEnter,
     election: election, boardInfo: boardInfo, onInstance: onInstance, tick: tick, spawnWanted: spawnWanted, worstStage: worstStage };
 })();

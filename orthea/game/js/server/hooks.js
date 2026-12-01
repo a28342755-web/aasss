@@ -6,6 +6,13 @@ O.serverHooks = function (world) {
   var T = O.DATA.T, W = O.DATA.world, U = O.util, C = O.content;
   var subById = U.byId(W.subregions), jobById = U.byId(O.DATA.jobs.jobs), skillById = U.byId(O.DATA.skills);
   function chOf(av) { return av && !av.companion ? world.state.chars[av.id] : null; }
+  var defLog = {};
+  function defOk(ch, m) { // v2.64: repeated defence/dodge against the same target counts at most 5 times per 10 s
+    var now = Date.now(), k = ch.id + ':' + (m && m.id || '-');
+    var log = defLog[k] = (defLog[k] || []).filter(function (t) { return now - t < 10000; });
+    if (log.length >= 5) return false;
+    log.push(now); return true;
+  }
   function grade(inst) { return Math.max(1, inst.sub.grade || 1); }
 
   function tagForHit(ch, av, m, hit) {
@@ -28,7 +35,9 @@ O.serverHooks = function (world) {
   return {
     onKill: function (inst, m, killer) {
       var g = m.grade, sub = inst.sub, clock = world.clock;
-      if (m.wanted && killer) O.civic.onKill(world, world.state.chars[killer.companion ? killer.owner : killer.id], m, inst);
+      var kch = killer ? world.state.chars[killer.companion ? killer.owner : killer.id] : null;
+      if (kch && (m.wanted || m.poacher)) O.civic.onKill(world, kch, m, inst);
+      if (kch) O.civic.onBeastKill(world, kch, m);
       // contributors: avatars that dealt damage, plus their party members in the same map
       var ids = Object.keys(m.dmgBy).filter(function (id) { return inst.avatars[id]; });
       var party = {};
@@ -102,7 +111,7 @@ O.serverHooks = function (world) {
     onPlayerHurt: function (inst, av, m, dmg, guarded, just) {
       var ch = chOf(av); if (!ch) return;
       var g = m.grade || 1;
-      world.addProf(ch, 'defense', guarded ? (just ? T.profGain.defParry : T.profGain.defGuard) : T.profGain.defHit, g, just ? T.frames.justGuard.profMult : 1);
+      if (defOk(ch, m)) world.addProf(ch, 'defense', guarded ? (just ? T.profGain.defParry : T.profGain.defGuard) : T.profGain.defHit, g, just ? T.frames.justGuard.profMult : 1);
       if (m.name === '트레저 미믹' && av.hp > 0) { world.addCounter(ch, 'mimic_hit', 1); world.checkDiscovery(ch); }
       av.rage = Math.min(100, (av.rage || 0) + Math.round(dmg / Math.max(1, av.st.maxHP) * 200));
     },
@@ -116,7 +125,7 @@ O.serverHooks = function (world) {
     },
     onDodge: function (inst, av, m) {
       var ch = chOf(av); if (!ch || !m) return;
-      world.addProf(ch, 'defense', T.profGain.defGuard, m.grade || 1);
+      if (defOk(ch, m)) world.addProf(ch, 'defense', T.profGain.defGuard, m.grade || 1);
       O.prog.addAS(ch, 'T05', 'iframeDodge', inst.time, m.id);
     },
     onCombo: function (inst, av, m, c) {
@@ -164,6 +173,41 @@ O.serverHooks = function (world) {
     revive: function (inst, av, fx) {
       for (var id in inst.avatars) { var a = inst.avatars[id]; if (a.dead && a.companion && a.party === av.party) { a.dead = false; a.hp = a.st.maxHP * 0.4; inst.emit({ t: 'heal', id: a.id, v: Math.round(a.hp), x: a.x, y: a.y - 1.8 }); } }
     },
-    onTrap: function (inst, av) { var ch = chOf(av); if (ch) O.prog.addAS(ch, 'T10', 'trap', inst.time); }
+    onTrap: function (inst, av) { var ch = chOf(av); if (ch) O.prog.addAS(ch, 'T10', 'trap', inst.time); },
+    // skills whose effect is on the world rather than in combat
+    onSkillDone: function (inst, av, skill) {
+      var ch = chOf(av); if (!ch) return;
+      var now = Date.now();
+      if (skill.id === 'thief.a2') { // 함정·자물쇠 해체: +35% for 15 s, tries the nearest chest at once
+        ch.lockpickUntil = now + 15000;
+        var c = (inst.extraNodes || []).find(function (n) { return /chest/.test(n.type) && Math.abs(n.x - av.x) < 3; });
+        if (c) O.worldEvents.openChest(world, ch, inst, c, av, O.derive.sheet(ch), null);
+      }
+      if (skill.id === 'appraiser.a1') O.handlers._appraise.call(world, ch, null, true); // 직접 감정: 수수료 없음
+      if (skill.id === 'broker.a1') { // 은닉 암시장: the broker and nearby Stage -3 outlaws get a black-market stall for 10 min
+        inst.blackStall = { by: ch.id, until: now + 600000 };
+        inst.alliesNear(av, 999).concat([av]).forEach(function (a) { var c3 = chOf(a); if (c3 && (c3 === ch || (O.civic.worstStage(c3) <= -3 && Math.abs(a.x - av.x) < 10))) O.handlers._shopOpen.call(world, c3, O.civic.broker()); });
+      }
+      if (skill.id === 'jongleur.a3' && inst.sub.kind === 'safe') { // 거리 기예: 팁 1~8 Or, 마을당 인게임 하루 3회, 치안 불만도 완화
+        var tk = 'tips:' + inst.sub.id + '@' + Math.floor(now / T.time.dayMs);
+        if ((ch.flags[tk] || 0) < 3) { ch.flags[tk] = (ch.flags[tk] || 0) + 1; var tip = 1 + Math.floor(Math.random() * 8); ch.or += tip; world.toast(ch.id, '관중이 팁 ' + tip + ' Or를 던졌다!', 'good'); }
+        world.state.security[inst.sub.region] = Math.min(100, (world.state.security[inst.sub.region] || 50) + 2);
+        world.addCounter(ch, 'popularity', 1); world.pushChar(ch);
+      }
+      if (skill.id === 'jongleur.a2') { // 공중 캐치: nearest ally (or self) is caught — fall damage nullified, move +20% for 3 s
+        var tgt = inst.alliesNear(av, 9).filter(function (a) { return a !== av && !a.dead; }).sort(function (a, b) { return Math.abs(a.x - av.x) - Math.abs(b.x - av.x); })[0] || av;
+        tgt.fallImmuneUntil = inst.time + 3; tgt.buffs.push({ key: 'moveSpd', v: 20, until: inst.time + 3, src: skill.id });
+      }
+      if (skill.id === 'tycoon.a1') world.send(ch.id, { t: 'ui', kind: 'house', data: O.handlers._houseInfo.call(world, ch) });
+      if (skill.id === 'tycoon.a2') { world.state.tycoonTax = world.state.tycoonTax || {}; var due = world.state.tycoonTax[ch.id] || 0; world.state.tycoonTax[ch.id] = 0; ch.or += due; world.toast(ch.id, '상업세 정산: +' + due + ' Or', due ? 'good' : 'info'); world.pushChar(ch); }
+      if (skill.id === 'tycoon.a3') { var hs = ch.house && O.mapgen.build(ch.house.sub || ch.sub).sub; (world.state.prosper = world.state.prosper || {})[(hs || inst.sub).region] = now + 1800000; world.toast(ch.id, '자본 투하: 30분간 상업지구 제작 대성공 +1.5%p · 유동 인구 +25%', 'good'); }
+      if (skill.id === 'cartographer.a2') inst.alliesNear(av, 20).forEach(function (a) { var c2 = chOf(a); if (c2) { c2.shortcutPass = now + 15000; world.toast(c2.id, '비밀 숏컷 임시 출입구가 열렸다! (15초)', 'good'); world.pushChar(c2); } });
+      if (skill.id === 'constable.a1') { // 수배범 추적망: wanted outlaws in this region + wanted players online
+        var reg = inst.sub.region, seen = [];
+        for (var id in world.instances) { var o = world.instances[id]; if (o.sub.region === reg) o.monsters.forEach(function (m) { if (m.wanted && !m.dead) seen.push(m.name + ' @' + o.sub.name); }); }
+        for (var k in world.state.chars) { var w = world.state.chars[k]; if (w !== ch && world.sessionOf(w.id) && O.civic.worstStage(w) <= -3) seen.push(w.name + ' @' + O.mapgen.build(w.sub).sub.name); }
+        world.toast(ch.id, seen.length ? '[수배범 추적망] ' + seen.join(' · ') : '[수배범 추적망] 관할 내 수배범 없음', 'rumor');
+      }
+    }
   };
 };

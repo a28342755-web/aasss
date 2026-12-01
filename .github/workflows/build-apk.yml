@@ -34,7 +34,9 @@ jobs:
           cp orthea/android/build/outputs/apk/debug/orthea-debug.apk Orthea.apk
 
       - name: Orthea rule self-test
-        run: node orthea/server/selftest.js
+        run: |
+          node orthea/server/selftest.js
+          for f in orthea/server/test/*.test.js; do echo "== $f"; node "$f" > /tmp/t.out 2>&1 || { cat /tmp/t.out; exit 1; }; tail -1 /tmp/t.out; done
 
       - uses: actions/upload-artifact@v4
         with:

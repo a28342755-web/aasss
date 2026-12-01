@@ -76,6 +76,7 @@ O.derive = (function () {
     if (ch.job === 'firefighter') resist.heat += 0.6;
     if (ch.job === 'alchemist') resist.poison += 0.45;
     if (ch.job === 'echo_locator') resist.dark = 1;
+    if (ch.job === 'survivalist' || ch.job === 'pathfinder') { resist.heat += 0.5; resist.cold += 0.5; }
     if (ch.guardianPower === 'abyss') resist.pressure = 1;
     var st = {
       level: L, E: E, wtype: wtype, aType: weapon && weapon.onlyOne ? (RANGED[wtype] ? 'magic' : 'phys') : wt.type, range: wt.range, hitTime: wt.hitTime,

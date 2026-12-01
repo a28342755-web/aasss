@@ -84,6 +84,7 @@ O.env = (function () {
       if (type === 'dark_cycle') { base = 'dark'; on = c.phase === 'night' || (c.phase === 'dusk' && c.phaseProgress > 0.5); }
       if (type === 'storm_night') { base = 'storm'; on = c.phase === 'night' || c.season === 'summer'; }
       if (type === 'cold_winter') { base = 'cold'; on = c.season === 'winter'; }
+      if (base === 'pressure' && O.regionTime && O.regionTime.tideRelief(sub, c)) { lvl -= 1; on = lvl > 0; } // 조류 전환기 수압 완화
       if (!on) return;
       var mult = 1;
       // summer (heat/storm) and winter (cold) escalate L1->L2; L2 areas get x1.25 (v2.64)
@@ -116,6 +117,6 @@ O.env = (function () {
     return fx;
   }
   // Erdeon spring showers, derived from the world clock so the server's combo bonus and the renderer's rain agree
-  function raining(sub, c) { return !!(c && c.season === 'spring' && sub.realm === 'erdeon' && !/desert|volcano|snow/.test(sub.theme) && Math.floor((c.dayIndex * 1440 + c.minutesIntoDay) / 120) % 3 === 0); }
+  function raining(sub, c) { return !!(c && c.season === 'spring' && sub.realm === 'erdeon' && !/desert|volcano|snow/.test(sub.theme) && Math.floor(c.ms / 2400000) % 3 === 0); } // 40 real minutes of every 2 hours
   return { active: active, effects: effects, raining: raining };
 })();

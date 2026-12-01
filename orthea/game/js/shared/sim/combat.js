@@ -161,6 +161,8 @@ O.combat = (function () {
     if (O.onlyone) O.onlyone.passive(inst, av, m, hit, ctx);
     hit.attrs = ctx.attrs;
     pen = Math.min(0.95, pen + ctx.pen);
+    var rtAv = O.regionTime.avatar(inst.sub, inst.clock, av.job); // 섀도우 블레이드·퍼펫티어: 밤·침묵기·발광기
+    if (rtAv.dmg) A *= 1 + rtAv.dmg / 100;
     var envFx = av.envFx;
     if (envFx && envFx.physAtk && st.aType !== 'magic') A *= 1 + envFx.physAtk; // 심해 수압: 물리 공격력 -15% / -30%
     if (envFx && envFx.rangedAcc && (st.ranged || hit.ranged) && Math.random() < -envFx.rangedAcc) { inst.emit({ t: 'fx', k: 'miss', x: m.x, y: m.y - m.h }); return 0; } // 암흑 2단계 원거리 명중 -20%
@@ -174,7 +176,7 @@ O.combat = (function () {
     if (st.wtype === 'spear' && hit.melee) { var d2 = Math.abs(av.x - m.x); if (d2 >= 3 && d2 <= 4.2) dmg *= 1.10 + (av.tipBonus || 0); }
     m.debuffs.forEach(function (x) { if (x.key === 'taken' && x.until > now) dmg *= 1 + x.v; });
     // crit: base 5% + LUK + weapon/dagger + passives; damage 150% + SEN
-    var crit = st.crit + modSum(av, 'crit', now) / 100 + (hit.critBonus || 0);
+    var crit = st.crit + modSum(av, 'crit', now) / 100 + (hit.critBonus || 0) + rtAv.crit / 100;
     m.debuffs.forEach(function (x) { if (x.key === 'critTaken' && x.until > now) crit += x.v; });
     if (av.nextWeak) { crit += 0.2; av.nextWeak = false; }
     if (hit.back || (av.facing > 0 ? m.facing > 0 && av.x < m.x : m.facing < 0 && av.x > m.x)) { if (st.backCrit) crit = 1; hit.back = true; }

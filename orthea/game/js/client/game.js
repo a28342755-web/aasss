@@ -6,7 +6,7 @@ O.game = (function () {
   var T = O.DATA.T, U = O.util, R = O.render, UI = O.ui, IN = O.input, SP = O.skillparse;
   var skillById = U.byId(O.DATA.skills), npcById = U.byId(O.DATA.world.npcs);
   var G = { net: null, char: null, sub: null, map: null, me: null, inst: null, mirror: null, nodes: [], reveal: null, cds: {}, registry: null, t: 0,
-    offline: true, poses: {}, envList: [], primers: {}, rhythm: null, gustAt: 0, settings: loadSettings(), hitstop: 0, lastTarget: null, flyUntil: 0, sendTimer: 0, hazardTimer: 0, lastFrame: 0, running: false };
+    offline: true, poses: {}, envList: [], primers: {}, rhythm: null, gustAt: 0, envAt: 0, envLocal: null, rtJump: 0, settings: loadSettings(), hitstop: 0, lastTarget: null, flyUntil: 0, sendTimer: 0, hazardTimer: 0, lastFrame: 0, running: false };
   G.now = function () { return G.t; };
   G.send = function (m) { if (G.net) G.net.send(m); };
   G.count = function (id) {
@@ -102,7 +102,7 @@ O.game = (function () {
   function enterMap(m) {
     G.sub = m.sub; G.map = O.mapgen.build(m.sub); R.setMap(G.map);
     G.me = { x: m.x, y: m.y, w: T.frames.hurtbox[0], h: T.frames.hurtbox[1], vx: 0, vy: 0, facing: 1, onGround: false, kbTime: 0, dashTime: 0, stunUntil: 0, fallStartY: null };
-    G.inst = G.net.instance(m.sub); G.mirror = m.snap; G.nodes = (m.snap && m.snap.nodes) || [];
+    G.inst = G.net.instance(m.sub); G.mirror = m.snap; G.nodes = (m.snap && m.snap.nodes) || []; G.envAt = 0; G.envLocal = null;
     if (m.clock) G.clock = m.clock;
     UI.toast(G.map.sub.name + ' — ' + O.DATA.world.regions.find(function (r) { return r.id === G.map.sub.region; }).name, 'loc');
   }
@@ -180,7 +180,7 @@ O.game = (function () {
   };
   function interact() {
     var me = G.me, best = null, bd = 2.6;
-    G.map.portals.forEach(function (p, i) { var d = Math.abs(p.x - me.x) + Math.abs(p.y - me.y) * 0.5; if (d < bd) { bd = d; best = { k: 'portal', i: i }; } });
+    G.map.portals.forEach(function (p, i) { if (p.secret && !(G.char.secretOk || [])[i]) return; var d = Math.abs(p.x - me.x) + Math.abs(p.y - me.y) * 0.5; if (d < bd) { bd = d; best = { k: 'portal', i: i }; } });
     G.map.npcs.forEach(function (n) { var d = Math.abs(n.x - me.x) + Math.abs(n.y - me.y) * 0.5; if (d < bd) { bd = d; best = { k: 'npc', id: n.id }; } });
     G.map.stations.forEach(function (s) { var d = Math.abs(s.x - me.x) + Math.abs(s.y - me.y) * 0.5; if (d < bd) { bd = d; best = { k: 'station', id: s.type }; } });
     (G.nodes || []).forEach(function (n) { var d = Math.abs(n.x - me.x) + Math.abs(n.y - me.y) * 0.5; if (d < bd) { bd = d; best = { k: n.type === 'corpse' ? 'corpse' : 'node', id: n.id }; } });
@@ -258,12 +258,18 @@ O.game = (function () {
       if (p.chat) { var txt = prompt('채팅'); if (txt) G.send({ op: 'chat', text: txt, ch: txt.indexOf('/w ') === 0 ? 'world' : 'map' }); }
     }
     // local physics
-    var env = av && av.envFx ? av.envFx : null;
+    // offline the in-page instance computes envFx; online it is derived locally from the same shared rules (once a second)
+    if (G.t > G.envAt) {
+      G.envAt = G.t + 1; var ck = O.time.now();
+      if (!G.inst) { var el = O.env.active(G.map.sub, ck); G.envLocal = el.length ? O.env.effects(el, sheet.resist || {}) : null; }
+      G.rtJump = O.regionTime.avatar(G.map.sub, ck, G.char.job).jump / 100; // 아에리온 순풍기
+    }
+    var env = av && av.envFx ? av.envFx : G.envLocal;
     // storm gusts (XIV 강풍 L1 2 m / L2 3 m) shove the player every few seconds
     if (env && env.gust > 0 && G.t > G.gustAt && !me.onLadder) { G.gustAt = G.t + 4 + Math.random() * 3; O.physics.knock(me, Math.sin(G.t * 0.37) > 0 ? 1 : -1, env.gust, 0.4); R.text(me.x, me.y - 2.2, '강풍!', '#c0e0ff', 9); }
     var casting = (G.poses.cast || 0) > G.t;
     var input = { left: st.left && !uiOpen, right: st.right && !uiOpen, up: st.up && !uiOpen, down: st.down && !uiOpen, jump: p.jump && !uiOpen, jumpHeld: st.jumpHeld,
-      move: (sheet.moveSpd || 1) * (1 + (env ? env.move : 0)), jumpMul: 1 + (env ? env.jump : 0), lock: me.stunUntil > G.t || casting || (av && av.dead), fly: G.flyUntil > G.t };
+      move: (sheet.moveSpd || 1) * (1 + (env ? env.move : 0)), jumpMul: 1 + (env ? env.jump : 0) + (G.rtJump || 0), lock: me.stunUntil > G.t || casting || (av && av.dead), fly: G.flyUntil > G.t };
     if (input.fly) input.move *= 2;
     if (p.jump && me.onGround) O.audio.play('jump');
     var ev = O.physics.step(me, G.map, simDt, input, G.t);
@@ -289,7 +295,7 @@ O.game = (function () {
     // frame state
     var clock = O.time.now();
     G.envList = G.inst ? (G.inst.envList || []) : O.env.active(G.map.sub, clock);
-    var fs = { me: meDraw, time: G.t, clock: clock, daylight: clock.light, nodes: G.nodes, reveal: G.reveal, primers: G.primers, rhythm: G.rhythm, vision: env && env.vision ? env.vision : 0,
+    var fs = { me: meDraw, time: G.t, clock: clock, daylight: clock.light, nodes: G.nodes, reveal: G.reveal, primers: G.primers, rhythm: G.rhythm, secretOk: G.char.secretOk, vision: env && env.vision ? env.vision : 0,
       npcs: G.map.npcs.map(function (n) { return { x: n.x, y: n.y, def: npcById[n.id], mark: markFor(n.id) }; }), nearLabel: uiOpen ? null : nearLabel(), lights: [] };
     if (G.inst) {
       fs.monsters = G.inst.monsters; fs.drops = G.inst.drops; fs.projectiles = G.inst.projectiles; fs.summons = G.inst.summons; fs.zones = G.inst.zones;
