@@ -4,7 +4,8 @@ var O = globalThis.O || (globalThis.O = {});
 
 O.render = (function () {
   var PX = 16, VW = 480, VH = 270;
-  var S = O.sprites, MG = O.mapgen;
+  var S = O.sprites, MG = O.mapgen, RG = O.rig, npcLooks = {}, meTrail = [], mfx = {}, ghosts = [], rt = 0;
+  var shk = { t: 0, dur: 0, mag: 0, on: true }, fgProps = [];
   var cv, cx, tv, tx, dpr = 1, scale = 1;
   var tileLayer = null, mapRef = null, light = null, lx = null;
   var particles = [], texts = [], weather = [];
@@ -30,17 +31,29 @@ O.render = (function () {
   }
   function setMap(map) {
     mapRef = map;
-    var theme = map.sub.theme;
+    var theme = map.sub.theme, dec = S.DECOR[theme] || S.DECOR.plains, r = O.util.rng(O.util.hash(map.id + ':decor'));
     tileLayer = document.createElement('canvas'); tileLayer.width = map.w * PX; tileLayer.height = map.h * PX;
     var t = tileLayer.getContext('2d');
+    function solid(x, y) { return map.get(x, y) === MG.SOLID; }
     for (var y = 0; y < map.h; y++) for (var x = 0; x < map.w; x++) {
-      var v = map.get(x, y);
-      if (v === MG.SOLID) t.drawImage(S.tile(theme, map.get(x, y - 1) === MG.SOLID ? 'fill' : 'top'), x * PX, y * PX);
-      else if (v === MG.PLAT) t.drawImage(S.tile(theme, 'plat'), x * PX, y * PX);
-      else if (v === MG.LADDER) t.drawImage(S.tile(theme, 'ladder'), x * PX, y * PX);
-      else if (v === MG.HAZARD) t.drawImage(S.tile(theme, 'hazard'), x * PX, y * PX);
+      var v = map.get(x, y), px = x * PX, py = y * PX;
+      if (v === MG.SOLID) {
+        var top = !solid(x, y - 1), d = 0;
+        t.drawImage(S.tile(theme, top ? 'top' : 'fill'), px, py);
+        while (d < 6 && solid(x, y - d - 1)) d++;
+        if (d) { t.fillStyle = 'rgba(8,4,16,' + Math.min(0.55, d * 0.1).toFixed(2) + ')'; t.fillRect(px, py, PX, PX); } // deeper = darker
+        if (!solid(x - 1, y)) { t.fillStyle = 'rgba(255,255,255,0.12)'; t.fillRect(px, py, 1, PX); }            // lit left edge
+        if (!solid(x + 1, y)) { t.fillStyle = 'rgba(0,0,0,0.25)'; t.fillRect(px + PX - 2, py, 2, PX); }          // shaded right edge
+        if (y + 1 < map.h && !solid(x, y + 1)) { t.fillStyle = 'rgba(0,0,0,0.3)'; t.fillRect(px, py + PX - 3, PX, 3); } // overhang
+        if (top && map.get(x, y - 1) === MG.AIR && r() < 0.45) t.drawImage(S.decor(theme, dec[Math.floor(r() * dec.length)], Math.floor(r() * 5)), px, py - PX + 1);
+      } else if (v === MG.PLAT) { t.drawImage(S.tile(theme, 'plat'), px, py); }
+      else if (v === MG.LADDER) t.drawImage(S.tile(theme, 'ladder'), px, py);
+      else if (v === MG.HAZARD) t.drawImage(S.tile(theme, 'hazard'), px, py);
     }
-    particles = []; texts = []; weather = [];
+    // foreground props drift faster than the ground (parallax 1.15) for depth
+    fgProps = [];
+    for (var fx = 2; fx < map.w * 1.2; fx += 5 + r() * 7) fgProps.push({ x: fx, k: Math.floor(r() * 3), s: 0.7 + r() * 0.6 });
+    particles = []; texts = []; weather = []; mfx = {}; ghosts = []; meTrail = [];
   }
 
   var cam = { x: 0, y: 0 };
@@ -64,17 +77,26 @@ O.render = (function () {
   // st: full frame state assembled by game.js
   function draw(st, dt) {
     if (!mapRef) return;
+    st.dt = dt; rt = st.time;
     updateCam(st.me.x, st.me.y, dt);
+    var shx = 0, shy = 0;
+    if (shk.t > 0) { shk.t -= dt; var kk = Math.max(0, shk.t / shk.dur) * shk.mag; shx = Math.round((Math.random() * 2 - 1) * kk); shy = Math.round((Math.random() * 2 - 1) * kk); cam.x += shx; cam.y += shy; }
     var theme = mapRef.sub.theme;
-    // sky + parallax
-    var sk = skyColors(st), g = cx.createLinearGradient(0, 0, 0, VH);
+    // sky, sun / moon, drifting clouds
+    var sk = skyColors(st), g = cx.createLinearGradient(0, 0, 0, VH), sub = mapRef.sub;
     g.addColorStop(0, sk[0]); g.addColorStop(1, sk[1]); cx.fillStyle = g; cx.fillRect(0, 0, VW, VH);
-    if (st.clock && st.clock.eclipse && st.clock.eclipse.active && mapRef.sub.realm !== 'katabra') { cx.fillStyle = '#a01818'; cx.beginPath(); cx.arc(380, 40, 14, 0, 7); cx.fill(); }
-    else if (st.daylight < 0.5 && mapRef.sub.realm !== 'katabra' && mapRef.sub.realm !== 'thalassia') { cx.fillStyle = '#f0f0d8'; cx.beginPath(); cx.arc(380, 40, 10, 0, 7); cx.fill(); for (var s2 = 0; s2 < 30; s2++) cx.fillRect((s2 * 97) % VW, (s2 * 53) % 120, 1, 1); }
-    var far = S.background(theme, 'far', 960, VH), mid = S.background(theme, 'mid', 960, VH);
-    var fx = -(cam.x * 0.2) % 960, mx = -(cam.x * 0.45) % 960;
-    cx.globalAlpha = 0.9; cx.drawImage(far, fx, -cam.y * 0.1); cx.drawImage(far, fx + 960, -cam.y * 0.1);
-    cx.globalAlpha = 1; cx.drawImage(mid, mx, -cam.y * 0.2 + 10); cx.drawImage(mid, mx + 960, -cam.y * 0.2 + 10);
+    var open = sub.realm !== 'katabra' && sub.realm !== 'thalassia' && !/cave|crystal|dwarf|necro|inferno|void|abyss|deep/.test(theme);
+    if (st.clock && st.clock.eclipse && st.clock.eclipse.active && sub.realm !== 'katabra') { cx.fillStyle = '#a01818'; cx.beginPath(); cx.arc(380, 40, 14, 0, 7); cx.fill(); }
+    else if (st.daylight < 0.5 && open) { cx.globalCompositeOperation = 'lighter'; cx.drawImage(S.glow('#c8d0ff', 30), 350, 10); cx.globalCompositeOperation = 'source-over'; cx.fillStyle = '#f0f0d8'; cx.beginPath(); cx.arc(380, 40, 10, 0, 7); cx.fill(); for (var s2 = 0; s2 < 40; s2++) { cx.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(st.time * 1.5 + s2)); cx.fillRect((s2 * 97) % VW, (s2 * 53) % 130, 1, 1); } cx.globalAlpha = 1; }
+    else if (open) { cx.globalCompositeOperation = 'lighter'; cx.drawImage(S.glow('#fff0b0', 70), 384 - 70, 36 - 70); cx.globalCompositeOperation = 'source-over'; cx.fillStyle = '#fff8e0'; cx.beginPath(); cx.arc(384, 36, 9, 0, 7); cx.fill(); }
+    if (open) { var cl = S.clouds(theme, 960), co = -((cam.x * 0.06 + st.time * 3) % 960); cx.globalAlpha = 0.35 + 0.5 * st.daylight; cx.drawImage(cl, co, 2 - cam.y * 0.02); cx.drawImage(cl, co + 960, 2 - cam.y * 0.02); cx.globalAlpha = 1; }
+    // three parallax layers anchored to the ground horizon (far moves least)
+    var hor = sy(mapRef.base), P0 = S.THEME[theme] || S.THEME.plains;
+    [['far', 0.15, 0.25], ['mid', 0.35, 0.45], ['near', 0.6, 0.7]].forEach(function (L) {
+      var img = S.background(theme, L[0], 960, VH), ox = -((cam.x * L[1]) % 960), oy = Math.round((hor - VH * 0.85) * L[2]);
+      cx.drawImage(img, ox, oy); cx.drawImage(img, ox + 960, oy);
+      if (oy < 0) { cx.fillStyle = L[0] === 'near' ? S.shade(P0.mid, -0.38) : L[0] === 'mid' ? P0.mid : S.mix(P0.far, P0.sky[1], 0.25); cx.globalAlpha = 0.85; cx.fillRect(0, VH + oy, VW, -oy); cx.globalAlpha = 1; }
+    });
     if (mapRef.water) { cx.fillStyle = 'rgba(20,80,140,0.18)'; cx.fillRect(0, 0, VW, VH); }
     // tiles
     cx.drawImage(tileLayer, Math.round(cam.x), Math.round(cam.y), VW, VH, 0, 0, VW, VH);
@@ -83,10 +105,7 @@ O.render = (function () {
       if (p.secret && !(st.secretOk || [])[i]) return; // Stage 2 secret passages stay hidden until usable
       var x = sx(p.x), y = sy(p.y);
       if (x < -20 || x > VW + 20) return;
-      var t = (st.time * 3) % 6;
-      cx.fillStyle = p.transport ? 'rgba(255,210,90,0.5)' : p.gate ? 'rgba(160,120,255,0.5)' : 'rgba(120,220,255,0.5)';
-      cx.fillRect(x - 6, y - 26, 12, 26);
-      cx.fillStyle = '#ffffff'; cx.fillRect(x - 1, y - 24 + t * 3, 2, 2);
+      cx.drawImage(S.portal(portalKind(p), Math.floor(st.time * 8)), x - 10, y - 32);
     });
     // stations
     mapRef.stations.forEach(function (s) { drawStation(s); });
@@ -101,11 +120,15 @@ O.render = (function () {
     if (st.reveal) st.reveal.forEach(function (r) { cx.strokeStyle = 'rgba(255,255,120,0.8)'; cx.strokeRect(sx(r.x) - 9, sy(r.y) - 18, 18, 18); });
     // zones
     (st.zones || []).forEach(function (z) { cx.fillStyle = (EL_COL[z.el] || '#a0c0ff') + '40'; cx.fillRect(sx(z.x - z.r), sy(z.y) - 4, z.r * 2 * PX, 4); });
-    // NPCs
+    // NPCs: breathing idle, turn toward a nearby player
     (st.npcs || []).forEach(function (n) {
-      var x = sx(n.x), y = sy(n.y); if (x < -16 || x > VW + 16) return;
-      var spr = S.npcSprite(n.def); cx.drawImage(spr, x - 11, y - 30);
-      if (n.mark) { cx.fillStyle = st.time % 1 < 0.5 ? '#ffd040' : '#c070ff'; cx.fillRect(x - 2, y - 40, 4, 6); }
+      var x = sx(n.x), y = sy(n.y); if (x < -40 || x > VW + 40) return;
+      var d = n.def, look = npcLooks[d.id] || (npcLooks[d.id] = S.npcLook(d)), h = O.util.hash(d.id);
+      var face = Math.abs(st.me.x - n.x) < 6 ? (st.me.x > n.x ? 1 : -1) : (h % 2 ? 1 : -1);
+      var spr = S.avatarSprite(look, 'idle', RG.index('idle', st.time + (h % 9) * 0.11), face);
+      shadow(n.x, n.y, 0.55);
+      cx.drawImage(spr, x - (face > 0 ? RG.FX : RG.CW - RG.FX), y - RG.FY);
+      if (n.mark) { cx.fillStyle = st.time % 1 < 0.5 ? '#ffd040' : '#c070ff'; cx.fillRect(x - 2, y - 42 - Math.round(Math.sin(st.time * 4)), 4, 6); }
     });
     // drops
     (st.drops || []).forEach(function (d) {
@@ -113,8 +136,16 @@ O.render = (function () {
       if (d.or) { cx.fillStyle = '#ffd040'; cx.fillRect(x - 2, y - 5 - Math.sin(st.time * 5) * 1, 4, 4); }
       else { var def = O.content.items[d.item]; if (def) cx.drawImage(S.itemIcon(d.item, def), x - 7, y - 15 - Math.sin(st.time * 4 + d.x) * 1); }
     });
-    // monsters
+    // monsters, then the dissolving ghosts of the freshly killed
     (st.monsters || []).forEach(function (m) { drawMonster(m, st); });
+    ghosts = ghosts.filter(function (g) { return st.time - g.t0 < 0.5; });
+    ghosts.forEach(function (g) {
+      var a = (st.time - g.t0) / 0.5, gx = sx(g.x), gy = sy(g.y) + 2;
+      cx.save(); cx.translate(gx, gy - Math.round(a * 6)); if (g.face < 0) cx.scale(-1, 1);
+      cx.globalAlpha = 1 - a; var w = g.spr.width * (1 + a * 0.3), h = g.spr.height * (1 - a * 0.5);
+      cx.drawImage(a < 0.16 ? S.silhouette(g.spr, '#ffffff') : g.spr, -Math.round(w / 2), -Math.round(h), Math.round(w), Math.round(h));
+      cx.restore(); cx.globalAlpha = 1;
+    });
     // summons
     (st.summons || []).forEach(function (s) {
       var x = sx(s.x), y = sy(s.y);
@@ -139,31 +170,90 @@ O.render = (function () {
       cx.globalAlpha = Math.min(1, p.life * 2) * (p.a || 1); cx.fillStyle = p.c; cx.fillRect(sx(p.x), sy(p.y), p.s || 2, p.s || 2);
     });
     cx.globalAlpha = 1;
+    drawForeground(st);
     drawWeather(st, dt);
-    drawLight(st);
+    var dark = drawLight(st);
+    drawGlows(st, dark || 0);
+    var ph = st.clock && st.clock.phase; // time-of-day grading
+    if (ph === 'dawn' || ph === 'dusk') { cx.fillStyle = ph === 'dawn' ? 'rgba(255,170,100,0.10)' : 'rgba(255,110,150,0.12)'; cx.fillRect(0, 0, VW, VH); }
+    cx.drawImage(S.vignette(VW, VH), 0, 0);
     drawText(st, dt);
+    cam.x -= shx; cam.y -= shy;
+  }
+  // juice API used by game.js
+  function hit(id) { var f = mfx[id]; if (f) { f.flash = rt + 0.09; f.sq = rt; } }
+  function kill(id) {
+    var f = mfx[id]; if (!f || !f.spr) return;
+    ghosts.push({ spr: f.spr, x: f.x, y: f.y, face: f.face, t0: rt });
+    var pal = f.cls && f.cls.palette || ['#ffe0a0', '#ffffff', '#a08060'];
+    burst(f.x, f.y - 0.6, pal[0], 10, 5); burst(f.x, f.y - 0.6, pal[1], 6, 4);
+    delete mfx[id];
+  }
+  function shake(mag, dur) { if (!shk.on) return; var cur = shk.t > 0 ? shk.mag * shk.t / shk.dur : 0; if (mag >= cur) { shk.mag = mag; shk.dur = dur; shk.t = dur; } }
+  function dust(x, y, n, col) {
+    var c0 = col || S.shade((S.THEME[mapRef ? mapRef.sub.theme : 'plains'] || S.THEME.plains).top, 0.35);
+    for (var i = 0; i < (n || 5); i++) particles.push({ x: x + (Math.random() - 0.5) * 0.7, y: y - 0.05, vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 2.2, g: 4, life: 0.25 + Math.random() * 0.3, c: c0, s: Math.random() < 0.4 ? 2 : 1 });
   }
   function drawStation(s) {
-    var x = sx(s.x), y = sy(s.y); if (x < -30 || x > VW + 30) return;
-    var col = { inn: '#c8803a', shop: '#3a8ac8', bank: '#d8b040', board: '#8a6a4a', altar: '#a070ff', workbench: '#8a6a3a', forge: '#c84a2a', auction: '#4aa070', house: '#a05a5a', campfire: '#ff8030' }[s.type] || '#888';
-    if (s.type === 'campfire') { cx.fillStyle = '#6a4a2a'; cx.fillRect(x - 5, y - 2, 10, 2); cx.fillStyle = Math.random() < 0.5 ? '#ffb040' : '#ff6020'; cx.fillRect(x - 2, y - 7, 4, 5); return; }
-    cx.fillStyle = S.shade(col, -0.4); cx.fillRect(x - 12, y - 22, 24, 22);
-    cx.fillStyle = col; cx.fillRect(x - 13, y - 26, 26, 5);
-    cx.fillStyle = '#f0e8d0'; cx.fillRect(x - 4, y - 12, 8, 12);
+    var x = sx(s.x), y = sy(s.y); if (x < -40 || x > VW + 40) return;
+    cx.drawImage(S.station(s.type, Math.floor(rt * 6)), x - 27, y - 54, 54, 54); // 1.5x so buildings out-scale people
   }
+  function portalKind(p) { return p.secret ? 'secret' : p.transport ? 'transport' : p.gate ? 'gate' : 'plain'; }
+  var PORTAL_COL = { secret: '#60ffb0', transport: '#ffd060', gate: '#a070ff', plain: '#60d8ff' };
+  // foreground silhouettes in front of the action (parallax 1.15), sized to stay below head height
+  function drawForeground(st) {
+    var theme = mapRef.sub.theme, P = S.THEME[theme] || S.THEME.plains, col = S.shade(P.fill, -0.6);
+    var sea = /coral|seacity|seaforest|seamount|deep|abyss/.test(theme), sky = /sky|cloud|city|wind|storm/.test(theme), cave = /cave|crystal|dwarf|necro|inferno|void/.test(theme);
+    fgProps.forEach(function (f) {
+      var X = Math.round(f.x * PX - cam.x * 1.15); if (X < -30 || X > VW + 30) return;
+      var wx = (X + cam.x) / PX, gy = mapRef.surfAt(Math.max(0, Math.min(mapRef.w - 1, wx))), Y = Math.round(gy * PX - cam.y) + 7, s = f.s;
+      cx.fillStyle = col; cx.globalAlpha = 0.9;
+      if (sky) { cx.fillStyle = '#ffffff'; cx.globalAlpha = 0.55; cx.beginPath(); cx.ellipse(X, Y, 16 * s, 6 * s, 0, 0, 6.283); cx.fill(); }
+      else if (sea) for (var k = 0; k < 18 * s; k++) cx.fillRect(Math.round(X + Math.sin(k * 0.5 + st.time * 1.5 + f.x) * 2), Y - k, 3, 1);
+      else if (cave || f.k === 2) { cx.beginPath(); cx.moveTo(X - 7 * s, Y); cx.lineTo(X - 2 * s, Y - 11 * s); cx.lineTo(X + 3 * s, Y - 6 * s); cx.lineTo(X + 8 * s, Y); cx.fill(); }
+      else for (var b = 0; b < 7; b++) { var h = (6 + (b * 37 % 9)) * s, lean = Math.sin(st.time * 1.6 + f.x + b) * 1.2; cx.beginPath(); cx.moveTo(X - 8 + b * 2.4, Y); cx.lineTo(X - 7 + b * 2.4 + lean, Y - h); cx.lineTo(X - 6 + b * 2.4, Y); cx.fill(); }
+    });
+    cx.globalAlpha = 1;
+  }
+  // additive light: stronger the darker the scene
+  function drawGlows(st, dark) {
+    cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = 0.35 + 0.65 * Math.min(1, dark * 1.3);
+    function G(col, r, x, y) { if (x < -r || x > VW + r) return; cx.drawImage(S.glow(col, r), Math.round(x - r), Math.round(y - r)); }
+    mapRef.stations.forEach(function (s) {
+      var x = sx(s.x), y = sy(s.y), fl = Math.sin(st.time * 13 + s.x) * 2;
+      if (s.type === 'campfire') G('#ff8a30', 38 + Math.round(fl), x, y - 9);
+      else if (s.type === 'forge') G('#ff7020', 32 + Math.round(fl), x - 8, y - 13);
+      else if (s.type === 'altar') G('#c080ff', 28, x, y - 30);
+      else if (/inn|shop|house/.test(s.type)) { G('#ffd080', 16, x - 10, y - 19); G('#ffd080', 16, x + 10, y - 19); }
+    });
+    mapRef.portals.forEach(function (p, i) { if (p.secret && !(st.secretOk || [])[i]) return; G(PORTAL_COL[portalKind(p)], 22 + Math.round(Math.sin(st.time * 3) * 2), sx(p.x), sy(p.y) - 16); });
+    mapRef.hazards.forEach(function (h) { for (var k = 0; k < h[1]; k += 2) G('#ff6020', 26, sx(h[0] + k + 1), sy(mapRef.base) - 2); });
+    (st.projectiles || []).forEach(function (p) { G(p.team === 'm' || p.tm === 'm' ? '#ff5050' : '#ffe8a0', 9, sx(p.x), sy(p.y)); });
+    (st.zones || []).forEach(function (z) { G(EL_COL[z.el] || '#a0c0ff', Math.min(60, z.r * PX), sx(z.x), sy(z.y) - 4); });
+    (st.nodes || []).forEach(function (n) { if (n.type === 'onlyone') G('#ffd860', 22, sx(n.x), sy(n.y) - 8); else if (/crystal|voidshard|windcrystal|clue|memory|meteor|glowcoral|spiritherb|fairy|gate/.test(n.type)) G(n.type === 'spiritherb' || n.type === 'fairy' ? '#a0ffb0' : '#c8a0ff', 13, sx(n.x), sy(n.y) - 8); });
+    cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over';
+  }
+  // monsters: 4-frame cycles that speed up while moving, hop, hit flash + squash, red telegraph pulse
   function drawMonster(m, st) {
     if (m.dead || m.d) return;
-    var x = sx(m.x), y = sy(m.y); if (x < -120 || x > VW + 120) return;
+    var f = mfx[m.id] || (mfx[m.id] = { px: m.x, mv: 0, ph: (O.util.hash(m.id) % 100) / 25 });
+    var x = sx(m.x), y = sy(m.y); if (x < -120 || x > VW + 120) { f.px = m.x; return; }
     var cls = m.cls || O.monsters.classify(m.name || m.n);
-    var frame = Math.floor(st.time * (m.boss || m.b ? 2 : 4) + (O.util.hash(m.id) % 4)) % 2;
-    var spr = O.sprites.monster(cls, m.w, m.h, m.grade || m.g, frame, m.night || m.ng);
-    var face = m.facing || m.f || -1;
-    cx.save();
-    if (face > 0) { cx.translate(x, 0); cx.scale(-1, 1); cx.translate(-x, 0); }
-    var wind = m.windup ? m.windup.kind : m.wu;
-    if (wind) { cx.globalAlpha = 0.6 + 0.4 * Math.sin(st.time * 30); }
-    cx.drawImage(spr, Math.round(x - spr.width / 2), Math.round(y - spr.height + 2));
-    cx.restore(); cx.globalAlpha = 1;
+    var moving = Math.abs(m.x - f.px) > 0.003; f.px = m.x;
+    f.mv = moving ? Math.min(1, f.mv + 0.2) : Math.max(0, f.mv - 0.08);
+    f.ph += st.dt * (m.boss || m.b ? 4 : 6) * (1 + f.mv * 0.8);
+    var spr = S.monster(cls, m.w, m.h, m.grade || m.g, Math.floor(f.ph) % 4, m.night || m.ng);
+    var face = m.facing || m.f || -1, wind = m.windup ? m.windup.kind : m.wu;
+    var k = f.sq ? Math.max(0, 1 - (st.time - f.sq) / 0.16) : 0, scx = 1 + 0.2 * k, scy = 1 - 0.18 * k;
+    if (wind) { scx *= 0.93; scy *= 1.07; }
+    var hop = (cls.body === 'slime' || cls.body === 'beast' || cls.body === 'bug') && f.mv > 0.5 ? Math.abs(Math.sin(f.ph * Math.PI / 2)) * 2 : 0;
+    shadow(m.x, m.y, Math.max(0.45, m.w * 0.6));
+    var w = Math.round(spr.width * scx), h = Math.round(spr.height * scy);
+    cx.save(); cx.translate(x, y + 2 - Math.round(hop)); if (face < 0) cx.scale(-1, 1); // sprites are drawn facing right
+    cx.drawImage(f.flash > st.time ? S.silhouette(spr, '#ffffff') : spr, -Math.round(w / 2), -h, w, h);
+    if (wind) { cx.globalAlpha = 0.3 + 0.3 * Math.sin(st.time * 24); cx.drawImage(S.silhouette(spr, '#ff3030'), -Math.round(w / 2), -h, w, h); cx.globalAlpha = 1; }
+    cx.restore();
+    f.spr = spr; f.x = m.x; f.y = m.y; f.face = face; f.cls = cls;
     // primer tint ring (XVI §5 1단계)
     var prim = m.primer ? Object.keys(m.primer) : (m.pr || []);
     if (prim.length) {
@@ -181,22 +271,34 @@ O.render = (function () {
       cx.fillStyle = (m.grade || m.g) >= 3 ? '#ff4060' : '#e03030'; cx.fillRect(x - bw / 2, y - m.h * 16 - 6, bw * Math.max(0, hp / mh), 3);
     }
   }
+  // players & companions: skeletal rig animation chosen by game.js (anim / animT / animDur)
   function drawAvatar(a, st, me) {
     if (!a) return;
-    var x = sx(a.x), y = sy(a.y); if (!me && (x < -20 || x > VW + 20)) return;
+    var x = sx(a.x), y = sy(a.y); if (!me && (x < -40 || x > VW + 40)) return;
     var fam = a.job ? (O.prog.jobById[a.job] || {}).family : null;
-    var frames = S.playerFrames(a.look || {}, fam, a.fashion || a.fa, a.weaponId || a.w);
-    var pose = a.dead || a.d ? 'dead' : a.pose || 'idle';
-    var list = frames[pose] || frames.idle;
-    var f = list[Math.floor(st.time * (pose === 'walk' ? 8 : 2)) % list.length];
-    var face = a.facing || a.f || 1;
-    var spr = f[face > 0 ? 0 : 1];
-    if (me && a.flash) cx.globalAlpha = 0.5 + 0.5 * Math.sin(st.time * 40);
-    cx.drawImage(spr, x - 11, y - 30);
+    var look = S.lookFor(a.look || {}, fam, a.fashion || a.fa, a.weaponId || a.w, a.off);
+    var anim = a.anim || (a.dead || a.d ? 'dead' : 'idle');
+    var idx = RG.index(anim, a.animT != null ? a.animT : st.time + (a.seed || 0), a.animDur);
+    var face = a.facing || a.f || 1, ox = face > 0 ? RG.FX : RG.CW - RG.FX;
+    var spr = S.avatarSprite(look, anim, idx, face);
+    shadow(a.x, a.y, 0.6);
+    if (me) { // afterimages while dodging / dashing
+      if (a.dashing && (!meTrail.length || st.time - meTrail[meTrail.length - 1].t > 0.03)) meTrail.push({ spr: spr, x: a.x, y: a.y, t: st.time, ox: ox });
+      meTrail = meTrail.filter(function (t) { return st.time - t.t < 0.22; });
+      meTrail.forEach(function (t) { cx.globalAlpha = 0.35 * (1 - (st.time - t.t) / 0.22); cx.drawImage(t.spr, sx(t.x) - t.ox, sy(t.y) - RG.FY); });
+    }
+    cx.globalAlpha = me && a.flash ? 0.55 + 0.45 * Math.sin(st.time * 40) : 1;
+    cx.drawImage(spr, x - ox, y - RG.FY);
     cx.globalAlpha = 1;
-    if (me && a.guarding) { cx.strokeStyle = 'rgba(160,200,255,0.9)'; cx.beginPath(); cx.arc(x + face * 6, y - 14, 10, face > 0 ? -1 : 2.1, face > 0 ? 1 : 4.2); cx.stroke(); }
-    if (me && a.dodging) { cx.fillStyle = 'rgba(255,255,255,0.25)'; cx.fillRect(x - 12 - face * 6, y - 28, 22, 28); }
-    if (a.shield > 0) { cx.strokeStyle = 'rgba(120,220,255,0.7)'; cx.strokeRect(x - 10, y - 31, 20, 31); }
+    if (me && a.guarding) { cx.strokeStyle = 'rgba(160,200,255,0.55)'; cx.beginPath(); cx.arc(x + face * 7, y - 15, 11, face > 0 ? -1 : 2.1, face > 0 ? 1 : 4.2); cx.stroke(); }
+    if (a.shield > 0) { cx.strokeStyle = 'rgba(120,220,255,' + (0.5 + 0.2 * Math.sin(st.time * 6)) + ')'; cx.beginPath(); cx.ellipse(x, y - 15, 12, 17, 0, 0, 6.283); cx.stroke(); }
+    return spr;
+  }
+  // soft contact shadow on the ground below an entity; shrinks while airborne
+  function shadow(wx, wy, w) {
+    var gy = mapRef.surfBelow(wx, wy - 0.05), h = Math.max(0, gy - wy), k = Math.max(0.25, 1 - h / 5);
+    cx.fillStyle = 'rgba(10,6,20,' + (0.32 * k).toFixed(3) + ')';
+    cx.beginPath(); cx.ellipse(sx(wx), sy(gy) - 1, w * PX * 0.75 * k, 2.2 * k, 0, 0, 6.283); cx.fill();
   }
   // particles API
   function burst(x, y, color, n, spd, g) {
@@ -204,25 +306,26 @@ O.render = (function () {
   }
   function slash(x, y, dir, r, color) { for (var i = 0; i < 10; i++) particles.push({ x: x + dir * (0.5 + Math.random() * r), y: y - 0.5 - Math.random() * 1.5, vx: dir * 4, vy: -1 + Math.random() * 2, g: 0, life: 0.18 + Math.random() * 0.1, c: color || '#ffffff', a: api.fxAlpha }); }
   function ring(x, y, r, color) { for (var i = 0; i < 24; i++) { var a = i / 24 * 6.28; particles.push({ x: x + Math.cos(a) * r * 0.3, y: y - 0.3, vx: Math.cos(a) * r * 3, vy: Math.sin(a) * r * 0.8, g: 0, life: 0.35, c: color || '#ffd080', a: api.fxAlpha }); } }
-  function text(x, y, str, color, size, life) { texts.push({ x: x, y: y, s: str, c: color || '#fff', z: size || 11, life: life || 0.9, vy: -1.2, t0: life || 0.9 }); }
+  function text(x, y, str, color, size, life) { texts.push({ x: x, y: y, s: str, c: color || '#fff', z: size || 11, life: life || 0.9, vy: -2.4, vx: (Math.random() - 0.5) * 0.8, t0: life || 0.9 }); }
   function drawText(st, dt) {
     tx.setTransform(1, 0, 0, 1, 0, 0); tx.clearRect(0, 0, tv.width, tv.height);
     var k = tv.width / VW;
     tx.textAlign = 'center'; tx.textBaseline = 'bottom';
     // names
-    (st.npcs || []).forEach(function (n) { var x = sx(n.x), y = sy(n.y) - 31; if (x < -30 || x > VW + 30) return; label(n.def.name, x * k, y * k, '#ffe9a8', 10 * k / 2.2); });
-    (st.avatars || []).forEach(function (a) { var x = sx(a.x), y = sy(a.y) - 31; label((a.title || a.tl ? '«' + (a.title || a.tl) + '» ' : '') + (a.name || a.n), x * k, y * k, a.companion || a.cp ? '#a0e0ff' : '#ffffff', 10 * k / 2.2); });
-    if (st.me) label(st.me.name, sx(st.me.x) * k, (sy(st.me.y) - 31) * k, '#b0ffb0', 10 * k / 2.2);
+    (st.npcs || []).forEach(function (n) { var x = sx(n.x), y = sy(n.y) - 33; if (x < -30 || x > VW + 30) return; label(n.def.name, x * k, y * k, '#ffe9a8', 10 * k / 2.2); });
+    (st.avatars || []).forEach(function (a) { var x = sx(a.x), y = sy(a.y) - 33; label((a.title || a.tl ? '«' + (a.title || a.tl) + '» ' : '') + (a.name || a.n), x * k, y * k, a.companion || a.cp ? '#a0e0ff' : '#ffffff', 10 * k / 2.2); });
+    if (st.me) label(st.me.name, sx(st.me.x) * k, (sy(st.me.y) - 33) * k, '#b0ffb0', 10 * k / 2.2);
     (st.monsters || []).forEach(function (m) { if (m.dead || m.d) return; var g = m.grade || m.g; if (g >= 3 || m.boss || m.b) label((m.title ? m.title + ' ' : '') + (m.name || m.n) + ' [G' + g + ']', sx(m.x) * k, (sy(m.y) - m.h * 16 - 8) * k, g >= 4 ? '#ffb347' : '#ff9090', 10 * k / 2.2); });
-    mapRef.portals.forEach(function (p, i) { var x = sx(p.x); if (x < -40 || x > VW + 40 || (p.secret && !(st.secretOk || [])[i])) return; label('▲ ' + p.label, x * k, (sy(p.y) - 28) * k, p.transport ? '#ffd860' : '#9fe7ff', 9 * k / 2.2); });
-    mapRef.stations.forEach(function (s) { var x = sx(s.x); if (x < -40 || x > VW + 40) return; label(STATION_NAME[s.type] || s.type, x * k, (sy(s.y) - 27) * k, '#fff', 9 * k / 2.2); });
-    if (st.nearLabel) label(st.nearLabel, sx(st.me.x) * k, (sy(st.me.y) - 42) * k, '#ffff80', 10 * k / 2.2);
+    mapRef.portals.forEach(function (p, i) { var x = sx(p.x); if (x < -40 || x > VW + 40 || (p.secret && !(st.secretOk || [])[i])) return; label('▲ ' + p.label, x * k, (sy(p.y) - 34) * k, p.transport ? '#ffd860' : '#9fe7ff', 9 * k / 2.2); });
+    mapRef.stations.forEach(function (s) { var x = sx(s.x); if (x < -40 || x > VW + 40) return; label(STATION_NAME[s.type] || s.type, x * k, (sy(s.y) - (s.type === 'campfire' ? 24 : 56)) * k, '#fff', 9 * k / 2.2); });
+    if (st.nearLabel) label(st.nearLabel, sx(st.me.x) * k, (sy(st.me.y) - 45) * k, '#ffff80', 10 * k / 2.2);
     // floating damage / combo text
     texts = texts.filter(function (t) { t.life -= dt; return t.life > 0; });
     texts.forEach(function (t) {
-      t.y += t.vy * dt;
+      t.y += t.vy * dt; t.x += t.vx * dt; t.vy *= Math.exp(-dt * 3);
+      var age = t.t0 - t.life, pop = 1 + 0.7 * Math.max(0, 1 - age / 0.12); // pop in, then settle
       tx.globalAlpha = Math.min(1, t.life / t.t0 * 2);
-      tx.font = 'bold ' + Math.round(t.z * k / 2.2 * 2.2) + 'px "DungGeunMo","Galmuri11",monospace,sans-serif';
+      tx.font = 'bold ' + Math.round(t.z * k * pop) + 'px "DungGeunMo","Galmuri11",monospace,sans-serif';
       tx.lineWidth = 3 * k / 2.2; tx.strokeStyle = '#140a14'; tx.strokeText(t.s, sx(t.x) * k, sy(t.y) * k);
       tx.fillStyle = t.c; tx.fillText(t.s, sx(t.x) * k, sy(t.y) * k);
     });
@@ -268,7 +371,7 @@ O.render = (function () {
     else if (sub.realm === 'thalassia') dark = (1 - st.daylight) * 0.55 + (sub.depth - 1) * 0.12;
     else dark = (1 - st.daylight) * 0.62;
     if (st.vision && st.vision > 0) dark = Math.max(dark, st.vision <= 7 ? 0.85 : 0.7);
-    if (dark < 0.05) return;
+    if (dark < 0.05) return dark;
     lx.globalCompositeOperation = 'source-over'; lx.clearRect(0, 0, VW, VH);
     lx.fillStyle = 'rgba(4,6,18,' + dark + ')'; lx.fillRect(0, 0, VW, VH);
     lx.globalCompositeOperation = 'destination-out';
@@ -279,6 +382,7 @@ O.render = (function () {
     mapRef.hazards.forEach(function (h) { hole(sx(h[0] + h[1] / 2), sy(mapRef.base), 60); });
     lx.globalCompositeOperation = 'source-over';
     cx.drawImage(light, 0, 0);
+    return dark;
   }
   function hole(x, y, r) {
     var g = lx.createRadialGradient(x, y, r * 0.15, x, y, r);
@@ -288,6 +392,6 @@ O.render = (function () {
   function toScreen(x, y) { return { x: sx(x), y: sy(y) }; }
   function toWorld(px, py) { return { x: (px + cam.x) / PX, y: (py + cam.y) / PX }; }
   var api = { init: init, resize: resize, setMap: setMap, draw: draw, burst: burst, slash: slash, ring: ring, text: text, toScreen: toScreen, toWorld: toWorld,
-    cam: cam, PRIMER_COL: PRIMER_COL, EL_COL: EL_COL, VW: VW, VH: VH, PX: PX, fxAlpha: 1 };
+    hit: hit, kill: kill, shake: shake, dust: dust, shk: shk, cam: cam, PRIMER_COL: PRIMER_COL, EL_COL: EL_COL, VW: VW, VH: VH, PX: PX, fxAlpha: 1 };
   return api;
 })();

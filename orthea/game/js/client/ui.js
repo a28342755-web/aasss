@@ -283,7 +283,8 @@ O.ui = (function () {
   function tabSettings(ch) {
     var h = '<h3>조작</h3><p class="small">이동 ←→↑↓/WASD · 점프 Space · 공격 J/Z · 회피 K/X · 가드 L/C(누르기) · 스킬 1~5 · 상호작용 F/E · 포션 Q · 권능 G · 온리원 기믹 H · 메뉴 Esc · 가방 Tab · 지도 M</p>';
     h += '<h3>파티원 이펙트 투명도</h3><div class="row">' + [10, 30, 50, 70, 100].map(function (v) { return B('partyFx', v + '%', v, G.settings.partyFx === v ? 'on' : ''); }).join('') +
-      '</div><p class="small dim">Primer 표식과 콤보 기폭 연출은 투명도와 관계없이 항상 최상위로 보인다.</p>';
+      '</div><p class="small dim">Primer 표식과 콤보 기폭 연출은 투명도와 관계없이 항상 최상위로 보인다.</p>' +
+      '<div class="row">' + B('shakeToggle', G.settings.shake !== false ? '화면 흔들림 끄기' : '화면 흔들림 켜기') + '</div>';
     h += '<div class="row">' + B('sound', O.audio.isOn() ? '효과음 끄기' : '효과음 켜기') + B('save', '저장') + B('export', '세이브 내보내기') + B('import', '세이브 가져오기') + '</div>';
     if (G.offline) h += '<h3>시간 (오프라인 테스트)</h3><div class="row">' + B('warp', '+1시간', 1) + B('warp', '+6시간', 6) + B('warp', '+1일', 24) + B('warp', '+1계절', 24 * 16 * 30) + '</div><p class="small dim">인게임 1일 = 현실 90분, 1계절 = 현실 30일. 월식·유성우·공허의 밤·마을 습격 확인용.</p>';
     h += '<h3>모드</h3><p class="small">' + (G.offline ? '오프라인 (이 기기에 저장)' : '온라인 서버 접속 중') + '</p>' + B('title', '타이틀로');
@@ -464,6 +465,7 @@ O.ui = (function () {
       case 'boardReq': send({ op: 'boardReq' }); break;
       case 'elect': send({ op: 'election', do: a }); break;
       case 'partyFx': G.settings.partyFx = a; G.saveSettings(); renderPanel(); break;
+      case 'shakeToggle': G.settings.shake = G.settings.shake === false; O.render.shk.on = G.settings.shake; G.saveSettings(); renderPanel(); break;
       case 'save': send({ op: 'journalRead' }); if (G.net.world) G.net.world.save(); toast('저장했다.', 'good'); break;
       case 'export': G.exportSave(); break;
       case 'import': G.importSave(); break;

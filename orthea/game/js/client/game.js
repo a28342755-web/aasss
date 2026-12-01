@@ -6,7 +6,7 @@ O.game = (function () {
   var T = O.DATA.T, U = O.util, R = O.render, UI = O.ui, IN = O.input, SP = O.skillparse;
   var skillById = U.byId(O.DATA.skills), npcById = U.byId(O.DATA.world.npcs);
   var G = { net: null, char: null, sub: null, map: null, me: null, inst: null, mirror: null, nodes: [], reveal: null, cds: {}, registry: null, t: 0,
-    offline: true, poses: {}, envList: [], primers: {}, rhythm: null, gustAt: 0, envAt: 0, envLocal: null, rtJump: 0, settings: loadSettings(), hitstop: 0, lastTarget: null, flyUntil: 0, sendTimer: 0, hazardTimer: 0, lastFrame: 0, running: false };
+    offline: true, poses: {}, avAnim: {}, avState: {}, envList: [], primers: {}, rhythm: null, gustAt: 0, envAt: 0, envLocal: null, rtJump: 0, settings: loadSettings(), hitstop: 0, lastTarget: null, flyUntil: 0, sendTimer: 0, hazardTimer: 0, lastFrame: 0, running: false };
   G.now = function () { return G.t; };
   G.send = function (m) { if (G.net) G.net.send(m); };
   G.count = function (id) {
@@ -102,18 +102,19 @@ O.game = (function () {
   function enterMap(m) {
     G.sub = m.sub; G.map = O.mapgen.build(m.sub); R.setMap(G.map);
     G.me = { x: m.x, y: m.y, w: T.frames.hurtbox[0], h: T.frames.hurtbox[1], vx: 0, vy: 0, facing: 1, onGround: false, kbTime: 0, dashTime: 0, stunUntil: 0, fallStartY: null };
-    G.inst = G.net.instance(m.sub); G.mirror = m.snap; G.nodes = (m.snap && m.snap.nodes) || []; G.envAt = 0; G.envLocal = null;
+    G.inst = G.net.instance(m.sub); G.mirror = m.snap; G.nodes = (m.snap && m.snap.nodes) || []; G.envAt = 0; G.envLocal = null; G.avState = {}; G.avAnim = {};
     if (m.clock) G.clock = m.clock;
     UI.toast(G.map.sub.name + ' — ' + O.DATA.world.regions.find(function (r) { return r.id === G.map.sub.region; }).name, 'loc');
   }
   function myAv() { return G.inst ? G.inst.avatars[G.char.id] : null; }
-  function loadSettings() { var s = { partyFx: 100 }; try { Object.assign(s, JSON.parse(localStorage.getItem('orthea.settings') || '{}')); } catch (e) { /* private mode: defaults */ } return s; }
+  function loadSettings() { var s = { partyFx: 100, shake: true }; try { Object.assign(s, JSON.parse(localStorage.getItem('orthea.settings') || '{}')); } catch (e) { /* private mode: defaults */ } return s; }
   function saveSettings() { try { localStorage.setItem('orthea.settings', JSON.stringify(G.settings)); } catch (e) { /* not persisted */ } }
   function onEvent(e) {
     var meId = G.char && G.char.id;
     switch (e.t) {
       case 'dmg': R.text(e.x + (Math.random() - 0.5) * 0.6, e.y, U.fmt(e.v), e.dot ? '#c080ff' : e.crit ? '#ffd040' : e.by === meId ? '#ffffff' : '#c8c8c8', e.crit ? 13 : 10);
-        if (e.by === meId) { G.lastTarget = e.id; G.hitstop = Math.max(G.hitstop, e.hitstop || 0); O.audio.play(e.crit ? 'crit' : 'hit'); } break;
+        R.hit(e.id);
+        if (e.by === meId) { G.lastTarget = e.id; G.hitstop = Math.max(G.hitstop, e.hitstop || 0); O.audio.play(e.crit ? 'crit' : 'hit'); if (e.crit) R.shake(1.5, 0.12); } break;
       case 'heal': R.text(e.x, e.y, '+' + U.fmt(e.v), '#70ff90', 10); break;
       case 'hurt':
         if (e.id === meId && G.me) {
@@ -121,19 +122,20 @@ O.game = (function () {
           if (e.kb) O.physics.knock(G.me, e.dir, e.kb);
           G.me.stunUntil = Math.max(G.me.stunUntil, G.t + (e.stun || 0));
           G.me.flashUntil = G.t + 0.4;
+          R.shake(e.just ? 1 : e.guard ? 1.5 : 2.5, 0.18);
           O.audio.play(e.just || e.guard ? 'guard' : 'hurt');
         } else R.text(e.x, e.y, '-' + U.fmt(e.v), '#ff8080', 9);
         break;
-      case 'kill': R.burst(e.x, e.y - 0.6, '#ffe0a0', 14, 5); O.audio.play('kill'); break;
-      case 'combo': R.text(e.x, e.y - 0.6, e.name + '! ' + e.eng.toUpperCase() + ' ' + U.fmt(e.dmg), e.color, 16, 1.6); R.ring(e.x, e.y + 0.4, 4, e.color); G.hitstop = Math.max(G.hitstop, e.hitstop || 0.075); O.audio.play('combo'); break;
+      case 'kill': { var km = findMon(e.id); R.kill(e.id); R.burst(e.x, e.y - 0.6, '#ffe0a0', 8, 5); if (km && (km.boss || km.b)) R.shake(4, 0.35); O.audio.play('kill'); break; }
+      case 'combo': R.text(e.x, e.y - 0.6, e.name + '! ' + e.eng.toUpperCase() + ' ' + U.fmt(e.dmg), e.color, 16, 1.6); R.ring(e.x, e.y + 0.4, 4, e.color); G.hitstop = Math.max(G.hitstop, e.hitstop || 0.075); R.shake(3, 0.25); O.audio.play('combo'); break;
       case 'primer': var mon = findMon(e.id); if (mon) R.text(mon.x, mon.y - mon.h - 0.4, '◎ ' + e.k, R.PRIMER_COL[e.k] || '#fff', 9, 1); G.primers[e.id] = { k: e.k, t0: G.t, win: e.win || 6 }; break;
       case 'rhythm': if (e.ids.indexOf(meId) >= 0) { G.rhythm = { t0: G.t, period: e.period, until: G.t + e.dur }; UI.toast('리듬 신호: 링이 닫히는 순간 기폭하면 공명!', 'good'); } break;
       case 'fx':
         R.fxAlpha = e.id && e.id !== meId && /^(aoe|zone|slash|power)$/.test(e.k) ? G.settings.partyFx / 100 : 1;
         if (e.k === 'aoe' || e.k === 'zone') R.ring(e.x, e.y, e.r, R.EL_COL[e.el] || '#ffe0a0');
         else if (e.k === 'slash') R.slash(e.x, e.y, e.dir, Math.min(6, e.r || 2), R.EL_COL[e.el] || '#ffffff');
-        else if (e.k === 'slam') R.ring(e.x, e.y, e.r, '#ff6040');
-        else if (e.k === 'wipe') { R.ring(e.x, e.y, 12, '#ff2020'); document.body.classList.add('flash'); setTimeout(function () { document.body.classList.remove('flash'); }, 200); }
+        else if (e.k === 'slam') { R.ring(e.x, e.y, e.r, '#ff6040'); R.dust(e.x, e.y, 10); R.shake(3, 0.25); }
+        else if (e.k === 'wipe') { R.shake(5, 0.45); R.ring(e.x, e.y, 12, '#ff2020'); document.body.classList.add('flash'); setTimeout(function () { document.body.classList.remove('flash'); }, 200); }
         else if (e.k === 'resist') R.text(e.x, e.y, 'RESIST', '#c0c0c0', 9);
         else if (e.k === 'miss') R.text(e.x, e.y, 'MISS', '#e0e0e0', 9);
         else if (e.k === 'dodge') { if (e.id === meId) { R.text(e.x, e.y, '회피!', '#ffffff', 10); O.audio.play('dodge'); } }
@@ -145,8 +147,13 @@ O.game = (function () {
         R.fxAlpha = 1;
         break;
       case 'tele': if (e.k === 'wipe') UI.toast('⚠ 전멸기 전조! 회피(무적 프레임)·보호막을 준비하라!', 'bad'); break;
-      case 'cast': if (e.id === meId) G.poses.cast = G.t + Math.max(0.25, e.dur || 0.25); break;
-      case 'swing': if (e.id === meId) G.poses.attack = G.t + Math.min(0.35, e.dur * 0.6); break;
+      case 'cast': if (e.id === meId) G.poses.cast = G.t + Math.max(0.25, e.dur || 0.25); else G.avAnim[e.id] = { anim: 'cast', t0: G.t, until: G.t + Math.max(0.25, e.dur || 0.25) }; break;
+      case 'swing': {
+        var sd = Math.max(0.2, Math.min(0.36, (e.dur || 0.5) * 0.6));
+        if (e.id === meId) { G.poses.attack = G.t + sd; G.poses.attackAt = G.t; }
+        else G.avAnim[e.id] = { anim: O.rig.attackAnim(e.w), t0: G.t, until: G.t + sd, dur: sd };
+        break;
+      }
       case 'pstatus': if (e.id === meId) UI.toast('상태이상: ' + e.k, 'bad'); break;
     }
   }
@@ -247,7 +254,7 @@ O.game = (function () {
       var stunned = me.stunUntil > G.t || (av && (av.status['기절'] || av.status['빙결'] || av.status['수면']));
       if (!dead && !stunned) {
         if (p.attack) { G.send({ op: 'act', a: { type: 'attack' } }); }
-        if (p.dodge) { if (!av || av.end >= T.frames.dodge.end) { me.dashTime = 0.26; me.dashVx = me.facing * T.frames.dodge.dist / 0.26; me.dodgeUntil = G.t + 0.28; } G.send({ op: 'act', a: { type: 'dodge' } }); }
+        if (p.dodge) { if (!av || av.end >= T.frames.dodge.end) { me.dashTime = 0.26; me.dashVx = me.facing * T.frames.dodge.dist / 0.26; me.dodgeUntil = G.t + 0.28; if (me.onGround) R.dust(me.x, me.y, 6); } G.send({ op: 'act', a: { type: 'dodge' } }); }
         var skills = G.char.skillsActive || [];
         ['s1', 's2', 's3', 's4', 's5', 's6'].forEach(function (k, i) { if (p[k] && skills[i]) G.useSkill(skills[i]); });
         if (p.interact) doInteract();
@@ -271,9 +278,11 @@ O.game = (function () {
     var input = { left: st.left && !uiOpen, right: st.right && !uiOpen, up: st.up && !uiOpen, down: st.down && !uiOpen, jump: p.jump && !uiOpen, jumpHeld: st.jumpHeld,
       move: (sheet.moveSpd || 1) * (1 + (env ? env.move : 0)), jumpMul: 1 + (env ? env.jump : 0) + (G.rtJump || 0), lock: me.stunUntil > G.t || casting || (av && av.dead), fly: G.flyUntil > G.t };
     if (input.fly) input.move *= 2;
-    if (p.jump && me.onGround) O.audio.play('jump');
+    if (p.jump && me.onGround && !input.lock) { O.audio.play('jump'); R.dust(me.x, me.y, 4); }
     var ev = O.physics.step(me, G.map, simDt, input, G.t);
+    if (ev.landed) { R.dust(me.x, me.y, ev.landed > 3 ? 10 : 4); if (ev.landed > T.frames.fallSafe) R.shake(2, 0.15); }
     if (ev.landed && ev.landed > T.frames.fallSafe) G.send({ op: 'fall', dist: ev.landed });
+    if (me.onGround && Math.abs(me.vx) > 3 && G.t > (G.dustAt || 0)) { G.dustAt = G.t + 0.22; R.dust(me.x - me.facing * 0.3, me.y, 1); } // footstep puffs
     if (ev.hazard && G.t > G.hazardTimer) { G.hazardTimer = G.t + 0.5; G.send({ op: 'hazard' }); }
     if (ev.fellOut) { G.send({ op: 'fellOut' }); me.y = G.map.entry.y; me.x = G.map.entry.x; me.vy = 0; }
     var guarding = st.guard && !uiOpen;
@@ -281,17 +290,23 @@ O.game = (function () {
     G.sendTimer -= dt;
     if (G.offline || G.sendTimer <= 0) { G.sendTimer = 0.066; G.send({ op: 'pos', x: me.x, y: me.y, vx: me.vx, vy: me.vy, f: me.facing, g: me.onGround, gd: guarding }); }
     G.net.tick(simDt);
-    // pose
-    var pose = 'idle';
-    if (av && av.dead) pose = 'dead';
-    else if (me.onLadder) pose = 'climb';
-    else if ((G.poses.cast || 0) > G.t) pose = 'cast';
-    else if ((G.poses.attack || 0) > G.t) pose = 'attack';
-    else if (!me.onGround && !G.map.water) pose = 'jump';
-    else if (Math.abs(me.vx) > 0.5) pose = 'walk';
+    // animation state (skeletal rig): one-shots carry their start time and duration, loops their own clock
+    var weaponId = G.char.equip.weapon && (G.char.equip.weapon.onlyOne || G.char.equip.weapon.wtype);
+    var anim = 'idle', animT = null, animDur = 0, isDead = av ? av.dead : (G.meStats && G.meStats.dead);
+    if (isDead) { G.deadAt = G.deadAt || G.t; anim = 'dead'; animT = G.t - G.deadAt; } else G.deadAt = 0;
+    if (!isDead) {
+      if ((me.dodgeUntil || 0) > G.t) { anim = 'dodge'; animT = G.t - (me.dodgeUntil - 0.28); animDur = 0.28; }
+      else if (me.onLadder) { G.climbT = (G.climbT || 0) + (Math.abs(me.vy) > 0.1 || Math.abs(me.vx) > 0.1 ? dt : 0); anim = 'climb'; animT = G.climbT; }
+      else if ((G.poses.cast || 0) > G.t) anim = 'cast';
+      else if ((G.poses.attack || 0) > G.t) { anim = O.rig.attackAnim(weaponId); animT = G.t - (G.poses.attackAt || G.t); animDur = G.poses.attack - (G.poses.attackAt || G.t); }
+      else if ((me.flashUntil || 0) - 0.15 > G.t) { anim = 'hurt'; animT = 0.4 - (me.flashUntil - G.t); animDur = 0.25; }
+      else if (guarding && me.onGround) anim = 'guard';
+      else if (!me.onGround && !G.map.water) anim = me.vy < 0 ? 'jump' : 'fall';
+      else if (Math.abs(me.vx) > 0.5) { G.walkT = (G.walkT || 0) + dt * Math.min(1.5, Math.abs(me.vx) / 5.5); anim = 'walk'; animT = G.walkT; }
+    }
     var meDraw = { x: me.x, y: me.y, facing: me.facing, name: G.char.name, look: G.char.look, job: G.char.job, fashion: G.char.equip.fashion && G.char.equip.fashion.id,
-      weaponId: G.char.equip.weapon && (G.char.equip.weapon.onlyOne || G.char.equip.weapon.wtype), pose: pose, guarding: guarding, dodging: (me.dodgeUntil || 0) > G.t,
-      flash: (me.flashUntil || 0) > G.t, shield: av ? av.shield : 0, dead: av && av.dead };
+      weaponId: weaponId, off: G.char.equip.offhand ? G.char.equip.offhand.wtype : false, anim: anim, animT: animT, animDur: animDur, guarding: guarding,
+      dashing: (me.dodgeUntil || 0) > G.t || me.dashTime > 0, flash: (me.flashUntil || 0) > G.t, shield: av ? av.shield : 0, dead: isDead };
     // frame state
     var clock = O.time.now();
     G.envList = G.inst ? (G.inst.envList || []) : O.env.active(G.map.sub, clock);
@@ -299,16 +314,30 @@ O.game = (function () {
       npcs: G.map.npcs.map(function (n) { return { x: n.x, y: n.y, def: npcById[n.id], mark: markFor(n.id) }; }), nearLabel: uiOpen ? null : nearLabel(), lights: [] };
     if (G.inst) {
       fs.monsters = G.inst.monsters; fs.drops = G.inst.drops; fs.projectiles = G.inst.projectiles; fs.summons = G.inst.summons; fs.zones = G.inst.zones;
-      fs.avatars = Object.keys(G.inst.avatars).filter(function (k) { return k !== G.char.id; }).map(function (k) { var a = G.inst.avatars[k]; return { x: a.x, y: a.y, facing: a.facing, name: a.name, look: a.look, job: a.job, companion: a.companion, dead: a.dead, pose: a.dead ? 'dead' : Math.abs(a.vx || 0) > 0.5 ? 'walk' : 'idle', weaponId: a.weaponId || (a.st && a.st.wtype), title: a.title }; });
+      fs.avatars = Object.keys(G.inst.avatars).filter(function (k) { return k !== G.char.id; }).map(function (k) { var a = G.inst.avatars[k]; return animate({ id: k, x: a.x, y: a.y, facing: a.facing, name: a.name, look: a.look, job: a.job, companion: a.companion, dead: a.dead, weaponId: a.weaponId || (a.st && a.st.wtype), title: a.title }, dt); });
     } else if (G.mirror) {
       var mm = G.mirror;
       fs.monsters = mm.mons; fs.drops = mm.drops; fs.projectiles = mm.proj; fs.summons = mm.sums; fs.zones = mm.zones;
-      fs.avatars = (mm.avs || []).filter(function (a) { return a.id !== G.char.id; });
+      fs.avatars = (mm.avs || []).filter(function (a) { return a.id !== G.char.id; }).map(function (a) { return animate(Object.assign({}, a, { facing: a.f, dead: a.d, weaponId: a.w }), dt); });
     }
     if (G.map.water) fs.lights.push({ x: me.x, y: me.y - 1, r: 4 });
     R.draw(fs, dt);
     var avStats = av || (G.meStats ? { hp: G.meStats.hp, mp: G.meStats.mp, end: G.meStats.end } : { hp: sheet.maxHP, mp: sheet.maxMP, end: sheet.maxEND });
     UI.hud(G.char, avStats, clock, G.map.sub, env);
+  }
+  // other players / companions: animation from their motion between frames plus swing/cast events
+  function animate(a, dt) {
+    var s = G.avState[a.id] || (G.avState[a.id] = { px: a.x, py: a.y, walkT: 0, deadAt: 0, seed: (U.hash(a.id) % 100) / 37 });
+    var vx = (a.x - s.px) / Math.max(dt, 0.001), vy = (a.y - s.py) / Math.max(dt, 0.001), ev = G.avAnim[a.id];
+    s.px = a.x; s.py = a.y; a.seed = s.seed;
+    if (a.dead) { s.deadAt = s.deadAt || G.t; a.anim = 'dead'; a.animT = G.t - s.deadAt; return a; }
+    s.deadAt = 0;
+    var grounded = Math.abs(a.y - G.map.surfBelow(a.x, a.y - 0.05)) < 0.12;
+    if (ev && ev.until > G.t) { a.anim = ev.anim; a.animT = G.t - ev.t0; a.animDur = ev.dur || 0; }
+    else if (!grounded && !G.map.water) a.anim = vy < 0 ? 'jump' : 'fall';
+    else if (Math.abs(vx) > 0.6) { s.walkT += dt * Math.min(1.5, Math.abs(vx) / 5.5); a.anim = 'walk'; a.animT = s.walkT; }
+    else a.anim = 'idle';
+    return a;
   }
   function markFor(npcId) {
     var ch = G.char; if (!ch) return false;
@@ -317,6 +346,7 @@ O.game = (function () {
     return O.content.SPECIAL_QUESTS.some(function (q) { return q.npc === n.name && ch.flags['qstart:' + q.id] && !ch.quests.done[q.id]; });
   }
   G.saveSettings = saveSettings;
+  R.shk.on = G.settings.shake !== false;
   return { boot: boot, G: G };
 })();
 window.addEventListener('load', function () { O.game.boot(); });
