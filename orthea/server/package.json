@@ -1,0 +1,9 @@
+{
+  "name": "orthea-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Orthea online world server (WebSocket + static game files)",
+  "main": "index.js",
+  "scripts": { "start": "node index.js", "test": "node selftest.js" },
+  "dependencies": { "ws": "^8.18.0" }
+}

@@ -595,7 +595,7 @@ O.sim = (function () {
     inst.zones = inst.zones.filter(function (z) { return !zoneTick(inst, z); });
     // drops fall & expire; auto-pickup on touch (owner priority 10 s)
     inst.drops = inst.drops.filter(function (d) {
-      if (d.vy != null) { d.vy += 20 * dt; d.y += d.vy * dt; var gy = inst.map.surfAt(d.x); if (d.y >= gy) { d.y = gy - 0.01; d.vy = null; } }
+      if (d.vy != null) { d.vy += 20 * dt; var gy = inst.map.surfBelow(d.x, d.y - 0.05); d.y += d.vy * dt; if (d.y >= gy && d.vy > 0) { d.y = gy - 0.01; d.vy = null; } }
       if (now > d.until) return false;
       for (var aid in inst.avatars) {
         var a = inst.avatars[aid];

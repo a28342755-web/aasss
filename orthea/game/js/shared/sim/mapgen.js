@@ -140,10 +140,16 @@ O.mapgen = (function () {
       return list;
     }
     var surf = surfaces();
-    function surfAt(xm) { // ground surface y (top of solid) at column
+    function surfAt(xm) { // ground surface (lowest solid top) at column; NPCs, stations, portals and entries stand here
       var x = Math.floor(xm);
-      for (var y = 1; y < h; y++) { var t = get(x, y); if ((t === SOLID || t === PLAT) && get(x, y - 1) === AIR) return y; }
+      for (var y = h - 1; y > 0; y--) { var t = get(x, y); if ((t === SOLID || t === HAZARD) && get(x, y - 1) !== SOLID && get(x, y - 1) !== HAZARD) return y; }
+      for (var y2 = 1; y2 < h; y2++) { var t2 = get(x, y2); if ((t2 === SOLID || t2 === PLAT) && get(x, y2 - 1) === AIR) return y2; }
       return base;
+    }
+    function surfBelow(xm, ym) { // first standable surface at or below ym (falling drops)
+      var x = Math.floor(xm);
+      for (var y = Math.max(1, Math.floor(ym)); y < h; y++) { var t = get(x, y); if ((t === SOLID || t === PLAT || t === HAZARD) && get(x, y - 1) !== SOLID) return y; }
+      return surfAt(xm);
     }
     // monsters
     var spawns = [];
@@ -204,7 +210,7 @@ O.mapgen = (function () {
     var entry = { x: idx > 0 ? 5 : w * 0.3, y: surfAt(idx > 0 ? 5 : w * 0.3) };
     var map = { id: subId, sub: sub, region: reg, w: w, h: h, tiles: tiles, sky: sky, water: water, cave: cave, safe: safe, arena: arena,
       spawns: spawns, npcs: npcs, stations: stations, nodes: nodes, portals: portals, entry: entry, platforms: platforms, islands: islands,
-      hazards: hazards, base: base, get: get, surfAt: surfAt };
+      hazards: hazards, base: base, get: get, surfAt: surfAt, surfBelow: surfBelow };
     cache[subId] = map;
     return map;
   }

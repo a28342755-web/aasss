@@ -42,7 +42,7 @@ O.monsters = (function () {
     var ranged = /메이지|사제|컬티스트|정령|엘리멘탈|임프|스포어|블룸|세이렌|가고일|궁수|이단자|아귀|스톤 슬라임|미라지|환영|레이스|교관|오토마톤|봇/.test(name) || body === 'plant' && /블룸|스포어|아네모네/.test(name);
     var stationary = body === 'plant' && !/엔트|트리거|스케어크로우/.test(name) || body === 'core';
     var beastlike = body === 'beast' || body === 'bird' || body === 'bug' || body === 'serpent';
-    var c = { body: body, eco: eco, element: elem, flying: flying, ranged: ranged, stationary: stationary, beast: beastlike,
+    var c = { name: name, body: body, eco: eco, element: elem, flying: flying, ranged: ranged, stationary: stationary, beast: beastlike,
       palette: PALETTE[elem] || PALETTE.none, seed: O.util.hash(name) };
     cache[name] = c;
     return c;

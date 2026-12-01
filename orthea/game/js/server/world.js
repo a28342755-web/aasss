@@ -325,6 +325,14 @@ O.World = (function () {
       O.sim.tick(inst, dt, this.clock);
       var evs = inst.drain();
       if (evs.length) for (var aid in inst.avatars) if (!inst.avatars[aid].companion) this.send(aid, { t: 'evt', list: evs });
+      if (!this.opts.offline) { // online clients mirror the instance from ~12 Hz snapshots
+        inst.snapTimer = (inst.snapTimer || 0) + dt;
+        if (inst.snapTimer >= 0.08) {
+          inst.snapTimer = 0;
+          var snap = this.snapshot(inst, false);
+          for (var pid in inst.avatars) { var pa = inst.avatars[pid]; if (!pa.companion) this.send(pid, { t: 'snap', snap: snap, me: { hp: pa.hp, mp: pa.mp, end: pa.end, shield: pa.shield, dead: pa.dead } }); }
+        }
+      }
       O.worldEvents.instanceTick(this, inst, dt);
     }
     O.worldEvents.tick(this, dt);

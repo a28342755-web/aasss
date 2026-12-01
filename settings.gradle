@@ -16,3 +16,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "AsterAI"
 include(":app")
+// Orthea 2D side-scrolling MMORPG (web game in orthea/game packaged as an APK)
+include(":orthea")
+project(":orthea").projectDir = file("orthea/android")

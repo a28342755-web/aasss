@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0a14">
+<title>오르테아 Orthea</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<canvas id="text"></canvas>
+<div id="hud">
+  <div id="hud-left"></div>
+  <div id="hud-right"></div>
+  <div id="skillbar"></div>
+  <div id="toasts"></div>
+  <div id="log"></div>
+</div>
+<div id="touch"></div>
+<div id="panel"></div>
+<div id="modal"></div>
+<div id="title"></div>
+<!-- shared rules & data (also loaded by orthea/server/load.js) -->
+<script src="js/shared/core.js"></script>
+<script src="js/shared/data/tables.js"></script>
+<script src="js/shared/data/world.js"></script>
+<script src="js/shared/data/jobs.js"></script>
+<script src="js/shared/data/skills.js"></script>
+<script src="js/shared/data/unlocks.js"></script>
+<script src="js/shared/rules/stats.js"></script>
+<script src="js/shared/rules/skillparse.js"></script>
+<script src="js/shared/rules/time.js"></script>
+<script src="js/shared/rules/reputation.js"></script>
+<script src="js/shared/rules/progression.js"></script>
+<script src="js/shared/rules/economy.js"></script>
+<script src="js/shared/rules/derive.js"></script>
+<script src="js/shared/sim/monsters.js"></script>
+<script src="js/shared/sim/mapgen.js"></script>
+<script src="js/shared/sim/physics.js"></script>
+<script src="js/shared/sim/combat.js"></script>
+<script src="js/shared/sim/instance.js"></script>
+<!-- world server (offline mode runs it in this page) -->
+<script src="js/server/content.js"></script>
+<script src="js/server/hooks.js"></script>
+<script src="js/server/handlers.js"></script>
+<script src="js/server/events.js"></script>
+<script src="js/server/companions.js"></script>
+<script src="js/server/world.js"></script>
+<!-- client -->
+<script src="js/client/net.js"></script>
+<script src="js/client/sprites.js"></script>
+<script src="js/client/render.js"></script>
+<script src="js/client/input.js"></script>
+<script src="js/client/ui.js"></script>
+<script src="js/client/game.js"></script>
+</body>
+</html>

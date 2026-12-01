@@ -21,3 +21,15 @@ status combos), v2.64 (formulas, frame data, aggro, errata). Rule from v2.64: **
 - Names: Elysium (not Eiren), Astraia (not Aesteria), Neptunus (not Thalassone), Tartaros (not Desperia),
   Nymphea sanctuary (not Silpine). Typos fixed (길드, 미믹, 자이언트, 타임, 피혁, 아르카디움 …).
 - Sage of Orthea gets [패시브 2] 아페이론의 관측자 (moved from Chaos Waker).
+
+## Server protocol (client {op} -> server; server {t} -> client)
+- ops: hello, create{name,look}, join{id}, pos{x,y,vx,vy,f,g,gd}, act{a:{type:attack|skill|dodge|guardOn|guardOff,id,startX}},
+  fall{dist}, hazard, fellOut, portal{idx}, respawn, teleport{to}, alloc{stat,n}, equip{idx,main}, unequip{slot}, use{idx},
+  discard{idx,n}, hotbar{slots}, interact{kind:npc|station|node|corpse,id}, dlg{npc,opt,sub2}, buy{npc,item,n}, shopStation,
+  sell{npc,idx,n}, steal{npc}, craft{recipe}, repair{slot|idx}, modify, bank{do,amount}, house{do,idx}, rest, chooseJob{job,inherit},
+  unlockChoice{job,now}, reclass{job}, party{do:hire|dismiss|invite|accept|leave}, chat{text,ch}, guardian, auction{do,...},
+  activity{kind:perform|dance|play|gamble,bet}, timewarp{hours}, mailbox{do}, journalRead.
+- events: chars, welcome{char,offline,registry}, char{char}, map{sub,x,y,snap,clock}, evt{list}, nodes{list}, msg{text,kind},
+  exp, rep, loot, dlg{npc,name,title,lines,opts}, ui{kind:request|special|shop|repair|house|inn|bank|altar|craft|auction|gamble|stage|rep},
+  offer{offer}, unlock{job}, dead{protect,by,lostOO}, cast, craftres, tp, power, reveal, journal, invite, chat.
+- Node loader: orthea/server/load.js (FILES order). Browser loads the same files in index.html.
