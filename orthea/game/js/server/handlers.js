@@ -768,6 +768,37 @@ O.handlers = (function () {
   H.activity = function (ch, m) { O.worldEvents.activity(this, ch, m); };
   H.timewarp = function (ch, m) { if (!this.opts.offline) return; O.time.offset += (m.hours || 1) * T.time.dayMs / 24; this.clock = O.time.now(); this.toast(ch.id, '시간이 흘렀다… ' + O.time.label(subById[ch.sub].realm, this.clock), 'info'); };
   H.journalRead = function (ch) { this.send(ch.id, { t: 'journal', list: ch.journal }); };
+  // postman: deliver items / Or / letters to any character remotely; recipients collect from their bag's post list
+  H.mail = function (ch, m) {
+    ch.inbox = ch.inbox || [];
+    if (m.do === 'take') {
+      var p = ch.inbox[m.idx]; if (!p) return;
+      if (p.item && !this.give(ch, p.item.id, p.item.n || 1, p.item)) return this.toast(ch.id, '인벤토리가 가득 찼다.', 'bad');
+      ch.or += p.or || 0; ch.inbox.splice(m.idx, 1); return this.pushChar(ch);
+    }
+    if (m.do !== 'send') return;
+    if (ch.job !== 'postman') return this.toast(ch.id, '원격 배송은 우체부만 할 수 있다.', 'bad');
+    var self = this, name = String(m.to || '').trim();
+    var t = Object.keys(this.state.chars).map(function (k) { return self.state.chars[k]; }).find(function (c) { return c.name === name; });
+    if (!t || t === ch) return this.toast(ch.id, '받는 사람을 찾을 수 없다.', 'bad');
+    t.inbox = t.inbox || [];
+    if (t.inbox.length >= 30) return this.toast(ch.id, t.name + '의 우편함이 가득 찼다.', 'bad');
+    var post = { from: ch.name, at: Date.now(), text: String(m.text || '').slice(0, 120) };
+    if (m.idx != null) {
+      var it = inv(ch, m.idx); if (!it || it.onlyOne) return this.toast(ch.id, '보낼 수 없는 물건이다.', 'bad');
+      var n = Math.max(1, Math.min(it.n || 1, m.n || it.n || 1));
+      post.item = Object.assign({}, it, { n: n });
+      it.n = (it.n || 1) - n; if (!(it.n > 0)) ch.inv.splice(m.idx, 1);
+    }
+    var or = Math.max(0, Math.min(ch.or, Math.floor(+m.or || 0)));
+    if (or) { ch.or -= or; post.or = or; }
+    if (!post.item && !post.or && !post.text) return this.toast(ch.id, '보낼 내용이 없다.', 'bad');
+    t.inbox.push(post);
+    this.addCounter(ch, 'mail_sent', 1);
+    this.lifeAction(ch, { base: 60, grade: 2, why: '원격 배송' });
+    this.toast(ch.id, t.name + '에게 우편을 보냈다.', 'good'); this.toast(t.id, ch.name + '에게서 우편이 도착했다. (가방 › 우편)', 'good');
+    this.pushChar(ch); this.pushChar(t);
+  };
   H.mailbox = function (ch, m) { // postman's registered mailbox: safe from death
     if (ch.job !== 'postman') return this.toast(ch.id, '우체부 전용 특수 등기 우편함', 'bad');
     ch.mailbox = ch.mailbox || [];

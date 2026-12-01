@@ -22,7 +22,7 @@
 | III NPC·평판 | −10,000~+10,000 7단계, 제로섬 절반 하락, 가격 보정, 현상수배·경비병, 범죄·밀수·파손, 속죄, 단계 2 비밀 통로·안전지대 숏컷, 단계 3 수호신 공명, 종족 적대도, 밀렵꾼 vs 보호관, 마을 가축(농장·목초지) 살해 시 즉시 Stage −3 | `shared/rules/reputation.js`, `server/handlers.js`, `server/civic.js`, `shared/sim/mapgen.js` |
 | III-4 수호신 | 4종 권능(회복·면역 / 중력 역전 / 무한 비행 / 수압 차단), 서버 유일 대리인, 자격 박탈 | `server/events.js` (`checkGuardian`, `usePower`) |
 | IV 직업·스킬 | 12계열 1·2·3차 대칭 트리, 특수 65종, 단일 활성 직업, 스킬 계승(C안) | `shared/rules/progression.js`, `server/handlers.js` (`chooseJob`, `_switchJob`) |
-| IV 특수 직업 해금 행동 | 치안관 검거(현상수배범 NPC, 온라인 Stage −3 유저 포박), 안내원 초보자 동행, 카운슬러 속죄 중재, 시장 시민 투표 당선·축제, 우체부·클리너·너스·소방관 등 카운터 | `server/civic.js`, `server/events.js`, `server/hooks.js` |
+| IV 특수 직업 해금 행동 | 치안관 검거(현상수배범 NPC, 온라인 Stage −3 유저 포박), 안내원 초보자 동행, 카운슬러 속죄 중재, 시장 시민 투표 당선·축제, 우체부 유저 간 아이템·오르·서신 원격 배송과 사망 보호 등기 우편함, 우체부·클리너·너스·소방관 등 카운터 | `server/civic.js`, `server/events.js`, `server/hooks.js` |
 | V 성장·스탯·숙련도 | 수확체감 E_stat, 레벨 EXP, 무기·방어·직업·생활 숙련도와 등급 격차 상한 | `shared/rules/stats.js`, `progression.js` |
 | VI 전투·방어·장비·사망 | 가드(120°)·저스트 가드·회피 무적·패링, 방패 R, 방어구는 외형 전용, 내구도 구간, 사망 시 레벨·스탯·액티브·소지품·소지 오르 손실(직업·패시브·발견 이력 유지), 조기 회복, 숙련 −10%, 보호 장치 | `shared/sim/combat.js`, `instance.js`, `server/handlers.js` (`_death`) |
 | VI-2·3 온리원 | 서버 유일 등록부, 봉인·감정, 사망 시 방출·재출현, 16종 고유 기믹(패시브·액티브) | `server/events.js`, `shared/sim/onlyone.js`, `server/handlers.js` (`ooPower`) |
@@ -53,7 +53,7 @@
 | `onlyone.test.js` | 온리원 16종 장착·평타·액티브 기믹, 환경×콤보 매트릭스, 스콜라·바드 촉매 |
 | `civic.test.js` | 현상수배범 검거·현상금, 초보자 동행, 속죄 중재(NPC·유저), 유저 포박, 시장 선거 |
 | `region.test.js` | 실바니아 야간 노드, 겨울 결빙 구역, 낙석, 암시장 야간 할인, 조류 전환기, 보물상자·룬 상자·아틀란티스, 비밀 통로 |
-| `skillhooks.test.js` | 감정사·브로커·조니어·타이쿤·카토그래퍼·치안관·시프 스킬의 월드 효과, 가축 범죄, 밀렵꾼 처단 |
+| `skillhooks.test.js` | 감정사·브로커·조니어·타이쿤·카토그래퍼·치안관·시프 스킬의 월드 효과, 가축 범죄, 밀렵꾼 처단, 우체부 원격 배송 |
 
 ## v2.63
 

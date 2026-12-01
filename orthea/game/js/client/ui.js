@@ -181,6 +181,11 @@ O.ui = (function () {
     if (selInv != null && ch.inv[selInv]) h += itemDetail(ch, selInv);
     h += '</div><div><h3>가방 ' + ch.inv.length + '/' + ch.invMax + '</h3><div class="grid">';
     ch.inv.forEach(function (it, i) { h += '<div class="cell' + (i === selInv ? ' sel' : '') + '" data-cmd="selInv" data-arg="' + i + '">' + ico(it.id) + (it.n > 1 ? '<b>' + it.n + '</b>' : '') + '</div>'; });
+    // user-to-user post (우체부: 아이템·오르·서신 원격 배송); anyone can receive
+    if ((ch.inbox || []).length) h += '</div><h3>우편 ' + ch.inbox.length + '</h3><div>' + ch.inbox.map(function (p, i) {
+      return '<div class="li"><b>' + esc(p.from) + '</b> <small>' + (p.item ? esc(itemName(p.item)) + (p.item.n > 1 ? '×' + p.item.n : '') + ' ' : '') + (p.or ? p.or + ' Or ' : '') + (p.text ? '「' + esc(p.text) + '」' : '') + '</small>' + B('mail', '받기', { do: 'take', idx: i }) + '</div>';
+    }).join('');
+    if (ch.job === 'postman') h += '</div><h3>원격 배송</h3><div class="row"><input id="mailto" placeholder="받는 사람 이름"><input id="mailor" type="number" min="0" placeholder="오르"><input id="mailtext" maxlength="120" placeholder="서신"></div><div class="row">' + B('mailSend', '오르·서신 보내기') + '</div><p class="small dim">아이템은 선택 후 「원격 배송」.</p>';
     h += '</div><h3>도감 기록 (사망해도 유지)</h3><p class="small">' + Object.keys(ch.collect || {}).map(function (k) { return (C.items[k] ? C.items[k].name : { col_fossil: '화석', col_rune_tablet: '룬 석판', col_score: '고대 악보', col_apeiron_clue: '아페이론 단서', col_memory_crystal: '기억의 결정', col_shadow_relic: '그림자 유물' }[k] || k) + ' ' + ch.collect[k]; }).join(' · ') + '</p></div></div>';
     return h;
   }
@@ -197,7 +202,7 @@ O.ui = (function () {
     if (shopCtx) h += B('sell', '판매', { idx: i, n: it.n });
     if (G.atStation('auction')) h += B('auctionList', '경매 등록', { idx: i });
     if (G.char.house && G.atStation('house')) h += B('house', '창고 보관', { do: 'store', idx: i });
-    if (ch.job === 'postman') h += B('mailbox', '등기 우편함', { do: 'store', idx: i });
+    if (ch.job === 'postman') h += B('mailbox', '등기 우편함', { do: 'store', idx: i }) + B('mailItem', '원격 배송', { idx: i, n: it.n });
     h += B('discard', '버리기', { idx: i, n: it.n }, 'warn') + '</div></div>';
     return h;
   }
@@ -439,6 +444,9 @@ O.ui = (function () {
       case 'party': send({ op: 'party', do: a.do, id: a.id }); break;
       case 'invite': send({ op: 'party', do: 'invite', name: $('invname').value }); break;
       case 'mailbox': send({ op: 'mailbox', do: a.do, idx: a.idx }); break;
+      case 'mail': send({ op: 'mail', do: a.do, idx: a.idx }); break;
+      case 'mailSend': send({ op: 'mail', do: 'send', to: $('mailto').value, or: +($('mailor').value || 0), text: $('mailtext').value }); break;
+      case 'mailItem': send({ op: 'mail', do: 'send', to: ($('mailto') || {}).value, idx: a.idx, n: a.n }); break;
       case 'bank': var amt = a.all ? G.char.or : +($('bankamt') ? $('bankamt').value : 0); send({ op: 'bank', do: a.do, amount: a.do === 'invest' ? G.char.bank : amt }); setTimeout(function () { SERV.bank({}); }, 120); break;
       case 'reclass': send({ op: 'reclass', job: a }); closeModal(); break;
       case 'craft': send({ op: 'craft', recipe: a }); break;

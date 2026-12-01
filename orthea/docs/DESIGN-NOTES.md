@@ -29,7 +29,8 @@ status combos), v2.64 (formulas, frame data, aggro, errata). Rule from v2.64: **
   sell{npc,idx,n}, steal{npc}, craft{recipe}, repair{slot|idx}, modify, bank{do,amount}, house{do,idx}, rest, chooseJob{job,inherit},
   unlockChoice{job,now}, reclass{job}, party{do:hire|dismiss|invite|accept|leave}, chat{text,ch}, guardian, auction{do,...},
   activity{kind:perform|dance|play|gamble,bet}, timewarp{hours}, mailbox{do}, journalRead, ooPower (only-one gimmick),
-  arrest{target} / mediate{target} (online player actions), boardReq, election{do:run|vote|festival}.
+  arrest{target} / mediate{target} (online player actions), boardReq, election{do:run|vote|festival},
+  mail{do:send,to,idx,n,or,text | do:take,idx} (postman remote delivery).
 - events: chars, welcome{char,offline,registry}, char{char}, map{sub,x,y,snap,clock}, evt{list}, nodes{list}, msg{text,kind},
   exp, rep, loot, dlg{npc,name,title,lines,opts}, ui{kind:request|special|shop|repair|house|inn|bank|altar|craft|auction|gamble|stage|rep},
   offer{offer}, unlock{job}, dead{protect,by,lostOO}, cast, craftres, tp, power{p:sky|updraft}, reveal, journal, invite, chat;

@@ -48,4 +48,13 @@ w.changeMap(ch, forest.id); const fi = w.instances[forest.id];
 const pm = O.civic.spawnPoacher(w, fi); pm.dmgBy[ch.id] = 1; pm.hp = 1;
 O.combat.hitMonster(fi, fi.avatars[ch.id], pm, { S: 9, text: '베기' });
 assert((ch.counters.eco_restore || 0) >= 1, 'poacher -> eco_restore');
+// postman remote delivery: item + Or + letter, recipient collects
+ch.job = 'postman'; ch.or = 500; w.give(ch, 'mat_herb_1', 3);
+const hi = ch.inv.findIndex(i => i.id === 'mat_herb_1');
+w.handle(sid, { op: 'mail', do: 'send', to: '손님', idx: hi, n: 2, or: 120, text: '안부 편지' });
+assert(B.inbox && B.inbox.length === 1 && B.inbox[0].or === 120 && B.inbox[0].item.n === 2, 'mail queued');
+const bOr = B.or; w.handle(s2, { op: 'mail', do: 'take', idx: 0 });
+assert(B.or === bOr + 120 && w.countItem(B, 'mat_herb_1') >= 2 && B.inbox.length === 0, 'mail collected');
+ch.job = 'thief'; inbox.length = 0; w.handle(sid, { op: 'mail', do: 'send', to: '손님', text: 'x' });
+assert(msgs().some(t => /우체부만/.test(t)), 'non-postman cannot send');
 console.log('ALL SKILL HOOKS OK');
