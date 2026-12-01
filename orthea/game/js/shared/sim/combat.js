@@ -28,6 +28,7 @@ O.combat = (function () {
     opt = opt || {};
     var now = inst.time;
     if (m.dead) return false;
+    dur += (inst.envCombo && inst.envCombo.durAdd && inst.envCombo.durAdd[key]) || 0;
     var g = m.grade;
     if (CC[key]) {
       if (g >= 4 && (key === '수면')) return false;                 // G4: sleep/instant-death immune
@@ -65,7 +66,7 @@ O.combat = (function () {
       var win = b.window + (env.windowAdd && env.windowAdd[key] || 0);
       m.primer[key] = { until: now + win, src: src && src.id };
       m.primerStacks[key] = stacks + 1;
-      inst.emit({ t: 'primer', id: m.id, k: key, until: now + win });
+      inst.emit({ t: 'primer', id: m.id, k: key, until: now + win, win: win });
     }
   }
   // check a hit for combo detonation
@@ -92,7 +93,23 @@ O.combat = (function () {
     var syn = (primerSrc && primerSrc !== av.id ? T.comboSynergyParty : 0) + (av.st.comboSyn || 0);
     var A = av.st.A * (1 + (av.st.comboMult || 0) + (av.st.comboDmg || 0));
     var R = effR(inst, m);
-    var dmg = S.comboDamage(A, c.S, syn, chain, R, c.ignore);
+    var ob = O.onlyone ? O.onlyone.comboBonus(inst, av, c) : { syn: 0, mult: 1 };
+    syn += ob.syn;
+    // environment integration (XVI §6) and support catalysts: scholar analysis R -12%, librarian briefing +12%, bard rhythm S 0.6 + refund
+    var envS = (inst.envCombo && inst.envCombo.comboS && inst.envCombo.comboS[c.id]) || 0;
+    if (m.analyzed && m.analyzed.until > now) { // scholar field analysis: combo on the analysed target breaks R a further 12%
+      m.debuffs = m.debuffs.filter(function (d) { return d.src !== 'analysis'; });
+      m.debuffs.push({ key: 'R', v: -0.12, until: now + 6, src: 'analysis' }); R = effR(inst, m);
+    }
+    var rh = av.rhythm && av.rhythm.until > now ? av.rhythm : null;
+    var ph = rh ? (now - rh.t0) % rh.period : 0, onBeat = !!rh && (ph < 0.18 || ph > rh.period - 0.18);
+    if (onBeat && rh.joint) syn += 0.15; // music master: joint strike on the conductor's beat
+    var dmg = S.comboDamage(A, c.S * (1 + envS), syn, chain, R, c.ignore) * ob.mult * (av.briefUntil > now ? 1.12 : 1); // librarian tactical index +12%
+    if (onBeat && rh.bard && (av.rhythmIcd || 0) <= now) { // bard chord: resonance S 0.6 + MP/END 8 (icd 2 s)
+      av.rhythmIcd = now + 2; dmg += S.damage(A, 0.6, R);
+      av.mp = Math.min(av.st.maxMP, av.mp + 8); av.end = Math.min(av.st.maxEND, av.end + 8);
+      inst.emit({ t: 'fx', k: 'mark', x: m.x, y: m.y - m.h - 0.6, txt: '♪ 공명' });
+    }
     if (c.id === 'meltdown' && m.eco === 'heavy') dmg *= 1.5;
     if (c.id === 'purify' && (m.eco === 'undead' || m.eco === 'night')) dmg *= 1.4;
     if (c.id === 'hemotoxin') { // remaining DoT detonated as true damage
@@ -140,8 +157,15 @@ O.combat = (function () {
     var pen = Math.min(0.9, (st.pen || 0) / 100 + modSum(av, 'pen', now) / 100 + (hit.ignoreR || 0));
     var weak = m.eco;
     if (weak === 'heavy' && (st.wtype === 'axe' || /망치|타격|파괴|음파|부식/.test(hit.text || ''))) pen = Math.min(0.95, pen + 0.25);
-    var R = hit.trueDmg ? 0 : effR(inst, m) * (1 - pen);
-    var dmg = S.damage(A, Sv, R);
+    var ctx = { pen: 0, mult: 1, attrs: hit.attrs ? Object.assign({}, hit.attrs) : detAttrs(hit.text || ''), trueBonus: 0, ignore: 0 };
+    if (O.onlyone) O.onlyone.passive(inst, av, m, hit, ctx);
+    hit.attrs = ctx.attrs;
+    pen = Math.min(0.95, pen + ctx.pen);
+    var envFx = av.envFx;
+    if (envFx && envFx.physAtk && st.aType !== 'magic') A *= 1 + envFx.physAtk; // 심해 수압: 물리 공격력 -15% / -30%
+    if (envFx && envFx.rangedAcc && (st.ranged || hit.ranged) && Math.random() < -envFx.rangedAcc) { inst.emit({ t: 'fx', k: 'miss', x: m.x, y: m.y - m.h }); return 0; } // 암흑 2단계 원거리 명중 -20%
+    var R = hit.trueDmg || ctx.ignore ? 0 : effR(inst, m) * (1 - pen);
+    var dmg = S.damage(A, Sv, R) * ctx.mult + ctx.trueBonus;
     if (weak === 'undead' && (/신성|성화|빛|정화/.test(hit.text || '') || hit.element === '신성')) dmg *= 1.25;
     if (weak === 'undead' && st.aType === 'magic') dmg *= 1 - (T.ecology.undead.magicReduce || 0);
     if (weak === 'flying' && (/추락|대공|작살|그물|창/.test(hit.text || '') || st.wtype === 'spear' || st.wtype === 'bow')) dmg *= 1.2;
@@ -215,7 +239,9 @@ O.combat = (function () {
     if (av.hp <= 0 && av.undyingUntil > now) av.hp = 1;
     av.combatUntil = now + 5;
     av.hitInvulnUntil = now + F.postHit;
-    inst.emit({ t: 'hurt', id: av.id, v: Math.round(dmg), guard: guarded, just: just, x: av.x, y: av.y - 1.7, kb: guarded ? 0 : (atk.kb || 0), dir: av.x >= m.x ? 1 : -1,
+    var anchor = O.onlyone && O.onlyone.on(av) === 'wreck_anchor' && (inst.map.water || inst.sub.theme === 'coast'); // 난파선 닻: 수중·해안 넉백 저항
+    var kb = guarded ? 0 : (atk.kb || 0) * Math.max(0, 1 - (st.kbRes || 0) / 100) * (anchor ? 0.2 : 1);
+    inst.emit({ t: 'hurt', id: av.id, v: Math.round(dmg), guard: guarded, just: just, x: av.x, y: av.y - 1.7, kb: kb, dir: av.x >= m.x ? 1 : -1,
       stun: guarded ? (just ? 0 : F.guard.stun) : F.hitstun });
     if (!guarded && atk.status) applyPlayerStatus(inst, av, atk.status.key, atk.status.dur);
     inst.onPlayerHurt && inst.onPlayerHurt(av, m, dmg, guarded, just);
@@ -231,7 +257,7 @@ O.combat = (function () {
   }
   function healAvatar(inst, a, v, src, silent) {
     if (a.dead || v <= 0) return 0;
-    var eff = (src && src.st ? 1 + (src.st.healEff || 0) : 1) * (1 + (a.st.healRecv || 0) / 100);
+    var eff = (src && src.st ? 1 + (src.st.healEff || 0) : 1) * (1 + (a.st.healRecv || 0) / 100) * (a.envFx && a.envFx.heal ? 1 + a.envFx.heal : 1); // 독기 2단계 치유 -25%
     var before = a.hp;
     a.hp = Math.min(a.st.maxHP, a.hp + v * eff);
     var real = a.hp - before;

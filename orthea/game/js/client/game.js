@@ -6,7 +6,7 @@ O.game = (function () {
   var T = O.DATA.T, U = O.util, R = O.render, UI = O.ui, IN = O.input, SP = O.skillparse;
   var skillById = U.byId(O.DATA.skills), npcById = U.byId(O.DATA.world.npcs);
   var G = { net: null, char: null, sub: null, map: null, me: null, inst: null, mirror: null, nodes: [], reveal: null, cds: {}, registry: null, t: 0,
-    offline: true, poses: {}, envList: [], hitstop: 0, lastTarget: null, flyUntil: 0, sendTimer: 0, hazardTimer: 0, lastFrame: 0, running: false };
+    offline: true, poses: {}, envList: [], primers: {}, rhythm: null, gustAt: 0, settings: loadSettings(), hitstop: 0, lastTarget: null, flyUntil: 0, sendTimer: 0, hazardTimer: 0, lastFrame: 0, running: false };
   G.now = function () { return G.t; };
   G.send = function (m) { if (G.net) G.net.send(m); };
   G.count = function (id) {
@@ -93,7 +93,7 @@ O.game = (function () {
       case 'cast': G.cds[m.id] = G.t + (m.cd || 0); break;
       case 'craftres': O.audio.play(m.res === 'great' ? 'rare' : m.res === 'fail' ? 'hurt' : 'coin'); if (document.getElementById('modal').className.indexOf('open') >= 0) setTimeout(function () { UI.service({ kind: 'craft', station: G.atStation('forge') ? 'forge' : 'workbench' }); }, 60); break;
       case 'tp': if (G.me) { G.me.x = m.x; G.me.y = m.y; G.me.vx = G.me.vy = 0; } break;
-      case 'power': if (m.p === 'sky') G.flyUntil = G.t + m.dur; break;
+      case 'power': if (m.p === 'sky') G.flyUntil = G.t + m.dur; if (m.p === 'updraft' && G.me) { G.me.vy = -15; G.me.onGround = false; G.flyUntil = G.t + 1.2; } break;
       case 'reveal': G.reveal = m.list; setTimeout(function () { G.reveal = null; }, 15000); break;
       case 'invite': if (confirm(m.from + '의 파티 초대를 수락할까요?')) G.send({ op: 'party', do: 'accept', party: m.party }); break;
       case 'chat': UI.log('[' + (m.ch === 'world' ? '월드' : '맵') + '] ' + m.from + ': ' + m.text, 'chat'); break;
@@ -107,6 +107,8 @@ O.game = (function () {
     UI.toast(G.map.sub.name + ' — ' + O.DATA.world.regions.find(function (r) { return r.id === G.map.sub.region; }).name, 'loc');
   }
   function myAv() { return G.inst ? G.inst.avatars[G.char.id] : null; }
+  function loadSettings() { var s = { partyFx: 100 }; try { Object.assign(s, JSON.parse(localStorage.getItem('orthea.settings') || '{}')); } catch (e) { /* private mode: defaults */ } return s; }
+  function saveSettings() { try { localStorage.setItem('orthea.settings', JSON.stringify(G.settings)); } catch (e) { /* not persisted */ } }
   function onEvent(e) {
     var meId = G.char && G.char.id;
     switch (e.t) {
@@ -124,8 +126,10 @@ O.game = (function () {
         break;
       case 'kill': R.burst(e.x, e.y - 0.6, '#ffe0a0', 14, 5); O.audio.play('kill'); break;
       case 'combo': R.text(e.x, e.y - 0.6, e.name + '! ' + e.eng.toUpperCase() + ' ' + U.fmt(e.dmg), e.color, 16, 1.6); R.ring(e.x, e.y + 0.4, 4, e.color); G.hitstop = Math.max(G.hitstop, e.hitstop || 0.075); O.audio.play('combo'); break;
-      case 'primer': var mon = findMon(e.id); if (mon) R.text(mon.x, mon.y - mon.h - 0.4, '◎ ' + e.k, R.PRIMER_COL[e.k] || '#fff', 9, 1); break;
+      case 'primer': var mon = findMon(e.id); if (mon) R.text(mon.x, mon.y - mon.h - 0.4, '◎ ' + e.k, R.PRIMER_COL[e.k] || '#fff', 9, 1); G.primers[e.id] = { k: e.k, t0: G.t, win: e.win || 6 }; break;
+      case 'rhythm': if (e.ids.indexOf(meId) >= 0) { G.rhythm = { t0: G.t, period: e.period, until: G.t + e.dur }; UI.toast('리듬 신호: 링이 닫히는 순간 기폭하면 공명!', 'good'); } break;
       case 'fx':
+        R.fxAlpha = e.id && e.id !== meId && /^(aoe|zone|slash|power)$/.test(e.k) ? G.settings.partyFx / 100 : 1;
         if (e.k === 'aoe' || e.k === 'zone') R.ring(e.x, e.y, e.r, R.EL_COL[e.el] || '#ffe0a0');
         else if (e.k === 'slash') R.slash(e.x, e.y, e.dir, Math.min(6, e.r || 2), R.EL_COL[e.el] || '#ffffff');
         else if (e.k === 'slam') R.ring(e.x, e.y, e.r, '#ff6040');
@@ -136,7 +140,9 @@ O.game = (function () {
         else if (e.k === 'groggy') R.text(e.x, e.y, 'GROGGY!', '#ffb030', 13, 1.4);
         else if (e.k === 'splat') { R.text(e.x, e.y, '벽 충돌!', '#ffd0a0', 11); R.burst(e.x, e.y, '#e0c0a0', 10, 4); }
         else if (e.k === 'power') { R.ring(e.x, e.y, 10, '#ffe080'); R.ring(e.x, e.y, 6, '#ffffff'); }
+        else if (e.txt) R.text(e.x, e.y, e.txt, e.k === 'mark' ? '#ffe9a0' : '#ffd040', e.k === 'hwatu' ? 13 : 10, 1.6);
         else R.burst(e.x, e.y - 0.5, '#ffffff', 8, 3);
+        R.fxAlpha = 1;
         break;
       case 'tele': if (e.k === 'wipe') UI.toast('⚠ 전멸기 전조! 회피(무적 프레임)·보호막을 준비하라!', 'bad'); break;
       case 'cast': if (e.id === meId) G.poses.cast = G.t + Math.max(0.25, e.dur || 0.25); break;
@@ -178,12 +184,19 @@ O.game = (function () {
     G.map.npcs.forEach(function (n) { var d = Math.abs(n.x - me.x) + Math.abs(n.y - me.y) * 0.5; if (d < bd) { bd = d; best = { k: 'npc', id: n.id }; } });
     G.map.stations.forEach(function (s) { var d = Math.abs(s.x - me.x) + Math.abs(s.y - me.y) * 0.5; if (d < bd) { bd = d; best = { k: 'station', id: s.type }; } });
     (G.nodes || []).forEach(function (n) { var d = Math.abs(n.x - me.x) + Math.abs(n.y - me.y) * 0.5; if (d < bd) { bd = d; best = { k: n.type === 'corpse' ? 'corpse' : 'node', id: n.id }; } });
+    // online: wanted (Stage -3) players can be arrested, Stage -2 players offered mediation
+    if (!G.offline && G.mirror) G.mirror.avs.forEach(function (a) {
+      if (a.id === G.char.id || a.cp || !(a.ws <= -2)) return;
+      var d = Math.abs(a.x - me.x) + Math.abs(a.y - me.y) * 0.5;
+      if (d < bd) { bd = d; best = { k: 'player', id: a.id, name: a.n, op: a.ws <= -3 && G.char.job !== 'counselor' ? 'arrest' : 'mediate' }; }
+    });
     return best;
   }
   function nearLabel() {
     var b = interact(); if (!b) return null;
     if (b.k === 'portal') return '[F] ' + G.map.portals[b.i].label;
     if (b.k === 'npc') return '[F] 대화: ' + npcById[b.id].name;
+    if (b.k === 'player') return '[F] ' + (b.op === 'arrest' ? '포박 (현상수배범): ' : '속죄 중재: ') + b.name;
     if (b.k === 'station') return '[F] ' + ({ inn: '여관', shop: '잡화점', bank: '은행', board: '공공 의뢰', altar: '전향 의식', workbench: '작업대', forge: '대장간', auction: '경매장', house: '하우징', campfire: '야영 모닥불' }[b.id] || b.id);
     var n = G.nodes.find(function (x) { return x.id === b.id; });
     return n ? '[F] ' + (n.type === 'corpse' ? '갈무리' : n.label) : null;
@@ -191,6 +204,7 @@ O.game = (function () {
   function doInteract() {
     var b = interact(); if (!b) return;
     if (b.k === 'portal') G.send({ op: 'portal', idx: b.i });
+    else if (b.k === 'player') G.send({ op: b.op, target: b.id });
     else G.send({ op: 'interact', kind: b.k, id: b.id });
   }
   G.canDetonate = function (s) {
@@ -235,15 +249,18 @@ O.game = (function () {
         if (p.attack) { G.send({ op: 'act', a: { type: 'attack' } }); }
         if (p.dodge) { if (!av || av.end >= T.frames.dodge.end) { me.dashTime = 0.26; me.dashVx = me.facing * T.frames.dodge.dist / 0.26; me.dodgeUntil = G.t + 0.28; } G.send({ op: 'act', a: { type: 'dodge' } }); }
         var skills = G.char.skillsActive || [];
-        ['s1', 's2', 's3', 's4', 's5'].forEach(function (k, i) { if (p[k] && skills[i]) G.useSkill(skills[i]); });
+        ['s1', 's2', 's3', 's4', 's5', 's6'].forEach(function (k, i) { if (p[k] && skills[i]) G.useSkill(skills[i]); });
         if (p.interact) doInteract();
         if (p.potion) G.quickPotion();
         if (p.power) G.send({ op: 'guardian' });
+        if (p.oo) G.send({ op: 'ooPower' });
       }
       if (p.chat) { var txt = prompt('채팅'); if (txt) G.send({ op: 'chat', text: txt, ch: txt.indexOf('/w ') === 0 ? 'world' : 'map' }); }
     }
     // local physics
     var env = av && av.envFx ? av.envFx : null;
+    // storm gusts (XIV 강풍 L1 2 m / L2 3 m) shove the player every few seconds
+    if (env && env.gust > 0 && G.t > G.gustAt && !me.onLadder) { G.gustAt = G.t + 4 + Math.random() * 3; O.physics.knock(me, Math.sin(G.t * 0.37) > 0 ? 1 : -1, env.gust, 0.4); R.text(me.x, me.y - 2.2, '강풍!', '#c0e0ff', 9); }
     var casting = (G.poses.cast || 0) > G.t;
     var input = { left: st.left && !uiOpen, right: st.right && !uiOpen, up: st.up && !uiOpen, down: st.down && !uiOpen, jump: p.jump && !uiOpen, jumpHeld: st.jumpHeld,
       move: (sheet.moveSpd || 1) * (1 + (env ? env.move : 0)), jumpMul: 1 + (env ? env.jump : 0), lock: me.stunUntil > G.t || casting || (av && av.dead), fly: G.flyUntil > G.t };
@@ -272,7 +289,7 @@ O.game = (function () {
     // frame state
     var clock = O.time.now();
     G.envList = G.inst ? (G.inst.envList || []) : O.env.active(G.map.sub, clock);
-    var fs = { me: meDraw, time: G.t, clock: clock, daylight: clock.light, nodes: G.nodes, reveal: G.reveal, vision: env && env.vision ? env.vision : 0,
+    var fs = { me: meDraw, time: G.t, clock: clock, daylight: clock.light, nodes: G.nodes, reveal: G.reveal, primers: G.primers, rhythm: G.rhythm, vision: env && env.vision ? env.vision : 0,
       npcs: G.map.npcs.map(function (n) { return { x: n.x, y: n.y, def: npcById[n.id], mark: markFor(n.id) }; }), nearLabel: uiOpen ? null : nearLabel(), lights: [] };
     if (G.inst) {
       fs.monsters = G.inst.monsters; fs.drops = G.inst.drops; fs.projectiles = G.inst.projectiles; fs.summons = G.inst.summons; fs.zones = G.inst.zones;
@@ -293,6 +310,7 @@ O.game = (function () {
     for (var j in ch.phases) if (ch.phases[j] === 2 && !ch.unlocked[j] && JSON.stringify(O.DATA.unlocks[j].p3).indexOf(n.name) >= 0) return true;
     return O.content.SPECIAL_QUESTS.some(function (q) { return q.npc === n.name && ch.flags['qstart:' + q.id] && !ch.quests.done[q.id]; });
   }
+  G.saveSettings = saveSettings;
   return { boot: boot, G: G };
 })();
 window.addEventListener('load', function () { O.game.boot(); });

@@ -115,5 +115,7 @@ O.env = (function () {
     });
     return fx;
   }
-  return { active: active, effects: effects };
+  // Erdeon spring showers, derived from the world clock so the server's combo bonus and the renderer's rain agree
+  function raining(sub, c) { return !!(c && c.season === 'spring' && sub.realm === 'erdeon' && !/desert|volcano|snow/.test(sub.theme) && Math.floor((c.dayIndex * 1440 + c.minutesIntoDay) / 120) % 3 === 0); }
+  return { active: active, effects: effects, raining: raining };
 })();

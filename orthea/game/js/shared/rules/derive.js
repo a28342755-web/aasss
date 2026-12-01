@@ -22,7 +22,8 @@ O.derive = (function () {
     var rec = O.prog.recoveredActives(ch);
     var list = rec.map(function (s) { return ch.job + '.' + s; });
     var inh = (ch.inherited || []).slice(0, ch.activesLost ? ch.inheritSlots || 0 : 2);
-    return list.concat(inh).filter(function (id) { return skillById[id]; });
+    var copy = ch.copied && ch.copied.until > Date.now() ? [ch.copied.id] : []; // 메타트론의 깃펜: 60초 임시 필사
+    return list.concat(inh, copy).filter(function (id, i, a) { return skillById[id] && a.indexOf(id) === i; });
   }
 
   function sheet(ch, extra) {
@@ -63,7 +64,7 @@ O.derive = (function () {
     var mBuff = 1 + (mods.dmgDealt || 0) / 100;
     var A = O.stats.attack({ weapon: weapon && weapon.onlyOne === 'abyss_gauge' ? null : weapon, E: E, profWeapon: Pw, flat: flat, buff: mBuff, or: ch.or,
       profUnarmed: O.prog.profLevel(ch, 'unarmed'), level: L, shieldMaster: ch.job === 'shield_master', sharpened: sharpened, resonance: extra.resonance });
-    if (weapon && weapon.onlyOne === 'abyss_gauge') A *= 1 + Math.min(0.45, 0.15 + (extra.envStrength || 0) * 0.15);
+    if (weapon && weapon.onlyOne === 'abyss_gauge') A *= 1 + Math.min(0.45, (extra.envStrength || 0) * 0.15); // +15% per active pressure/heat/cold level
     var wt = T.weapons[wtype] || { range: 1.4, hitTime: 0.65, type: 'phys' };
     var maxHP = Math.round(O.stats.maxHP(L, E, hpFlat) * (1 + (mods.hpMax || 0) / 100));
     var maxMP = Math.round(O.stats.maxMP(L, E, group) * (1 + (mods.mpMax || 0) / 100));
@@ -94,6 +95,7 @@ O.derive = (function () {
         exp: mods.exp || 0, prof: mods.prof || 0, rep: mods.rep || 0 }
     };
     st.passives = passives;
+    st.oo = weapon && weapon.onlyOne || null; st.ooSealed = !!(weapon && weapon.sealed);
     st.attackText = { sword: '베기', axe: '도끼 강타', spear: '찌르기', dagger: '베기', shield: '방패 강타', unarmed: '맨손 연타' }[wtype] || '';
     return st;
   }

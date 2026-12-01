@@ -8,8 +8,8 @@ O.input = (function () {
     ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
     Space: 'jump', AltLeft: 'jump', KeyJ: 'attack', KeyZ: 'attack', ControlLeft: 'attack', KeyK: 'dodge', KeyX: 'dodge', ShiftLeft: 'dodge',
     KeyL: 'guard', KeyC: 'guard', Digit1: 's1', Digit2: 's2', Digit3: 's3', Digit4: 's4', Digit5: 's5', KeyU: 's1', KeyI: 's2', KeyO: 's3', KeyP: 's4',
-    KeyF: 'interact', KeyE: 'interact', Escape: 'menu', KeyM: 'map', Tab: 'bag', KeyB: 'bag', KeyV: 'char', KeyN: 'skills', KeyG: 'power', Enter: 'chat',
-    KeyQ: 'potion', KeyR: 's5'
+    KeyF: 'interact', KeyE: 'interact', Escape: 'menu', KeyM: 'map', Tab: 'bag', KeyB: 'bag', KeyV: 'char', KeyN: 'skills', KeyG: 'power', KeyH: 'oo', Enter: 'chat',
+    KeyQ: 'potion', KeyR: 's5', Digit6: 's6', KeyT: 's6'
   };
   var enabled = true;
   function down(a) {
@@ -42,10 +42,10 @@ O.input = (function () {
     document.body.classList.add('touch');
     // fixed positions (right, bottom, size) so nothing overlaps on small landscape phones
     var L = [['attack', '공격', 14, 18, 72], ['jump', '점프', 96, 14, 60], ['dodge', '회피', 16, 100, 50], ['guard', '가드', 74, 90, 50], ['interact', '상호', 130, 80, 50],
-      ['potion', '포션', 166, 14, 46], ['s1', '1', 16, 160, 46], ['s2', '2', 68, 156, 46], ['s3', '3', 120, 146, 46], ['s4', '4', 172, 132, 46], ['s5', '5', 220, 112, 46]];
+      ['potion', '포션', 166, 14, 46], ['s1', '1', 16, 160, 46], ['s2', '2', 68, 156, 46], ['s3', '3', 120, 146, 46], ['s4', '4', 172, 132, 46], ['s5', '5', 220, 112, 46], ['s6', '6', 266, 86, 42]];
     root.innerHTML = '<div id="stick"><div id="knob"></div></div>' + L.map(function (b) {
       return '<button class="tb" data-a="' + b[0] + '" style="right:' + b[2] + 'px;bottom:' + b[3] + 'px;width:' + b[4] + 'px;height:' + b[4] + 'px">' + b[1] + '</button>';
-    }).join('') + '<div id="tmenu">' + btn('menu', '메뉴') + btn('bag', '가방') + btn('map', '지도') + btn('power', '권능') + '</div>';
+    }).join('') + '<div id="tmenu">' + btn('menu', '메뉴') + btn('bag', '가방') + btn('map', '지도') + btn('power', '권능') + btn('oo', '온리원') + '</div>';
     var stick = document.getElementById('stick'), knob = document.getElementById('knob'), sid = null, ox = 0, oy = 0;
     function setStick(dx, dy) {
       var m = Math.min(1, Math.hypot(dx, dy) / 40);

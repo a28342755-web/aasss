@@ -44,6 +44,7 @@ O.handlers = (function () {
   };
   H.fellOut = function (ch) { // Aerion void: fall damage and back to the last island
     var av = this.avatarOf(ch); if (!av) return;
+    if (O.onlyone.on(av) === 'aeolus_vane') { this.send(ch.id, { t: 'power', p: 'updraft' }); return this.toast(ch.id, '풍향계 창이 상승 기류를 일으켰다!', 'good'); }
     var dmg = Math.round(av.st.maxHP * 0.25 * (1 + ((av.envFx || {}).fall || 0)));
     av.hp -= dmg;
     var map = O.mapgen.build(ch.sub);
@@ -186,6 +187,7 @@ O.handlers = (function () {
     if (C.shopFor(npc)) opts.push({ id: 'shop', label: '상점' });
     if (C.shopFor(npc) === 'smith') opts.push({ id: 'repair', label: '수리' });
     if (/촌장|행정관/.test(npc.title + npc.name)) opts.push({ id: 'house', label: '하우징 상담' });
+    if (/안내원/.test(npc.name)) opts.push({ id: 'escort', label: '초보자 동행 안내 (멘토)' });
     if (/카운슬러|사제|대사제|신관/.test(npc.title + npc.name)) opts.push({ id: 'atone', label: '속죄 (벌금 납부)' });
     if (npc.name === '모르페우스' && (ch.innStreak || 0) >= 7) opts.push({ id: 'dream', label: '꿈의 목소리에 답한다' });
     if (npc.name === '방황하는 영혼') opts.push({ id: 'soul', label: '영혼에게 공물을 바친다' });
@@ -207,6 +209,7 @@ O.handlers = (function () {
     if (opt === 'dream') { this.addCounter(ch, 'dream_trial', 1); this.toast(ch.id, '꿈의 시련을 통과했다… 모르페우스가 미소 짓는다.', 'rare'); return H._special.call(this, ch, npc, 'morpheus_dream', 'turnin'); }
     if (opt === 'soul') { if (ch.or < 50) return this.toast(ch.id, '공물 50 Or 필요', 'bad'); ch.or -= 50; this.addCounter(ch, 'soul_offering', 1); return H._special.call(this, ch, npc, 'soul_contract', 'turnin'); }
     if (opt === 'appraise') return H._appraise.call(this, ch, npc);
+    if (opt === 'escort') return O.civic.startEscort(this, ch, npc);
     if (opt === 'rep') return this.send(ch.id, { t: 'ui', kind: 'rep' });
   };
 
@@ -345,7 +348,7 @@ O.handlers = (function () {
       if (d.realm === sub.realm) unit = Math.round(C.priceOf(it.id) * 0.9);
       else {
         var cost = (ch.tradeCost && ch.tradeCost[it.id]) || C.priceOf(it.id);
-        var ret = T.econ.tradeReturn[0] + Math.random() * (T.econ.tradeReturn[1] - T.econ.tradeReturn[0]);
+        var ret = O.econ.tradeRate(sub.realm, Math.floor(Date.now() / 3600000));
         if (this.clock.season === 'autumn') ret += 0.1; // XIV autumn trade high season
         unit = Math.round(cost * ret);
         var net = (unit - cost) * n;
@@ -425,11 +428,15 @@ O.handlers = (function () {
     if (m.item === 'con_dye') this.addCounter(ch, 'dye_buy', n);
     this.pushChar(ch); this.checkDiscovery(ch);
   };
-  H._board = function (ch) {
+  H._board = function (ch) { this.send(ch.id, { t: 'ui', kind: 'board', data: O.civic.boardInfo(this, ch) }); };
+  H.boardReq = function (ch) { // the town board posts the village's public requests
     var sub = subById[ch.sub];
     var chief = W.npcs.filter(function (n) { return n.sub === sub.id; })[0] || W.npcs.find(function (n) { return regById[subById[n.sub].region].id === sub.region; });
     if (chief) return H._request.call(this, ch, chief);
   };
+  H.election = function (ch, m) { O.civic.election(this, ch, m); };
+  H.arrest = function (ch, m) { O.civic.arrest(this, ch, m.target); };
+  H.mediate = function (ch, m) { O.civic.mediate(this, ch, m.target); };
   H.rest = function (ch, m) { // inn: 2~3 Or, full rest, respawn point, consecutive stays (Dreamwalker), hotelier death mitigation
     var price = T.econ.inn[0] + (subById[ch.sub].depth > 1 ? 1 : 0);
     if (ch.or < price) return this.toast(ch.id, '숙박비 ' + price + ' Or 부족', 'bad');
@@ -688,6 +695,31 @@ O.handlers = (function () {
     this.broadcast({ t: 'chat', from: ch.name, text: text, ch: m.ch || 'map' }, function (s) { var c = self.state.chars[s.charId]; return m.ch === 'world' || (c && c.sub === sub); });
   };
   H.guardian = function (ch) { O.worldEvents.usePower(this, ch); };
+  // only-one artifact active gimmick (VI-3 / XVII §5.3): rules in shared/sim/onlyone.js, world effects here
+  H.ooPower = function (ch) {
+    var self = this, av = this.avatarOf(ch), inst = this.instances[ch.sub]; if (!av || !inst || av.dead) return;
+    var api = {
+      repairParty: function (a) { inst.alliesNear(a, 12).forEach(function (x) { var c = self.state.chars[x.id], w = c && c.equip.weapon; if (w && w.maxDur && w.dur < w.maxDur) { w.dur = w.maxDur; self.refresh(c); } }); },
+      copySkill: function (a) { // another job's active skill: from a nearby ally, else any combat job's
+        var pool = [];
+        inst.alliesNear(a, 30).forEach(function (x) { var c = self.state.chars[x.id]; if (c && c.job && c.job !== ch.job) pool = pool.concat(O.derive.activeSkills(c)); });
+        if (!pool.length) pool = O.DATA.skills.filter(function (s) { var j = O.prog.jobById[s.job]; return /^a/.test(s.slot) && j && j.kind === 'combat' && s.job !== ch.job; }).map(function (s) { return s.id; });
+        var id = pool[Math.floor(Math.random() * pool.length)];
+        ch.copied = { id: id, until: Date.now() + 60000 }; self.refresh(ch);
+        return O.DATA.skills.find(function (s) { return s.id === id; }).name;
+      },
+      openChests: function () { return O.worldEvents.openLocked(self, ch, inst, 'atlantis'); },
+      reveal: function (a) { inst.alliesNear(a, 40).forEach(function (x) { var c = self.state.chars[x.id]; if (c) O.worldEvents.reveal(self, c, inst); }); inst.monsters.forEach(function (m) { m.stealthUntil = 0; }); },
+      forecast: function () {
+        var h = Math.floor(Date.now() / 3600000);
+        return '[황금 주판 시세 예측] ' + O.DATA.world.realms.map(function (r) { return r.name + ' ' + [0, 1, 2].map(function (k) { return (O.econ.tradeRate(r.id, h + k) * 100).toFixed(0) + '%'; }).join('→'); }).join(' · ') + ' (지금→1시간 후→2시간 후 무역품 매입가)';
+      },
+      blink: function (a, dx) { a.x = Math.max(1, Math.min(inst.map.w - 2, a.x + dx)); self.send(ch.id, { t: 'tp', x: a.x, y: a.y }); },
+      updraft: function () { self.send(ch.id, { t: 'power', p: 'updraft' }); }
+    };
+    var msg = O.onlyone.power(inst, av, api);
+    if (msg) this.toast(ch.id, msg, 'good');
+  };
   H.auction = function (ch, m) { O.worldEvents.auctionOp(this, ch, m); };
   H.activity = function (ch, m) { O.worldEvents.activity(this, ch, m); };
   H.timewarp = function (ch, m) { if (!this.opts.offline) return; O.time.offset += (m.hours || 1) * T.time.dayMs / 24; this.clock = O.time.now(); this.toast(ch.id, '시간이 흘렀다… ' + O.time.label(subById[ch.sub].realm, this.clock), 'info'); };

@@ -67,7 +67,9 @@ O.econ = (function () {
   }
   function monsterOr(grade, r) { var o = T.monsterGrades[grade].or; return Math.floor(o[0] + r() * (o[1] - o[0] + 1)); }
   function auctionFee(stability) { var f = T.econ.auctionFee; return f[0] + (f[1] - f[0]) * (stability == null ? 0.5 : stability); }
-  return { craftOdds: craftOdds, craftRoll: craftRoll, craftEnd: craftEnd, maxDur: maxDur, repairCost: repairCost, wear: wear,
+  // inter-realm trade return (VIII: 170~230%), fixed per realm and real hour so the golden abacus can forecast it
+  function tradeRate(realm, hour) { var r = T.econ.tradeReturn; return r[0] + (O.util.hash(realm + ':' + hour) % 1000) / 1000 * (r[1] - r[0]); }
+  return { tradeRate: tradeRate, craftOdds: craftOdds, craftRoll: craftRoll, craftEnd: craftEnd, maxDur: maxDur, repairCost: repairCost, wear: wear,
     dDim: dDim, mProf: mProf, riskOf: riskOf, lifeExp: lifeExp, tradeExp: tradeExp, combatExp: combatExp, monsterOr: monsterOr,
     auctionFee: auctionFee };
 })();

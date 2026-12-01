@@ -100,6 +100,7 @@ O.sim = (function () {
     var input = { move: (m.cls.flying ? 0.75 : 0.55 + m.grade * 0.05) * (1 - slow), gravMul: 1 };
     var fly = (m.cls.flying || inst.map.water) && !(m.grounded > now);
     if (cc) { input.lock = true; m.windup = null; }
+    if (O.onlyone && O.onlyone.charmedTick(inst, m)) { m.target = null; P.step(m, inst.map, dt, { lock: true }, now); return; }
     var t = cc ? null : C.pickTarget(inst, m);
     // acquire (pre-emptive aggression: G2+, night beasts, species grudge)
     if (!t && !cc && (m.aggressive || (m.cls.beast && inst.clock && (inst.clock.phase === 'night' || inst.clock.phase === 'dusk')) || (inst.grudge && inst.grudge[m.species] > 30))) {
@@ -331,7 +332,7 @@ O.sim = (function () {
   function basicAttack(inst, av, a) {
     var now = inst.time, st = av.st;
     if (now < av.atkReadyAt || now < av.castUntil) return { ok: false };
-    var ht = st.hitTime * (1 - Math.min(0.5, st.atkSpd + C.modSum(av, 'atkSpd', now) / 100));
+    var ht = st.hitTime * (1 - Math.min(0.5, st.atkSpd + C.modSum(av, 'atkSpd', now) / 100)) * (1 - (av.envFx ? av.envFx.atkSpd || 0 : 0)); // 혹한: 공속 -10/-22%
     av.atkReadyAt = now + ht * (st.cancelAt ? 0.75 : 0.9);
     var startup = ht * F.attackSplit[0];
     var dir = av.facing;
@@ -411,6 +412,8 @@ O.sim = (function () {
       var isEnemyStat = md.v < 0 && ['Rpct', 'evade', 'atkSpd', 'moveSpd', 'acc', 'dmgDealt', 'atk'].indexOf(md.key) >= 0 && !/아군|파티원|자신|본인|시전자/.test(skill.detail.slice(Math.max(0, md.at - 12), md.at));
       (isEnemyStat ? enemyDebuffs : selfBuffs).push(md);
     });
+    var cat = CATALYST[skill.id];
+    if (cat) { enemyDebuffs = []; selfBuffs = []; cat(inst, av, fx); } // numbers live in the combo hook, not as plain buffs
     if (enemyDebuffs.length) hit.onHit = enemyDebuffs;
     var targetsHit = 0;
     function strike(h) {
@@ -498,7 +501,8 @@ O.sim = (function () {
   function projTick(inst, p, dt) {
     var step = Math.sqrt(p.vx * p.vx + p.vy * p.vy) * dt;
     p.x += p.vx * dt; p.y += p.vy * dt; p.traveled += step;
-    if (p.traveled > p.range || O.mapgen && inst.map.get(Math.floor(p.x), Math.floor(p.y)) === O.mapgen.SOLID && !p.ghost) return true;
+    var ghost = p.ghost || (p.team === 'p' && O.onlyone && O.onlyone.on(inst.avatars[p.owner]) === 'pixel_cutter'); // 픽셀 커터: 지형 충돌 무시
+    if (p.traveled > p.range || O.mapgen && inst.map.get(Math.floor(p.x), Math.floor(p.y)) === O.mapgen.SOLID && !ghost) return true;
     if (p.team === 'p') {
       var av = inst.avatars[p.owner]; if (!av) return true;
       p.hitSet = p.hitSet || {};
@@ -522,6 +526,12 @@ O.sim = (function () {
         var a = inst.avatars[id];
         if (a.dead) continue;
         if (Math.abs(a.x - p.x) <= a.w / 2 + p.r && p.y <= a.y && p.y >= a.y - a.h) {
+          if (O.onlyone && O.onlyone.on(a) === 'aeolus_vane') { // 풍향계 창: 투사체를 바람으로 반사
+            p.team = 'p'; p.owner = a.id; p.vx = -p.vx; p.vy = -p.vy; p.traveled = 0; p.range = 14; p.r = 0.4; p.pierce = 0;
+            p.hit = { S: 1.0 * (p.mult || 1), text: '바람 반사 풍압', attrs: { wind: 1 }, skill: null };
+            inst.emit({ t: 'fx', k: 'mark', x: a.x, y: a.y - 2, txt: '반사!' });
+            return false;
+          }
           var mon = inst.monsters.find(function (mm) { return mm.id === p.owner; }) || { atk: 50, atkNow: 50, x: p.x, grade: 1, cls: {} };
           C.hitPlayer(inst, mon, a, { mult: p.mult || 1, kind: 'proj', kb: 1 });
           return true;
@@ -572,6 +582,40 @@ O.sim = (function () {
     return false;
   }
 
+  // XVI §6 world/environment x status-combo matrix (read by combat.buildPrimer / applyStatus / tryCombo)
+  function envCombo(inst) {
+    var c = inst.clock || {}, sub = inst.sub, out = { buildMul: {}, windowAdd: {}, durAdd: {}, comboS: {} };
+    var dark = (inst.envList || []).some(function (e) { return e.type === 'dark'; });
+    // Thalassia / Moras swamp / spring rain: wet -> overload & shatter primers build +30%
+    if (sub.realm === 'thalassia' || sub.region === 'r5' || O.env.raining(sub, c)) ['침수', '습기', '빙결', '혹한'].forEach(function (k) { out.buildMul[k] = 0.30; });
+    if (sub.region === 'r3' || c.season === 'winter') out.windowAdd['빙결'] = 2.0;                       // Glacion / winter
+    if (sub.region === 'r6' || sub.region === 'r4' || c.season === 'summer') { out.buildMul['화상'] = 0.25; out.comboS.thermal = 0.15; out.comboS.meltdown = 0.15; }
+    if ((sub.realm === 'katabra' && dark) || c.phase === 'night') ['공포', '시야 차단'].forEach(function (k) { out.windowAdd[k] = 1.5; out.durAdd[k] = 1.5; });
+    return out;
+  }
+  // support catalysts whose numbers only apply to status-combo hits (XVI §6): flags read by combat.tryCombo
+  function rhythm(inst, av, r, period, dur, kind) {
+    var now = inst.time, ids = [];
+    inst.alliesNear(av, r).forEach(function (a) {
+      var prev = a.rhythm && a.rhythm.until > now ? a.rhythm : {};
+      a.rhythm = { t0: now, period: period, until: now + dur, bard: prev.bard, joint: prev.joint }; a.rhythm[kind] = true; ids.push(a.id);
+    });
+    inst.emit({ t: 'rhythm', ids: ids, period: period, dur: dur });
+  }
+  var CATALYST = {
+    'scholar.a1': function (inst, av, fx) {
+      var now = inst.time, best = null;
+      inst.monsters.forEach(function (m) { var dx = (m.x - av.x) * av.facing; if (!m.dead && dx > -1 && dx <= (fx.range || 13) && Math.abs(m.y - av.y) < 6 && (!best || dx < (best.x - av.x) * av.facing)) best = m; });
+      if (!best) return;
+      best.analyzed = { until: now + (fx.dur || 12), by: av.id };
+      inst.emit({ t: 'fx', k: 'mark', x: best.x, y: best.y - best.h, txt: '약점: ' + ((T.ecology[best.eco] || {}).weak || best.eco) });
+    },
+    'librarian.a3': function (inst, av) { var now = inst.time; inst.alliesNear(av, 10).forEach(function (a) { a.briefUntil = now + 20; }); },
+    'bard.a3': function (inst, av) { rhythm(inst, av, 10, 1.2, 20, 'bard'); },
+    // cooldown recovery speed +22% -> cooldown x1/1.22 (-18%)
+    'music_master.a1': function (inst, av) { var now = inst.time; inst.alliesNear(av, 14).forEach(function (a) { a.buffs.push({ key: 'cd', v: -18, until: now + 20, src: 'music_master.a1' }); }); rhythm(inst, av, 14, 1.0, 20, 'joint'); }
+  };
+
   function tick(inst, dt, clock) {
     inst.time += dt;
     inst.clock = clock || inst.clock;
@@ -582,6 +626,7 @@ O.sim = (function () {
     due.forEach(function (t) { t.fn(); });
     var envList = inst.clock ? O.env.active(inst.sub, inst.clock) : [];
     inst.envList = envList;
+    inst.envCombo = envCombo(inst);
     for (var id in inst.avatars) {
       var av = inst.avatars[id];
       var envFx = envList.length ? O.env.effects(envList, av.st.resist) : null;

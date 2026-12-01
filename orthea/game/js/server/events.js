@@ -14,7 +14,7 @@ O.worldEvents = (function () {
     obsidian: '흑요석 채굴', scrap: '잔해 수집', bone: '유골 발굴', coral: '산호 채집', pearl: '진주 채취', seaweed: '해초 채집', cloud: '구름 솜 채집', windcrystal: '바람 결정 채굴',
     voidshard: '공허 파편 채굴', shell: '조개 채집', stone: '석재 가공', fossil: '화석 발굴', rune: '룬 석판 회수', relic: '고대 유적 조사', score: '고대 악보', clue: '아페이론 단서',
     memory: '기억의 결정', shadow: '그림자 이상 현상', anomaly: '공간 붕괴', scenic: '절경 스케치', docs: '서고 열람', stage: '무대 (연주·춤·공연)', telescope: '천체 관측',
-    debris: '잔해 청소', fire: '화재 구조', acro: '곡예 이동', sapling: '묘목 복원', tradegoods: '무역품 거래', gamble: '도박판 (화투)', farmplot: '농경지',
+    debris: '잔해 청소', penitent: '속죄를 원하는 무법자 (중재)', fire: '화재 구조', acro: '곡예 이동', sapling: '묘목 복원', tradegoods: '무역품 거래', gamble: '도박판 (화투)', farmplot: '농경지',
     livestock: '가축 (사육·유도)', livestock_wild: '비선공 야수', injured: '부상자 응급 처치', onlyone: '정체불명의 유물', guardian: '수호신', gate: '숨겨진 차원문', meteor: '운석 광맥' };
   var FORBIDDEN = { '실바니아 고대 성소': 'erdeon', '아페이론의 공허 구덩이': 'katabra', '파괴신의 제단': 'katabra', '뒤틀린 시공간의 틈새': 'katabra', '천공의 끝 (타락한 천상룡 둥지)': 'aerion', '아비스의 심장 (폭주한 마력핵)': 'thalassia' };
   var NPC_STARS = ['광장의 음유시인 엘라', '떠돌이 곡예단장 피오', '천족 가수 세레나', '심해의 노래꾼 마리스', '드워프 북잡이 브론'];
@@ -47,6 +47,7 @@ O.worldEvents = (function () {
     });
     W.guardians.forEach(function (g) { if (g.home === inst.id) { var x = inst.map.w * 0.55; inst.extraNodes.push({ id: inst.id + ':gd', type: 'guardian', gd: g.id, x: x, y: inst.map.surfAt(x) }); } });
     if (inst.sub.kind === 'field' && Math.random() < 0.5) { var ix = inst.map.w * (0.2 + Math.random() * 0.6); inst.extraNodes.push({ id: inst.id + ':inj', type: 'injured', x: ix, y: inst.map.surfAt(ix) }); }
+    O.civic.onInstance(world, inst);
   }
   function allNodes(inst) { return inst.map.nodes.concat(inst.extraNodes || [], inst.corpses || []); }
   function nodeState(world, inst) {
@@ -160,6 +161,7 @@ O.worldEvents = (function () {
         inst.extraNodes = inst.extraNodes.filter(function (x) { return x !== n; }); pushNodes(world, inst); break;
       case 'tradegoods': world.send(ch.id, { t: 'ui', kind: 'shop', npc: 'trade:' + sub.realm, items: [tradeItem(sub)].map(function (id) { return { id: id, name: C.items[id].name, price: C.priceOf(id), grade: 2 }; }), mult: 1, sellMult: 0.5, trade: true }); return;
       case 'gamble': return world.send(ch.id, { t: 'ui', kind: 'gamble' });
+      case 'penitent': return O.civic.mediateNpc(world, ch, inst, n);
       case 'farmplot': return farm(world, ch, inst, n);
       case 'livestock': case 'livestock_wild': return livestock(world, ch, inst, n);
       case 'stage': return world.send(ch.id, { t: 'ui', kind: 'stage' });
@@ -398,6 +400,10 @@ O.worldEvents = (function () {
     for (var id in inst.avatars) {
       var av = inst.avatars[id]; if (av.companion || av.dead) continue;
       var ch = world.state.chars[id];
+      if (ch.equip.weapon && ch.equip.weapon.onlyOne === 'abyss_gauge') { // abyss gauge scales with pressure / heat / cold strength
+        var es = (inst.envList || []).reduce(function (s, e) { return s + (/pressure|heat|cold/.test(e.type) ? e.level * e.mult : 0); }, 0);
+        if (es !== (ch.envStrength || 0)) { ch.envStrength = es; world.refresh(ch); }
+      }
       if (hot) world.addCounter(ch, 'heat_survive', dt);
       if (dark) world.addCounter(ch, 'dark_survive', dt);
       if (inst.envList && inst.envList.length) world.addCounter(ch, 'env_survive', dt);

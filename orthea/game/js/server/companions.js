@@ -57,6 +57,7 @@ O.companions = (function () {
   }
   function died(world, inst, av) {
     var ch = world.state.chars[av.owner];
+    if (ch && ch.escort && ch.escort.cp === av.id) return O.civic.escortFailed(world, ch);
     if (ch) world.toast(ch.id, av.name + '이(가) 쓰러졌다. 30초 후 복귀한다.', 'bad');
     inst.later(30, function () { if (inst.avatars[av.id]) { av.dead = false; av.hp = av.st.maxHP * 0.5; var o = inst.avatars[av.owner]; if (o) { av.x = o.x - 1; av.y = o.y; } } });
   }

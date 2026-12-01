@@ -28,6 +28,7 @@ O.serverHooks = function (world) {
   return {
     onKill: function (inst, m, killer) {
       var g = m.grade, sub = inst.sub, clock = world.clock;
+      if (m.wanted && killer) O.civic.onKill(world, world.state.chars[killer.companion ? killer.owner : killer.id], m, inst);
       // contributors: avatars that dealt damage, plus their party members in the same map
       var ids = Object.keys(m.dmgBy).filter(function (id) { return inst.avatars[id]; });
       var party = {};
@@ -154,6 +155,8 @@ O.serverHooks = function (world) {
       return true;
     },
     payOr: function (av, n) { var ch = chOf(av); if (!ch || ch.or < n) return false; ch.or -= n; world.pushChar(ch); return true; },
+    loseOrPct: function (av, pct) { var ch = chOf(av); if (!ch) return; ch.or -= Math.floor(ch.or * pct); world.pushChar(ch); },
+    collect: function (av, item, n, msg) { var ch = chOf(av); if (!ch) return; world.give(ch, item, n); if (msg) world.toast(ch.id, msg, 'rare'); world.pushChar(ch); },
     onUtility: function (inst, av, skill, fx) {
       var ch = chOf(av); if (!ch) return;
       O.handlers._utility.call(world, ch, inst, av, skill, fx);

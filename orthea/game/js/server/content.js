@@ -85,6 +85,8 @@ O.content = (function () {
   def('letter_union', { name: '상단 연합 추천서', cat: 'key', grade: 3, price: 0, stack: 0 });
   def('letter_chief', { name: '촌장/행정관 추천서', cat: 'key', grade: 3, price: 0, stack: 0 });
   def('book_knowledge', { name: '지식 서적', cat: 'book', grade: 2, price: 15, stack: 1, use: { read: 1, buff: [{ key: 'rep', v: 10, min: 60 }, { key: 'exp', v: 5, min: 60 }] }, desc: '열람 시 지역 평판 획득량 +10% 및 탐색 경험치 버프' });
+  def('mentor_coin', { name: '멘토 주화', cat: 'mat', grade: 3, price: 60, stack: 1, desc: '초보자 동행을 완수하면 시스템이 수여하는 주화.' });
+  def('col_memory_crystal', { name: '기억의 결정', cat: 'mat', grade: 5, price: 400, stack: 1, desc: '수면 중인 보스에게서 강탈한 기억. 약점 정보가 담겨 있다.' });
   def('map_treasure', { name: '커스텀 보물지도', cat: 'book', grade: 3, price: 40, stack: 1, use: { treasure: 1 } });
   def('script_play', { name: '연극 대본', cat: 'book', grade: 3, price: 30, stack: 1 });
   def('art_painting', { name: '도트 초상화', cat: 'book', grade: 2, price: 25, stack: 1 });

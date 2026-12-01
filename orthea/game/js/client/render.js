@@ -135,7 +135,7 @@ O.render = (function () {
     particles = particles.filter(function (p) { p.life -= dt; return p.life > 0; });
     particles.forEach(function (p) {
       p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g || 0) * dt;
-      cx.globalAlpha = Math.min(1, p.life * 2); cx.fillStyle = p.c; cx.fillRect(sx(p.x), sy(p.y), p.s || 2, p.s || 2);
+      cx.globalAlpha = Math.min(1, p.life * 2) * (p.a || 1); cx.fillStyle = p.c; cx.fillRect(sx(p.x), sy(p.y), p.s || 2, p.s || 2);
     });
     cx.globalAlpha = 1;
     drawWeather(st, dt);
@@ -165,7 +165,13 @@ O.render = (function () {
     cx.restore(); cx.globalAlpha = 1;
     // primer tint ring (XVI §5 1단계)
     var prim = m.primer ? Object.keys(m.primer) : (m.pr || []);
-    if (prim.length) { cx.strokeStyle = PRIMER_COL[prim[0]] || '#fff'; cx.lineWidth = 1; cx.strokeRect(x - m.w * 8 - 2, y - m.h * 16 - 2, m.w * 16 + 4, m.h * 16 + 4); }
+    if (prim.length) {
+      cx.strokeStyle = PRIMER_COL[prim[0]] || '#fff'; cx.lineWidth = 1; cx.strokeRect(x - m.w * 8 - 2, y - m.h * 16 - 2, m.w * 16 + 4, m.h * 16 + 4);
+      var pt = st.primers && st.primers[m.id], left = pt ? 1 - (st.time - pt.t0) / pt.win : 0; // combo window timer
+      if (left > 0) { cx.strokeStyle = PRIMER_COL[pt.k] || '#fff'; cx.beginPath(); cx.arc(x, y - m.h * 16 - 12, 3, -1.571, -1.571 + left * 6.283); cx.stroke(); }
+      var rh = st.rhythm; // bard / music master rhythm ring: closes on the beat
+      if (rh && st.time < rh.until) { var ph = ((st.time - rh.t0) % rh.period) / rh.period; cx.strokeStyle = ph > 0.85 || ph < 0.15 ? '#ffffff' : 'rgba(255,230,140,0.6)'; cx.beginPath(); cx.arc(x, y - m.h * 8, m.w * 8 + 4 + (1 - ph) * 16, 0, 6.283); cx.stroke(); }
+    }
     if (wind === 'aoe' || wind === 'wipe') { var r = (m.windup && m.windup.r) || (wind === 'wipe' ? 40 : 6); cx.fillStyle = 'rgba(255,40,40,' + (0.12 + 0.08 * Math.sin(st.time * 20)) + ')'; cx.fillRect(x - r * PX, y - 6, r * 2 * PX, 6); }
     // HP bar
     var hp = m.hp, mh = m.maxHp || m.mh;
@@ -193,10 +199,10 @@ O.render = (function () {
   }
   // particles API
   function burst(x, y, color, n, spd, g) {
-    for (var i = 0; i < (n || 8); i++) { var a = Math.random() * 6.28, v = (spd || 4) * (0.4 + Math.random()); particles.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2, g: g == null ? 12 : g, life: 0.4 + Math.random() * 0.4, c: color, s: Math.random() < 0.3 ? 3 : 2 }); }
+    for (var i = 0; i < (n || 8); i++) { var a = Math.random() * 6.28, v = (spd || 4) * (0.4 + Math.random()); particles.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2, g: g == null ? 12 : g, life: 0.4 + Math.random() * 0.4, c: color, s: Math.random() < 0.3 ? 3 : 2, a: api.fxAlpha }); }
   }
-  function slash(x, y, dir, r, color) { for (var i = 0; i < 10; i++) particles.push({ x: x + dir * (0.5 + Math.random() * r), y: y - 0.5 - Math.random() * 1.5, vx: dir * 4, vy: -1 + Math.random() * 2, g: 0, life: 0.18 + Math.random() * 0.1, c: color || '#ffffff' }); }
-  function ring(x, y, r, color) { for (var i = 0; i < 24; i++) { var a = i / 24 * 6.28; particles.push({ x: x + Math.cos(a) * r * 0.3, y: y - 0.3, vx: Math.cos(a) * r * 3, vy: Math.sin(a) * r * 0.8, g: 0, life: 0.35, c: color || '#ffd080' }); } }
+  function slash(x, y, dir, r, color) { for (var i = 0; i < 10; i++) particles.push({ x: x + dir * (0.5 + Math.random() * r), y: y - 0.5 - Math.random() * 1.5, vx: dir * 4, vy: -1 + Math.random() * 2, g: 0, life: 0.18 + Math.random() * 0.1, c: color || '#ffffff', a: api.fxAlpha }); }
+  function ring(x, y, r, color) { for (var i = 0; i < 24; i++) { var a = i / 24 * 6.28; particles.push({ x: x + Math.cos(a) * r * 0.3, y: y - 0.3, vx: Math.cos(a) * r * 3, vy: Math.sin(a) * r * 0.8, g: 0, life: 0.35, c: color || '#ffd080', a: api.fxAlpha }); } }
   function text(x, y, str, color, size, life) { texts.push({ x: x, y: y, s: str, c: color || '#fff', z: size || 11, life: life || 0.9, vy: -1.2, t0: life || 0.9 }); }
   function drawText(st, dt) {
     tx.setTransform(1, 0, 0, 1, 0, 0); tx.clearRect(0, 0, tv.width, tv.height);
@@ -235,7 +241,7 @@ O.render = (function () {
     else if (/volcano|inferno/.test(sub.theme)) kind = 'ember';
     else if (/crystal|void/.test(sub.theme) || (c.voidNight && c.voidNight.active)) kind = 'spark';
     else if (sub.realm === 'aerion' && (c.phase === 'night' || c.season === 'summer')) kind = 'wind';
-    else if (c.season === 'spring' && sub.realm === 'erdeon' && Math.floor(st.time / 120) % 3 === 0) kind = 'rain';
+    else if (O.env.raining(sub, c)) kind = 'rain';
     if (c.meteor && c.meteor.active && (sub.realm === 'erdeon' || sub.realm === 'aerion') && Math.random() < 0.05) particles.push({ x: cam.x / PX + Math.random() * 30, y: cam.y / PX, vx: -8, vy: 10, g: 0, life: 1.2, c: '#fff8c0', s: 2 });
     if (!kind) return;
     while (weather.length < (kind === 'fog' ? 6 : 70)) weather.push({ x: Math.random() * VW, y: Math.random() * VH, v: Math.random() });
@@ -280,6 +286,7 @@ O.render = (function () {
   }
   function toScreen(x, y) { return { x: sx(x), y: sy(y) }; }
   function toWorld(px, py) { return { x: (px + cam.x) / PX, y: (py + cam.y) / PX }; }
-  return { init: init, resize: resize, setMap: setMap, draw: draw, burst: burst, slash: slash, ring: ring, text: text, toScreen: toScreen, toWorld: toWorld,
-    cam: cam, PRIMER_COL: PRIMER_COL, EL_COL: EL_COL, VW: VW, VH: VH, PX: PX };
+  var api = { init: init, resize: resize, setMap: setMap, draw: draw, burst: burst, slash: slash, ring: ring, text: text, toScreen: toScreen, toWorld: toWorld,
+    cam: cam, PRIMER_COL: PRIMER_COL, EL_COL: EL_COL, VW: VW, VH: VH, PX: PX, fxAlpha: 1 };
+  return api;
 })();

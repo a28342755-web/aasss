@@ -209,6 +209,7 @@ O.World = (function () {
     if (firstVisit) { this.addCounter(ch, 'pioneer', 1); this.lifeAction(ch, { base: 200, grade: Math.max(1, sub.grade || 1), sub: sub, prof: null }); this.log(ch, '새 지역 발견: ' + sub.name); }
     if (sub.kind === 'safe') { ch.respawnSub = subId; if (ch.flags.space_collapse && !ch.flags.glitch_return) { ch.flags.glitch_return = 1; this.toast(ch.id, '공간 붕괴에서 살아 돌아왔다…', 'rare'); } }
     O.worldEvents.onEnter(this, ch, sub);
+    O.civic.onEnter(this, ch, sub);
     this.send(ch.id, { t: 'map', sub: subId, x: av.x, y: av.y, snap: this.snapshot(inst, true), clock: this.clock });
     this.checkDiscovery(ch);
     this.pushChar(ch);
@@ -233,7 +234,7 @@ O.World = (function () {
         mh: m.maxHp, d: m.dead, wu: m.windup ? m.windup.kind : 0, pr: Object.keys(m.primer), st: Object.keys(m.status), eco: m.eco, ng: m.night };
     });
     var avs = [];
-    for (var id in inst.avatars) { var a = inst.avatars[id]; avs.push({ id: a.id, n: a.name, x: a.x, y: a.y, f: a.facing, hp: a.hp, mh: a.st.maxHP, look: a.look, job: a.job, fa: a.fashion, w: a.weaponId, d: a.dead, cp: !!a.companion, tl: a.title }); }
+    for (var id in inst.avatars) { var a = inst.avatars[id]; avs.push({ id: a.id, n: a.name, x: a.x, y: a.y, f: a.facing, hp: a.hp, mh: a.st.maxHP, look: a.look, job: a.job, fa: a.fashion, w: a.weaponId, d: a.dead, cp: !!a.companion, tl: a.title, ws: a.companion || !this.state.chars[a.id] ? 0 : O.civic.worstStage(this.state.chars[a.id]) }); }
     return { mons: mons, avs: avs, drops: inst.drops.map(function (d) { return { id: d.id, x: d.x, y: d.y, item: d.item, or: d.or }; }),
       proj: inst.projectiles.map(function (p) { return { x: p.x, y: p.y, vx: p.vx, vy: p.vy, tm: p.team }; }),
       sums: inst.summons.map(function (s) { return { id: s.id, x: s.x, y: s.y, k: s.kind, n: s.name, o: s.owner }; }),
@@ -336,6 +337,7 @@ O.World = (function () {
       O.worldEvents.instanceTick(this, inst, dt);
     }
     O.worldEvents.tick(this, dt);
+    O.civic.tick(this, dt);
     // push dirty character views (throttled)
     this.pushTimer = (this.pushTimer || 0) + dt;
     if (this.pushTimer > 0.25) {
