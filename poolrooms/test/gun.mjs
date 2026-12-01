@@ -2,7 +2,8 @@
 // back); the magazine runs dry and reloads itself; 2 swaps to the rifle, which fires on its own while the trigger is held, with both
 // gloves on it (each hand within 1 mm of where it belongs on the gun); the Backrooms creature staggers and the hard-mode entity
 // dissolves when hit. The sounds come from the recorded sound sheet: each shot, the reload's magazine and slide, the dry click.
-// In third person the rifle sling's strap runs from swivel to swivel, with the rifle in the hands and on the back. Running, the
+// In third person the rifle sling's strap runs from swivel to swivel, with the rifle in the hands and on the back, and stays on the
+// body in the maze modes too, which put the player kilometres from the origin. Running, the
 // rifle is carried low; a shot on the run brings it up and goes.
 // Exits 1 on any failure.
 // Run from anywhere: node poolrooms/test/gun.mjs   (needs Playwright: npm i -D playwright && npx playwright install chromium)
@@ -102,7 +103,17 @@ for (const [card, hook] of [['.card.back', '__br'], ['.card.hard', '__hd']]) {
   }, hook);
   if (!r.drawn) bad.push(`${hook}: key 1 did not draw the gun`);
   if (!r.hit && !r.skip) bad.push(`${hook}: the monster did not react to shots${r.wall ? ' (a wall was in the way)' : ''}`);
-  console.log(`${hook}: drawn ${r.drawn}, monster reacted ${r.hit}`);
+  await page.keyboard.press('KeyC');                                    // third person: the sling's strap round the body
+  const q = await page.evaluate(async (hook) => {
+    const h = window[hook], b = h.me.body; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    for (let i = 0; i < 9; i++) (h.step || h.tick)(1 / 30);
+    let s = null; b.root.parent.traverse((o) => { if (o.name === 'rifle-sling') s = o; });
+    const p = s.geometry.attributes.position.array, c = b.root.position; let far = 0;
+    for (let i = 0; i < p.length; i += 3) far = Math.max(far, Math.hypot(p[i] - c.x, p[i + 1] - c.y, p[i + 2] - c.z));
+    return { shown: s.visible, nan: p.some(Number.isNaN), far, at: [c.x, c.z].map(Math.round) };
+  }, hook);
+  if (!q.shown || q.nan || !(q.far < 1.7)) bad.push(`${hook}: strap shown ${q.shown}, NaN ${q.nan}, farthest point ${q.far.toFixed(2)} m from the body at ${q.at}`);
+  console.log(`${hook}: drawn ${r.drawn}, monster reacted ${r.hit}, strap within ${q.far.toFixed(2)} m of the body at (${q.at})`);
   await page.close();
 }
 await browser.close();
