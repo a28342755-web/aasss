@@ -1,0 +1,910 @@
+{
+"m001": [
+"fantasy monster: wild boar with big tusks and brown bristly fur",
+128
+],
+"m003": [
+"fantasy monster: small cute green slime blob with big eyes",
+128
+],
+"m005": [
+"fantasy monster: goblin scout with a short dagger and a leather hood",
+128
+],
+"m007": [
+"fantasy monster: earthen small creature made of mud and rocks with stubby legs",
+128
+],
+"m009": [
+"fantasy monster: aquatic river crab with a blue green shell and big claws",
+128
+],
+"m011": [
+"fantasy monster: grey forest wolf",
+128
+],
+"m013": [
+"fantasy monster: walking thorny bush monster with angry eyes",
+128
+],
+"m015": [
+"fantasy monster: creepy living scarecrow with a straw hat and burlap head",
+128
+],
+"m017": [
+"fantasy monster: giant worm with scissor-like pincer jaws",
+128
+],
+"m019": [
+"fantasy monster: cracked broken stone golem with moss",
+128
+],
+"m021": [
+"fantasy monster: skeleton guard with a rusty sword and a round shield",
+128
+],
+"m023": [
+"fantasy monster: large moss-covered troll with a wooden club",
+192
+],
+"m025": [
+"fantasy monster: tangled vine plant monster with a snapping flower mouth",
+128
+],
+"m027": [
+"fantasy monster: small translucent siren larva, aquatic ghostly creature with fins",
+128
+],
+"m029": [
+"fantasy monster: giant red blood leech",
+128
+],
+"m031": [
+"fantasy monster: walking ancient tree giant with a bark face",
+128
+],
+"m033": [
+"fantasy monster: hunched reptile-man troglodyte with toxic green spots and a spear",
+128
+],
+"m035": [
+"fantasy monster: horned bull with big curved horns",
+128
+],
+"m037": [
+"fantasy monster: wild black panther",
+128
+],
+"m039": [
+"fantasy monster: fierce striped tiger",
+128
+],
+"m041": [
+"fantasy monster: large silver-feathered raven with glowing moon eyes",
+128
+],
+"m043": [
+"fantasy monster: corrupted spirit guardian golem of stone and wood with dark purple cracks",
+128
+],
+"m045": [
+"fantasy monster: shadowy hooded forest stalker with twin daggers",
+128
+],
+"m047": [
+"fantasy monster: frost wolf with icy blue white fur",
+128
+],
+"m049": [
+"fantasy monster: icy big white furry yeti",
+192,
+true
+],
+"m051": [
+"fantasy monster: ice gargoyle with crystalline wings",
+128
+],
+"m053": [
+"fantasy monster: icy blizzard hawk with frosty white blue feathers",
+128,
+true
+],
+"m055": [
+"fantasy monster: icy blue frost slime blob",
+128
+],
+"m057": [
+"fantasy monster: glacial golem made of ice blocks",
+128
+],
+"m059": [
+"fantasy monster: pike fish with icy spikes",
+128
+],
+"m061": [
+"fantasy monster: ice wraith, floating hooded spectre of frost",
+128,
+true
+],
+"m063": [
+"fantasy monster: ice guardian golem knight with a crystal shield",
+128
+],
+"m065": [
+"fantasy monster: frozen undead priest in tattered blue robes with an ice staff",
+128
+],
+"m067": [
+"fantasy monster: earthen giant sand scorpion",
+128
+],
+"m069": [
+"fantasy monster: earthen giant desert sandworm with a round toothy maw",
+128
+],
+"m071": [
+"fantasy monster: translucent shimmering mirage lizard",
+128
+],
+"m073": [
+"fantasy monster: swamp bandit with a hooked blade and a ragged cloak",
+128
+],
+"m075": [
+"fantasy monster: harpy, bird woman with feathered wings and talons",
+128
+],
+"m077": [
+"fantasy monster: rock slayer warrior with a stone hammer and earthen armor",
+128
+],
+"m079": [
+"fantasy monster: lamia, serpent-bodied woman with a long snake tail",
+128
+],
+"m081": [
+"fantasy monster: sandstone tomb guard golem with a spear",
+128
+],
+"m083": [
+"fantasy monster: golem of molten gold and sun fire",
+128
+],
+"m085": [
+"fantasy monster: radiant glowing golden ghost of a priest",
+128
+],
+"m087": [
+"fantasy monster: earthen sandy skeleton warrior with a curved sword",
+128
+],
+"m089": [
+"fantasy monster: royal mummy with a golden headdress and bandages",
+128
+],
+"m091": [
+"fantasy monster: earthen crawling mud beetle monster",
+128
+],
+"m093": [
+"fantasy monster: giant warty toad with leeches",
+128
+],
+"m095": [
+"fantasy monster: poison mushroom monster releasing purple spores",
+128
+],
+"m097": [
+"fantasy monster: wispy grey mist phantom",
+128
+],
+"m099": [
+"fantasy monster: decayed zombie in tattered clothes",
+128
+],
+"m101": [
+"fantasy monster: pale blue drowned villager ghost, dripping water",
+128
+],
+"m103": [
+"fantasy monster: young hydra with three serpent heads",
+128
+],
+"m105": [
+"fantasy monster: toxic venomous multi-headed snake, purple and green",
+128
+],
+"m107": [
+"fantasy monster: giant swamp python",
+128
+],
+"m109": [
+"fantasy monster: giant water spider with blue legs",
+128
+],
+"m111": [
+"fantasy monster: toxic green sludge monster",
+128
+],
+"m113": [
+"fantasy monster: dark cultist in black robes holding a glowing purple tome",
+128
+],
+"m115": [
+"fantasy monster: altar guardian beast, stone lion with glowing runes",
+128
+],
+"m117": [
+"fantasy monster: little magma imp with fiery wings",
+128
+],
+"m119": [
+"fantasy monster: fiery black hound with a flaming mane",
+128
+],
+"m121": [
+"fantasy monster: fiery molten lava slime blob glowing orange",
+128
+],
+"m123": [
+"fantasy monster: fiery red salamander lizard with flames on its back",
+128
+],
+"m125": [
+"fantasy monster: black stone gargoyle with bat wings",
+128
+],
+"m127": [
+"fantasy monster: polished black onyx stone golem",
+128
+],
+"m129": [
+"fantasy monster: fiery red volcano drake with lava cracks and spread wings",
+192
+],
+"m131": [
+"fantasy monster: fire elemental, living flame figure",
+128
+],
+"m133": [
+"fantasy monster: fiery iron smith golem with a glowing forge belly and a hammer arm",
+128
+],
+"m135": [
+"fantasy monster: fiery armored iron forge guard automaton with a halberd",
+128
+],
+"m137": [
+"fantasy monster: fiery huge molten rock wolf beast, magma lord",
+128
+],
+"m139": [
+"fantasy monster: colossal horned behemoth of fire and obsidian",
+192
+],
+"m141": [
+"fantasy monster: harbor thief with a bandana and a knife",
+128
+],
+"m143": [
+"fantasy monster: giant dock rat",
+128
+],
+"m145": [
+"fantasy monster: aquatic big orange coconut crab",
+128
+],
+"m147": [
+"fantasy monster: aquatic mermaid soldier with fish scales and a trident",
+128
+],
+"m149": [
+"fantasy monster: aquatic reef shark",
+128
+],
+"m151": [
+"fantasy monster: water spirit, flowing blue liquid figure",
+128
+],
+"m153": [
+"fantasy monster: cliff harpy with brown wings",
+128
+],
+"m155": [
+"fantasy monster: earthen mimic creature disguised as a rock with eyes and claws",
+128
+],
+"m157": [
+"fantasy monster: translucent green ghost pirate with a cutlass and a tricorne hat",
+128
+],
+"m159": [
+"fantasy monster: treasure chest mimic with sharp teeth and a long tongue",
+128
+],
+"m161": [
+"fantasy monster: radiant glowing golem of white marble and gold",
+128,
+true
+],
+"m163": [
+"fantasy monster: wind-swept storm gargoyle crackling with lightning",
+128
+],
+"m165": [
+"fantasy monster: horned goat-man warrior with an axe",
+128
+],
+"m167": [
+"fantasy monster: icy snow leopard",
+128
+],
+"m169": [
+"fantasy monster: wild griffin, eagle-headed lion with wings",
+128
+],
+"m171": [
+"fantasy monster: elite harpy with armor and a spear",
+128
+],
+"m173": [
+"fantasy monster: giant bat",
+128
+],
+"m175": [
+"fantasy monster: earthen stone giant",
+192
+],
+"m177": [
+"fantasy monster: young green dragon",
+192
+],
+"m179": [
+"fantasy monster: wyvern, two-legged winged dragon",
+192
+],
+"m181": [
+"fantasy monster: mine thief with a pickaxe and a lantern",
+128
+],
+"m183": [
+"fantasy monster: cave bat",
+128
+],
+"m185": [
+"fantasy monster: cyclops blacksmith with a giant hammer and a leather apron",
+192
+],
+"m187": [
+"fantasy monster: stone guard golem with iron bands",
+128
+],
+"m189": [
+"fantasy monster: cave bat with big ears",
+128
+],
+"m191": [
+"fantasy monster: earthen grey rocky stone slime blob",
+128
+],
+"m193": [
+"fantasy monster: slimy toxic green leech",
+128
+],
+"m195": [
+"fantasy monster: aquatic centipede water crawler",
+128
+],
+"m197": [
+"fantasy monster: earthen rocky guard golem",
+128
+],
+"m199": [
+"fantasy monster: earthen spider with a rocky shell",
+128
+],
+"m201": [
+"fantasy monster: underground thief in dark leather with goggles",
+128
+],
+"m203": [
+"fantasy monster: bat emitting sound waves",
+128
+],
+"m205": [
+"fantasy monster: screaming sonic harpy",
+128
+],
+"m207": [
+"fantasy monster: huge armored behemoth of rock and earth",
+192
+],
+"m209": [
+"fantasy monster: pale burrowing stalker worm",
+128
+],
+"m211": [
+"fantasy monster: guard golem made of purple crystal",
+128
+],
+"m213": [
+"fantasy monster: glowing floating crystal spirit",
+128,
+true
+],
+"m215": [
+"fantasy monster: golem with a rainbow prism crystal body",
+128
+],
+"m217": [
+"fantasy monster: blue slime with clock gears floating inside",
+128
+],
+"m219": [
+"fantasy monster: crystalline luminous glowing cyan spider",
+128
+],
+"m221": [
+"fantasy monster: grave robber miner with a shovel",
+128
+],
+"m223": [
+"fantasy monster: aquatic mermaid made of glowing crystal",
+128
+],
+"m225": [
+"fantasy monster: lake guard golem covered in moss and water",
+128
+],
+"m227": [
+"fantasy monster: gargoyle of rainbow crystal",
+128
+],
+"m229": [
+"fantasy monster: radiant hooded assassin with glowing white light blades",
+128
+],
+"m231": [
+"fantasy monster: colossal crystal guardian",
+128
+],
+"m233": [
+"fantasy monster: knight in crystal armor with a sword",
+128
+],
+"m235": [
+"fantasy monster: wall-breaker orc with a giant battering hammer",
+128
+],
+"m237": [
+"fantasy monster: traitor mercenary in worn armor with a sword",
+128
+],
+"m239": [
+"fantasy monster: mine tunnel rat",
+128
+],
+"m241": [
+"fantasy monster: giant tunnel mole with big claws",
+128
+],
+"m243": [
+"fantasy monster: broken defective iron smith golem leaking fire",
+128
+],
+"m245": [
+"fantasy monster: rampaging clockwork automaton",
+128
+],
+"m247": [
+"fantasy monster: minotaur warrior with a double axe",
+192
+],
+"m249": [
+"fantasy monster: masked labyrinth sentinel with a spear",
+128
+],
+"m251": [
+"fantasy monster: masked black market thief",
+128
+],
+"m253": [
+"fantasy monster: ghostly royal knight in spectral armor",
+128
+],
+"m255": [
+"fantasy monster: undead royal guard in rusted ornate armor",
+128
+],
+"m257": [
+"fantasy monster: gravekeeper wraith holding a lantern",
+128
+],
+"m259": [
+"fantasy monster: death knight in black spiked armor with a dark sword",
+128
+],
+"m261": [
+"fantasy monster: priest wraith in white robes",
+128
+],
+"m263": [
+"fantasy monster: shadowy pale blind abyss fish with no eyes",
+128
+],
+"m265": [
+"fantasy monster: dark many-legged abyss crawler",
+128
+],
+"m267": [
+"fantasy monster: crystalline glowing translucent jellyfish",
+128
+],
+"m269": [
+"fantasy monster: anglerfish with a glowing lure",
+128
+],
+"m271": [
+"fantasy monster: shadow assassin dark stalker",
+128
+],
+"m273": [
+"fantasy monster: beast surrounded by distorted warped space",
+128
+],
+"m275": [
+"fantasy monster: colossal dark titan god of destruction with a molten core",
+192
+],
+"m277": [
+"fantasy monster: shadowy cosmic void entity of black and purple with star eyes",
+192
+],
+"m279": [
+"fantasy monster: sky wolf with wind-swept white blue fur",
+128,
+true
+],
+"m281": [
+"fantasy monster: radiant tiny fairy made of clouds",
+128,
+true
+],
+"m283": [
+"fantasy monster: griffin in golden sun armor",
+128
+],
+"m285": [
+"fantasy monster: giant toxic poison flower",
+128
+],
+"m287": [
+"fantasy monster: wind-swept butterfly with large azure wings",
+128
+],
+"m289": [
+"fantasy monster: flora fairy with leaf wings",
+128
+],
+"m291": [
+"fantasy monster: aquatic flying blue sky serpent",
+128
+],
+"m293": [
+"fantasy monster: waterfall spirit",
+128
+],
+"m295": [
+"fantasy monster: aquatic nereid sea nymph",
+128
+],
+"m297": [
+"fantasy monster: wind gargoyle",
+128
+],
+"m299": [
+"fantasy monster: wind-swept floating sky wraith",
+128
+],
+"m301": [
+"fantasy monster: royal guard griffin knight",
+128
+],
+"m303": [
+"fantasy monster: grey foggy mist troll",
+192
+],
+"m305": [
+"fantasy monster: wind-swept tree giant with cloud foliage",
+128
+],
+"m307": [
+"fantasy monster: sylph, airy wind spirit woman",
+128
+],
+"m309": [
+"fantasy monster: thorny vine plant monster",
+128
+],
+"m311": [
+"fantasy monster: camouflaged hunter in leaves with a bow",
+128
+],
+"m313": [
+"fantasy monster: small mechanical defense robot",
+128
+],
+"m315": [
+"fantasy monster: exiled mercenary in a cloak with a sword",
+128
+],
+"m317": [
+"fantasy monster: crystalline shimmering prism mirage spirit",
+128
+],
+"m319": [
+"fantasy monster: crystalline rainbow phantom ghost",
+128
+],
+"m321": [
+"fantasy monster: rainbow goddess spirit avatar",
+128
+],
+"m323": [
+"fantasy monster: giant treant",
+128
+],
+"m325": [
+"fantasy monster: skeleton tangled with old tree roots",
+128
+],
+"m327": [
+"fantasy monster: corrupted dark storm cloud spirit with eyes",
+128
+],
+"m329": [
+"fantasy monster: radiant guardian angel with white wings and a sword",
+128,
+true
+],
+"m331": [
+"fantasy monster: ice sky wolf",
+128
+],
+"m333": [
+"fantasy monster: icy blizzard hawk",
+128,
+true
+],
+"m335": [
+"fantasy monster: icy wolf beast minion of the north wind",
+128
+],
+"m337": [
+"fantasy monster: wind harpy",
+128
+],
+"m339": [
+"fantasy monster: mountain pass bandit",
+128
+],
+"m341": [
+"fantasy monster: wind-swept tornado elemental",
+128
+],
+"m343": [
+"fantasy monster: assassin with wind blades",
+128
+],
+"m345": [
+"fantasy monster: wind-swept sky gargoyle",
+128
+],
+"m347": [
+"fantasy monster: cliff spider",
+128
+],
+"m349": [
+"fantasy monster: rampaging wild winged horse pegasus",
+128
+],
+"m351": [
+"fantasy monster: albino white winged horse pegasus",
+128,
+true
+],
+"m353": [
+"fantasy monster: wind-swept tempest guardian storm golem",
+128
+],
+"m355": [
+"fantasy monster: phantom of the wind god",
+128
+],
+"m357": [
+"fantasy monster: palace guard in white and gold armor with a halberd",
+128,
+true
+],
+"m359": [
+"fantasy monster: gold-plated royal guard golem",
+128
+],
+"m361": [
+"fantasy monster: wind-swept giant flying squid kraken in the clouds",
+192
+],
+"m363": [
+"fantasy monster: storm titan with serpent legs",
+192
+],
+"m365": [
+"fantasy monster: cosmic purple dimension dragon",
+192
+],
+"m367": [
+"fantasy monster: white gold celestial dragon with a halo",
+192,
+true
+],
+"m369": [
+"fantasy monster: radiant tiny pink coral sea fairy",
+128
+],
+"m371": [
+"fantasy monster: hermit crab with a jeweled shell",
+128
+],
+"m373": [
+"fantasy monster: aquatic seaweed-covered giant crab crawler",
+128
+],
+"m375": [
+"fantasy monster: poison sea anemone",
+128
+],
+"m377": [
+"fantasy monster: aquatic phantom sea nymph",
+128
+],
+"m379": [
+"fantasy monster: aquatic crab with metal submarine plating",
+128
+],
+"m381": [
+"fantasy monster: earthen giant rolling boulder creature",
+192
+],
+"m383": [
+"fantasy monster: ancient stone lion ruin guardian",
+128
+],
+"m385": [
+"fantasy monster: armored merman palace guard with a trident",
+128
+],
+"m387": [
+"fantasy monster: brass royal guard automaton",
+128
+],
+"m389": [
+"fantasy monster: black market smuggler",
+128
+],
+"m391": [
+"fantasy monster: rusty bronze ancient automaton",
+128
+],
+"m393": [
+"fantasy monster: skeleton warrior",
+128
+],
+"m395": [
+"fantasy monster: harbor pickpocket",
+128
+],
+"m397": [
+"fantasy monster: saboteur in an old diving suit",
+128
+],
+"m399": [
+"fantasy monster: undead veteran drill instructor",
+128
+],
+"m401": [
+"fantasy monster: undead temple heretic in torn robes with a dark staff",
+128
+],
+"m403": [
+"fantasy monster: giant octopus",
+192
+],
+"m405": [
+"fantasy monster: deep forest troll",
+192
+],
+"m407": [
+"fantasy monster: green slime with a leaf sprout",
+128
+],
+"m409": [
+"fantasy monster: toxic seaweed vine monster",
+128
+],
+"m411": [
+"fantasy monster: aquatic siren, beautiful dangerous mermaid",
+128
+],
+"m413": [
+"fantasy monster: sea harpy",
+128
+],
+"m415": [
+"fantasy monster: toxic venomous eel",
+128
+],
+"m417": [
+"fantasy monster: spirit of the sunken forest",
+128
+],
+"m419": [
+"fantasy monster: aquatic rocky armored shark",
+128
+],
+"m421": [
+"fantasy monster: icy snow goat with big horns",
+128
+],
+"m423": [
+"fantasy monster: giant squid",
+192
+],
+"m425": [
+"fantasy monster: mountain peak gargoyle",
+128
+],
+"m427": [
+"fantasy monster: fiery magma vent crab",
+128
+],
+"m429": [
+"fantasy monster: fiery volcanic salamander",
+128
+],
+"m431": [
+"fantasy monster: baby leviathan sea serpent",
+192
+],
+"m433": [
+"fantasy monster: cyclops guard",
+192
+],
+"m435": [
+"fantasy monster: kraken",
+192
+],
+"m437": [
+"fantasy monster: spectral ghost leviathan sea serpent",
+192
+],
+"m439": [
+"fantasy monster: ghost citizen of the sunken city",
+128
+],
+"m441": [
+"fantasy monster: deep sea death specter",
+128
+],
+"m443": [
+"fantasy monster: shadowy giant death worm",
+128
+],
+"m445": [
+"fantasy monster: space-time warped deep sea monster",
+128
+],
+"m447": [
+"fantasy monster: giant glowing crystal heart core of a sunken city",
+192
+]
+}

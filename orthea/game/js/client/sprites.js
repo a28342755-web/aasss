@@ -269,7 +269,8 @@ O.sprites = (function () {
     var key = 'tile:' + theme + kind + v; if (cache[key]) return cache[key];
     var P = THEME[theme] || THEME.plains, T2 = PX, c = canvas(T2, T2), x = c.getContext('2d'), r = O.util.rng(O.util.hash(key)), i;
     var dark = shade(P.fill, -0.22), lite = shade(P.fill, 0.14);
-    if (kind === 'fill' || kind === 'top') {
+    if (kind === 'fill' || kind === 'top' || kind === 'turf') {
+      if (kind !== 'turf') {
       R(x, 0, 0, T2, T2, P.fill);
       for (i = 0; i < 4; i++) { var sy0 = 3 + Math.floor(r() * 20); for (var sx0 = 0; sx0 < T2; sx0++) if (r() < 0.75) R(x, sx0, sy0 + Math.round(Math.sin(sx0 * 0.4 + v) * 0.8), 1, 1, i % 2 ? dark : shade(P.fill, -0.1)); } // strata
       for (i = 0; i < 26; i++) R(x, Math.floor(r() * T2), Math.floor(r() * T2), 1 + Math.floor(r() * 2), 1, r() < 0.5 ? dark : lite);
@@ -278,12 +279,13 @@ O.sprites = (function () {
       if (/crystal|void|abyss|deep/.test(theme) && r() < 0.7) { var gx = 3 + Math.floor(r() * 16), gy = 10 + Math.floor(r() * 10); R(x, gx, gy, 2, 4, P.acc); R(x, gx + 2, gy + 1, 2, 3, shade(P.acc, -0.3)); R(x, gx, gy, 1, 2, '#ffffff'); }
       if (/volcano|inferno/.test(theme) && r() < 0.6) { R(x, Math.floor(r() * 22), 8 + Math.floor(r() * 14), 2, 1, '#ff8030'); }
       if (/coral|seacity|seaforest|seamount/.test(theme) && r() < 0.6) { R(x, Math.floor(r() * 20), 9 + Math.floor(r() * 12), 3, 2, '#e08a8a'); }
-      if (kind === 'top') {
-        if (/plains|forest|swamp|mountain|coast|wind/.test(theme)) for (i = 0; i < 3; i++) { var rx0 = Math.floor(r() * 22); for (var ry = 7; ry < 7 + 4 + Math.floor(r() * 6); ry++) R(x, rx0 + Math.round(Math.sin(ry) * 0.7), ry, 1, 1, '#5a3a22'); } // roots
+      }
+      if (kind === 'top' || kind === 'turf') {
+        if (kind === 'top' && /plains|forest|swamp|mountain|coast|wind/.test(theme)) for (i = 0; i < 3; i++) { var rx0 = Math.floor(r() * 22); for (var ry = 7; ry < 7 + 4 + Math.floor(r() * 6); ry++) R(x, rx0 + Math.round(Math.sin(ry) * 0.7), ry, 1, 1, '#5a3a22'); } // roots
         var turf = /snow/.test(theme) ? 5 : 6;
         R(x, 0, 0, T2, turf, P.top); R(x, 0, 0, T2, 1, shade(P.top, 0.4)); R(x, 0, 1, T2, 1, shade(P.top, 0.18)); R(x, 0, turf - 1, T2, 1, shade(P.top, -0.12));
         for (var j = 0; j < T2; j++) { var dp = Math.floor(r() * 4); if (dp) R(x, j, turf, 1, dp, j % 3 === 0 ? shade(P.top, -0.25) : P.top); if (r() < 0.25) R(x, j, 2 + Math.floor(r() * 2), 1, 1, shade(P.top, 0.3)); } // ragged hanging edge + tufts
-        R(x, 0, turf + 3, T2, 1, shade(P.fill, -0.18));
+        if (kind === 'top') R(x, 0, turf + 3, T2, 1, shade(P.fill, -0.18));
         if (theme === 'snow') { for (i = 0; i < T2; i += 4) R(x, i + Math.floor(r() * 2), turf, 2, 1, '#c8dcf0'); }
       }
     } else if (kind === 'plat') {
@@ -504,7 +506,65 @@ O.sprites = (function () {
     nodeShape(x, map[type] || type, 2);
     return (cache[key] = outline(c));
   }
+  // ---- generated art (tools/gen_art.py). Each image ships as a script holding a PNG data URI, listed in O.ART
+  // (assets/index.js): a data URI never taints the canvas, also when the Android app runs from file://. Getters return null
+  // until the image has loaded, or for good if it was never generated, and callers then keep the procedural art.
+  var imgs = {};
+  function img(key) {
+    if (!(key in imgs)) {
+      imgs[key] = null;
+      if (typeof document === 'undefined' || !(O.ART && O.ART[key])) return null;
+      var sc = document.createElement('script');
+      sc.onload = function () {
+        var data = O.ARTDATA && O.ARTDATA[key], im = new Image();
+        if (!data) { imgs[key] = false; return; }
+        delete O.ARTDATA[key]; sc.remove();
+        im.onload = function () { imgs[key] = im; };
+        im.onerror = function () { imgs[key] = false; };
+        im.src = data;
+      };
+      sc.onerror = function () { imgs[key] = false; };
+      sc.src = 'assets/pack/' + key.replace('/', '_') + '.js';
+      document.head.appendChild(sc);
+    }
+    return imgs[key] || null;
+  }
+  // smooth (high quality) resample once, so a painting is blitted 1:1 every frame
+  function resampled(key, im, w, h) {
+    if (cache[key]) return cache[key];
+    var c = canvas(w, h), g = c.getContext('2d');
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height);
+    return (cache[key] = c);
+  }
+  function ground(theme) { return img('tex/' + theme); } // seamless painted ground fill, 96 px = 4 tiles
+  function backdrop(theme, variant, h) { // painted realm panorama, horizontally seamless; .tone = mean colour of its lower part
+    var im = img('bg/' + theme + '_' + variant); if (!im) return null;
+    var c = resampled('bd:' + theme + variant + h, im, im.width * h / im.height, h);
+    if (!c.tone) {
+      var d = c.getContext('2d').getImageData(0, Math.round(h * 0.55), c.width, h - Math.round(h * 0.55)).data, t = [0, 0, 0], n = 0;
+      for (var i = 0; i < d.length; i += 4 * 7) { t[0] += d[i]; t[1] += d[i + 1]; t[2] += d[i + 2]; n++; }
+      c.tone = hex(t[0] / n, t[1] / n, t[2] / n);
+    }
+    return c;
+  }
+  // monster sprite painted by the generator, resampled to the on-screen height with hard alpha, palette tint for nocturnal
+  // variants, gold sheen for G4+, the shared rim light and outline. Faces right like the procedural sprites.
+  function monsterArt(id, hpx, grade, night) {
+    var key = 'ma:' + id + hpx + ':' + (grade >= 4 ? 1 : 0) + (night ? 'n' : '');
+    if (cache[key]) return cache[key];
+    var im = img('mon/' + id); if (!im) return null;
+    var h = Math.max(8, Math.round(hpx)), w = Math.max(4, Math.round(im.width * h / im.height));
+    var c = canvas(w + 2, h + 2), g = c.getContext('2d');
+    g.imageSmoothingEnabled = h < im.height; g.imageSmoothingQuality = 'high'; g.drawImage(im, 1, 1, w, h);
+    var d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+    for (var i = 3; i < p.length; i += 4) p[i] = p[i] > 120 ? 255 : 0;
+    g.putImageData(d, 0, 0);
+    if (night || grade >= 4) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = night ? 'rgba(40,16,80,0.38)' : 'rgba(255,220,120,0.16)'; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over'; }
+    return (cache[key] = outline(rimLight(c)));
+  }
+
   return { PX: PX, SC: SC, rimLight: rimLight, sctx: sctx, lookFor: lookFor, npcLook: npcLook, avatarSprite: avatarSprite, silhouette: silhouette, monster: monster, tile: tile, background: background, itemIcon: itemIcon,
+    img: img, backdrop: backdrop, monsterArt: monsterArt, ground: ground,
     decor: decor, DECOR: DECOR, clouds: clouds, glow: glow, vignette: vignette, station: station, portal: portal, mix: mix, rgba: rgba,
     nodeIcon: nodeIcon, THEME: THEME, shade: shade, FAM_COLOR: FAM_COLOR, canvas: canvas, outline: outline, rgb: rgb };
 })();

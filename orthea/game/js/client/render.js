@@ -11,6 +11,8 @@ O.render = (function () {
   var PX = S.PX, VW = 720, VH = 405, U = PX / 16, TS = VW / 480; // U scales legacy 16 px offsets, TS keeps label size
   var gameCv, cv, cx, tv, tx, glCv, dpr = 1, usePost = false, quality = 'high';
   var tileLayer = null, mapRef = null, light = null, lx = null, emitters = [], fgProps = [], fogTex = null;
+  var bgCv = null, bgx = null, mask = null, mk = null, BH = Math.round(VH * 1.2), bdIn = {}; // backdrop pass + world coverage mask
+  var tileTex = false; // tile layer baked with the painted ground texture
   var particles = [], texts = [], weather = [], motes = [], npcLooks = {}, meTrail = [], mfx = {}, ghosts = [], cloth = {}, rt = 0;
   var shk = { t: 0, dur: 0, mag: 0, on: true }, fxs = { flash: 0, ca: 0, zoom: 0 }, perf = { n: 0, acc: 0, done: false };
   var PRIMER_COL = { '빙결': '#7fe9ff', '혹한': '#7fe9ff', '화상': '#ff9a3c', '침수': '#4aa8ff', '습기': '#4aa8ff', '감전': '#ffe95a', '부식': '#b6ff4a', '산성': '#b6ff4a',
@@ -26,6 +28,8 @@ O.render = (function () {
     cv = document.createElement('canvas'); cv.width = VW; cv.height = VH; // offscreen scene for post-processing
     glCv = document.createElement('canvas'); glCv.id = 'gl'; gameCv.parentNode.insertBefore(glCv, gameCv.nextSibling);
     light = document.createElement('canvas'); light.width = VW; light.height = VH; lx = light.getContext('2d');
+    bgCv = document.createElement('canvas'); bgCv.width = VW; bgCv.height = VH; bgx = bgCv.getContext('2d'); bgx.imageSmoothingEnabled = false;
+    mask = document.createElement('canvas'); mask.width = VW; mask.height = VH; mk = mask.getContext('2d');
     try { quality = localStorage.getItem('orthea.gfx') || 'high'; } catch (e) { quality = 'high'; }
     setQuality(quality); perf.done = false; // the startup choice may still be auto-corrected
     resize();
@@ -52,16 +56,20 @@ O.render = (function () {
   }
   function setMap(map) {
     mapRef = map;
+    S.backdrop(map.sub.theme, 'day', BH); S.backdrop(map.sub.theme, 'night', BH); // start loading the painted panorama
     var theme = map.sub.theme, dec = S.DECOR[theme] || S.DECOR.plains, r = O.util.rng(O.util.hash(map.id + ':decor'));
     tileLayer = document.createElement('canvas'); tileLayer.width = map.w * PX; tileLayer.height = map.h * PX;
-    var t = tileLayer.getContext('2d'), P = S.THEME[theme] || S.THEME.plains;
+    var t = tileLayer.getContext('2d'), P = S.THEME[theme] || S.THEME.plains, gt = S.ground(theme);
+    tileTex = !!gt; // loaded (used or not): no further re-bake
+    if (gt && (gt.width % PX || gt.height % PX)) gt = null; // tile-aligned textures only
     function solid(x, y) { return map.get(x, y) === MG.SOLID; }
     emitters = [];
     for (var y = 0; y < map.h; y++) for (var x = 0; x < map.w; x++) {
       var v = map.get(x, y), px = x * PX, py = y * PX, vr = (x * 7 + y * 13) % 3;
       if (v === MG.SOLID) {
         var top = !solid(x, y - 1), d = 0;
-        t.drawImage(S.tile(theme, top ? 'top' : 'fill', vr), px, py);
+        if (gt) { t.drawImage(gt, px % gt.width, py % gt.height, PX, PX, px, py, PX, PX); if (top) t.drawImage(S.tile(theme, 'turf', vr), px, py); }
+        else t.drawImage(S.tile(theme, top ? 'top' : 'fill', vr), px, py);
         while (d < 7 && solid(x, y - d - 1)) d++;
         if (d) { t.fillStyle = 'rgba(8,4,16,' + Math.min(0.62, d * 0.095).toFixed(3) + ')'; t.fillRect(px, py, PX, PX); }
         if (!solid(x - 1, y)) { t.fillStyle = 'rgba(255,255,255,0.13)'; t.fillRect(px, py, 2, PX); t.fillStyle = 'rgba(255,255,255,0.06)'; t.fillRect(px + 2, py, 1, PX); }
@@ -110,6 +118,7 @@ O.render = (function () {
   // ---------------- frame ----------------
   function draw(st, dt) {
     if (!mapRef) return;
+    if (!tileTex && S.ground(mapRef.sub.theme)) { var keep = [particles, mfx, cloth]; setMap(mapRef); particles = keep[0]; mfx = keep[1]; cloth = keep[2]; } // ground texture arrived
     st.dt = dt; rt = st.time;
     // weak device guard: if post-processing holds the game under ~24 fps for 5 s, drop to the plain renderer once
     if (usePost && !perf.done) { perf.acc += dt; perf.n++; if (perf.acc > 5) { perf.done = true; if (perf.n / perf.acc < 24) setQuality('low'); } }
@@ -118,26 +127,34 @@ O.render = (function () {
     if (shk.t > 0) { shk.t -= dt; var kk = Math.max(0, shk.t / shk.dur) * shk.mag * U; shx = Math.round((Math.random() * 2 - 1) * kk); shy = Math.round((Math.random() * 2 - 1) * kk); cam.x += shx; cam.y += shy; }
     var theme = mapRef.sub.theme, sub = mapRef.sub, P0 = S.THEME[theme] || S.THEME.plains;
     var open = sub.realm !== 'katabra' && sub.realm !== 'thalassia' && !/cave|crystal|dwarf|necro|inferno|void|abyss|deep/.test(theme);
-    // sky, sun / moon, stars, clouds
-    var sk = skyColors(st), g = cx.createLinearGradient(0, 0, 0, VH);
-    g.addColorStop(0, sk[0]); g.addColorStop(1, sk[1]); cx.fillStyle = g; cx.fillRect(0, 0, VW, VH);
-    if (st.clock && st.clock.eclipse && st.clock.eclipse.active && sub.realm !== 'katabra') { add(S.glow('#ff3020', 60), 570, 60); cx.fillStyle = '#a01818'; cx.beginPath(); cx.arc(570, 60, 21, 0, 7); cx.fill(); }
-    else if (st.daylight < 0.5 && open) {
-      for (var s2 = 0; s2 < 70; s2++) { cx.globalAlpha = 0.3 + 0.7 * Math.abs(Math.sin(st.time * 1.3 + s2 * 1.7)); cx.fillStyle = s2 % 7 ? '#ffffff' : '#c8d8ff'; cx.fillRect((s2 * 97.3) % VW, (s2 * 53.7) % 210, s2 % 11 ? 1 : 2, s2 % 11 ? 1 : 2); } cx.globalAlpha = 1;
-      add(S.glow('#b8c8ff', 70), 570, 60); cx.fillStyle = '#f2f0dc'; cx.beginPath(); cx.arc(570, 60, 14, 0, 7); cx.fill(); cx.fillStyle = '#d8d6c0'; cx.beginPath(); cx.arc(565, 56, 3, 0, 7); cx.arc(575, 65, 2, 0, 7); cx.fill();
-    } else if (open) { cx.globalAlpha = 0.55; add(S.glow('#ffe8a8', 90), 576, 54); cx.globalAlpha = 1; add(S.glow('#ffffff', 22), 576, 54); cx.fillStyle = '#fffaea'; cx.beginPath(); cx.arc(576, 54, 12, 0, 7); cx.fill(); }
-    if (open && st.daylight > 0.3) birds(st);
-    if (open) { var cl = S.clouds(theme, 960), co = -((cam.x * 0.06 + st.time * 4) % 1440); cx.globalAlpha = 0.3 + 0.55 * st.daylight; cx.drawImage(cl, co, 4 - cam.y * 0.02); cx.drawImage(cl, co + 1440, 4 - cam.y * 0.02); cx.globalAlpha = 1; }
-    // parallax layers, fog between them, light shafts
-    var hor = sy(mapRef.base);
-    [['far', 0.12, 0.22], ['mid', 0.3, 0.42], ['near', 0.55, 0.68]].forEach(function (L, li) {
-      var img = S.background(theme, L[0], 960, 270), ox = -((cam.x * L[1]) % 1440), oy = Math.round((hor - VH * 0.85) * L[2]);
-      cx.drawImage(img, ox, oy); cx.drawImage(img, ox + 1440, oy);
-      if (oy < 0) { cx.fillStyle = L[0] === 'near' ? S.shade(P0.mid, -0.38) : L[0] === 'mid' ? P0.mid : S.mix(P0.far, P0.sky[1], 0.25); cx.globalAlpha = 0.85; cx.fillRect(0, VH + oy, VW, -oy); cx.globalAlpha = 1; }
-      if (li < 2) fogBand(st, oy + VH * (li ? 0.7 : 0.55), 0.22 + li * 0.08, L[1] + 0.05);
-    });
+    // backdrop pass on its own canvas, lit on its own: the world's light map must neither crush it at night nor halo it
+    var cx0 = cx; cx = bgx;
+    var hor = sy(mapRef.base), pd = S.backdrop(theme, 'day', BH), pn = pd && S.backdrop(theme, 'night', BH), nt = pn ? 1 - st.daylight : 0;
+    var fa = pd ? Math.min(1, (st.time - (bdIn[theme] == null ? (bdIn[theme] = st.time) : bdIn[theme])) / 0.8) : 0; // fade in once loaded
+    if (fa < 1) proceduralSky(st, theme, sub, P0, open, hor);
+    if (pd) { // generated realm painting (tools/gen_art.py): slow parallax, day/night cross-fade, then the near layer for depth
+      var bw = pd.width, bx0 = -Math.round((cam.x * 0.08) % bw), by0 = Math.max(VH - BH, Math.min(0, Math.round((VH - BH) / 2 + (hor - VH * 0.85) * 0.2)));
+      cx.globalAlpha = fa; for (var xx = bx0; xx < VW; xx += bw) cx.drawImage(pd, xx, by0);
+      if (nt > 0.01) { cx.globalAlpha = fa * nt; for (xx = bx0; xx < VW; xx += bw) cx.drawImage(pn, xx, by0); }
+      cx.globalAlpha = 1;
+      if (open && st.daylight > 0.3) birds(st);
+      fogBand(st, by0 + BH * 0.62, 0.16, 0.2);
+      // near layer pulled into the painting's palette: its shapes, washed with a dark version of the painting's ground tone
+      var nl = S.background(theme, 'near', 960, 270), nox = -((cam.x * 0.55) % 1440), noy = Math.round((hor - VH * 0.85) * 0.68);
+      var tone = S.shade(pn ? S.mix(pd.tone, pn.tone, Math.round(nt * 4) / 4) : pd.tone, -0.55), sil = S.silhouette(nl, tone);
+      cx.globalAlpha = fa; cx.drawImage(nl, nox, noy); cx.drawImage(nl, nox + 1440, noy);
+      cx.globalAlpha = fa * 0.7; cx.drawImage(sil, nox, noy); cx.drawImage(sil, nox + 1440, noy);
+      if (noy < 0) { cx.fillStyle = tone; cx.globalAlpha = 0.85 * fa; cx.fillRect(0, VH + noy, VW, -noy); }
+      cx.globalAlpha = 1;
+    }
     lightShafts(st, open);
     if (mapRef.water) { cx.fillStyle = 'rgba(20,80,140,0.16)'; cx.fillRect(0, 0, VW, VH); }
+    var amb0 = ambient(st);
+    if (amb0) { // the painting already shows its time of day, so it takes only part of the ambient tint
+      var kk0 = pd ? (pn ? 0.45 + 0.3 * nt : 0.45) * fa + 0.15 * (1 - fa) : 0.15;
+      cx.globalCompositeOperation = 'multiply'; cx.fillStyle = 'rgb(' + amb0.map(function (v) { return Math.round(v + (255 - v) * kk0); }).join(',') + ')'; cx.fillRect(0, 0, VW, VH); cx.globalCompositeOperation = 'source-over';
+    }
+    cx = cx0; cx.clearRect(0, 0, VW, VH);
     // world
     cx.drawImage(tileLayer, Math.round(cam.x), Math.round(cam.y), VW, VH, 0, 0, VW, VH);
     mapRef.portals.forEach(function (p, i) {
@@ -186,6 +203,7 @@ O.render = (function () {
     framing(st);
     drawWeather(st, dt);
     var amb = lightMap(st);
+    cx.globalCompositeOperation = 'destination-over'; cx.drawImage(bgCv, 0, 0); cx.globalCompositeOperation = 'source-over';
     glowPass(st, amb);
     updateParticles(st, dt, true); // additive particles after lighting so they stay bright
     var ph = st.clock && st.clock.phase;
@@ -194,6 +212,24 @@ O.render = (function () {
     drawText(st, dt);
     cam.x -= shx; cam.y -= shy;
     fxs.flash = Math.max(0, fxs.flash - dt * 4); fxs.ca = Math.max(0, fxs.ca - dt * 3); fxs.zoom = Math.max(0, fxs.zoom - dt * 0.25);
+  }
+  // procedural sky (fallback while no painting is loaded / for themes without one)
+  function proceduralSky(st, theme, sub, P0, open, hor) {
+    var sk = skyColors(st), g = cx.createLinearGradient(0, 0, 0, VH);
+    g.addColorStop(0, sk[0]); g.addColorStop(1, sk[1]); cx.fillStyle = g; cx.fillRect(0, 0, VW, VH);
+    if (st.clock && st.clock.eclipse && st.clock.eclipse.active && sub.realm !== 'katabra') { add(S.glow('#ff3020', 60), 570, 60); cx.fillStyle = '#a01818'; cx.beginPath(); cx.arc(570, 60, 21, 0, 7); cx.fill(); }
+    else if (st.daylight < 0.5 && open) {
+      for (var s2 = 0; s2 < 70; s2++) { cx.globalAlpha = 0.3 + 0.7 * Math.abs(Math.sin(st.time * 1.3 + s2 * 1.7)); cx.fillStyle = s2 % 7 ? '#ffffff' : '#c8d8ff'; cx.fillRect((s2 * 97.3) % VW, (s2 * 53.7) % 210, s2 % 11 ? 1 : 2, s2 % 11 ? 1 : 2); } cx.globalAlpha = 1;
+      add(S.glow('#b8c8ff', 70), 570, 60); cx.fillStyle = '#f2f0dc'; cx.beginPath(); cx.arc(570, 60, 14, 0, 7); cx.fill(); cx.fillStyle = '#d8d6c0'; cx.beginPath(); cx.arc(565, 56, 3, 0, 7); cx.arc(575, 65, 2, 0, 7); cx.fill();
+    } else if (open) { cx.globalAlpha = 0.55; add(S.glow('#ffe8a8', 90), 576, 54); cx.globalAlpha = 1; add(S.glow('#ffffff', 22), 576, 54); cx.fillStyle = '#fffaea'; cx.beginPath(); cx.arc(576, 54, 12, 0, 7); cx.fill(); }
+    if (open && st.daylight > 0.3) birds(st);
+    if (open) { var cl = S.clouds(theme, 960), co = -((cam.x * 0.06 + st.time * 4) % 1440); cx.globalAlpha = 0.3 + 0.55 * st.daylight; cx.drawImage(cl, co, 4 - cam.y * 0.02); cx.drawImage(cl, co + 1440, 4 - cam.y * 0.02); cx.globalAlpha = 1; }
+    [['far', 0.12, 0.22], ['mid', 0.3, 0.42], ['near', 0.55, 0.68]].forEach(function (L, li) {
+      var img = S.background(theme, L[0], 960, 270), ox = -((cam.x * L[1]) % 1440), oy = Math.round((hor - VH * 0.85) * L[2]);
+      cx.drawImage(img, ox, oy); cx.drawImage(img, ox + 1440, oy);
+      if (oy < 0) { cx.fillStyle = L[0] === 'near' ? S.shade(P0.mid, -0.38) : L[0] === 'mid' ? P0.mid : S.mix(P0.far, P0.sky[1], 0.25); cx.globalAlpha = 0.85; cx.fillRect(0, VH + oy, VW, -oy); cx.globalAlpha = 1; }
+      if (li < 2) fogBand(st, oy + VH * (li ? 0.7 : 0.55), 0.22 + li * 0.08, L[1] + 0.05);
+    });
   }
   function add(img, x, y) { cx.globalCompositeOperation = 'lighter'; cx.drawImage(img, Math.round(x - img.width / 2), Math.round(y - img.height / 2)); cx.globalCompositeOperation = 'source-over'; }
 
@@ -276,7 +312,9 @@ O.render = (function () {
     particles.forEach(function (p) { if (p.add && p.lit !== false && p.t !== 'mote') L(p.c, (p.t === 'flash' ? 70 : 26) * (p.life / p.max), sx(p.x), sy(p.y), 0.5); });
     (st.lights || []).forEach(function (q) { L('#a0d8ff', q.r * PX, sx(q.x), sy(q.y)); });
     lx.globalAlpha = 1; lx.globalCompositeOperation = 'source-over';
-    cx.globalCompositeOperation = 'multiply'; cx.drawImage(light, 0, 0); cx.globalCompositeOperation = 'source-over';
+    mk.clearRect(0, 0, VW, VH); mk.drawImage(cx.canvas, 0, 0); // world coverage before the multiply makes every pixel opaque
+    cx.globalCompositeOperation = 'multiply'; cx.drawImage(light, 0, 0);
+    cx.globalCompositeOperation = 'destination-in'; cx.drawImage(mask, 0, 0); cx.globalCompositeOperation = 'source-over';
     return dark;
   }
   // bright additive halos (they become bloom in the post pass)
@@ -349,15 +387,18 @@ O.render = (function () {
     var moving = Math.abs(m.x - f.px) > 0.003; f.px = m.x;
     f.mv = moving ? Math.min(1, f.mv + 0.2) : Math.max(0, f.mv - 0.08);
     f.ph += st.dt * (m.boss || m.b ? 4 : 6) * (1 + f.mv * 0.8);
-    var spr = S.monster(cls, m.w, m.h, m.grade || m.g, Math.floor(f.ph) % 4, m.night || m.ng);
+    var sp = m.species || m.sp, low = /beast|bug|fish|serpent|slime|bird/.test(cls.body);
+    var art = sp ? S.monsterArt(sp, m.h * PX * (low ? 0.72 : 1), m.grade || m.g, m.night || m.ng) : null; // generated sprite, else procedural
+    var spr = art || S.monster(cls, m.w, m.h, m.grade || m.g, Math.floor(f.ph) % 4, m.night || m.ng);
     var face = m.facing || m.f || -1, wind = m.windup ? m.windup.kind : m.wu;
     var k = f.sq ? Math.max(0, 1 - (st.time - f.sq) / 0.16) : 0, scx = 1 + 0.2 * k, scy = 1 - 0.18 * k;
     if (wind) { scx *= 0.93; scy *= 1.07; }
     var hop = (cls.body === 'slime' || cls.body === 'beast' || cls.body === 'bug') && f.mv > 0.5 ? Math.abs(Math.sin(f.ph * Math.PI / 2)) * 3 : 0;
     shadow(m.x, m.y, Math.max(0.45, m.w * 0.6));
-    var w = Math.round(spr.width * scx), h = Math.round(spr.height * scy);
-    cx.save(); cx.translate(x, y + 3 - Math.round(hop)); if (face < 0) cx.scale(-1, 1);
-    cx.drawImage(f.flash > st.time ? S.silhouette(spr, '#ffffff') : spr, -Math.round(w / 2), -h, w, h);
+    var w = Math.round(spr.width * scx), h = Math.round(spr.height * scy), body = spr === art ? artMotion(cls, f, st, spr.height) : null;
+    cx.save(); cx.translate(x, y + 3 - Math.round(hop) - (body ? body.fl : 0)); if (face < 0) cx.scale(-1, 1);
+    var look = f.flash > st.time ? S.silhouette(spr, '#ffffff') : spr;
+    if (body && !k && !wind) bands(look, body.lift, body.sway); else cx.drawImage(look, -Math.round(w / 2), -h, w, h);
     if (wind) { cx.globalAlpha = 0.3 + 0.3 * Math.sin(st.time * 24); cx.drawImage(S.silhouette(spr, '#ff3030'), -Math.round(w / 2), -h, w, h); cx.globalAlpha = 1; }
     cx.restore();
     f.spr = spr; f.x = m.x; f.y = m.y; f.face = face; f.cls = cls;
@@ -377,6 +418,29 @@ O.render = (function () {
       var bw = Math.max(26, Math.min(96, m.w * 28)), by = top - 9;
       cx.fillStyle = '#140810'; cx.fillRect(x - bw / 2 - 1, by - 1, bw + 2, 6); cx.fillStyle = '#401018'; cx.fillRect(x - bw / 2, by, bw, 4);
       var fw = Math.round(bw * Math.max(0, hp / mh)); cx.fillStyle = (m.grade || m.g) >= 3 ? '#ff4060' : '#e83a3a'; cx.fillRect(x - bw / 2, by, fw, 4); cx.fillStyle = 'rgba(255,255,255,0.35)'; cx.fillRect(x - bw / 2, by, fw, 1);
+    }
+  }
+  // a generated sprite is one still frame: bring it to life with whole-pixel motion only (no resampling blur)
+  function artMotion(cls, f, st, H) {
+    var t = f.ph * Math.PI / 2, ph0 = f.seed || (f.seed = 1 + (f.ph % 6)), b = cls.body, o = { lift: Math.sin(t * 0.5) * Math.max(1, H * 0.03), sway: 0, fl: 0 };
+    if (b === 'slime') o.lift = Math.sin(t) * H * 0.1;
+    else if (/humanoid|undead|golem|titan/.test(b)) o.sway = (2 + Math.sin(t) * 1.5) * f.mv;
+    else if (b === 'beast' || b === 'bug') o.sway = 1.5 * f.mv;
+    else if (b === 'serpent') o.sway = Math.sin(t) * H * 0.08;
+    else if (b === 'plant') o.sway = Math.sin(st.time * 1.6 + ph0) * Math.max(1, H * 0.05);
+    else if (b === 'bird') o.lift = Math.sin(st.time * 12 + ph0) * H * 0.06;
+    else if (b === 'ghost') o.sway = Math.sin(st.time * 1.3 + ph0) * 2;
+    else if (b === 'core') o.lift = Math.sin(st.time * 3 + ph0) * 3;
+    if (cls.flying) o.fl = Math.round(Math.sin(st.time * 2.2 + ph0) * 3);
+    return o;
+  }
+  // horizontal bands offset by whole pixels (breathing = lift, sway / lean = shear), drawn bottom-up with a 2-row overlap so
+  // a lifted band repeats a row instead of opening a gap. Origin: feet centre.
+  function bands(img, lift, sway) {
+    var W = img.width, H = img.height, n = Math.max(2, Math.min(8, Math.round(H / 8))), bh = Math.ceil(H / n), x0 = -Math.round(W / 2);
+    for (var i = 0; i < n; i++) {
+      var q = (i + 0.5) / n, top = Math.max(0, H - (i + 1) * bh), bot = Math.min(H, H - i * bh + (i ? 2 : 0));
+      if (bot > top) cx.drawImage(img, 0, top, W, bot - top, x0 + Math.round(sway * q), top - H - Math.round(lift * q), W, bot - top);
     }
   }
   function drawAvatar(a, st, me) {
