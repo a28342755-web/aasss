@@ -312,7 +312,7 @@ O.rig = (function () {
   function frame(look, anim, idx) {
     var A = ANIM[anim] || ANIM.idle, n = A.frames.length, i = ((idx % n) + n) % n;
     var key = anim + i + '|' + JSON.stringify(look);
-    if (!cache[key]) { var r = draw(look, A.frames[i]); cache[key] = r.c; jcache[key] = r.j; }
+    if (!cache[key]) { var r = draw(look, A.frames[i]); cache[key] = S().snap(r.c); jcache[key] = r.j; }
     return cache[key];
   }
   // joint anchors of a cached frame (canvas coords) for capes / hair / scarves simulated by the renderer

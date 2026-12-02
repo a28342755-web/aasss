@@ -225,23 +225,23 @@ O.sprites = (function () {
         var hs = O.rig.frame(hl, 'walk', frame * 3), RG = O.rig, sc = Hh * SC / 44, re = x.__real;
         re.imageSmoothingEnabled = false;
         re.drawImage(hs, 0, 0, RG.CW, RG.CH, Math.round(cx * SC - RG.FX * sc), Math.round(by * SC - RG.FY * sc), Math.round(RG.CW * sc), Math.round(RG.CH * sc));
-        return (cache[key] = c);
+        return (cache[key] = snap(c));
       }
     }
     if (grade >= 4) { var re2 = x.__real; re2.globalCompositeOperation = 'source-atop'; re2.fillStyle = 'rgba(255,220,120,0.18)'; re2.fillRect(0, 0, c.width, c.height); re2.globalCompositeOperation = 'source-over'; } // tint the body only
-    return (cache[key] = outline(rimLight(c)));
+    return (cache[key] = snap(outline(rimLight(c))));
   }
 
   // ---------------- tiles & backgrounds ----------------
   var THEME = {
-    plains: { top: '#5fb04a', fill: '#7a5a3a', plat: '#9a7a4a', sky: ['#7ec8f0', '#d8f0ff'], far: '#8fb0c8', mid: '#5a9a5a', acc: '#e8e070' },
-    forest: { top: '#3f8a3a', fill: '#5a4030', plat: '#7a5a3a', sky: ['#6ab0d0', '#c8e8d0'], far: '#5a8a6a', mid: '#2f6a3a', acc: '#a0e080' },
-    snow: { top: '#f0f6ff', fill: '#8a9ab0', plat: '#c8d8e8', sky: ['#a8c8e8', '#f0f8ff'], far: '#c8d8f0', mid: '#e8f0ff', acc: '#ffffff' },
-    desert: { top: '#e8c878', fill: '#b08850', plat: '#c8a060', sky: ['#f0c880', '#fff0c8'], far: '#e0b070', mid: '#c89a58', acc: '#fff0a0' },
-    swamp: { top: '#5a7a3a', fill: '#3a3a28', plat: '#5a5a3a', sky: ['#7a8a6a', '#b8c0a0'], far: '#5a6a4a', mid: '#3a4a2a', acc: '#a0c060' },
+    plains: { top: '#3f804c', fill: '#4a302a', plat: '#7d5442', sky: ['#7ec8f0', '#d8f0ff'], far: '#8fb0c8', mid: '#5a9a5a', acc: '#e8e070' },
+    forest: { top: '#2c6440', fill: '#352322', plat: '#624034', sky: ['#6ab0d0', '#c8e8d0'], far: '#5a8a6a', mid: '#2f6a3a', acc: '#a0e080' },
+    snow: { top: '#d6dee7', fill: '#425068', plat: '#8d9bb0', sky: ['#a8c8e8', '#f0f8ff'], far: '#c8d8f0', mid: '#e8f0ff', acc: '#ffffff' },
+    desert: { top: '#b98a68', fill: '#624034', plat: '#9a6c52', sky: ['#f0c880', '#fff0c8'], far: '#e0b070', mid: '#c89a58', acc: '#fff0a0' },
+    swamp: { top: '#2c6440', fill: '#24181a', plat: '#4a302a', sky: ['#7a8a6a', '#b8c0a0'], far: '#5a6a4a', mid: '#3a4a2a', acc: '#a0c060' },
     volcano: { top: '#5a3a30', fill: '#3a2a26', plat: '#6a4a3a', sky: ['#7a3a2a', '#d8803a'], far: '#5a2a20', mid: '#3a1a18', acc: '#ff8030' },
-    coast: { top: '#e8d8a0', fill: '#a08a60', plat: '#8a6a4a', sky: ['#6ac0f0', '#d8f4ff'], far: '#4a90c8', mid: '#3a80b8', acc: '#ffffff' },
-    mountain: { top: '#8a9a7a', fill: '#6a6a6a', plat: '#7a7a7a', sky: ['#7aa8d8', '#e0ecf8'], far: '#8a9ab0', mid: '#6a7a8a', acc: '#f0f0f0' },
+    coast: { top: '#b98a68', fill: '#624034', plat: '#7d5442', sky: ['#6ac0f0', '#d8f4ff'], far: '#4a90c8', mid: '#3a80b8', acc: '#ffffff' },
+    mountain: { top: '#56657e', fill: '#323e53', plat: '#56657e', sky: ['#7aa8d8', '#e0ecf8'], far: '#8a9ab0', mid: '#6a7a8a', acc: '#f0f0f0' },
     cave: { top: '#6a6058', fill: '#3a342e', plat: '#5a5048', sky: ['#1a1614', '#2a2420'], far: '#2a2420', mid: '#3a322a', acc: '#8a7a60' },
     crystal: { top: '#8a6ab0', fill: '#3a2a4a', plat: '#7a5aa0', sky: ['#1a1428', '#3a2a50'], far: '#4a3a70', mid: '#6a4aa0', acc: '#e0a0ff' },
     dwarf: { top: '#8a7a6a', fill: '#4a4038', plat: '#9a8060', sky: ['#2a2018', '#4a3a28'], far: '#4a3a2a', mid: '#6a5038', acc: '#ffc060' },
@@ -249,10 +249,10 @@ O.sprites = (function () {
     abyss: { top: '#2a4a6a', fill: '#141e2a', plat: '#2a3a50', sky: ['#05080e', '#101a28'], far: '#0a1420', mid: '#14243a', acc: '#60e0ff' },
     inferno: { top: '#6a2a1a', fill: '#2a1410', plat: '#5a2a1a', sky: ['#2a0a06', '#6a1a0a'], far: '#4a1208', mid: '#6a1a0a', acc: '#ffa030' },
     void: { top: '#3a1a4a', fill: '#14081a', plat: '#4a2a5a', sky: ['#05020a', '#1a0a28'], far: '#2a0a3a', mid: '#3a1a50', acc: '#ff40f0' },
-    sky: { top: '#f0f8ff', fill: '#c8d8e8', plat: '#ffffff', sky: ['#5ab0f0', '#e0f4ff'], far: '#ffffff', mid: '#e8f4ff', acc: '#ffe080' },
-    cloud: { top: '#e0ecf8', fill: '#b8c8d8', plat: '#f0f8ff', sky: ['#9ac0e8', '#f0e8ff'], far: '#f0f0ff', mid: '#c8e0f0', acc: '#ffc0e0' },
-    wind: { top: '#c8d8c8', fill: '#8a9aa0', plat: '#d8e8f0', sky: ['#6aa0d0', '#d0e8f8'], far: '#a0b8d0', mid: '#8aa0b8', acc: '#ffffff' },
-    city: { top: '#e8e0d0', fill: '#a8a090', plat: '#f0e8d8', sky: ['#7ab8f0', '#fff0e0'], far: '#f8f0e0', mid: '#e0d0b8', acc: '#ffd860' },
+    sky: { top: '#b0bccb', fill: '#56657e', plat: '#d6dee7', sky: ['#5ab0f0', '#e0f4ff'], far: '#ffffff', mid: '#e8f4ff', acc: '#ffe080' },
+    cloud: { top: '#b0bccb', fill: '#56657e', plat: '#d6dee7', sky: ['#9ac0e8', '#f0e8ff'], far: '#f0f0ff', mid: '#c8e0f0', acc: '#ffc0e0' },
+    wind: { top: '#8d9bb0', fill: '#425068', plat: '#b0bccb', sky: ['#6aa0d0', '#d0e8f8'], far: '#a0b8d0', mid: '#8aa0b8', acc: '#ffffff' },
+    city: { top: '#d6dee7', fill: '#6f7e96', plat: '#d6dee7', sky: ['#7ab8f0', '#fff0e0'], far: '#f8f0e0', mid: '#e0d0b8', acc: '#ffd860' },
     storm: { top: '#7a7a8a', fill: '#4a4a5a', plat: '#8a8a9a', sky: ['#2a2a3a', '#5a5a70'], far: '#3a3a4a', mid: '#4a4a5a', acc: '#e0e0ff' },
     coral: { top: '#e8a8a0', fill: '#3a6a8a', plat: '#e07a7a', sky: ['#2a80b8', '#60c0e0'], far: '#2a7ab0', mid: '#1a6aa0', acc: '#ffd0a0' },
     seacity: { top: '#c8d8e0', fill: '#3a5a7a', plat: '#d8e0e8', sky: ['#1a6aa0', '#4aa0d0'], far: '#1a5a90', mid: '#2a6aa0', acc: '#ffe0a0' },
@@ -301,7 +301,7 @@ O.sprites = (function () {
       for (i = 0; i < 4; i++) { var kx = Math.floor(r() * 18), ky = Math.floor(r() * 18); R(x, kx, ky, 5, 3, '#6a2410'); R(x, kx + 1, ky, 3, 1, '#8a3418'); }
       R(x, 0, 0, T2, 1, '#fff0a0'); R(x, 0, 1, T2, 1, '#ffc050');
     }
-    return (cache[key] = c);
+    return (cache[key] = snap(c));
   }
   // small props standing on top surfaces (bottom-aligned 16x16)
   var DECOR = { plains: ['grass', 'grass', 'flower', 'flower', 'rock'], forest: ['grass', 'fern', 'mushroom', 'flower', 'rock'], snow: ['snowtuft', 'rock', 'snowtuft'],
@@ -334,75 +334,172 @@ O.sprites = (function () {
       case 'coral': R(x, 7, b - 6, 2, 7, '#ff7a8a'); R(x, 5, b - 4, 2, 3, '#ff9a8a'); R(x, 10, b - 5, 2, 4, '#ff8a9a'); R(x, 7, b - 6, 1, 2, '#ffd0d0'); break;
       case 'kelp': for (var y2 = 0; y2 < 12; y2++) R(x, 7 + Math.round(Math.sin(y2 * 0.6 + v) * 1.5), b - y2, 2, 1, y2 % 3 ? '#3a8a4a' : '#5aaa5a'); break;
     }
-    return (cache[key] = outline(c, rgba(shade(P.fill, -0.6), 0.9)));
+    return (cache[key] = snap(outline(c, rgba(shade(P.fill, -0.6), 0.9))));
   }
-  // parallax layers: far (hazy silhouettes) / mid / near (dark, close); haze pulls each layer toward the sky colour
-  function background(theme, layer, w, h) {
-    var key = 'bg:' + theme + layer + w; if (cache[key]) return cache[key];
-    var P = THEME[theme] || THEME.plains, c = canvas(w * SC, h * SC), x = sctx(c.getContext('2d'), SC), r = O.util.rng(O.util.hash(key));
-    var skyc = P.sky[1], col = layer === 'far' ? mix(P.far, skyc, 0.25) : layer === 'mid' ? P.mid : shade(P.mid, -0.38);
-    var base = layer === 'far' ? h * 0.52 : layer === 'mid' ? h * 0.68 : h * 0.82, i;
-    function ridge(amp, step, jag) { x.beginPath(); x.moveTo(0, h); var y0 = base; for (var m = 0; m <= w; m += step) { y0 = base - Math.abs(Math.sin(m * 0.011 + 1.7) * 0.6 + Math.sin(m * 0.029) * 0.4) * amp - r() * jag; x.lineTo(m, y0); } x.lineTo(w, h); x.fill(); }
-    // layered canopy: dark underside, mid clusters, lit crown and leaf glints; trunk with a lit edge and branches
-    function tree(tx, ty, s, cc) {
-      var tr = shade(cc, -0.5), tw = Math.max(2, s * 0.07);
-      R(x, tx - tw / 2, ty - s * 0.62, tw, s * 0.62, tr); R(x, tx - tw / 2, ty - s * 0.62, 1, s * 0.62, shade(tr, 0.25)); R(x, tx - s * 0.14, ty - s * 0.56, s * 0.13, 1, tr); R(x, tx + tw / 2, ty - s * 0.5, s * 0.13, 1, tr);
-      [[0, -0.72, 0.38, 0.24, -0.22], [-0.24, -0.64, 0.24, 0.17, -0.28], [0.25, -0.64, 0.24, 0.17, -0.25], [-0.12, -0.86, 0.24, 0.17, -0.04], [0.13, -0.84, 0.22, 0.16, 0.0], [-0.04, -0.98, 0.16, 0.11, 0.16]].forEach(function (b) { E(x, tx + b[0] * s, ty + b[1] * s, b[2] * s, b[3] * s, shade(cc, b[4])); });
-      for (var q2 = 0; q2 < 7; q2++) R(x, tx - s * 0.28 + r() * s * 0.32, ty - s * (0.8 + r() * 0.22), 2, 1, shade(cc, 0.32));
+  // ---- cinematic parallax: per realm four silhouette layers (far -> near) as hard-edged masks. The renderer tints each
+  // between the sky haze and the realm's dark tone (atmospheric perspective); mask alpha 254 marks a lit top edge (rim
+  // light). Emissive lights (windows, lanterns, crystals, lava, spirit lights) are listed per layer and drawn additive
+  // after the ambient tint, so they stay bright at night. Every layer tiles every LW px.
+  var LW = 960, LH = 270, pxCur = null;
+  var SCENE = { plains: 'hills', forest: 'woods', swamp: 'woods', snow: 'peaks', mountain: 'peaks', desert: 'dunes', volcano: 'fire', inferno: 'fire',
+    coast: 'coast', cave: 'cave', crystal: 'cave', dwarf: 'cave', necro: 'cave', abyss: 'cave', void: 'cave', sky: 'sky', cloud: 'sky', wind: 'sky',
+    city: 'sky', storm: 'sky', coral: 'sea', seacity: 'sea', seaforest: 'sea', seamount: 'sea', deep: 'sea' };
+  function parallax(theme) {
+    if (pxCur && pxCur.theme === theme) return pxCur.layers;
+    var r = O.util.rng(O.util.hash('px:' + theme)), fam = SCENE[theme] || 'hills';
+    var layers = [0, 1, 2, 3].map(function (i) {
+      var c = canvas(LW, LH), g = c.getContext('2d'), L = [];
+      g.fillStyle = '#fff'; g.strokeStyle = '#fff';
+      var rim = DRAW[fam](g, i, r, L, theme) || 1;
+      edges(c, rim);
+      return { mask: c, lights: L, par: [0.05, 0.12, 0.24, 0.42][i], v: [0.12, 0.22, 0.36, 0.55][i], t: [0.3, 0.5, 0.7, 0.88][i], k: '' };
+    });
+    pxCur = { theme: theme, layers: layers };
+    return layers;
+  }
+  // hard alpha (canvas paths are anti-aliased) and the rim flag on the top `rim` pixels of every edge
+  function edges(c, rim) {
+    var g = c.getContext('2d'), d = g.getImageData(0, 0, LW, LH), p = d.data, row = LW * 4;
+    for (var i = 3; i < p.length; i += 4) p[i] = p[i] > 110 ? 255 : 0;
+    for (var y = LH - 1; y >= 1; y--) for (var x = 0; x < LW; x++) {
+      var j = y * row + x * 4 + 3; if (p[j] !== 255) continue;
+      for (var k = 1; k <= rim && y - k >= 0; k++) if (!p[j - k * row]) { p[j] = 254; break; }
     }
-    x.fillStyle = col;
-    if (/sky|cloud|city|storm|wind/.test(theme)) {
-      if (layer === 'far') for (i = 0; i < 16; i++) { var cx2 = r() * w, cy2 = base + (r() - 0.3) * h * 0.25; E(x, cx2, cy2, 30 + r() * 40, 8 + r() * 10, shade(col, 0.25)); E(x, cx2 - 10, cy2 - 4, 18 + r() * 20, 6 + r() * 6, shade(col, 0.4)); }
-      else if (layer === 'mid') for (i = 0; i < 7; i++) { var ix = r() * w, iy = base - r() * h * 0.25, iw = 30 + r() * 40; x.fillStyle = shade(P.fill, -0.15); x.beginPath(); x.moveTo(ix - iw / 2, iy); x.lineTo(ix + iw / 2, iy); x.lineTo(ix + iw * 0.15, iy + iw * 0.45); x.lineTo(ix - iw * 0.1, iy + iw * 0.4); x.fill(); R(x, ix - iw / 2, iy - 3, iw, 4, P.top); if (theme === 'city') { R(x, ix - 4, iy - 22, 8, 20, '#f0e8d8'); R(x, ix - 1, iy - 30, 2, 9, '#ffd860'); } else tree(ix, iy - 2, 14, shade(P.top, -0.2)); }
-      else for (i = 0; i < 10; i++) E(x, r() * w, h * 0.92 + r() * 10, 30 + r() * 30, 10 + r() * 8, shade(col, 0.5));
-    } else if (/coral|seacity|seaforest|seamount|deep|abyss/.test(theme)) {
-      ridge(layer === 'far' ? h * 0.2 : h * 0.12, 10, 4);
-      for (i = 0; i < (layer === 'near' ? 12 : 22); i++) { var kx = r() * w, kh = (layer === 'near' ? 50 : 25) + r() * 60; for (var t2 = 0; t2 < kh; t2 += 2) R(x, kx + Math.sin(t2 * 0.08 + kx) * 3, h - t2, layer === 'near' ? 4 : 3, 2, shade(col, (t2 % 6) ? 0 : 0.1)); }
-      if (theme === 'seacity' && layer === 'mid') for (i = 0; i < 5; i++) { var dx2 = r() * w; E(x, dx2, base, 18, 14, shade(col, 0.2)); R(x, dx2 - 2, base - 30, 4, 18, shade(col, 0.25)); }
-      if (layer === 'far') { x.fillStyle = 'rgba(200,240,255,0.08)'; for (i = 0; i < 6; i++) { var rx2 = r() * w; x.beginPath(); x.moveTo(rx2, 0); x.lineTo(rx2 + 20, 0); x.lineTo(rx2 + 60, h); x.lineTo(rx2 + 30, h); x.fill(); } } // light shafts
-    } else if (/cave|crystal|dwarf|necro|inferno|void/.test(theme)) {
-      var n = layer === 'near' ? 10 : 22;
-      for (i = 0; i < n; i++) { var sx2 = r() * w, sw = (layer === 'near' ? 14 : 6) + r() * 14, sh2 = (layer === 'near' ? 50 : 20) + r() * 50; x.fillStyle = col; x.beginPath(); x.moveTo(sx2, 0); x.lineTo(sx2 + sw, 0); x.lineTo(sx2 + sw / 2, sh2); x.fill(); x.beginPath(); x.moveTo(sx2, h); x.lineTo(sx2 + sw, h); x.lineTo(sx2 + sw / 2, h - sh2 * 0.8); x.fill(); }
-      if (layer === 'mid') for (i = 0; i < 6; i++) { var px2 = r() * w; R(x, px2, h * 0.25, 10 + r() * 8, h * 0.75, shade(col, -0.1)); R(x, px2, h * 0.25, 2, h * 0.75, shade(col, 0.12)); }
-      if (theme === 'crystal' || theme === 'void' || theme === 'abyss') for (var q = 0; q < 14; q++) { x.fillStyle = rgba(P.acc, layer === 'far' ? 0.45 : 0.8); var qx = r() * w, qy = h * 0.35 + r() * h * 0.55; x.beginPath(); x.moveTo(qx, qy); x.lineTo(qx + 3, qy - 9); x.lineTo(qx + 6, qy); x.fill(); }
-      if (theme === 'dwarf' && layer === 'mid') for (i = 0; i < 4; i++) { var ax = r() * w; R(x, ax, base - 30, 30, 30, shade(col, 0.1)); x.clearRect(ax + 8, base - 22, 14, 22); R(x, ax + 13, base - 26, 4, 3, '#ffc060'); }
-      if (theme === 'necro' && layer !== 'far') for (i = 0; i < 8; i++) { var gx2 = r() * w; R(x, gx2, base - 10, 6, 10, shade(col, 0.15)); R(x, gx2 + 2, base - 14, 2, 4, shade(col, 0.15)); }
-      if (theme === 'inferno' && layer === 'far') for (i = 0; i < 4; i++) { var lx = r() * w; for (var lf = 0; lf < h; lf += 3) R(x, lx + Math.sin(lf * 0.1) * 2, lf, 4, 3, lf % 9 ? '#ff7a20' : '#ffc040'); }
-    } else if (/forest|swamp/.test(theme)) {
-      var nt = layer === 'far' ? 40 : layer === 'mid' ? 22 : 9;
-      if (layer === 'far') ridge(h * 0.08, 6, 6);
-      for (i = 0; i < nt; i++) { var tx2 = r() * w, s3 = (layer === 'far' ? 30 : layer === 'mid' ? 60 : 110) * (0.7 + r() * 0.6); tree(tx2, h - (layer === 'near' ? 0 : h * 0.05), s3, layer === 'far' ? col : shade(col, (r() - 0.5) * 0.2)); }
-      if (theme === 'swamp' && layer === 'mid') { x.fillStyle = 'rgba(120,150,110,0.35)'; x.fillRect(0, h * 0.9, w, h * 0.1); }
-    } else { // mountains / dunes / hills / coast / volcano
-      if (layer === 'far') {
-        ridge(h * 0.36, 8, 8);
-        if (theme === 'snow' || theme === 'mountain') { x.fillStyle = mix('#ffffff', skyc, 0.2); x.globalCompositeOperation = 'source-atop'; x.fillRect(0, 0, w, base - h * 0.22); x.globalCompositeOperation = 'source-over'; }
-        if (theme === 'volcano') { x.fillStyle = shade(col, -0.2); x.beginPath(); x.moveTo(w * 0.3, h); x.lineTo(w * 0.42, base - h * 0.32); x.lineTo(w * 0.5, base - h * 0.32); x.lineTo(w * 0.62, h); x.fill(); R(x, w * 0.42, base - h * 0.33, w * 0.08, 3, '#ff8030'); }
-      } else if (layer === 'mid') {
-        ridge(theme === 'desert' ? h * 0.12 : h * 0.18, 6, theme === 'desert' ? 0 : 4);
-        if (theme === 'desert') { x.globalCompositeOperation = 'source-atop'; x.fillStyle = shade(col, 0.18); x.fillRect(0, 0, w, base - h * 0.08); x.globalCompositeOperation = 'source-over'; }
-        else if (theme !== 'volcano') for (i = 0; i < 18; i++) tree(r() * w, base - r() * h * 0.05, 18 + r() * 14, shade(col, -0.12));
-        if (theme === 'coast') { R(x, 0, h * 0.86, w, h * 0.14, '#3a8ac8'); for (i = 0; i < 30; i++) R(x, r() * w, h * 0.87 + r() * h * 0.12, 6, 1, '#a8dcff'); }
-      } else {
-        ridge(h * 0.1, 5, 3);
-        for (i = 0; i < 8; i++) { if (theme === 'desert' || theme === 'volcano') E(x, r() * w, base, 10 + r() * 10, 6, shade(col, -0.1)); else tree(r() * w, base + 4, 40 + r() * 30, shade(col, -0.05)); }
+    g.putImageData(d, 0, 0);
+  }
+  // the layer in its two colours (body, lit edge); re-made only when the colours change (time of day moves slowly)
+  function tintLayer(L, body, rim) {
+    var key = body + rim; if (L.k === key) return L.tc;
+    var c = L.tc || (L.tc = canvas(LW, LH)), d = L.mask.getContext('2d').getImageData(0, 0, LW, LH), p = d.data, B = rgb(body), Rm = rgb(rim);
+    for (var i = 0; i < p.length; i += 4) { if (!p[i + 3]) continue; var q = p[i + 3] === 254 ? Rm : B; p[i] = q[0]; p[i + 1] = q[1]; p[i + 2] = q[2]; p[i + 3] = 255; }
+    c.getContext('2d').putImageData(d, 0, 0); L.k = key;
+    return c;
+  }
+  // shape kit (white on the mask); wrap() repeats a shape across the tiling seam
+  function wrap(x, w, f) { f(x); if (x - w < 0) f(x + LW); if (x + w > LW) f(x - LW); }
+  function poly(g, pts) { g.beginPath(); g.moveTo(pts[0], pts[1]); for (var k = 2; k < pts.length; k += 2) g.lineTo(pts[k], pts[k + 1]); g.closePath(); g.fill(); }
+  function ell(g, x, y, rx, ry) { g.beginPath(); g.ellipse(x, y, Math.max(1, rx), Math.max(1, ry), 0, 0, 6.2832); g.fill(); }
+  function ridge(g, base, amp, r, k1, k2, jag) { // seamless skyline of whole-period sines; returns its height function
+    var a = r() * 6.28, b = r() * 6.28, at = function (x) { var t = x / LW * 6.2832; return base - amp * (0.55 + 0.3 * Math.sin(t * k1 + a) + 0.15 * Math.sin(t * k2 + b)); };
+    g.beginPath(); g.moveTo(0, LH); for (var x = 0; x <= LW; x += 3) g.lineTo(x, at(x) - (jag && x && x < LW ? r() * jag : 0)); g.lineTo(LW, LH); g.closePath(); g.fill();
+    return at;
+  }
+  function peaks(g, base, amp, n, r) { // jagged range, seamless
+    var hs = [], pts = [0, LH]; for (var k = 0; k < n; k++) hs.push(r());
+    for (k = 0; k <= n; k++) { var x = k / n * LW; pts.push(x, base - amp * (0.4 + 0.6 * hs[k % n])); if (k < n) pts.push(x + LW / n * (0.35 + r() * 0.3), base - amp * (0.1 + 0.35 * r())); }
+    pts.push(LW, LH); poly(g, pts);
+  }
+  function pine(g, x, y, h) { wrap(x, h * 0.35, function (X) { g.fillRect(Math.round(X - h * 0.03), y - h * 0.22, Math.max(1, Math.round(h * 0.06)), h * 0.22); for (var t = 0; t < 3; t++) { var w = h * (0.3 - t * 0.07), ty = y - h * (0.18 + t * 0.24); poly(g, [X - w, ty, X + w, ty, X, ty - h * 0.4]); } }); }
+  function oak(g, x, y, h) { wrap(x, h * 0.5, function (X) { g.fillRect(Math.round(X - h * 0.04), y - h * 0.5, Math.max(2, Math.round(h * 0.08)), h * 0.5); [[0, 0.62, 0.3], [-0.24, 0.5, 0.21], [0.25, 0.5, 0.21], [0.05, 0.8, 0.2]].forEach(function (b) { ell(g, X + b[0] * h, y - b[1] * h, b[2] * h, b[2] * h * 0.82); }); }); }
+  function dead(g, x, y, h, r) { var br = [[-0.5, 0.55], [0.45, 0.7], [-0.3, 0.85], [0.35, 0.4]]; wrap(x, h * 0.6, function (X) { g.lineWidth = Math.max(2, h * 0.07); g.beginPath(); g.moveTo(X, y); g.lineTo(X + h * 0.05, y - h); g.stroke(); g.lineWidth = Math.max(1, h * 0.03); br.forEach(function (b) { g.beginPath(); g.moveTo(X + h * 0.03, y - h * b[1]); g.lineTo(X + h * b[0] * 0.7, y - h * (b[1] + 0.18)); g.stroke(); }); }); }
+  function tower(g, x, base, w, h, roof, r, L, col) {
+    wrap(x, w, function (X) {
+      g.fillRect(Math.round(X - w / 2), Math.round(base - h), Math.round(w), Math.round(h));
+      if (roof === 'cone') poly(g, [X - w * 0.7, base - h, X + w * 0.7, base - h, X, base - h - w * 1.4]);
+      else if (roof === 'dome') { ell(g, X, base - h, w * 0.6, w * 0.6); g.fillRect(Math.round(X - 1), Math.round(base - h - w * 1.3), 2, Math.round(w * 0.8)); }
+      else for (var k = -w / 2; k < w / 2 - 1; k += 4) g.fillRect(Math.round(X + k), Math.round(base - h - 3), 2, 3);
+    });
+    for (var n = Math.floor(h / 14); n > 0; n--) if (r() < 0.55) L.push({ x: x - w / 2 + 2 + r() * (w - 4), y: base - h + 4 + r() * (h - 8), c: col || '#ffb860', s: 1, g: 5 });
+  }
+  function stalac(g, x, len, w, up) { wrap(x, w, function (X) { poly(g, up ? [X - w / 2, LH, X + w / 2, LH, X, LH - len] : [X - w / 2, 0, X + w / 2, 0, X, len]); }); }
+  function kelp(g, x, base, h, w, ph) { wrap(x, 10, function (X) { for (var t = 0; t < h; t += 2) g.fillRect(Math.round(X + Math.sin(t * 0.07 + ph) * 4), Math.round(base - t), w, 2); }); }
+  function island(g, x, y, w, r) { wrap(x, w, function (X) { ell(g, X, y, w / 2, w * 0.09); poly(g, [X - w / 2, y, X + w / 2, y, X + w * 0.08, y + w * 0.55, X - w * 0.12, y + w * 0.4]); for (var k = 0; k < 4; k++) g.fillRect(Math.round(X - w * 0.3 + k * w * 0.2), Math.round(y + w * 0.1), 1, Math.round(w * (0.2 + 0.25 * ((k * 7) % 3) / 2))); }); }
+  function cloudBank(g, base, size, n, r) { for (var k = 0; k < n; k++) { var x = k / n * LW + r() * 20, s = size * (0.6 + r() * 0.6); wrap(x, s * 1.6, function (X) { ell(g, X, base, s * 1.5, s * 0.7); ell(g, X - s * 0.6, base - s * 0.35, s * 0.8, s * 0.6); ell(g, X + s * 0.5, base - s * 0.45, s * 0.7, s * 0.65); }); } g.fillRect(0, base, LW, LH - base); }
+  var DRAW = {
+    hills: function (g, i, r, L) {
+      if (i === 0) { peaks(g, LH * 0.58, 120, 7, r); var cx0 = r() * LW, at0 = LH * 0.58 - 60; [[-14, 12, 46, 'cone'], [0, 16, 64, 'cone'], [14, 12, 40, 'flat'], [26, 10, 30, 'cone']].forEach(function (t) { tower(g, cx0 + t[0], at0 + 30, t[1], t[2], t[3], r, L); }); return 1; }
+      var at = ridge(g, LH * [0, 0.72, 0.82, 0.94][i], [0, 52, 34, 18][i], r, i + 1, i * 2 + 3, 0), n = [0, 16, 9, 5][i];
+      for (var k = 0; k < n; k++) { var x = r() * LW; oak(g, x, at(x) + 2, [0, 22, 38, 78][i] * (0.7 + r() * 0.6)); }
+      if (i === 2) { var hx = r() * LW, hy = at(hx); tower(g, hx, hy + 2, 18, 14, 'cone', r, L); L.push({ x: hx - 3, y: hy - 6, c: '#ffc070', s: 2, g: 9 }); }
+      return 1;
+    },
+    woods: function (g, i, r, L, theme) {
+      var swamp = theme === 'swamp';
+      if (i === 0) { var at = ridge(g, LH * 0.7, 26, r, 2, 5, 2); for (var k = 0; k < 46; k++) { var x = r() * LW; if (swamp) dead(g, x, at(x) + 2, 22 + r() * 18, r); else pine(g, x, at(x) + 2, 26 + r() * 22); } return 1; }
+      var n = [0, 10, 6, 3][i], w0 = [0, 10, 20, 46][i];
+      for (k = 0; k < n; k++) { var tx = r() * LW, tw = w0 * (0.7 + r() * 0.6); wrap(tx, tw, function (X) { g.fillRect(Math.round(X - tw / 2), 0, Math.round(tw), LH); poly(g, [X - tw * 1.4, LH, X + tw * 1.4, LH, X + tw / 2, LH - tw * 1.5, X - tw / 2, LH - tw * 1.5]); }); if (!swamp) ell(g, tx, 6 + r() * 20, tw * 3, tw * 1.4); }
+      for (k = 0; k < n * 2; k++) { var vx = r() * LW, vl = 30 + r() * 80; g.fillRect(Math.round(vx), 0, 1, Math.round(vl)); if (r() < 0.5) g.fillRect(Math.round(vx) - 1, Math.round(vl), 3, 3); }
+      if (i === 3) for (k = 0; k < 7; k++) ell(g, r() * LW, LH - 4, 30 + r() * 40, 16 + r() * 10);
+      if (i === 2) for (k = 0; k < 14; k++) L.push({ x: r() * LW, y: LH * (0.45 + r() * 0.5), c: swamp ? '#b8ff6a' : '#8affd8', s: 1, g: 7, f: 1 });
+      return 1;
+    },
+    peaks: function (g, i, r, L, theme) {
+      if (i < 2) { peaks(g, LH * [0.6, 0.72][i], [170, 110][i], [6, 9][i], r); if (theme === 'mountain' && i === 1) for (var k = 0; k < 5; k++) { var sx = r() * LW, sh = 50 + r() * 60; wrap(sx, 10, function (X) { poly(g, [X - 9, LH * 0.72, X + 9, LH * 0.72, X + 2, LH * 0.72 - sh]); }); } return theme === 'snow' ? 4 : 2; }
+      var at = ridge(g, LH * [0, 0, 0.82, 0.94][i], [0, 0, 40, 20][i], r, i, i * 2 + 1, 0);
+      for (k = 0; k < (i === 2 ? 22 : 6); k++) { var x = r() * LW; pine(g, x, at(x) + 2, (i === 2 ? 30 : 70) * (0.7 + r() * 0.6)); }
+      if (i === 2) for (k = 0; k < 3; k++) L.push({ x: r() * LW, y: LH * 0.8, c: '#ff9a40', s: 1, g: 8, f: 1 });
+      return theme === 'snow' ? 2 : 1;
+    },
+    dunes: function (g, i, r, L) {
+      if (i === 0) { for (var k = 0; k < 6; k++) { var mx = r() * LW, mw = 60 + r() * 90, mh = 40 + r() * 60; wrap(mx, mw, function (X) { poly(g, [X - mw / 2 - 14, LH * 0.72, X + mw / 2 + 14, LH * 0.72, X + mw / 2, LH * 0.72 - mh, X - mw / 2, LH * 0.72 - mh]); }); } g.fillRect(0, LH * 0.72, LW, LH); return 1; }
+      var at = ridge(g, LH * [0, 0.76, 0.86, 0.95][i], [0, 30, 22, 14][i], r, i + 1, i + 3, 0);
+      if (i === 1) { var tx = r() * LW, ty = at(tx); for (var c = 0; c < 6; c++) g.fillRect(Math.round(tx + c * 12), Math.round(ty - 40), 5, 42); g.fillRect(Math.round(tx - 4), Math.round(ty - 46), 76, 6); poly(g, [tx - 4, ty - 46, tx + 72, ty - 46, tx + 34, ty - 62]); for (c = 0; c < 2; c++) { var ox = r() * LW; wrap(ox, 6, function (X) { poly(g, [X - 5, at(ox) + 2, X + 5, at(ox) + 2, X, at(ox) - 50]); }); } L.push({ x: tx + 34, y: ty - 30, c: '#ffb050', s: 2, g: 10, f: 1 }); }
+      if (i === 2) for (k = 0; k < 6; k++) { var px = r() * LW, ph = 14 + r() * 30; g.fillRect(Math.round(px), Math.round(at(px) - ph), 6, Math.round(ph + 4)); }
+      if (i === 3) for (k = 0; k < 5; k++) { var cx2 = r() * LW, cy = at(cx2); g.fillRect(Math.round(cx2), Math.round(cy - 26), 5, 28); g.fillRect(Math.round(cx2 - 7), Math.round(cy - 18), 7, 3); g.fillRect(Math.round(cx2 - 7), Math.round(cy - 24), 3, 8); g.fillRect(Math.round(cx2 + 5), Math.round(cy - 14), 6, 3); g.fillRect(Math.round(cx2 + 8), Math.round(cy - 20), 3, 8); }
+      return 1;
+    },
+    fire: function (g, i, r, L, theme) {
+      var lava = theme === 'inferno' ? '#ff6a20' : '#ff7a30';
+      if (i === 0) {
+        if (theme === 'volcano') { var vx = r() * LW; wrap(vx, 200, function (X) { poly(g, [X - 220, LH, X + 220, LH, X + 34, LH * 0.3, X - 30, LH * 0.3]); }); for (var k = 0; k < 6; k++) L.push({ x: vx - 24 + r() * 50, y: LH * 0.31, c: '#ffb040', s: 2, g: 14, f: 1 }); for (k = 0; k < 10; k++) L.push({ x: vx - 20 - k * 9 + r() * 6, y: LH * 0.34 + k * 15, c: lava, s: 1, g: 6, f: 1 }); }
+        else { peaks(g, LH * 0.62, 150, 6, r); for (k = 0; k < 4; k++) { var fx = r() * LW; for (var y = 0; y < LH * 0.6; y += 6) L.push({ x: fx + Math.sin(y * 0.1) * 2, y: y, c: lava, s: 2, g: 6, f: 1 }); } }
+        g.fillRect(0, LH * 0.85, LW, LH * 0.15); return 1;
       }
+      if (i === 1) { peaks(g, LH * 0.8, 80, 10, r); for (k = 0; k < 8; k++) L.push({ x: r() * LW, y: LH * 0.79, c: lava, s: 2, g: 9, f: 1 }); return 1; }
+      var at = ridge(g, LH * [0, 0, 0.88, 0.96][i], [0, 0, 24, 14][i], r, i, i + 3, 3);
+      for (k = 0; k < (i === 2 ? 10 : 4); k++) { var sx = r() * LW, sh = (i === 2 ? 50 : 90) * (0.6 + r() * 0.6), sw = sh * 0.18; wrap(sx, sw, function (X) { poly(g, [X - sw, at(sx) + 2, X + sw, at(sx) + 2, X + sw * 0.2, at(sx) - sh]); }); }
+      return 1;
+    },
+    coast: function (g, i, r, L) {
+      if (i === 0) { g.fillRect(0, LH * 0.8, LW, LH * 0.2); for (var k = 0; k < 3; k++) { var ix = r() * LW, iw = 50 + r() * 70; wrap(ix, iw, function (X) { ell(g, X, LH * 0.8, iw / 2, 10 + r() * 8); }); } return 1; }
+      if (i === 1) { var at = ridge(g, LH * 0.7, 60, r, 1, 4, 4), lx = r() * LW, ly = at(lx); wrap(lx, 10, function (X) { poly(g, [X - 7, ly + 2, X + 7, ly + 2, X + 4, ly - 46, X - 4, ly - 46]); g.fillRect(Math.round(X - 6), Math.round(ly - 52), 12, 6); poly(g, [X - 6, ly - 52, X + 6, ly - 52, X, ly - 60]); }); L.push({ x: lx, y: ly - 49, c: '#fff0a0', s: 2, g: 22, f: 1 }); return 1; }
+      var at2 = ridge(g, LH * [0, 0, 0.88, 0.96][i], [0, 0, 26, 14][i], r, i, i + 2, 3);
+      if (i === 2) { var sx = r() * LW, sy = at2(sx) - 6; wrap(sx, 30, function (X) { poly(g, [X - 26, sy, X + 26, sy, X + 18, sy + 10, X - 18, sy + 10]); g.fillRect(Math.round(X - 1), Math.round(sy - 40), 2, 40); g.fillRect(Math.round(X + 12), Math.round(sy - 28), 2, 28); poly(g, [X + 2, sy - 38, X + 2, sy - 8, X + 20, sy - 10]); }); L.push({ x: sx - 10, y: sy - 4, c: '#ffc070', s: 1, g: 6, f: 1 }); }
+      return 1;
+    },
+    cave: function (g, i, r, L, theme) {
+      var col = { crystal: '#e0a0ff', dwarf: '#ffb050', necro: '#8affb0', abyss: '#60d8ff', void: '#ff50f0', cave: '#70ffd0' }[theme];
+      var n = [26, 18, 12, 6][i];
+      for (var k = 0; k < n; k++) { var w = [10, 16, 26, 44][i] * (0.6 + r() * 0.8); stalac(g, r() * LW, w * (2 + r() * 2.5), w, false); stalac(g, r() * LW, w * (1.2 + r() * 1.5), w * 1.2, true); }
+      g.fillRect(0, 0, LW, [6, 8, 10, 12][i]); g.fillRect(0, LH - [8, 10, 12, 14][i], LW, 14);
+      if (i === 1 || i === 2) for (k = 0; k < (i === 1 ? 6 : 3); k++) { var px = r() * LW, pw = (i === 1 ? 12 : 22) * (0.7 + r() * 0.6); wrap(px, pw, function (X) { g.fillRect(Math.round(X - pw / 2), 0, Math.round(pw), LH); }); }
+      if (theme === 'dwarf' && i < 2) for (k = 0; k < (i ? 3 : 8); k++) { var dx = r() * LW; tower(g, dx, LH - 8, 24 + r() * 20, 30 + r() * 60, i ? 'flat' : 'cone', r, L, col); }
+      if (theme === 'necro' && i === 2) for (k = 0; k < 8; k++) { var nx = r() * LW; wrap(nx, 12, function (X) { g.fillRect(Math.round(X - 8), LH - 30, 16, 20); poly(g, [X - 10, LH - 30, X + 10, LH - 30, X, LH - 42]); g.fillRect(Math.round(X + 14), LH - 34, 2, 22); g.fillRect(Math.round(X + 10), LH - 28, 10, 2); }); }
+      if (theme === 'abyss' || theme === 'void') for (k = 0; k < [8, 6, 4, 2][i]; k++) { var fx = r() * LW, fy = LH * (0.25 + r() * 0.4), fw = [14, 24, 36, 60][i] * (0.6 + r() * 0.6); wrap(fx, fw, function (X) { poly(g, theme === 'void' ? [X - fw / 2, fy, X + fw / 2, fy - fw * 0.2, X + fw * 0.1, fy + fw * 0.6] : [X - fw / 2, fy, X + fw / 2, fy, X + fw * 0.2, fy + fw * 0.5, X - fw * 0.2, fy + fw * 0.45]); }); L.push({ x: fx, y: fy + fw * 0.15, c: col, s: 1, g: 8, f: 1 }); }
+      if (theme === 'crystal' && i >= 1) for (k = 0; k < [0, 8, 6, 4][i]; k++) { var cx3 = r() * LW, ch = [0, 22, 34, 60][i] * (0.6 + r() * 0.8); wrap(cx3, ch * 0.4, function (X) { poly(g, [X - ch * 0.18, LH - 10, X + ch * 0.18, LH - 10, X + ch * 0.05, LH - 10 - ch]); poly(g, [X + ch * 0.1, LH - 10, X + ch * 0.4, LH - 10, X + ch * 0.35, LH - 10 - ch * 0.6]); }); L.push({ x: cx3, y: LH - 12 - ch * 0.5, c: r() < 0.5 ? '#e0a0ff' : '#ff80e0', s: 2, g: 12, f: 1 }); }
+      if (i === 2 && (theme === 'cave' || theme === 'necro')) for (k = 0; k < 10; k++) L.push({ x: r() * LW, y: LH - 16 - r() * 30, c: col, s: 1, g: 7, f: 1 });
+      return 1;
+    },
+    sky: function (g, i, r, L, theme) {
+      if (i === 0) {
+        cloudBank(g, LH * 0.78, 26, 12, r);
+        if (theme === 'city') for (var k = 0; k < 14; k++) { var tx = k / 14 * LW + r() * 30; tower(g, tx, LH * 0.78, 10 + r() * 14, 30 + r() * 90, r() < 0.5 ? 'dome' : 'cone', r, L, '#ffd880'); }
+        if (theme === 'cloud') for (k = 0; k < 3; k++) { var cx4 = r() * LW; [[-12, 10, 40], [0, 14, 60], [12, 10, 36]].forEach(function (t) { tower(g, cx4 + t[0], LH * 0.74, t[1], t[2], 'cone', r, L, '#ffc8e0'); }); }
+        return 2;
+      }
+      if (i === 3) { cloudBank(g, LH * 0.92, 30, 10, r); return 2; }
+      for (k = 0; k < (i === 1 ? 4 : 3); k++) {
+        var ix = r() * LW, iy = LH * (0.35 + r() * 0.3), iw = (i === 1 ? 60 : 100) * (0.7 + r() * 0.5);
+        island(g, ix, iy, iw, r);
+        if (theme === 'wind') { wrap(ix, 10, function (X) { poly(g, [X - 5, iy, X + 5, iy, X + 3, iy - 26, X - 3, iy - 26]); g.save(); g.translate(X, iy - 24); for (var b = 0; b < 4; b++) { g.rotate(1.5708); g.fillRect(-1, 0, 3, 16); } g.restore(); }); }
+        else if (theme === 'city' || i === 2) { tower(g, ix + iw * 0.1, iy - 2, 10, 20 + r() * 20, 'dome', r, L, '#ffd880'); }
+        else oak(g, ix - iw * 0.15, iy - 2, 22);
+        for (var w = 0; w < 6; w++) L.push({ x: ix + iw * 0.1, y: iy + 8 + w * 10, c: '#d8f4ff', s: 1, g: 3 }); // waterfall glints
+      }
+      return 1;
+    },
+    sea: function (g, i, r, L, theme) {
+      var col = { coral: '#ff90b0', seacity: '#ffe0a0', seaforest: '#80ffd0', seamount: '#ff8040', deep: '#40c0ff' }[theme];
+      var at = ridge(g, LH * [0.66, 0.8, 0.9, 0.97][i], [70, 40, 24, 12][i], r, i + 1, i + 4, 3);
+      if (i === 0 && theme === 'seacity') for (var k = 0; k < 8; k++) { var dx = r() * LW; tower(g, dx, at(dx) + 2, 14 + r() * 16, 20 + r() * 50, 'dome', r, L, col); }
+      if (i === 1 && theme === 'seamount') for (k = 0; k < 5; k++) { var vx = r() * LW; L.push({ x: vx, y: at(vx) - 2, c: col, s: 2, g: 12, f: 1 }); }
+      var nk = { coral: [0, 8, 6, 3], seaforest: [0, 22, 14, 6], seacity: [0, 8, 6, 3], seamount: [0, 4, 4, 2], deep: [0, 3, 3, 2] }[theme][i];
+      for (k = 0; k < nk; k++) { var kx = r() * LW; kelp(g, kx, at(kx) + 2, [0, 60, 100, 160][i] * (0.6 + r() * 0.6), [0, 2, 3, 5][i], r() * 6); }
+      if (theme === 'coral' && i > 0) for (k = 0; k < [0, 8, 6, 3][i]; k++) { var fx = r() * LW, fh = [0, 18, 28, 50][i] * (0.6 + r() * 0.6); wrap(fx, fh, function (X) { var y0 = at(fx) + 2; g.lineWidth = Math.max(1, fh * 0.06); for (var b = -2; b <= 2; b++) { g.beginPath(); g.moveTo(X, y0); g.lineTo(X + b * fh * 0.25, y0 - fh * (0.7 + 0.1 * Math.abs(b))); g.stroke(); } }); }
+      if (i === 2) for (k = 0; k < 10; k++) { var lx = r() * LW; L.push({ x: lx, y: theme === 'deep' ? LH * (0.3 + r() * 0.5) : at(lx) - 4 - r() * 12, c: col, s: 1, g: 7, f: 1 }); }
+      return 1;
     }
-    // atmospheric perspective: farther layers fade into the sky near their base
-    x.globalCompositeOperation = 'source-atop';
-    var g = x.createLinearGradient(0, base - h * 0.35, 0, h);
-    g.addColorStop(0, rgba(skyc, layer === 'far' ? 0.15 : 0)); g.addColorStop(1, rgba(skyc, layer === 'far' ? 0.6 : layer === 'mid' ? 0.32 : 0.1));
-    x.fillStyle = g; x.fillRect(0, 0, w, h); x.globalCompositeOperation = 'source-over';
-    return (cache[key] = c);
-  }
-  // drifting cloud strip for skies that are visible
-  function clouds(theme, w) {
-    var key = 'cl:' + theme + w; if (cache[key]) return cache[key];
-    var c = canvas(w * SC, 110 * SC), x = sctx(c.getContext('2d'), SC), r = O.util.rng(O.util.hash(key)), col = theme === 'storm' ? '#8a8aa0' : theme === 'volcano' ? '#a07060' : '#ffffff';
-    for (var i = 0; i < 9; i++) { var cx2 = r() * w, cy2 = 18 + r() * 70, s = 0.6 + r(); x.globalAlpha = 0.55 + r() * 0.3; E(x, cx2, cy2, 26 * s, 6 * s, col); E(x, cx2 - 12 * s, cy2 - 4 * s, 14 * s, 6 * s, col); E(x, cx2 + 10 * s, cy2 - 3 * s, 12 * s, 5 * s, col); x.globalAlpha = 0.25; E(x, cx2, cy2 + 3 * s, 24 * s, 3 * s, shade(col, -0.25)); }
-    x.globalAlpha = 1;
-    return (cache[key] = c);
-  }
+  };
   // soft additive light sprite
   function glow(col, r) {
     var key = 'gl:' + col + r; if (cache[key]) return cache[key];
@@ -444,7 +541,7 @@ O.sprites = (function () {
         fl.forEach(function (q) { var hh = q[1] + ((f + q[0]) % 2) * 2; R(x, 18 - 3 + q[0], b - 3 - hh, 6 - q[0] * 2, hh, q[2]); });
         break;
     }
-    return (cache[key] = outline(rimLight(c), '#1a1020'));
+    return (cache[key] = snap(outline(rimLight(c), '#1a1020')));
   }
   // swirling portal oval (6 frames); kind: plain | gate | transport | secret
   function portal(kind, frame) {
@@ -453,7 +550,7 @@ O.sprites = (function () {
     for (var ring = 0; ring < 4; ring++) { x.globalAlpha = 0.25 + ring * 0.18; E(x, 10, 16, 8 - ring * 2, 14 - ring * 3, ring % 2 ? shade(col, 0.3) : col); }
     x.globalAlpha = 1;
     for (var i = 0; i < 6; i++) { var a = (i / 6 + frame / 6) * Math.PI * 2; R(x, 10 + Math.cos(a) * 6, 16 + Math.sin(a) * 11, 2, 1, '#ffffff'); }
-    return (cache[key] = c);
+    return (cache[key] = snap(c));
   }
   // ---------------- icons ----------------
   var POTION = { hp: '#e04040', mp: '#4060e0', end: '#e0b030' };
@@ -479,7 +576,7 @@ O.sprites = (function () {
     else if (cat === 'key') { R(x, 3, 2, 8, 10, '#f0e8d0'); R(x, 4, 4, 6, 1, '#6a5a4a'); R(x, 4, 6, 6, 1, '#6a5a4a'); R(x, 8, 9, 3, 3, '#c03030'); }
     else { nodeShape(x, d.node || (d.byp ? 'byp' : 'mat'), d.grade || 1); }
     R(x, 0, 13, 14, 1, gcol);
-    return (cache[key] = outline(c, '#120a14'));
+    return (cache[key] = snap(outline(c, '#120a14')));
   }
   function nodeShape(x, t, g) {
     switch (t) {
@@ -499,11 +596,35 @@ O.sprites = (function () {
     var c = canvas(16 * SC, 16 * SC), x = sctx(c.getContext('2d'), SC);
     var map = { fossil: 'bone', rune: 'stone', relic: 'stone', farmplot: 'herb', sapling: 'herb', scenic: 'crystal', docs: 'tree', score: 'bone', clue: 'voidshard', memory: 'crystal',
       shadow: 'voidshard', anomaly: 'voidshard', meteor: 'ore', gate: 'voidshard', debris: 'stone', fire: 'obsidian', acro: 'cloud', tradegoods: 'tree', gamble: 'crystal' };
-    if (type === 'livestock' || type === 'livestock_wild') { var s = monster({ body: 'beast', seed: O.util.hash(type), palette: ['#e8e0d0', '#ffffff', '#8a7a6a'] }, 1.0, 0.9, 1, 0); x.drawImage(s, 0, 0, 16, 16); return (cache[key] = c); }
-    if (type === 'injured') { R(x, 2, 11, 10, 3, '#8a6a4a'); E(x, 12, 11, 2, 2, '#f2c9a0'); R(x, 2, 14, 4, 1, '#3a2a22'); R(x, 6, 3, 4, 4, '#ff3030'); R(x, 7, 2, 2, 6, '#ff3030'); R(x, 5, 4, 6, 2, '#ff3030'); return (cache[key] = outline(c)); }
+    if (type === 'livestock' || type === 'livestock_wild') { var s = monster({ body: 'beast', seed: O.util.hash(type), palette: ['#e8e0d0', '#ffffff', '#8a7a6a'] }, 1.0, 0.9, 1, 0); x.drawImage(s, 0, 0, 16, 16); return (cache[key] = snap(c)); }
+    if (type === 'injured') { R(x, 2, 11, 10, 3, '#8a6a4a'); E(x, 12, 11, 2, 2, '#f2c9a0'); R(x, 2, 14, 4, 1, '#3a2a22'); R(x, 6, 3, 4, 4, '#ff3030'); R(x, 7, 2, 2, 6, '#ff3030'); R(x, 5, 4, 6, 2, '#ff3030'); return (cache[key] = snap(outline(c))); }
     nodeShape(x, map[type] || type, 2);
-    return (cache[key] = outline(c));
+    return (cache[key] = snap(outline(c)));
   }
+  // ---- one shared palette for every sprite, tile and prop: cool navy shadows, muted earth and foliage, a few saturated
+  // accents. Snapping everything to it keeps generated and procedural art in one consistent, moody pixel-art style.
+  var PAL = ['#06070d', '#0d1018', '#141a26', '#1c2433', '#263042', '#323e53', '#425068', '#56657e', '#6f7e96', '#8d9bb0', '#b0bccb', '#d6dee7', '#f4f7fa',
+    '#160f12', '#24181a', '#352322', '#4a302a', '#624034', '#7d5442', '#9a6c52', '#b98a68', '#d8ae88', '#f2cfa8', '#e0a982', '#b77a5c',
+    '#2e0b14', '#561424', '#8a1f2e', '#c4323a', '#ef5a45', '#c2662f', '#ff8a3d', '#ffb24a', '#ffd36b', '#fff0a8',
+    '#0b1f1a', '#143226', '#1e4a32', '#2c6440', '#3f804c', '#5c9e56', '#86bf68', '#bfe08e',
+    '#0b2e36', '#11505a', '#17787e', '#2aa8a8', '#6fe4dc', '#bff8ff', '#0f1f4a', '#18357a', '#2654b0', '#3f80e0', '#7ab8ff',
+    '#1e1030', '#36195a', '#552a80', '#7c41a8', '#b067d4', '#ff6fc8'].map(rgb), nearest = {};
+  function snap(c) {
+    var g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+    for (var i = 0; i < p.length; i += 4) {
+      if (!p[i + 3]) continue;
+      var k = p[i] << 16 | p[i + 1] << 8 | p[i + 2], q = nearest[k];
+      if (q === undefined) {
+        var bd = 1e9; q = 0;
+        for (var j = 0; j < PAL.length; j++) { var C = PAL[j], m = (p[i] + C[0]) / 2, dr = p[i] - C[0], dg = p[i + 1] - C[1], db = p[i + 2] - C[2], dd = (2 + m / 256) * dr * dr + 4 * dg * dg + (2 + (255 - m) / 256) * db * db; if (dd < bd) { bd = dd; q = j; } }
+        nearest[k] = q;
+      }
+      p[i] = PAL[q][0]; p[i + 1] = PAL[q][1]; p[i + 2] = PAL[q][2];
+    }
+    g.putImageData(d, 0, 0);
+    return c;
+  }
+
   // ---- generated art (tools/gen_art.py). Each image ships as a script holding a PNG data URI, listed in O.ART
   // (assets/index.js): a data URI never taints the canvas, also when the Android app runs from file://. Getters return null
   // until the image has loaded, or for good if it was never generated, and callers then keep the procedural art.
@@ -527,51 +648,25 @@ O.sprites = (function () {
     }
     return imgs[key] || null;
   }
-  // realm panorama (pixel art, horizontally seamless) blown up by a whole factor so its pixels stay crisp blocks;
-  // .tone = mean colour of its lower part
-  function backdrop(theme, variant, h) {
-    var im = img('bg/' + theme + '_' + variant); if (!im) return null;
-    var key = 'bd:' + theme + variant + h; if (cache[key]) return cache[key];
-    var k = Math.max(1, Math.round(h / im.height)), c = canvas(im.width * k, im.height * k), g = c.getContext('2d');
-    g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height);
-    h = c.height;
-    if (!c.tone) {
-      var d = c.getContext('2d').getImageData(0, Math.round(h * 0.55), c.width, h - Math.round(h * 0.55)).data, t = [0, 0, 0], n = 0;
-      for (var i = 0; i < d.length; i += 4 * 7) { t[0] += d[i]; t[1] += d[i + 1]; t[2] += d[i + 2]; n++; }
-      c.tone = hex(t[0] / n, t[1] / n, t[2] / n);
-    }
-    return (cache[key] = c);
-  }
   // monster sprite from the generator, re-made as pixel art at its exact on-screen height: area downscale, hard alpha,
-  // every pixel snapped back to the sprite's own palette, lone pixels removed; then the nocturnal / G4+ tint and the shared
-  // rim light and outline. Faces right like the procedural sprites.
+  // lone pixels removed, the nocturnal / G4+ tint, the shared rim light and outline, then the shared palette.
+  // Faces right like the procedural sprites.
   function monsterArt(id, hpx, grade, night) {
     var key = 'ma:' + id + hpx + ':' + (grade >= 4 ? 1 : 0) + (night ? 'n' : '');
     if (cache[key]) return cache[key];
     var im = img('mon/' + id); if (!im) return null;
     var h = Math.max(8, Math.round(hpx)), w = Math.max(4, Math.round(im.width * h / im.height));
-    var c = canvas(w + 2, h + 2), g = c.getContext('2d'), pal = palette(im);
+    var c = canvas(w + 2, h + 2), g = c.getContext('2d');
     g.imageSmoothingEnabled = h < im.height; g.imageSmoothingQuality = 'high'; g.drawImage(im, 1, 1, w, h);
     var d = g.getImageData(0, 0, c.width, c.height), p = d.data;
-    for (var i = 0; i < p.length; i += 4) {
-      if (p[i + 3] <= 120) { p[i + 3] = 0; continue; }
-      var best = 0, bd = 1e9;
-      for (var j = 0; j < pal.length; j += 3) { var dr = p[i] - pal[j], dg = p[i + 1] - pal[j + 1], db = p[i + 2] - pal[j + 2], dd = dr * dr + dg * dg + db * db; if (dd < bd) { bd = dd; best = j; } }
-      p[i] = pal[best]; p[i + 1] = pal[best + 1]; p[i + 2] = pal[best + 2]; p[i + 3] = 255;
-    }
+    for (var i = 3; i < p.length; i += 4) p[i] = p[i] > 120 ? 255 : 0;
+    g.putImageData(d, 0, 0); snap(c); d = g.getImageData(0, 0, c.width, c.height); p = d.data; // despeck works on palette colours
     despeck(p, c.width, c.height);
     g.putImageData(d, 0, 0);
     if (night || grade >= 4) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = night ? 'rgba(40,16,80,0.38)' : 'rgba(255,220,120,0.16)'; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over'; }
-    return (cache[key] = outline(rimLight(c)));
+    return (cache[key] = snap(outline(rimLight(c))));
   }
 
-  function palette(im) { // the sprite's own colours (its pack is palette-reduced), read once
-    if (im.pal) return im.pal;
-    var c = canvas(im.width, im.height), g = c.getContext('2d'); g.drawImage(im, 0, 0);
-    var p = g.getImageData(0, 0, c.width, c.height).data, seen = {}, pal = [];
-    for (var i = 0; i < p.length; i += 4) { if (p[i + 3] < 128) continue; var k = p[i] << 16 | p[i + 1] << 8 | p[i + 2]; if (!seen[k]) { seen[k] = 1; pal.push(p[i], p[i + 1], p[i + 2]); } }
-    return (im.pal = pal.length ? pal : [0, 0, 0]);
-  }
   // pixel-art clean-up: a lone opaque dot goes, a pixel with no same-coloured neighbour takes the most common neighbour colour
   function despeck(p, w, h) {
     var o = new Uint8ClampedArray(p);
@@ -591,8 +686,8 @@ O.sprites = (function () {
     p.set(o);
   }
 
-  return { PX: PX, SC: SC, rimLight: rimLight, sctx: sctx, lookFor: lookFor, npcLook: npcLook, avatarSprite: avatarSprite, silhouette: silhouette, monster: monster, tile: tile, background: background, itemIcon: itemIcon,
-    img: img, backdrop: backdrop, monsterArt: monsterArt,
-    decor: decor, DECOR: DECOR, clouds: clouds, glow: glow, vignette: vignette, station: station, portal: portal, mix: mix, rgba: rgba,
+  return { PX: PX, SC: SC, rimLight: rimLight, sctx: sctx, lookFor: lookFor, npcLook: npcLook, avatarSprite: avatarSprite, silhouette: silhouette, monster: monster, tile: tile, parallax: parallax, tintLayer: tintLayer, LW: LW, LH: LH, snap: snap, itemIcon: itemIcon,
+    img: img, monsterArt: monsterArt,
+    decor: decor, DECOR: DECOR, glow: glow, vignette: vignette, station: station, portal: portal, mix: mix, rgba: rgba,
     nodeIcon: nodeIcon, THEME: THEME, shade: shade, FAM_COLOR: FAM_COLOR, canvas: canvas, outline: outline, rgb: rgb };
 })();

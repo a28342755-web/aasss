@@ -11,7 +11,7 @@ O.render = (function () {
   var PX = S.PX, VW = 720, VH = 405, U = PX / 16, TS = VW / 480; // U scales legacy 16 px offsets, TS keeps label size
   var gameCv, cv, cx, tv, tx, glCv, dpr = 1, usePost = false, quality = 'high';
   var tileLayer = null, mapRef = null, light = null, lx = null, emitters = [], fgProps = [], fogTex = null;
-  var bgCv = null, bgx = null, mask = null, mk = null, BH = Math.round(VH * 1.2), bdIn = {}; // backdrop pass + world coverage mask
+  var bgCv = null, bgx = null, mask = null, mk = null; // backdrop pass + world coverage mask
   var particles = [], texts = [], weather = [], motes = [], npcLooks = {}, meTrail = [], mfx = {}, ghosts = [], cloth = {}, rt = 0;
   var shk = { t: 0, dur: 0, mag: 0, on: true }, fxs = { flash: 0, ca: 0, zoom: 0 }, perf = { n: 0, acc: 0, done: false };
   var PRIMER_COL = { '빙결': '#7fe9ff', '혹한': '#7fe9ff', '화상': '#ff9a3c', '침수': '#4aa8ff', '습기': '#4aa8ff', '감전': '#ffe95a', '부식': '#b6ff4a', '산성': '#b6ff4a',
@@ -55,7 +55,6 @@ O.render = (function () {
   }
   function setMap(map) {
     mapRef = map;
-    S.backdrop(map.sub.theme, 'day', BH); S.backdrop(map.sub.theme, 'night', BH); // start loading the painted panorama
     (map.sub.monsters || []).forEach(function (id) { S.img('mon/' + id); }); // and this area's monster sprites and portraits
     O.DATA.world.npcs.forEach(function (n) { if (n.sub === map.sub.id) S.img('npc/' + n.id); });
     var theme = map.sub.theme, dec = S.DECOR[theme] || S.DECOR.plains, r = O.util.rng(O.util.hash(map.id + ':decor'));
@@ -105,12 +104,13 @@ O.render = (function () {
   function sx(x) { return Math.round(x * PX - cam.x); }
   function sy(y) { return Math.round(y * PX - cam.y); }
 
-  function skyColors(st) {
-    var P = S.THEME[mapRef.sub.theme] || S.THEME.plains, l = st.daylight, night = ['#070b20', '#18224a'];
-    var underground = mapRef.sub.realm === 'katabra' || /deep|abyss/.test(mapRef.sub.theme);
+  function skyColors(st, sub) {
+    var P = S.THEME[sub.theme] || S.THEME.plains, l = st.daylight, night = ['#05060c', '#16203a'];
+    var underground = sub.realm === 'katabra' || /deep|abyss/.test(sub.theme);
     if (underground) return [P.sky[0], P.sky[1]];
-    var ph = st.clock && st.clock.phase, hz = ph === 'dawn' ? '#ffb070' : ph === 'dusk' ? '#ff8a8a' : null;
-    return [S.mix(night[0], P.sky[0], l), hz ? S.mix(S.mix(night[1], P.sky[1], l), hz, 0.45) : S.mix(night[1], P.sky[1], l)];
+    var day = [S.mix(P.sky[0], '#26344c', 0.32), S.mix(P.sky[1], '#7d8ea6', 0.28)]; // cinematic: even the day sky is a little overcast
+    var ph = st.clock && st.clock.phase, hz = ph === 'dawn' ? '#ff9a5a' : ph === 'dusk' ? '#ff5a4a' : null;
+    return [S.mix(night[0], day[0], l), hz ? S.mix(S.mix(night[1], day[1], l), hz, 0.5) : S.mix(night[1], day[1], l)];
   }
 
   // ---------------- frame ----------------
@@ -126,31 +126,13 @@ O.render = (function () {
     var open = sub.realm !== 'katabra' && sub.realm !== 'thalassia' && !/cave|crystal|dwarf|necro|inferno|void|abyss|deep/.test(theme);
     // backdrop pass on its own canvas, lit on its own: the world's light map must neither crush it at night nor halo it
     var cx0 = cx; cx = bgx;
-    var hor = sy(mapRef.base), pd = S.backdrop(theme, 'day', BH), pn = pd && S.backdrop(theme, 'night', BH), nt = pn ? 1 - st.daylight : 0;
-    var fa = pd ? Math.min(1, (st.time - (bdIn[theme] == null ? (bdIn[theme] = st.time) : bdIn[theme])) / 0.8) : 0; // fade in once loaded
-    if (fa < 1) proceduralSky(st, theme, sub, P0, open, hor);
-    if (pd) { // generated realm painting (tools/gen_art.py): slow parallax, day/night cross-fade, then the near layer for depth
-      var bw = pd.width, bh = pd.height, bx0 = -Math.round((cam.x * 0.08) % bw), by0 = Math.max(VH - bh, Math.min(0, Math.round((VH - bh) / 2 + (hor - VH * 0.85) * 0.2)));
-      cx.globalAlpha = fa; for (var xx = bx0; xx < VW; xx += bw) cx.drawImage(pd, xx, by0);
-      if (nt > 0.01) { cx.globalAlpha = fa * nt; for (xx = bx0; xx < VW; xx += bw) cx.drawImage(pn, xx, by0); }
-      cx.globalAlpha = 1;
-      if (open && st.daylight > 0.3) birds(st);
-      fogBand(st, by0 + bh * 0.62, 0.16, 0.2);
-      // near layer pulled into the painting's palette: its shapes, washed with a dark version of the painting's ground tone
-      var nl = S.background(theme, 'near', 960, 270), nox = -((cam.x * 0.55) % 1440), noy = Math.round((hor - VH * 0.85) * 0.68);
-      var tone = S.shade(pn ? S.mix(pd.tone, pn.tone, Math.round(nt * 4) / 4) : pd.tone, -0.55), sil = S.silhouette(nl, tone);
-      cx.globalAlpha = fa; cx.drawImage(nl, nox, noy); cx.drawImage(nl, nox + 1440, noy);
-      cx.globalAlpha = fa * 0.7; cx.drawImage(sil, nox, noy); cx.drawImage(sil, nox + 1440, noy);
-      if (noy < 0) { cx.fillStyle = tone; cx.globalAlpha = 0.85 * fa; cx.fillRect(0, VH + noy, VW, -noy); }
-      cx.globalAlpha = 1;
-    }
-    lightShafts(st, open);
+    var layers = backdrop(st, sub, sy(mapRef.base));
     if (mapRef.water) { cx.fillStyle = 'rgba(20,80,140,0.16)'; cx.fillRect(0, 0, VW, VH); }
     var amb0 = ambient(st);
-    if (amb0) { // the painting already shows its time of day, so it takes only part of the ambient tint
-      var kk0 = pd ? (pn ? 0.45 + 0.3 * nt : 0.45) * fa + 0.15 * (1 - fa) : 0.15;
-      cx.globalCompositeOperation = 'multiply'; cx.fillStyle = 'rgb(' + amb0.map(function (v) { return Math.round(v + (255 - v) * kk0); }).join(',') + ')'; cx.fillRect(0, 0, VW, VH); cx.globalCompositeOperation = 'source-over';
+    if (amb0) { // the silhouettes already carry the time of day through the haze colour: only part of the ambient tint
+      cx.globalCompositeOperation = 'multiply'; cx.fillStyle = 'rgb(' + amb0.map(function (v) { return Math.round(v + (255 - v) * 0.55); }).join(',') + ')'; cx.fillRect(0, 0, VW, VH); cx.globalCompositeOperation = 'source-over';
     }
+    backdropLights(st, layers);
     cx = cx0; cx.clearRect(0, 0, VW, VH);
     // world
     cx.drawImage(tileLayer, Math.round(cam.x), Math.round(cam.y), VW, VH, 0, 0, VW, VH);
@@ -210,23 +192,62 @@ O.render = (function () {
     cam.x -= shx; cam.y -= shy;
     fxs.flash = Math.max(0, fxs.flash - dt * 4); fxs.ca = Math.max(0, fxs.ca - dt * 3); fxs.zoom = Math.max(0, fxs.zoom - dt * 0.25);
   }
-  // procedural sky (fallback while no painting is loaded / for themes without one)
-  function proceduralSky(st, theme, sub, P0, open, hor) {
-    var sk = skyColors(st), g = cx.createLinearGradient(0, 0, 0, VH);
-    g.addColorStop(0, sk[0]); g.addColorStop(1, sk[1]); cx.fillStyle = g; cx.fillRect(0, 0, VW, VH);
-    if (st.clock && st.clock.eclipse && st.clock.eclipse.active && sub.realm !== 'katabra') { add(S.glow('#ff3020', 60), 570, 60); cx.fillStyle = '#a01818'; cx.beginPath(); cx.arc(570, 60, 21, 0, 7); cx.fill(); }
-    else if (st.daylight < 0.5 && open) {
-      for (var s2 = 0; s2 < 70; s2++) { cx.globalAlpha = 0.3 + 0.7 * Math.abs(Math.sin(st.time * 1.3 + s2 * 1.7)); cx.fillStyle = s2 % 7 ? '#ffffff' : '#c8d8ff'; cx.fillRect((s2 * 97.3) % VW, (s2 * 53.7) % 210, s2 % 11 ? 1 : 2, s2 % 11 ? 1 : 2); } cx.globalAlpha = 1;
-      add(S.glow('#b8c8ff', 70), 570, 60); cx.fillStyle = '#f2f0dc'; cx.beginPath(); cx.arc(570, 60, 14, 0, 7); cx.fill(); cx.fillStyle = '#d8d6c0'; cx.beginPath(); cx.arc(565, 56, 3, 0, 7); cx.arc(575, 65, 2, 0, 7); cx.fill();
-    } else if (open) { cx.globalAlpha = 0.55; add(S.glow('#ffe8a8', 90), 576, 54); cx.globalAlpha = 1; add(S.glow('#ffffff', 22), 576, 54); cx.fillStyle = '#fffaea'; cx.beginPath(); cx.arc(576, 54, 12, 0, 7); cx.fill(); }
-    if (open && st.daylight > 0.3) birds(st);
-    if (open) { var cl = S.clouds(theme, 960), co = -((cam.x * 0.06 + st.time * 4) % 1440); cx.globalAlpha = 0.3 + 0.55 * st.daylight; cx.drawImage(cl, co, 4 - cam.y * 0.02); cx.drawImage(cl, co + 1440, 4 - cam.y * 0.02); cx.globalAlpha = 1; }
-    [['far', 0.12, 0.22], ['mid', 0.3, 0.42], ['near', 0.55, 0.68]].forEach(function (L, li) {
-      var img = S.background(theme, L[0], 960, 270), ox = -((cam.x * L[1]) % 1440), oy = Math.round((hor - VH * 0.85) * L[2]);
-      cx.drawImage(img, ox, oy); cx.drawImage(img, ox + 1440, oy);
-      if (oy < 0) { cx.fillStyle = L[0] === 'near' ? S.shade(P0.mid, -0.38) : L[0] === 'mid' ? P0.mid : S.mix(P0.far, P0.sky[1], 0.25); cx.globalAlpha = 0.85; cx.fillRect(0, VH + oy, VW, -oy); cx.globalAlpha = 1; }
-      if (li < 2) fogBand(st, oy + VH * (li ? 0.7 : 0.55), 0.22 + li * 0.08, L[1] + 0.05);
+  // sky + cinematic parallax (+ light shafts) on the current context; returns the layers for backdropLights
+  function backdrop(st, sub, hor) {
+    var theme = sub.theme, P0 = S.THEME[theme] || S.THEME.plains, q = { daylight: Math.round(st.daylight * 10) / 10, clock: st.clock }, sk = skyColors(q, sub);
+    var open = sub.realm !== 'katabra' && sub.realm !== 'thalassia' && !/cave|crystal|dwarf|necro|inferno|void|abyss|deep/.test(theme);
+    proceduralSky(st, theme, sub, P0, open);
+    // cinematic parallax: silhouettes tinted from the sky haze (far) to the realm's dark tone (near), lit top edges
+    var layers = S.parallax(theme), dark = S.mix(S.shade(P0.mid, -0.8), '#070912', 0.5), lit = q.daylight > 0.5 ? '#ffd9a0' : '#9fc0ff';
+    layers.forEach(function (L, i) {
+      var body = S.mix(sk[1], dark, L.t), tc = S.tintLayer(L, body, S.mix(body, lit, 0.3 + 0.1 * i));
+      L.x0 = -Math.round((cam.x * L.par) % S.LW); L.y0 = Math.round(VH - S.LH + (hor - VH * 0.85) * L.v);
+      for (var xx = L.x0; xx < VW; xx += S.LW) cx.drawImage(tc, xx, L.y0);
+      if (L.y0 + S.LH < VH) { cx.fillStyle = body; cx.fillRect(0, L.y0 + S.LH, VW, VH - L.y0 - S.LH); }
+      var hz = cx.createLinearGradient(0, L.y0 + S.LH * 0.45, 0, L.y0 + S.LH); // haze pooling at the foot of each layer
+      hz.addColorStop(0, S.rgba(sk[1], 0)); hz.addColorStop(1, S.rgba(sk[1], (0.32 - i * 0.07) * (1 - 0.5 * q.daylight)));
+      cx.fillStyle = hz; cx.fillRect(0, L.y0 + S.LH * 0.45, VW, S.LH * 0.55);
+      if (i === 1) fogBand(st, L.y0 + S.LH * 0.8, 0.16, 0.18);
     });
+    lightShafts(st, open, sub);
+    return layers;
+  }
+  function backdropLights(st, layers) {
+    // emissive points stay bright: windows, lanterns, crystals, lava, spirit lights (bloom picks them up)
+    layers.forEach(function (L, i) {
+      L.lights.forEach(function (l, n) {
+        var fl = l.f ? 0.75 + 0.25 * Math.sin(st.time * (2 + n % 5) + n) : 1;
+        for (var xx = L.x0; xx < VW; xx += S.LW) {
+          var lx = Math.round(xx + l.x), ly = Math.round(L.y0 + l.y); if (lx < -20 || lx > VW + 20) continue;
+          cx.globalAlpha = fl * (0.55 + i * 0.12); add(S.glow(l.c, l.g), lx, ly); cx.globalAlpha = 1;
+          cx.fillStyle = l.c; cx.fillRect(lx, ly, l.s, l.s);
+        }
+      });
+    });
+  }
+  // title screen: the same cinematic parallax under a night sky, panning slowly behind the menu
+  function title(t) {
+    if (!cv) return;
+    var st = { time: t, dt: 0.016, daylight: 0.08, clock: { phase: 'night' } }, sub = { theme: 'plains', realm: 'erdeon' };
+    cam.x = t * 14; cam.y = 0;
+    cx.drawImage(bgCv, 0, 0); // keep the last frame under the redraw (no flash)
+    var cx0 = cx; cx = bgx; backdropLights(st, backdrop(st, sub, Math.round(VH * 0.85))); cx = cx0;
+    cx.drawImage(bgCv, 0, 0);
+    if (usePost) O.post.frame(cv, { lift: [0, 0.012, 0.05], gain: [0.86, 0.93, 1.1], gam: [1.12, 1.1, 1.03], sat: 0.85, con: 1.2, bloom: 1.0, th: 0.52, vig: 0.9, grain: 0.035, tint: [1, 1, 1], time: t, zc: [0.5, 0.5], zoom: 1 });
+    else cx.drawImage(S.vignette(VW, VH), 0, 0);
+  }
+  // sky: gradient, eclipse / big moon with stars / soft sun, a distant flock
+  function proceduralSky(st, theme, sub, P0, open) {
+    var sk = skyColors(st, sub), g = cx.createLinearGradient(0, 0, 0, VH);
+    g.addColorStop(0, sk[0]); g.addColorStop(1, sk[1]); cx.fillStyle = g; cx.fillRect(0, 0, VW, VH);
+    if (st.clock && st.clock.eclipse && st.clock.eclipse.active && sub.realm !== 'katabra') { add(S.glow('#ff3020', 70), 540, 74); cx.fillStyle = '#a01818'; cx.beginPath(); cx.arc(540, 74, 24, 0, 7); cx.fill(); }
+    else if (st.daylight < 0.5 && open) {
+      for (var s2 = 0; s2 < 90; s2++) { cx.globalAlpha = 0.25 + 0.75 * Math.abs(Math.sin(st.time * 1.3 + s2 * 1.7)); cx.fillStyle = s2 % 7 ? '#d6dee7' : '#7ab8ff'; cx.fillRect((s2 * 97.3) % VW, (s2 * 53.7) % 230, s2 % 13 ? 1 : 2, s2 % 13 ? 1 : 2); } cx.globalAlpha = 1;
+      add(S.glow('#9fc0ff', 120), 540, 78); add(S.glow('#d6dee7', 40), 540, 78);
+      cx.fillStyle = '#e9eef3'; cx.beginPath(); cx.arc(540, 78, 26, 0, 7); cx.fill();
+      cx.fillStyle = '#b0bccb'; [[531, 70, 5], [550, 84, 4], [545, 66, 3], [534, 88, 2]].forEach(function (c) { cx.beginPath(); cx.arc(c[0], c[1], c[2], 0, 7); cx.fill(); });
+    } else if (open) { cx.globalAlpha = 0.22; add(S.glow('#ffd9a0', 90), 560, 70); cx.globalAlpha = 0.6; add(S.glow('#fff0a8', 22), 560, 70); cx.globalAlpha = 1; cx.fillStyle = '#fff0d0'; cx.beginPath(); cx.arc(560, 70, 13, 0, 7); cx.fill(); }
+    if (open && st.daylight > 0.3) birds(st);
   }
   function add(img, x, y) { cx.globalCompositeOperation = 'lighter'; cx.drawImage(img, Math.round(x - img.width / 2), Math.round(y - img.height / 2)); cx.globalCompositeOperation = 'source-over'; }
 
@@ -256,8 +277,8 @@ O.render = (function () {
     var ox = -((cam.x * par + st.time * 6) % 1440);
     cx.globalAlpha = a; cx.drawImage(fogTex, ox, Math.round(y - 60)); cx.drawImage(fogTex, ox + 1440, Math.round(y - 60)); cx.globalAlpha = 1;
   }
-  function lightShafts(st, open) {
-    var sub = mapRef.sub, c = st.clock || {}, day = st.daylight > 0.45;
+  function lightShafts(st, open, sub) {
+    var c = st.clock || {}, day = st.daylight > 0.45;
     var on = (open && day) || (sub.realm === 'thalassia' && day && !/deep|abyss/.test(sub.theme)) || /forest|crystal/.test(sub.theme);
     if (!on) return;
     var col = sub.realm === 'thalassia' ? '170,230,255' : /crystal/.test(sub.theme) ? '220,180,255' : c.phase === 'dusk' || c.phase === 'dawn' ? '255,200,150' : '255,246,220';
@@ -333,17 +354,19 @@ O.render = (function () {
   // post-processing grade per realm / time of day + transient hit effects
   function grading(st) {
     var sub = mapRef.sub, c = st.clock || {}, ph = c.phase, th = sub.theme;
-    var G = { lift: [0.01, 0.006, 0.02], gain: [1.03, 1.0, 0.97], gam: [1, 1, 1], sat: 1.12, con: 1.07, bloom: 0.55, th: 0.8, vig: 0.6, grain: 0.03, tint: [1, 1, 1] };
+    // cinematic base grade: deep teal-navy shadows, warm highlights, darker mids, strong contrast, bloom on bright emissives
+    var G = { lift: [0.0, 0.01, 0.03], gain: [1.06, 1.0, 0.92], gam: [1.12, 1.1, 1.03], sat: 0.96, con: 1.16, bloom: 0.8, th: 0.62, vig: 0.9, grain: 0.035, tint: [1, 1, 1] };
     function set(o) { for (var k in o) G[k] = o[k]; }
     if (sub.realm === 'katabra') set({ lift: [0.035, 0.0, 0.065], gain: [0.96, 0.92, 1.08], sat: 1.05, con: 1.12, bloom: 0.9, th: 0.62 });
     else if (sub.realm === 'thalassia') set({ lift: [0.0, 0.025, 0.06], gain: [0.86, 1.02, 1.1], sat: 1.02, con: 1.04, bloom: 0.95, th: 0.62 });
     else if (sub.realm === 'aerion') set({ gain: [1.02, 1.03, 1.06], sat: 1.06, bloom: 0.7 });
     if (/volcano|inferno/.test(th)) set({ lift: [0.06, 0.0, 0.0], gain: [1.1, 0.93, 0.84], bloom: 0.9, th: 0.62 });
     if (/void|necro/.test(th)) set({ lift: [0.03, 0.0, 0.05], gain: [0.95, 0.9, 1.05], sat: 0.9 });
+    if (st.daylight > 0.5 && sub.realm !== 'katabra' && sub.realm !== 'thalassia') set({ th: 0.8, bloom: 0.5 });
     if (sub.realm === 'erdeon' || sub.realm === 'aerion') {
       if (ph === 'dawn') set({ lift: [0.04, 0.012, 0.03], gain: [1.09, 0.97, 0.88], sat: 1.18 });
       if (ph === 'dusk') set({ lift: [0.05, 0.0, 0.06], gain: [1.07, 0.9, 0.96], sat: 1.14 });
-      if (ph === 'night') set({ lift: [0.0, 0.012, 0.05], gain: [0.86, 0.93, 1.1], sat: 0.85, con: 1.12, bloom: 0.85, th: 0.6 });
+      if (ph === 'night') set({ lift: [0.0, 0.012, 0.05], gain: [0.86, 0.93, 1.1], sat: 0.85, con: 1.2, bloom: 1.0, th: 0.52 });
     }
     G.flash = fxs.flash; G.ca = fxs.ca; G.zoom = 1 + fxs.zoom; G.zc = [(sx(st.me.x)) / VW, 1 - (sy(st.me.y) - 20) / VH]; G.time = st.time;
     return G;
@@ -633,7 +656,7 @@ O.render = (function () {
 
   function toScreen(x, y) { return { x: sx(x), y: sy(y) }; }
   function toWorld(px, py) { return { x: (px + cam.x) / PX, y: (py + cam.y) / PX }; }
-  var api = { init: init, resize: resize, setMap: setMap, draw: draw, burst: burst, slash: slash, ring: ring, text: text, impact: impact, toScreen: toScreen, toWorld: toWorld,
+  var api = { init: init, resize: resize, setMap: setMap, draw: draw, title: title, burst: burst, slash: slash, ring: ring, text: text, impact: impact, toScreen: toScreen, toWorld: toWorld,
     hit: hit, kill: kill, shake: shake, punch: punch, dust: dust, shk: shk, cam: cam, setQuality: setQuality, quality: function () { return quality; },
     PRIMER_COL: PRIMER_COL, EL_COL: EL_COL, VW: VW, VH: VH, PX: PX, fxAlpha: 1 };
   return api;

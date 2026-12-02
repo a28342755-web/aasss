@@ -71,23 +71,25 @@ node orthea/server/selftest.js
 
 이 셀프테스트는 v2.64의 공식 예시값(체력·방어·피해·EXP·숙련도·제작·환경)과 데이터 개수(185직업 · 925스킬 · 4영역 25지역)를 검증합니다. CI에서도 실행됩니다.
 
-## 아트 생성
+## 아트 스타일과 생성
 
-영역 원경 파노라마, 타이틀 키 아트, 몬스터 스프라이트, NPC 대화 초상화는 무료 이미지 생성 API인 [Pollinations.ai](https://pollinations.ai)(API 키 없이 사용)로 만들었습니다.
-생성된 그림은 모두 도트로 변환합니다(제한 팔레트, 외톨이 픽셀 정리, 원경·초상화는 저해상도로 만들어 2배 블록 표시).
+화면은 어둡고 대비가 강한 시네마틱 도트 스타일입니다. 배경은 게임이 직접 그리는 실루엣 4겹 패럴랙스(대기 원근, 림라이트, 발광점)이고,
+모든 스프라이트·타일·몬스터는 61색 공용 팔레트에 맞춥니다.
+
+몬스터 스프라이트와 NPC 대화 초상화는 무료 이미지 생성 API인 [Pollinations.ai](https://pollinations.ai)(API 키 없이 사용)로 만든 뒤 도트로 변환합니다.
 몬스터 배경 제거에는 [rembg](https://github.com/danielgatis/rembg)(MIT)가 배포하는 `silueta` 모델을 onnxruntime으로 돌립니다.
 UI와 게임 안 글자는 도트 폰트 [갈무리 Galmuri11](https://github.com/quiple/galmuri)(SIL OFL 1.1, `game/css/fonts/`)을 씁니다.
 다시 만들려면 아래를 실행합니다. 이미 있는 파일은 건너뛰고, 내려받은 원본은 `~/.cache/orthea-gen`에 캐시합니다.
 
 ```bash
-python3 orthea/tools/gen_art.py bg
-```
-
-```bash
 python3 orthea/tools/gen_art.py mon
 ```
 
-`title`(타이틀 키 아트), `npc`(NPC 초상화)도 같은 방식입니다. 배경 제거 모델을 쓰려면 `pip install onnxruntime numpy pillow` 후
+```bash
+python3 orthea/tools/gen_art.py npc
+```
+
+배경 제거 모델을 쓰려면 `pip install onnxruntime numpy pillow` 후
 `https://github.com/danielgatis/rembg/releases/download/v0.0.0/silueta.onnx`를 캐시 폴더에 받아 두세요. 모델이 없으면 흰 배경 키잉만 합니다.
 이미지가 없는 항목은 게임이 절차적 아트로 그립니다.
 
@@ -101,7 +103,7 @@ python3 orthea/tools/gen_art.py mon
 | `game/js/server/` | 권위 월드 서버: 상태, 핸들러, 이벤트, 동료, 해금 행동(검거·호위·중재·선거) |
 | `game/js/client/` | 픽셀 렌더러, 입력, HUD와 메뉴, 오디오 |
 | `server/` | Node 온라인 서버, 로더, 셀프테스트 |
-| `game/assets/` | 생성 아트: 원경·몬스터·초상화 이미지 팩(`pack/*.js`)과 목록(`index.js`), 타이틀 키 아트(`ui/title.png`) |
+| `game/assets/` | 생성 아트: 몬스터·초상화 이미지 팩(`pack/*.js`)과 목록(`index.js`) |
 | `android/` | Gradle `:orthea` 모듈 (assets = `../game`) |
 | `tools/` | PDF 추출·데이터 생성 스크립트, 아트 생성기(`gen_art.py`, 묘사 표 `mon_prompts.json`·`npc_prompts.json`) |
 

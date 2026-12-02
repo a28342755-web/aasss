@@ -80,9 +80,8 @@ input,select{background:#120e20;border:1px solid #3a2f55;color:var(--txt);paddin
 #modal.dead .mbox{border-color:#8a3a3a}
 .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}.choice b{font-size:15px;color:#ffe9a8}
 .jl{border-bottom:1px solid #1f1834;padding:2px 0}
-#title{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:linear-gradient(rgba(7,6,14,.15),rgba(7,6,14,.55)),url(../assets/ui/title.png) 50% 50%/cover no-repeat,radial-gradient(circle at 50% 30%,#2a1f4a,#07060e);image-rendering:pixelated;animation:tpan 48s ease-in-out infinite alternate}
-@keyframes tpan{from{background-position:0 0,35% 50%,0 0}to{background-position:0 0,65% 50%,0 0}}
-#title.open{display:flex}
+#title{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:linear-gradient(rgba(7,6,14,.05),rgba(7,6,14,.5));}
+#title.open{display:flex}body:has(#title.open) #hud{visibility:hidden}
 .tbox{width:min(560px,94vw);max-height:92vh;overflow:auto;background:rgba(14,10,26,.8);backdrop-filter:blur(3px);border:1px solid var(--line);border-radius:10px;padding:18px}
 .tbox h1{margin:0 0 4px;font-size:30px;color:var(--gold)}.tbox h1 small{display:block;font-size:13px;color:var(--dim)}.tbox .sub{color:#cfc8e8}
 #touch .tb.pulse{animation:pulse .6s infinite alternate}

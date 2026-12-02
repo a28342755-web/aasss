@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
-"""Generate painted / pixel art for Orthea with the free Pollinations.ai image API, then post-process it for the game.
+"""Generate pixel art for Orthea with the free Pollinations.ai image API, then turn it into game pixel art.
+(Realm backgrounds are not generated: the game draws its own cinematic silhouette parallax.)
 
-  backgrounds: wide realm panoramas -> watermark cropped, made horizontally seamless, turned into 243 px pixel art
-               (32 colours) that the game draws at 2x
   monsters:    side-view sprites -> background removed (salient-object matte + plain-background keying), trimmed,
                scaled, palette-reduced
-  title:       key art for the title screen
-  portraits:   NPC dialogue portraits, centre-cropped to 96 px
+  portraits:   NPC dialogue portraits, cel-shaded prompt, 48 px pixel art shown at 2x
 
-Usage: python3 orthea/tools/gen_art.py bg|title|mon|npc|pack [names...]   (outputs into orthea/game/assets/)
+Usage: python3 orthea/tools/gen_art.py mon|npc [names...]   (outputs into orthea/game/assets/)
 Art comes from Pollinations.ai (free, no key). Re-running skips files that already exist.
 """
 import base64, hashlib, io, json, os, sys, time, urllib.parse, urllib.request
@@ -21,49 +19,6 @@ OUT = os.environ.get('ORTHEA_ART_OUT', os.path.join(ROOT, 'game', 'assets'))  # 
 API = 'https://image.pollinations.ai/prompt/'
 PACK = os.path.join(OUT, 'pack')
 CACHE = os.environ.get('ORTHEA_GEN_CACHE', os.path.expanduser('~/.cache/orthea-gen'))  # raw downloads, so re-processing is free
-BG_STYLE = (', wide panoramic 2D side-scrolling video game background, painterly detailed pixel art, atmospheric perspective,'
-            ' layered depth, cinematic soft lighting, no characters, no text, no UI')
-
-# realm scenes (day; night variants for open-sky themes). Orthea's own places, not any other game's.
-BG = {
-    'plains': ('rolling green meadows, distant blue mountains, scattered round trees, small medieval village far away, fluffy clouds, bright morning sky',
-               'moonlit meadows under a starry night sky, distant mountains, warm village lights far away, fireflies'),
-    'forest': ('ancient enchanted forest of giant mossy trees, sun rays through the canopy, floating spirit lights, ferns',
-               'dark enchanted forest at night, glowing blue spirit lights, moonbeams through giant trees, mist'),
-    'snow': ('frozen tundra with jagged snowy peaks, ice crystals, pale blue sky, distant frozen lake',
-             'snowy mountains under green aurora borealis, starry night, frozen lake'),
-    'desert': ('golden desert dunes with ancient ruined sandstone pillars, heat haze, blazing sun',
-               'desert dunes under a starry night, silhouettes of ruined temples, cool blue moonlight'),
-    'swamp': ('misty murky swamp, twisted dead trees, hanging moss, green fog over dark water',
-              'poisonous swamp at night, glowing mushrooms, thick green fog, twisted trees'),
-    'volcano': ('volcanic wasteland with rivers of lava, erupting volcano, ash clouds, red orange sky', None),
-    'coast': ('sunny coastline with white cliffs, stone lighthouse, turquoise sea, sailing ships, seagulls',
-              'moonlit coast with a lighthouse beam over a dark sea, starry sky'),
-    'mountain': ('towering rocky mountain range with ancient dragon skeleton ridges, cliffs, eagles, clouds',
-                 'rocky mountain range at night, starlit sky, crescent moon, distant campfires'),
-    'cave': ('vast underground cavern with stalactites, glowing fungi, an underground river, cave mouth light', None),
-    'crystal': ('huge underground cavern full of giant glowing amethyst crystal pillars, pink and violet light, rocky floor, sparkling', None),
-    'dwarf': ('underground dwarven city carved into rock, glowing forges, lanterns, giant stone pillars, bridges', None),
-    'necro': ('eerie underground catacombs with rows of stone arches and tombs, ghostly green flames in braziers, mist, no people', None),
-    'abyss': ('dark abyssal chasm deep underground, glowing blue fissures, floating rocks, bottomless depth', None),
-    'inferno': ('infernal underground realm, lava falls, magma lake, obsidian spires, red glow', None),
-    'void': ('cosmic void realm of shattered space, purple nebula, floating broken fragments, stars', None),
-    'sky': ('floating islands above a sea of clouds, waterfalls pouring off islands, bright blue sky, sunlight',
-            'floating islands above the clouds under a starry night sky, aurora, moonlight'),
-    'cloud': ('endless sea of soft clouds with distant cloud castles, pastel sky, sunlight',
-              'sea of clouds at night, distant cloud castles with glowing windows, starry sky'),
-    'wind': ('windswept floating cliffs with tall windmills, streaks of wind, blue sky, birds',
-             'windswept floating cliffs with windmills at night, moonlit clouds'),
-    'city': ('celestial city of white marble towers and golden domes floating above the clouds, sunlight',
-             'celestial floating city at night, glowing windows, golden domes, starry sky'),
-    'storm': ('stormy sky with lightning, dark rolling clouds, floating rocks, rain', None),
-    'coral': ('colorful coral reef underwater, light rays from the surface, schools of fish, sea plants', None),
-    'seacity': ('sunken ancient city on the deep ocean floor, domes and towers covered in coral, fish, glowing windows, deep blue water, light rays from above, no sky', None),
-    'seaforest': ('underwater kelp forest, glowing bioluminescent plants, light rays, bubbles', None),
-    'seamount': ('underwater mountain range with glowing hydrothermal vents, rocky peaks, deep blue', None),
-    'deep': ('deep sea abyss in darkness, bioluminescent creatures, faint glowing particles', None),
-}
-SEED_BUMP = {'crystal': 50, 'necro': 50, 'seacity': 50}  # re-rolled scenes
 # monsters: results that came out facing left are mirrored (the game draws sprites facing right); re-rolled seeds for weak ones
 MON_FLIP = {'m001', 'm005', 'm011', 'm013', 'm017', 'm021', 'm023', 'm025', 'm031', 'm035', 'm037', 'm039', 'm041', 'm045', 'm051', 'm065',
             'm067', 'm069', 'm071', 'm259', 'm079', 'm081', 'm087', 'm091', 'm093', 'm097', 'm101', 'm105', 'm113', 'm123', 'm127', 'm137',
@@ -73,11 +28,6 @@ MON_FLIP = {'m001', 'm005', 'm011', 'm013', 'm017', 'm021', 'm023', 'm025', 'm03
             'm295', 'm299', 'm309', 'm313', 'm321', 'm325', 'm327', 'm331', 'm333', 'm335', 'm337', 'm339', 'm343'}
 MON_SEED_BUMP = {'m053': 7, 'm061': 7, 'm085': 7, 'm109': 7, 'm115': 7, 'm131': 7, 'm159': 7, 'm189': 7, 'm191': 7, 'm199': 7,
                  'm217': 7, 'm219': 7, 'm261': 7, 'm297': 7, 'm311': 7, 'm315': 7, 'm323': 7, 'm329': 7, 'm345': 7}
-
-TITLE = ('epic fantasy key art: a vast world of four realms, grand green plains with a castle, floating islands with waterfalls '
-         'in the sky above, glowing crystal caverns below the ground, an underwater city, sunrise, painterly detailed pixel art, '
-         'cinematic, no text')
-
 
 # Art ships as small scripts holding a PNG data URI (assets/pack/<kind>_<name>.js) listed in assets/index.js: the Android
 # app runs from file:// where drawing a plain image file would taint the canvas (no getImageData, no WebGL upload).
@@ -124,22 +74,6 @@ def fetch(prompt, w, h, seed, tries=6):
 
 def crop_mark(im, frac=0.075):
     return im.crop((0, 0, im.width, int(im.height * (1 - frac))))  # drops the bottom watermark strip
-
-
-def seamless(im, frac=0.18):
-    w, h = im.size
-    o = int(w * frac)
-    out = im.crop((0, 0, w - o, h))
-    head, tail = im.crop((0, 0, o, h)), im.crop((w - o, 0, w, h))
-    mask = Image.linear_gradient('L').rotate(-90).resize((o, h))  # 255 at the left edge (tail) -> 0 where the original head resumes
-    out.paste(Image.composite(tail, head, mask), (0, 0))
-    return out
-
-
-def pixelate(im, height, colors):
-    w = round(im.width * height / im.height)
-    im = im.resize((w, height), Image.LANCZOS)
-    return im.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
 
 
 def cleanup(p, passes=2, skip=None):
@@ -281,32 +215,6 @@ def sprite(im, height, colors=16, dark=False):
     return Image.fromarray(out, 'RGBA')
 
 
-def do_bg(names):
-    for name in names or BG:
-        day, night = BG[name]
-        for variant, scene in (('day', day), ('night', night)):
-            key = 'bg/%s_%s' % (name, variant)
-            if not scene or os.path.exists(pack_path(key)):
-                continue
-            print('bg', name, variant, flush=True)
-            try:
-                im = fetch(scene + BG_STYLE, 1792, 768, 1000 + len(name) * 7 + (0 if variant == 'day' else 1) + SEED_BUMP.get(name, 0))
-                save(key, pixel_art(seamless(crop_mark(im)), 243, 32, pre=5))  # half the 486 px backdrop: drawn at 2x
-            except Exception as e:
-                print('  skip', name, variant, e, flush=True)
-
-
-def do_title():
-    os.makedirs(os.path.join(OUT, 'ui'), exist_ok=True)
-    path = os.path.join(OUT, 'ui', 'title.png')
-    if not os.path.exists(path):
-        try:
-            im = fetch(TITLE, 1792, 1008, 77)
-            pixel_art(crop_mark(im), 270, 48, pre=5).save(path, optimize=True)
-        except Exception as e:
-            print('  skip title', e, flush=True)
-
-
 def do_mon(names):
     """names: entries of mon_prompts.json {id: [prompt, height_px]} (built by the client data, see build_mon_prompts)."""
     src = os.path.join(ROOT, 'tools', 'mon_prompts.json')
@@ -345,18 +253,6 @@ def do_npc(names):
             print('  skip', nid, e, flush=True)
 
 
-def do_pack(names):
-    """Move loose PNGs (assets/{bg,mon}/*.png) into packs."""
-    for kind in ('bg', 'mon'):
-        d = os.path.join(OUT, kind)
-        for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
-            if f.endswith('.png'):
-                save(kind + '/' + f[:-4], Image.open(os.path.join(d, f)))
-                os.remove(os.path.join(d, f))
-        if os.path.isdir(d) and not os.listdir(d):
-            os.rmdir(d)
-
-
 if __name__ == '__main__':
     cmd, rest = sys.argv[1], sys.argv[2:]
-    {'bg': do_bg, 'title': lambda r: do_title(), 'mon': do_mon, 'npc': do_npc, 'pack': do_pack}[cmd](rest)
+    {'mon': do_mon, 'npc': do_npc}[cmd](rest)

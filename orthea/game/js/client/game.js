@@ -238,9 +238,9 @@ O.game = (function () {
   function frame(ts) {
     var dt = Math.min(0.05, (ts - (G.lastFrame || ts)) / 1000 || 0.016); G.lastFrame = ts;
     requestAnimationFrame(frame);
-    if (!G.net) return;
+    if (!G.net) { R.title(ts / 1000); return; }
     G.net.poll().forEach(handle);
-    if (!G.running || !G.map || !G.me) { G.net.tick(dt); return; }
+    if (!G.running || !G.map || !G.me) { G.net.tick(dt); R.title(ts / 1000); return; }
     G.t += dt;
     var simDt = dt;
     if (G.hitstop > 0) { G.hitstop -= dt; simDt = dt * 0.15; }
