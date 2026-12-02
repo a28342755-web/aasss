@@ -73,25 +73,17 @@ node orthea/server/selftest.js
 
 ## 아트 스타일과 생성
 
-화면은 어둡고 대비가 강한 시네마틱 도트 스타일입니다. 배경은 게임이 직접 그리는 실루엣 4겹 패럴랙스(대기 원근, 림라이트, 발광점)이고,
-모든 스프라이트·타일·몬스터는 61색 공용 팔레트에 맞춥니다.
+화면은 어둡고 대비가 강한 시네마틱 도트 스타일이고, 모든 그림을 게임이 직접 그립니다: 실루엣 4겹 패럴랙스 배경(대기 원근, 림라이트, 발광점),
+185개 직업별 장비를 입는 캐릭터 리그, 몸 구조별로 움직이는 몬스터 224종(`game/js/client/creature.js`). 스프라이트·타일은 61색 공용 팔레트에 맞춥니다.
 
-몬스터 스프라이트와 NPC 대화 초상화는 무료 이미지 생성 API인 [Pollinations.ai](https://pollinations.ai)(API 키 없이 사용)로 만든 뒤 도트로 변환합니다.
-몬스터 배경 제거에는 [rembg](https://github.com/danielgatis/rembg)(MIT)가 배포하는 `silueta` 모델을 onnxruntime으로 돌립니다.
-UI와 게임 안 글자는 도트 폰트 [갈무리 Galmuri11](https://github.com/quiple/galmuri)(SIL OFL 1.1, `game/css/fonts/`)을 씁니다.
+NPC 대화 초상화만 무료 이미지 생성 API [Pollinations.ai](https://pollinations.ai)(API 키 없이 사용)로 만든 뒤 48px 도트로 변환했습니다.
 다시 만들려면 아래를 실행합니다. 이미 있는 파일은 건너뛰고, 내려받은 원본은 `~/.cache/orthea-gen`에 캐시합니다.
-
-```bash
-python3 orthea/tools/gen_art.py mon
-```
 
 ```bash
 python3 orthea/tools/gen_art.py npc
 ```
 
-배경 제거 모델을 쓰려면 `pip install onnxruntime numpy pillow` 후
-`https://github.com/danielgatis/rembg/releases/download/v0.0.0/silueta.onnx`를 캐시 폴더에 받아 두세요. 모델이 없으면 흰 배경 키잉만 합니다.
-이미지가 없는 항목은 게임이 절차적 아트로 그립니다.
+UI와 게임 안 글자는 도트 폰트 [갈무리 Galmuri11](https://github.com/quiple/galmuri)(SIL OFL 1.1, `game/css/fonts/`)을 씁니다.
 
 ## 구조
 
@@ -101,10 +93,10 @@ python3 orthea/tools/gen_art.py npc
 | `game/js/shared/rules/` | 공식: 스탯, 스킬 문장 파서, 시간·계절, 평판·환경, 성장, 경제, 지역 시간 기믹 |
 | `game/js/shared/sim/` | 맵 생성, 물리, 몬스터, 전투·상태이상 연계, 온리원 기믹, 인스턴스 시뮬레이션 |
 | `game/js/server/` | 권위 월드 서버: 상태, 핸들러, 이벤트, 동료, 해금 행동(검거·호위·중재·선거) |
-| `game/js/client/` | 픽셀 렌더러, 입력, HUD와 메뉴, 오디오 |
+| `game/js/client/` | 픽셀 렌더러, 캐릭터 리그·크리처 리그, 입력, HUD와 메뉴, 오디오 |
 | `server/` | Node 온라인 서버, 로더, 셀프테스트 |
-| `game/assets/` | 생성 아트: 몬스터·초상화 이미지 팩(`pack/*.js`)과 목록(`index.js`) |
+| `game/assets/` | 생성 아트: NPC 초상화 이미지 팩(`pack/*.js`)과 목록(`index.js`) |
 | `android/` | Gradle `:orthea` 모듈 (assets = `../game`) |
-| `tools/` | PDF 추출·데이터 생성 스크립트, 아트 생성기(`gen_art.py`, 묘사 표 `mon_prompts.json`·`npc_prompts.json`) |
+| `tools/` | PDF 추출·데이터 생성 스크립트, 초상화 생성기(`gen_art.py`, 묘사 표 `npc_prompts.json`) |
 
 기획서 각 장과 코드의 대응 관계는 [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md), 설계 결정과 메시지 프로토콜은 [docs/DESIGN-NOTES.md](docs/DESIGN-NOTES.md)에 있습니다.

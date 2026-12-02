@@ -424,5 +424,6 @@ O.rig = (function () {
     var i = Math.floor(t * A.fps);
     return A.loop ? i % n : Math.min(n - 1, i);
   }
-  return { frame: frame, joints: joints, index: index, attackAnim: attackAnim, weapon: drawWeapon, ANIM: ANIM, CW: CW, CH: CH, FX: FX, FY: FY, K: K };
+  return { frame: frame, joints: joints, index: index, attackAnim: attackAnim, weapon: drawWeapon, ANIM: ANIM, CW: CW, CH: CH, FX: FX, FY: FY, K: K,
+    ramp: ramp, tube: tube, rc: rc };
 })();

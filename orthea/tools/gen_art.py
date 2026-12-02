@@ -1,34 +1,19 @@
 #!/usr/bin/env python3
-"""Generate pixel art for Orthea with the free Pollinations.ai image API, then turn it into game pixel art.
-(Realm backgrounds are not generated: the game draws its own cinematic silhouette parallax.)
+"""Generate the NPC dialogue portraits for Orthea with the free Pollinations.ai image API (cel-shaded prompt), then
+turn them into 48 px pixel art shown at 2x. Everything else (realms, characters, monsters) the game draws itself.
 
-  monsters:    side-view sprites -> background removed (salient-object matte + plain-background keying), trimmed,
-               scaled, palette-reduced
-  portraits:   NPC dialogue portraits, cel-shaded prompt, 48 px pixel art shown at 2x
-
-Usage: python3 orthea/tools/gen_art.py mon|npc [names...]   (outputs into orthea/game/assets/)
+Usage: python3 orthea/tools/gen_art.py npc [ids...]   (outputs into orthea/game/assets/)
 Art comes from Pollinations.ai (free, no key). Re-running skips files that already exist.
 """
 import base64, hashlib, io, json, os, sys, time, urllib.parse, urllib.request
-from collections import deque
 import numpy as np
-from PIL import Image, ImageChops, ImageEnhance, ImageFilter, ImageOps
+from PIL import Image, ImageEnhance, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.environ.get('ORTHEA_ART_OUT', os.path.join(ROOT, 'game', 'assets'))  # a staging copy keeps long batches out of the tree
 API = 'https://image.pollinations.ai/prompt/'
 PACK = os.path.join(OUT, 'pack')
 CACHE = os.environ.get('ORTHEA_GEN_CACHE', os.path.expanduser('~/.cache/orthea-gen'))  # raw downloads, so re-processing is free
-# monsters: results that came out facing left are mirrored (the game draws sprites facing right); re-rolled seeds for weak ones
-MON_FLIP = {'m001', 'm005', 'm011', 'm013', 'm017', 'm021', 'm023', 'm025', 'm031', 'm035', 'm037', 'm039', 'm041', 'm045', 'm051', 'm065',
-            'm067', 'm069', 'm071', 'm259', 'm079', 'm081', 'm087', 'm091', 'm093', 'm097', 'm101', 'm105', 'm113', 'm123', 'm127', 'm137',
-            'm139', 'm147', 'm151', 'm445', 'm029', 'm077', 'm153', 'm157', 'm167', 'm169', 'm171', 'm173', 'm175', 'm177', 'm179',
-            'm181', 'm183', 'm185', 'm195', 'm201', 'm203', 'm205', 'm209', 'm225', 'm227', 'm229', 'm233', 'm235', 'm237', 'm239',
-            'm241', 'm243', 'm247', 'm249', 'm251', 'm253', 'm257', 'm263', 'm265', 'm271', 'm273', 'm279', 'm281', 'm287', 'm289',
-            'm295', 'm299', 'm309', 'm313', 'm321', 'm325', 'm327', 'm331', 'm333', 'm335', 'm337', 'm339', 'm343'}
-MON_SEED_BUMP = {'m053': 7, 'm061': 7, 'm085': 7, 'm109': 7, 'm115': 7, 'm131': 7, 'm159': 7, 'm189': 7, 'm191': 7, 'm199': 7,
-                 'm217': 7, 'm219': 7, 'm261': 7, 'm297': 7, 'm311': 7, 'm315': 7, 'm323': 7, 'm329': 7, 'm345': 7}
-
 # Art ships as small scripts holding a PNG data URI (assets/pack/<kind>_<name>.js) listed in assets/index.js: the Android
 # app runs from file:// where drawing a plain image file would taint the canvas (no getImageData, no WebGL upload).
 def pack_path(key):
@@ -108,133 +93,6 @@ def pixel_art(im, height, colors, pre=3):
     return out
 
 
-def key_white(im, dark=False):
-    """Flood-fill the plain background from the borders to transparency: light and unsaturated (and its soft shadow), or
-    near-black for pale subjects drawn on black."""
-    im = im.convert('RGBA')
-    w, h = im.size
-    px = im.load()
-
-    def bg(c):
-        r, g, b = c[:3]
-        mx, mn = max(r, g, b), min(r, g, b)
-        return mx < 60 and (mx - mn) < 30 if dark else mx > 150 and (mx - mn) < 40
-    seen = bytearray(w * h)
-    q = deque()
-    for x in range(w):
-        q.append((x, 0)); q.append((x, h - 1))
-    for y in range(h):
-        q.append((0, y)); q.append((w - 1, y))
-    while q:
-        x, y = q.popleft()
-        i = y * w + x
-        if seen[i]:
-            continue
-        seen[i] = 1
-        if not bg(px[x, y]):
-            continue
-        px[x, y] = (0, 0, 0, 0)
-        if x > 0: q.append((x - 1, y))
-        if x < w - 1: q.append((x + 1, y))
-        if y > 0: q.append((x, y - 1))
-        if y < h - 1: q.append((x, y + 1))
-
-    # enclosed holes of pure background colour (between legs, under arms): larger than a highlight, so not an eye glint
-    def hole(c):
-        r, g, b = c[:3]
-        mx, mn = max(r, g, b), min(r, g, b)
-        return c[3] and (mx < 22 if dark else mn > 228) and mx - mn < 22
-    for y0 in range(h):
-        for x0 in range(w):
-            if seen[y0 * w + x0] == 2 or not hole(px[x0, y0]):
-                continue
-            comp, q2 = [], deque([(x0, y0)])
-            seen[y0 * w + x0] = 2
-            while q2:
-                x, y = q2.popleft()
-                comp.append((x, y))
-                for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
-                    if 0 <= nx < w and 0 <= ny < h and seen[ny * w + nx] != 2 and hole(px[nx, ny]):
-                        seen[ny * w + nx] = 2
-                        q2.append((nx, ny))
-            if len(comp) > w * h // 2500:
-                for x, y in comp:
-                    px[x, y] = (0, 0, 0, 0)
-    return im
-
-
-_seg = []
-
-
-def cutout(im):
-    """Subject mask from the u2net-family 'silueta' salient-object model (rembg's release, MIT) via onnxruntime; None when
-    the model or runtime is missing (then the plain-background flood fill is used alone)."""
-    model = os.path.join(CACHE, 'silueta.onnx')
-    try:
-        import numpy as np
-        import onnxruntime as ort
-    except ImportError:
-        return None
-    if not os.path.exists(model):
-        return None
-    if not _seg:
-        _seg.append(ort.InferenceSession(model, providers=['CPUExecutionProvider']))
-    sess = _seg[0]
-    a = np.asarray(im.convert('RGB').resize((320, 320), Image.LANCZOS), dtype=np.float32)
-    a = a / max(float(a.max()), 1e-6)
-    a = (a - np.array([0.485, 0.456, 0.406], dtype=np.float32)) / np.array([0.229, 0.224, 0.225], dtype=np.float32)
-    pred = sess.run(None, {sess.get_inputs()[0].name: a.transpose(2, 0, 1)[None].astype(np.float32)})[0][0, 0]
-    pred = (pred - pred.min()) / max(float(pred.max() - pred.min()), 1e-6)
-    return Image.fromarray((pred * 255).astype('uint8'), 'L').resize(im.size, Image.LANCZOS)
-
-
-def sprite(im, height, colors=16, dark=False):
-    im = crop_mark(im, 0.07)
-    m = cutout(im)
-    if m is not None:  # model matte, sharpened; the flood fill still clears plain background it left behind
-        keyed = key_white(im, dark).split()[3]
-        im = im.convert('RGBA')
-        im.putalpha(ImageChops.darker(m.point(lambda v: 255 if v > 128 else 0), keyed))
-    else:
-        im = key_white(im, dark)
-    bbox = im.getbbox()
-    if not bbox:
-        raise RuntimeError('empty sprite')
-    im = im.crop(bbox)
-    w = max(1, round(im.width * height / im.height))
-    im = im.resize((w, height), Image.BOX)
-    q = im.convert('RGB').quantize(colors=colors, method=Image.Quantize.MEDIANCUT, kmeans=4, dither=Image.Dither.NONE)
-    p = np.array(q)
-    p[np.array(im.split()[3]) <= 110] = 255  # hard pixel edges; 255 = transparent
-    p = cleanup(p, skip=255)
-    pal = np.array(q.getpalette()[:colors * 3], dtype=np.uint8).reshape(-1, 3)
-    out = np.zeros((height, w, 4), np.uint8)
-    solid = p != 255
-    out[solid, :3] = pal[p[solid]]
-    out[solid, 3] = 255
-    return Image.fromarray(out, 'RGBA')
-
-
-def do_mon(names):
-    """names: entries of mon_prompts.json {id: [prompt, height_px]} (built by the client data, see build_mon_prompts)."""
-    src = os.path.join(ROOT, 'tools', 'mon_prompts.json')
-    table = json.load(open(src, encoding='utf-8'))
-    for mid in names or table:
-        prompt, height, dark = (table[mid] + [False])[:3]
-        key = 'mon/' + mid
-        if os.path.exists(pack_path(key)):
-            continue
-        print('mon', mid, prompt[:70], flush=True)
-        try:
-            im = fetch(prompt + ', side view facing right, full body, 16-bit pixel art game sprite, bold dark outline, centered, no ground, no shadow, '
-                       + ('no frame, no circle, ' if mid in MON_SEED_BUMP else '') + 'plain '
-                       + ('black' if dark else 'white') + ' background', 512, 512, 4000 + int(mid[1:]) + MON_SEED_BUMP.get(mid, 0))
-            im = sprite(im, height, dark=dark)
-            save(key, ImageOps.mirror(im) if mid in MON_FLIP else im)
-        except Exception as e:
-            print('  skip', mid, e, flush=True)
-
-
 def do_npc(names):
     """Dialogue portraits: tools/npc_prompts.json {npc id: subject}, 48 px pixel art (shown at 2x), 20 colours."""
     table = json.load(open(os.path.join(ROOT, 'tools', 'npc_prompts.json'), encoding='utf-8'))
@@ -255,4 +113,4 @@ def do_npc(names):
 
 if __name__ == '__main__':
     cmd, rest = sys.argv[1], sys.argv[2:]
-    {'mon': do_mon, 'npc': do_npc}[cmd](rest)
+    {'npc': do_npc}[cmd](rest)

@@ -401,24 +401,22 @@ O.render = (function () {
   // monsters: 4-frame cycles that speed up while moving, hop, hit flash + squash, red telegraph pulse
   function drawMonster(m, st) {
     if (m.dead || m.d) return;
-    var f = mfx[m.id] || (mfx[m.id] = { px: m.x, mv: 0, ph: (O.util.hash(m.id) >>> 0) % 100 / 25 });
+    var f = mfx[m.id] || (mfx[m.id] = { px: m.x, mv: 0, ph: (O.util.hash(m.id) >>> 0) % 100 / 25, ph0: (O.util.hash(m.id) >>> 0) % 7 });
     var x = sx(m.x), y = sy(m.y); if (x < -180 || x > VW + 180) { f.px = m.x; return; }
     var cls = m.cls || O.monsters.classify(m.name || m.n);
     var moving = Math.abs(m.x - f.px) > 0.003; f.px = m.x;
     f.mv = moving ? Math.min(1, f.mv + 0.2) : Math.max(0, f.mv - 0.08);
     f.ph += st.dt * (m.boss || m.b ? 4 : 6) * (1 + f.mv * 0.8);
-    var sp = m.species || m.sp, low = /beast|bug|fish|serpent|slime|bird/.test(cls.body);
-    var art = sp ? S.monsterArt(sp, m.h * PX * (low ? 0.72 : 1), m.grade || m.g, m.night || m.ng) : null; // generated sprite, else procedural
-    var spr = art || S.monster(cls, m.w, m.h, m.grade || m.g, Math.floor(f.ph) % 4, m.night || m.ng);
-    var face = m.facing || m.f || -1, wind = m.windup ? m.windup.kind : m.wu;
+    var low = /beast|bug|fish|serpent|slime|bird/.test(cls.body), face = m.facing || m.f || -1, wind = m.windup ? m.windup.kind : m.wu;
+    var anim = wind ? 'atk' : f.mv > 0.3 ? 'walk' : 'idle';
+    f.at = wind ? (f.at || 0) + st.dt * 9 : 0; // wind-up frames, then the strike as the attack lands
+    var spr = O.creature.sprite(cls, m.h * PX * (low ? 0.72 : 1), anim, anim === 'atk' ? Math.min(5, Math.floor(f.at)) : Math.floor(f.ph * (anim === 'walk' ? 2 : 1.2)), m.grade || m.g, m.night || m.ng);
     var k = f.sq ? Math.max(0, 1 - (st.time - f.sq) / 0.16) : 0, scx = 1 + 0.2 * k, scy = 1 - 0.18 * k;
-    if (wind) { scx *= 0.93; scy *= 1.07; }
-    var hop = (cls.body === 'slime' || cls.body === 'beast' || cls.body === 'bug') && f.mv > 0.5 ? Math.abs(Math.sin(f.ph * Math.PI / 2)) * 3 : 0;
+    var fl = cls.flying ? Math.round(Math.sin(st.time * 2.2 + f.ph0) * 3) : 0; // animated frames: only the float and hit squash here
     shadow(m.x, m.y, Math.max(0.45, m.w * 0.6));
-    var w = Math.round(spr.width * scx), h = Math.round(spr.height * scy), body = spr === art ? artMotion(cls, f, st, spr.height) : null;
-    cx.save(); cx.translate(x, y + 3 - Math.round(hop) - (body ? body.fl : 0)); if (face < 0) cx.scale(-1, 1);
-    var look = f.flash > st.time ? S.silhouette(spr, '#ffffff') : spr;
-    if (body && !k && !wind) bands(look, body.lift, body.sway); else cx.drawImage(look, -Math.round(w / 2), -h, w, h);
+    var w = Math.round(spr.width * scx), h = Math.round(spr.height * scy);
+    cx.save(); cx.translate(x, y + 3 - fl); if (face < 0) cx.scale(-1, 1);
+    cx.drawImage(f.flash > st.time ? S.silhouette(spr, '#ffffff') : spr, -Math.round(w / 2), -h, w, h);
     if (wind) { cx.globalAlpha = 0.3 + 0.3 * Math.sin(st.time * 24); cx.drawImage(S.silhouette(spr, '#ff3030'), -Math.round(w / 2), -h, w, h); cx.globalAlpha = 1; }
     cx.restore();
     f.spr = spr; f.x = m.x; f.y = m.y; f.face = face; f.cls = cls;
@@ -438,29 +436,6 @@ O.render = (function () {
       var bw = Math.max(26, Math.min(96, m.w * 28)), by = top - 9;
       cx.fillStyle = '#140810'; cx.fillRect(x - bw / 2 - 1, by - 1, bw + 2, 6); cx.fillStyle = '#401018'; cx.fillRect(x - bw / 2, by, bw, 4);
       var fw = Math.round(bw * Math.max(0, hp / mh)); cx.fillStyle = (m.grade || m.g) >= 3 ? '#ff4060' : '#e83a3a'; cx.fillRect(x - bw / 2, by, fw, 4); cx.fillStyle = 'rgba(255,255,255,0.35)'; cx.fillRect(x - bw / 2, by, fw, 1);
-    }
-  }
-  // a generated sprite is one still frame: bring it to life with whole-pixel motion only (no resampling blur)
-  function artMotion(cls, f, st, H) {
-    var t = f.ph * Math.PI / 2, ph0 = f.seed || (f.seed = 1 + (f.ph % 6)), b = cls.body, o = { lift: Math.sin(t * 0.5) * Math.max(1, H * 0.03), sway: 0, fl: 0 };
-    if (b === 'slime') o.lift = Math.sin(t) * H * 0.1;
-    else if (/humanoid|undead|golem|titan/.test(b)) o.sway = (2 + Math.sin(t) * 1.5) * f.mv;
-    else if (b === 'beast' || b === 'bug') o.sway = 1.5 * f.mv;
-    else if (b === 'serpent') o.sway = Math.sin(t) * H * 0.08;
-    else if (b === 'plant') o.sway = Math.sin(st.time * 1.6 + ph0) * Math.max(1, H * 0.05);
-    else if (b === 'bird') o.lift = Math.sin(st.time * 12 + ph0) * H * 0.06;
-    else if (b === 'ghost') o.sway = Math.sin(st.time * 1.3 + ph0) * 2;
-    else if (b === 'core') o.lift = Math.sin(st.time * 3 + ph0) * 3;
-    if (cls.flying) o.fl = Math.round(Math.sin(st.time * 2.2 + ph0) * 3);
-    return o;
-  }
-  // horizontal bands offset by whole pixels (breathing = lift, sway / lean = shear), drawn bottom-up with a 2-row overlap so
-  // a lifted band repeats a row instead of opening a gap. Origin: feet centre.
-  function bands(img, lift, sway) {
-    var W = img.width, H = img.height, n = Math.max(2, Math.min(8, Math.round(H / 8))), bh = Math.ceil(H / n), x0 = -Math.round(W / 2);
-    for (var i = 0; i < n; i++) {
-      var q = (i + 0.5) / n, top = Math.max(0, H - (i + 1) * bh), bot = Math.min(H, H - i * bh + (i ? 2 : 0));
-      if (bot > top) cx.drawImage(img, 0, top, W, bot - top, x0 + Math.round(sway * q), top - H - Math.round(lift * q), W, bot - top);
     }
   }
   function drawAvatar(a, st, me) {
