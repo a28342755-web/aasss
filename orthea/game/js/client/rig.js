@@ -662,6 +662,7 @@ O.rig = (function () {
     var i = Math.floor(t * A.fps);
     return A.loop ? i % n : Math.min(n - 1, i);
   }
-  return { frame: frame, joints: joints, index: index, attackAnim: attackAnim, idleAnim: idleAnim, dodgeAnim: dodgeAnim, guardAnim: guardAnim, weapon: drawWeapon, ANIM: ANIM, CW: CW, CH: CH, FX: FX, FY: FY, K: K,
+  return { frame: frame, joints: joints, index: index, attackAnim: attackAnim, idleAnim: idleAnim, dodgeAnim: dodgeAnim, guardAnim: guardAnim, P: P, keys: keys,
+    base: function (w) { return ATK[w] || 'punch'; }, CHAIN: CHAIN, KIND: KIND, STANCE: { slash: SW, stab: DG, smash: AX, thrust: SP, shoot: BW, bolt: ST, tome: BK, shove: SH, punch: FI }, weapon: drawWeapon, ANIM: ANIM, CW: CW, CH: CH, FX: FX, FY: FY, K: K,
     ramp: ramp, tube: tube, rc: rc };
 })();
