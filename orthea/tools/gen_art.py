@@ -69,9 +69,10 @@ MON_FLIP = {'m001', 'm005', 'm011', 'm013', 'm017', 'm021', 'm023', 'm025', 'm03
             'm067', 'm069', 'm071', 'm259', 'm079', 'm081', 'm087', 'm091', 'm093', 'm097', 'm101', 'm105', 'm113', 'm123', 'm127', 'm137',
             'm139', 'm147', 'm151', 'm445', 'm029', 'm077', 'm153', 'm157', 'm167', 'm169', 'm171', 'm173', 'm175', 'm177', 'm179',
             'm181', 'm183', 'm185', 'm195', 'm201', 'm203', 'm205', 'm209', 'm225', 'm227', 'm229', 'm233', 'm235', 'm237', 'm239',
-            'm241', 'm243', 'm247', 'm249', 'm251', 'm253', 'm257', 'm263', 'm265', 'm271', 'm273', 'm279', 'm281'}
+            'm241', 'm243', 'm247', 'm249', 'm251', 'm253', 'm257', 'm263', 'm265', 'm271', 'm273', 'm279', 'm281', 'm287', 'm289',
+            'm295', 'm299', 'm309', 'm313', 'm321', 'm325', 'm327', 'm331', 'm333', 'm335', 'm337', 'm339', 'm343'}
 MON_SEED_BUMP = {'m053': 7, 'm061': 7, 'm085': 7, 'm109': 7, 'm115': 7, 'm131': 7, 'm159': 7, 'm189': 7, 'm191': 7, 'm199': 7,
-                 'm217': 7, 'm219': 7, 'm261': 7}
+                 'm217': 7, 'm219': 7, 'm261': 7, 'm297': 7, 'm311': 7, 'm315': 7, 'm323': 7, 'm329': 7, 'm345': 7}
 
 TITLE = ('epic fantasy key art: a vast world of four realms, grand green plains with a castle, floating islands with waterfalls '
          'in the sky above, glowing crystal caverns below the ground, an underwater city, sunrise, painterly detailed pixel art, '
@@ -317,7 +318,8 @@ def do_mon(names):
             continue
         print('mon', mid, prompt[:70], flush=True)
         try:
-            im = fetch(prompt + ', side view facing right, full body, 16-bit pixel art game sprite, bold dark outline, centered, no ground, no shadow, plain '
+            im = fetch(prompt + ', side view facing right, full body, 16-bit pixel art game sprite, bold dark outline, centered, no ground, no shadow, '
+                       + ('no frame, no circle, ' if mid in MON_SEED_BUMP else '') + 'plain '
                        + ('black' if dark else 'white') + ' background', 512, 512, 4000 + int(mid[1:]) + MON_SEED_BUMP.get(mid, 0))
             im = sprite(im, height, dark=dark)
             save(key, ImageOps.mirror(im) if mid in MON_FLIP else im)
