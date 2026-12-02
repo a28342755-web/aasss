@@ -7,20 +7,55 @@ O.sprites = (function () {
   function canvas(w, h) { var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
   function rgb(hex) { var n = parseInt(hex.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
   function hex(r, g, b) { return '#' + [r, g, b].map(function (v) { v = Math.max(0, Math.min(255, Math.round(v))); return (v < 16 ? '0' : '') + v.toString(16); }).join(''); }
-  function shade(c, a) { var p = rgb(c); return a >= 0 ? hex(p[0] + (255 - p[0]) * a, p[1] + (255 - p[1]) * a, p[2] + (255 - p[2]) * a) : hex(p[0] * (1 + a), p[1] * (1 + a), p[2] * (1 + a)); }
-  function R(ctx, x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
+  // hue-shifted ramp: lights drift toward warm cream, shadows toward cool violet (richer than plain tint/darken)
+  function shade(c, a) { var p = rgb(c); return a >= 0 ? hex(p[0] + (255 - p[0]) * a, p[1] + (246 - p[1]) * a, p[2] + (214 - p[2]) * a) : hex(p[0] + (28 - p[0]) * -a, p[1] + (16 - p[1]) * -a, p[2] + (48 - p[2]) * -a); }
+  var SC = 1.5, PX = 24; // world art is authored in 16 px/m units and re-rasterised at 1.5x (24 px/m) — crisp, not upscaled
+  function R(ctx, x, y, w, h, c) { ctx.fillStyle = c; if (ctx.__sc) ctx.fillRect(x, y, w, h); else ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
+  // canvas context proxy that scales every coordinate by s and snaps rectangles to whole pixels
+  function sctx(real, s) {
+    var X = { __sc: s, __real: real };
+    ['fillStyle', 'strokeStyle', 'globalAlpha', 'globalCompositeOperation', 'imageSmoothingEnabled'].forEach(function (k) { Object.defineProperty(X, k, { get: function () { return real[k]; }, set: function (v) { real[k] = v; } }); });
+    Object.defineProperty(X, 'lineWidth', { get: function () { return real.lineWidth / s; }, set: function (v) { real.lineWidth = v * s; } });
+    X.fillRect = function (x, y, w, h) { var x0 = Math.round(x * s), y0 = Math.round(y * s); real.fillRect(x0, y0, Math.max(1, Math.round((x + w) * s) - x0), Math.max(1, Math.round((y + h) * s) - y0)); };
+    X.clearRect = function (x, y, w, h) { real.clearRect(Math.round(x * s), Math.round(y * s), Math.round(w * s), Math.round(h * s)); };
+    X.beginPath = function () { real.beginPath(); }; X.closePath = function () { real.closePath(); }; X.fill = function () { real.fill(); }; X.stroke = function () { real.stroke(); };
+    X.moveTo = function (x, y) { real.moveTo(x * s, y * s); }; X.lineTo = function (x, y) { real.lineTo(x * s, y * s); };
+    X.ellipse = function (x, y, rx, ry, rot, a0, a1) { real.ellipse(x * s, y * s, rx * s, ry * s, rot, a0, a1); };
+    X.arc = function (x, y, r, a0, a1) { real.arc(x * s, y * s, r * s, a0, a1); };
+    X.drawImage = function (img, a, b, c2, d) { if (arguments.length === 3) real.drawImage(img, a * s, b * s, img.width * s, img.height * s); else real.drawImage(img, a * s, b * s, c2 * s, d * s); };
+    X.createLinearGradient = function (a, b, c2, d) { return real.createLinearGradient(a * s, b * s, c2 * s, d * s); };
+    X.createRadialGradient = function (a, b, r0, c2, d, r1) { return real.createRadialGradient(a * s, b * s, r0 * s, c2 * s, d * s, r1 * s); };
+    return X;
+  }
+  // light from the upper left: lit top edges, shaded bottom edges — gives sprites volume before the outline pass
+  function rimLight(c) {
+    var x = c.getContext('2d'), w = c.width, h = c.height, d = x.getImageData(0, 0, w, h), s = d.data, o = new Uint8ClampedArray(s);
+    function a(xx, yy) { return xx < 0 || yy < 0 || xx >= w || yy >= h ? 0 : s[(yy * w + xx) * 4 + 3]; }
+    for (var y = 0; y < h; y++) for (var xx = 0; xx < w; xx++) {
+      var i = (y * w + xx) * 4; if (!s[i + 3]) continue;
+      var lit = !a(xx, y - 1) || !a(xx - 1, y - 1), shd = !a(xx, y + 1) || !a(xx + 1, y + 1);
+      if (lit && !shd) { o[i] = s[i] + (255 - s[i]) * 0.2; o[i + 1] = s[i + 1] + (255 - s[i + 1]) * 0.2; o[i + 2] = s[i + 2] + (255 - s[i + 2]) * 0.22; }
+      else if (shd && !lit) { o[i] = s[i] * 0.78; o[i + 1] = s[i + 1] * 0.78; o[i + 2] = s[i + 2] * 0.84; }
+    }
+    d.data.set(o); x.putImageData(d, 0, 0);
+    return c;
+  }
   function E(ctx, cx, cy, rx, ry, c) { // filled ellipse, pixel stepped
+    if (ctx.__sc) { var s = ctx.__sc, re = ctx.__real, RX = rx * s, RY = Math.max(0.5, ry * s), CX = cx * s, CY = cy * s; re.fillStyle = c; for (var yy = -Math.round(RY); yy <= Math.round(RY); yy++) { var ww = Math.round(RX * Math.sqrt(Math.max(0, 1 - (yy * yy) / (RY * RY + 0.01)))); re.fillRect(Math.round(CX - ww), Math.round(CY + yy), ww * 2 + 1, 1); } return; }
     ctx.fillStyle = c;
     for (var y = -ry; y <= ry; y++) { var w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (y * y) / (ry * ry + 0.01)))); ctx.fillRect(Math.round(cx - w), Math.round(cy + y), w * 2 + 1, 1); }
   }
   function outline(c, col) {
     var ctx = c.getContext('2d'), w = c.width, h = c.height;
     var d = ctx.getImageData(0, 0, w, h), s = d.data, o = new Uint8ClampedArray(s);
-    var oc = rgb(col || '#1a1020');
+    var oc = col ? rgb(col) : null;
     for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
       var i = (y * w + x) * 4; if (s[i + 3] > 0) continue;
-      var n = (x > 0 && s[i - 1] > 0) || (x < w - 1 && s[i + 7] > 0) || (y > 0 && s[i - w * 4 + 3] > 0) || (y < h - 1 && s[i + w * 4 + 3] > 0);
-      if (n) { o[i] = oc[0]; o[i + 1] = oc[1]; o[i + 2] = oc[2]; o[i + 3] = 255; }
+      var j = x > 0 && s[i - 1] > 0 ? i - 4 : x < w - 1 && s[i + 7] > 0 ? i + 4 : y > 0 && s[i - w * 4 + 3] > 0 ? i - w * 4 : y < h - 1 && s[i + w * 4 + 3] > 0 ? i + w * 4 : -1;
+      if (j < 0) continue;
+      if (oc) { o[i] = oc[0]; o[i + 1] = oc[1]; o[i + 2] = oc[2]; }
+      else { o[i] = s[j] * 0.28 + 10; o[i + 1] = s[j + 1] * 0.24 + 6; o[i + 2] = s[j + 2] * 0.3 + 22; } // selective outline: deep, cool version of the edge colour
+      o[i + 3] = 255;
     }
     d.data.set(o); ctx.putImageData(d, 0, 0);
     return c;
@@ -45,15 +80,16 @@ O.sprites = (function () {
   var FASHION = { fas_novice: '#7a8a5a', fas_knight: '#8a9bb5', fas_desert: '#d8b878', fas_snow: '#e8eef8', fas_sky: '#f8f4e8', fas_sea: '#3fa0a0', fas_noble: '#8a2a5a', fas_social: '#c8a040' };
   // family silhouettes: helmets, hoods, hats, robes, capes, shields — so jobs read at a glance
   var FAM_LOOK = {
-    knight: { helm: '#a8b4c8', cape: 1, shield: 1 }, warrior: { band: '#c03030', gauntlet: '#8a6a4a' }, lancer: { helm: '#c0c8d8' }, archer: { band: '#5a8a3a', long: 1 },
-    rogue: { hood: '#2a2a34' }, mage: { hat: 1, robe: 1 }, summoner: { hood: 1, robe: 1, orb: '#90ffb0' }, cleric: { robe: 1, cape: 1, halo: 1, orb: '#fff4b0' },
-    martial: { band: '#d03030', gauntlet: '#e0c080' }, huntsman: { hood: '#5a4a2a', cape: 1 }, swordsman: { long: 1, band: '#20304a' }, tactician: { cape: 1, trim: '#e8c050', hat: 1 },
-    farm: { hat: '#d8c070' }, craft: { band: '#6a4a2a', gauntlet: '#5a4a3a' }, econ: { trim: '#e8c050', cape: 1 }, academic: { robe: 1, trim: '#e8e0c0' },
+    knight: { helm: '#a8b4c8', cape: 1, shield: 1, armor: '#c8d0e0', plume: '#c03838' }, warrior: { band: '#c03030', gauntlet: '#8a6a4a', armor: '#9a8a7a' },
+    lancer: { helm: '#c0c8d8', armor: '#a8b8d0', scarf: '#3a6ab0' }, archer: { band: '#5a8a3a', long: 1, scarf: '#6a9a3a' },
+    rogue: { hood: '#2a2a34', scarf: '#a02838' }, mage: { hat: 1, robe: 1 }, summoner: { hood: 1, robe: 1, orb: '#90ffb0' }, cleric: { robe: 1, cape: 1, halo: 1, orb: '#fff4b0' },
+    martial: { band: '#d03030', gauntlet: '#e0c080' }, huntsman: { hood: '#5a4a2a', cape: 1 }, swordsman: { long: 1, band: '#20304a', scarf: '#c84040', coat: 1 }, tactician: { cape: 1, trim: '#e8c050', hat: 1, coat: 1 },
+    farm: { hat: '#d8c070' }, craft: { band: '#6a4a2a', gauntlet: '#5a4a3a' }, econ: { trim: '#e8c050', cape: 1, coat: 1 }, academic: { robe: 1, trim: '#e8e0c0' },
     art: { band: '#ff70b0', long: 1 }, social: { cape: 1, trim: '#ffffff' }, unique: { hood: '#3a1a4a', robe: 1, orb: '#ff60f0' } };
   function lookFor(look, family, fashion, weapon, offhand) {
     var cloth = fashion && FASHION[fashion] ? FASHION[fashion] : (FAM_COLOR[family] || CLOTH[(look && look.color) || 0]);
     var o = { skin: SKIN[(look && look.skin) || 0], hair: HAIR[(look && look.hair) || 0], cloth: cloth, weapon: weapon || null }, F = FAM_LOOK[family] || {};
-    for (var k in F) o[k] = F[k] === 1 ? (k === 'hood' || k === 'hat' || k === 'cape' ? shade(cloth, -0.28) : 1) : F[k];
+    for (var k in F) o[k] = F[k] === 1 ? (k === 'hood' || k === 'hat' || k === 'cape' || k === 'coat' ? shade(cloth, k === 'coat' ? -0.12 : -0.28) : 1) : F[k];
     if (offhand === 'shield') o.shield = 1; else if (offhand === false) delete o.shield;
     if (o.shield) o.shieldCol = shade(cloth, -0.1);
     return o;
@@ -89,7 +125,7 @@ O.sprites = (function () {
     var pal = cls.palette, base = night ? shade(pal[0], -0.35) : pal[0], light = pal[1], dark = pal[2];
     var hi = shade(base, 0.3), lo = shade(base, -0.3);
     var W = Math.max(8, Math.round(w * 16)), Hh = Math.max(8, Math.round(h * 16));
-    var c = canvas(W + 4, Hh + 4), x = c.getContext('2d');
+    var c = canvas((W + 4) * SC, (Hh + 4) * SC), x = sctx(c.getContext('2d'), SC);
     var r = O.util.rng(cls.seed), cx = (W + 4) / 2, by = Hh + 2;
     var ph = (frame % 4) / 4 * Math.PI * 2, sn = Math.sin(ph), cs = Math.cos(ph), bob = Math.round(sn);
     function eye(ex, ey, big) { R(x, ex, ey, big ? 2 : 1, big ? 2 : 2, '#101010'); R(x, ex, ey, 1, 1, '#ffffff'); }
@@ -186,14 +222,14 @@ O.sprites = (function () {
       default: { // humanoid / undead: rig walk cycle scaled to the monster's size
         var hl = { skin: cls.body === 'undead' ? '#d8d0c0' : '#c89a70', hair: dark, cloth: base, cloth2: dark, weapon: r() < 0.5 ? 'sword' : 'axe' };
         if (cls.body !== 'undead' && r() < 0.4) hl.hood = dark; if (cls.body === 'undead') hl.boot = '#5a5050';
-        var hs = O.rig.frame(hl, 'walk', frame * 2), RG = O.rig, sc = Hh / 30;
-        x.imageSmoothingEnabled = false;
-        x.drawImage(hs, 0, 0, RG.CW, RG.CH, Math.round(cx - RG.FX * sc), Math.round(by - RG.FY * sc), Math.round(RG.CW * sc), Math.round(RG.CH * sc));
+        var hs = O.rig.frame(hl, 'walk', frame * 3), RG = O.rig, sc = Hh * SC / 44, re = x.__real;
+        re.imageSmoothingEnabled = false;
+        re.drawImage(hs, 0, 0, RG.CW, RG.CH, Math.round(cx * SC - RG.FX * sc), Math.round(by * SC - RG.FY * sc), Math.round(RG.CW * sc), Math.round(RG.CH * sc));
         return (cache[key] = c);
       }
     }
-    if (grade >= 4) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(255,220,120,0.18)'; x.fillRect(0, 0, c.width, c.height); x.globalCompositeOperation = 'source-over'; } // tint the body only
-    return (cache[key] = outline(c));
+    if (grade >= 4) { var re2 = x.__real; re2.globalCompositeOperation = 'source-atop'; re2.fillStyle = 'rgba(255,220,120,0.18)'; re2.fillRect(0, 0, c.width, c.height); re2.globalCompositeOperation = 'source-over'; } // tint the body only
+    return (cache[key] = outline(rimLight(c)));
   }
 
   // ---------------- tiles & backgrounds ----------------
@@ -226,28 +262,44 @@ O.sprites = (function () {
   };
   function mix(a, b, t) { var A = rgb(a), B = rgb(b); return hex(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t); }
   function rgba(c, a) { var p = rgb(c); return 'rgba(' + p[0] + ',' + p[1] + ',' + p[2] + ',' + a + ')'; }
-  function tile(theme, kind) {
-    var key = 'tile:' + theme + kind; if (cache[key]) return cache[key];
-    var P = THEME[theme] || THEME.plains, c = canvas(16, 16), x = c.getContext('2d'), r = O.util.rng(O.util.hash(key));
+  // 24 px terrain tiles, three variants each: speckled soil with strata, pebbles, cracks and roots; turf with hanging
+  // blades; theme inclusions (crystal shards, embers, coral bits, ice); planks with grain; lava with crust
+  function tile(theme, kind, v) {
+    v = v || 0;
+    var key = 'tile:' + theme + kind + v; if (cache[key]) return cache[key];
+    var P = THEME[theme] || THEME.plains, T2 = PX, c = canvas(T2, T2), x = c.getContext('2d'), r = O.util.rng(O.util.hash(key)), i;
+    var dark = shade(P.fill, -0.22), lite = shade(P.fill, 0.14);
     if (kind === 'fill' || kind === 'top') {
-      R(x, 0, 0, 16, 16, P.fill);
-      for (var i = 0; i < 14; i++) R(x, Math.floor(r() * 15), Math.floor(r() * 15), 1 + Math.floor(r() * 2), 1, shade(P.fill, r() < 0.5 ? -0.18 : 0.12));
-      for (var s2 = 0; s2 < 2; s2++) { var px = Math.floor(r() * 12), py = 6 + Math.floor(r() * 8); R(x, px, py, 3, 2, shade(P.fill, 0.18)); R(x, px, py + 1, 3, 1, shade(P.fill, -0.28)); R(x, px + 1, py, 1, 1, shade(P.fill, 0.35)); } // pebbles
+      R(x, 0, 0, T2, T2, P.fill);
+      for (i = 0; i < 4; i++) { var sy0 = 3 + Math.floor(r() * 20); for (var sx0 = 0; sx0 < T2; sx0++) if (r() < 0.75) R(x, sx0, sy0 + Math.round(Math.sin(sx0 * 0.4 + v) * 0.8), 1, 1, i % 2 ? dark : shade(P.fill, -0.1)); } // strata
+      for (i = 0; i < 26; i++) R(x, Math.floor(r() * T2), Math.floor(r() * T2), 1 + Math.floor(r() * 2), 1, r() < 0.5 ? dark : lite);
+      for (i = 0; i < 3; i++) { var px = Math.floor(r() * 19), py = 7 + Math.floor(r() * 14), pw = 3 + Math.floor(r() * 3); R(x, px, py, pw, 3, shade(P.fill, 0.2)); R(x, px + 1, py - 1, pw - 2, 1, shade(P.fill, 0.2)); R(x, px, py + 2, pw, 1, shade(P.fill, -0.32)); R(x, px + 1, py, 1, 1, shade(P.fill, 0.42)); }
+      if (r() < 0.5) { var cx0 = Math.floor(r() * 18), cy0 = 9 + Math.floor(r() * 10); for (i = 0; i < 5; i++) R(x, cx0 + i, cy0 + Math.floor(i * 0.6), 1, 1, shade(P.fill, -0.42)); } // crack
+      if (/crystal|void|abyss|deep/.test(theme) && r() < 0.7) { var gx = 3 + Math.floor(r() * 16), gy = 10 + Math.floor(r() * 10); R(x, gx, gy, 2, 4, P.acc); R(x, gx + 2, gy + 1, 2, 3, shade(P.acc, -0.3)); R(x, gx, gy, 1, 2, '#ffffff'); }
+      if (/volcano|inferno/.test(theme) && r() < 0.6) { R(x, Math.floor(r() * 22), 8 + Math.floor(r() * 14), 2, 1, '#ff8030'); }
+      if (/coral|seacity|seaforest|seamount/.test(theme) && r() < 0.6) { R(x, Math.floor(r() * 20), 9 + Math.floor(r() * 12), 3, 2, '#e08a8a'); }
       if (kind === 'top') {
-        R(x, 0, 0, 16, 4, P.top); R(x, 0, 0, 16, 1, shade(P.top, 0.35)); R(x, 0, 1, 16, 1, shade(P.top, 0.14));
-        for (var j = 0; j < 16; j++) { var dp = Math.floor(r() * 3); if (dp) R(x, j, 4, 1, dp, j % 3 === 0 ? shade(P.top, -0.22) : P.top); } // ragged turf edge
-        R(x, 0, 6, 16, 1, shade(P.fill, -0.15));
+        if (/plains|forest|swamp|mountain|coast|wind/.test(theme)) for (i = 0; i < 3; i++) { var rx0 = Math.floor(r() * 22); for (var ry = 7; ry < 7 + 4 + Math.floor(r() * 6); ry++) R(x, rx0 + Math.round(Math.sin(ry) * 0.7), ry, 1, 1, '#5a3a22'); } // roots
+        var turf = /snow/.test(theme) ? 5 : 6;
+        R(x, 0, 0, T2, turf, P.top); R(x, 0, 0, T2, 1, shade(P.top, 0.4)); R(x, 0, 1, T2, 1, shade(P.top, 0.18)); R(x, 0, turf - 1, T2, 1, shade(P.top, -0.12));
+        for (var j = 0; j < T2; j++) { var dp = Math.floor(r() * 4); if (dp) R(x, j, turf, 1, dp, j % 3 === 0 ? shade(P.top, -0.25) : P.top); if (r() < 0.25) R(x, j, 2 + Math.floor(r() * 2), 1, 1, shade(P.top, 0.3)); } // ragged hanging edge + tufts
+        R(x, 0, turf + 3, T2, 1, shade(P.fill, -0.18));
+        if (theme === 'snow') { for (i = 0; i < T2; i += 4) R(x, i + Math.floor(r() * 2), turf, 2, 1, '#c8dcf0'); }
       }
     } else if (kind === 'plat') {
-      R(x, 0, 0, 16, 5, P.plat); R(x, 0, 0, 16, 1, shade(P.plat, 0.4)); R(x, 0, 2, 16, 1, shade(P.plat, -0.12)); R(x, 0, 4, 16, 1, shade(P.plat, -0.45));
-      R(x, 7, 0, 1, 5, shade(P.plat, -0.3)); R(x, 2, 1, 1, 1, '#e0d8c8'); R(x, 12, 3, 1, 1, '#e0d8c8');
-      R(x, 3, 5, 2, 3, shade(P.plat, -0.4)); R(x, 11, 5, 2, 3, shade(P.plat, -0.4)); // brackets
+      var stone = /sky|cloud|city|seacity/.test(theme);
+      R(x, 0, 0, T2, 7, P.plat); R(x, 0, 0, T2, 1, shade(P.plat, 0.42)); R(x, 0, 6, T2, 1, shade(P.plat, -0.5)); R(x, 0, 3, T2, 1, shade(P.plat, -0.14));
+      if (stone) { R(x, 11, 0, 1, 6, shade(P.plat, -0.3)); R(x, 1, 1, 3, 1, '#ffffff'); }
+      else { for (i = 0; i < 4; i++) R(x, Math.floor(r() * 20), 1 + Math.floor(r() * 4), 3 + Math.floor(r() * 3), 1, shade(P.plat, -0.22)); R(x, 11, 0, 1, 6, shade(P.plat, -0.35)); R(x, 3, 2, 1, 1, '#e8e0d0'); R(x, 19, 4, 1, 1, '#e8e0d0'); }
+      R(x, 4, 7, 3, 4, shade(P.plat, -0.45)); R(x, 17, 7, 3, 4, shade(P.plat, -0.45)); R(x, 4, 7, 1, 4, shade(P.plat, -0.2)); R(x, 17, 7, 1, 4, shade(P.plat, -0.2));
     } else if (kind === 'ladder') {
-      R(x, 5, 0, 2, 16, '#a07a40'); R(x, 9, 0, 2, 16, '#a07a40'); R(x, 5, 0, 1, 16, '#c8a060'); R(x, 9, 0, 1, 16, '#c8a060');
-      for (var k = 0; k < 4; k++) { R(x, 5, k * 4 + 1, 6, 1, '#8a6a3a'); R(x, 5, k * 4 + 2, 6, 1, '#5a4020'); }
+      R(x, 7, 0, 3, T2, '#9a7038'); R(x, 14, 0, 3, T2, '#9a7038'); R(x, 7, 0, 1, T2, '#d0a868'); R(x, 14, 0, 1, T2, '#d0a868'); R(x, 9, 0, 1, T2, '#6a4a20'); R(x, 16, 0, 1, T2, '#6a4a20');
+      for (var k = 0; k < 4; k++) { R(x, 7, k * 6 + 2, 10, 2, '#8a6a3a'); R(x, 7, k * 6 + 2, 10, 1, '#b08a50'); R(x, 7, k * 6 + 4, 10, 1, '#4a3018'); }
     } else if (kind === 'hazard') {
-      R(x, 0, 0, 16, 16, '#e0501a'); for (var h = 0; h < 7; h++) R(x, Math.floor(r() * 14), Math.floor(r() * 14), 3, 2, r() < 0.5 ? '#ffd040' : '#ff8a2a');
-      for (var h2 = 0; h2 < 3; h2++) R(x, Math.floor(r() * 13), Math.floor(r() * 13), 3, 2, '#7a2a10'); R(x, 0, 0, 16, 1, '#ffe080');
+      R(x, 0, 0, T2, T2, '#d8461a');
+      for (i = 0; i < 9; i++) R(x, Math.floor(r() * 21), Math.floor(r() * 21), 3 + Math.floor(r() * 3), 2, r() < 0.5 ? '#ffd040' : '#ff8a2a');
+      for (i = 0; i < 4; i++) { var kx = Math.floor(r() * 18), ky = Math.floor(r() * 18); R(x, kx, ky, 5, 3, '#6a2410'); R(x, kx + 1, ky, 3, 1, '#8a3418'); }
+      R(x, 0, 0, T2, 1, '#fff0a0'); R(x, 0, 1, T2, 1, '#ffc050');
     }
     return (cache[key] = c);
   }
@@ -261,7 +313,7 @@ O.sprites = (function () {
   var FLOWER = ['#ff6a8a', '#ffd84a', '#ffffff', '#8ac8ff', '#c88aff'];
   function decor(theme, kind, v) {
     var key = 'dec:' + theme + kind + v; if (cache[key]) return cache[key];
-    var P = THEME[theme] || THEME.plains, c = canvas(16, 16), x = c.getContext('2d'), r = O.util.rng(O.util.hash(key)), b = 15;
+    var P = THEME[theme] || THEME.plains, c = canvas(16 * SC, 16 * SC), x = sctx(c.getContext('2d'), SC), r = O.util.rng(O.util.hash(key)), b = 15;
     switch (kind) {
       case 'grass': case 'drygrass': case 'fern': for (var i = 0; i < 4; i++) { var gx = 3 + i * 3 + Math.floor(r() * 2), gh = 2 + Math.floor(r() * 4); R(x, gx, b - gh + 1, 1, gh, kind === 'drygrass' ? '#c8a860' : i % 2 ? shade(P.top, 0.25) : shade(P.top, -0.1)); if (kind === 'fern') R(x, gx - 1, b - gh + 2, 3, 1, shade(P.top, 0.15)); } break;
       case 'flower': { var fc = FLOWER[v % FLOWER.length]; R(x, 7, b - 3, 1, 4, shade(P.top, -0.2)); R(x, 6, b - 5, 3, 2, fc); R(x, 7, b - 5, 1, 1, '#fff6c0'); R(x, 9, b - 1, 2, 1, shade(P.top, 0.2)); break; }
@@ -287,11 +339,17 @@ O.sprites = (function () {
   // parallax layers: far (hazy silhouettes) / mid / near (dark, close); haze pulls each layer toward the sky colour
   function background(theme, layer, w, h) {
     var key = 'bg:' + theme + layer + w; if (cache[key]) return cache[key];
-    var P = THEME[theme] || THEME.plains, c = canvas(w, h), x = c.getContext('2d'), r = O.util.rng(O.util.hash(key));
+    var P = THEME[theme] || THEME.plains, c = canvas(w * SC, h * SC), x = sctx(c.getContext('2d'), SC), r = O.util.rng(O.util.hash(key));
     var skyc = P.sky[1], col = layer === 'far' ? mix(P.far, skyc, 0.25) : layer === 'mid' ? P.mid : shade(P.mid, -0.38);
     var base = layer === 'far' ? h * 0.52 : layer === 'mid' ? h * 0.68 : h * 0.82, i;
     function ridge(amp, step, jag) { x.beginPath(); x.moveTo(0, h); var y0 = base; for (var m = 0; m <= w; m += step) { y0 = base - Math.abs(Math.sin(m * 0.011 + 1.7) * 0.6 + Math.sin(m * 0.029) * 0.4) * amp - r() * jag; x.lineTo(m, y0); } x.lineTo(w, h); x.fill(); }
-    function tree(tx, ty, s, cc) { R(x, tx - 1, ty - s * 0.6, 2, s * 0.6, shade(cc, -0.3)); E(x, tx, ty - s * 0.75, s * 0.35, s * 0.3, cc); E(x, tx - s * 0.12, ty - s * 0.85, s * 0.18, s * 0.14, shade(cc, 0.15)); }
+    // layered canopy: dark underside, mid clusters, lit crown and leaf glints; trunk with a lit edge and branches
+    function tree(tx, ty, s, cc) {
+      var tr = shade(cc, -0.5), tw = Math.max(2, s * 0.07);
+      R(x, tx - tw / 2, ty - s * 0.62, tw, s * 0.62, tr); R(x, tx - tw / 2, ty - s * 0.62, 1, s * 0.62, shade(tr, 0.25)); R(x, tx - s * 0.14, ty - s * 0.56, s * 0.13, 1, tr); R(x, tx + tw / 2, ty - s * 0.5, s * 0.13, 1, tr);
+      [[0, -0.72, 0.38, 0.24, -0.22], [-0.24, -0.64, 0.24, 0.17, -0.28], [0.25, -0.64, 0.24, 0.17, -0.25], [-0.12, -0.86, 0.24, 0.17, -0.04], [0.13, -0.84, 0.22, 0.16, 0.0], [-0.04, -0.98, 0.16, 0.11, 0.16]].forEach(function (b) { E(x, tx + b[0] * s, ty + b[1] * s, b[2] * s, b[3] * s, shade(cc, b[4])); });
+      for (var q2 = 0; q2 < 7; q2++) R(x, tx - s * 0.28 + r() * s * 0.32, ty - s * (0.8 + r() * 0.22), 2, 1, shade(cc, 0.32));
+    }
     x.fillStyle = col;
     if (/sky|cloud|city|storm|wind/.test(theme)) {
       if (layer === 'far') for (i = 0; i < 16; i++) { var cx2 = r() * w, cy2 = base + (r() - 0.3) * h * 0.25; E(x, cx2, cy2, 30 + r() * 40, 8 + r() * 10, shade(col, 0.25)); E(x, cx2 - 10, cy2 - 4, 18 + r() * 20, 6 + r() * 6, shade(col, 0.4)); }
@@ -340,7 +398,7 @@ O.sprites = (function () {
   // drifting cloud strip for skies that are visible
   function clouds(theme, w) {
     var key = 'cl:' + theme + w; if (cache[key]) return cache[key];
-    var c = canvas(w, 110), x = c.getContext('2d'), r = O.util.rng(O.util.hash(key)), col = theme === 'storm' ? '#8a8aa0' : theme === 'volcano' ? '#a07060' : '#ffffff';
+    var c = canvas(w * SC, 110 * SC), x = sctx(c.getContext('2d'), SC), r = O.util.rng(O.util.hash(key)), col = theme === 'storm' ? '#8a8aa0' : theme === 'volcano' ? '#a07060' : '#ffffff';
     for (var i = 0; i < 9; i++) { var cx2 = r() * w, cy2 = 18 + r() * 70, s = 0.6 + r(); x.globalAlpha = 0.55 + r() * 0.3; E(x, cx2, cy2, 26 * s, 6 * s, col); E(x, cx2 - 12 * s, cy2 - 4 * s, 14 * s, 6 * s, col); E(x, cx2 + 10 * s, cy2 - 3 * s, 12 * s, 5 * s, col); x.globalAlpha = 0.25; E(x, cx2, cy2 + 3 * s, 24 * s, 3 * s, shade(col, -0.25)); }
     x.globalAlpha = 1;
     return (cache[key] = c);
@@ -362,7 +420,7 @@ O.sprites = (function () {
   // village buildings and props (32x32, bottom-centre anchored); campfire / forge / altar animate by frame
   function station(type, frame) {
     var key = 'st:' + type + (frame % 4); if (cache[key]) return cache[key];
-    var c = canvas(36, 36), x = c.getContext('2d'), b = 35, f = frame % 4;
+    var c = canvas(36 * SC, 36 * SC), x = sctx(c.getContext('2d'), SC), b = 35, f = frame % 4;
     function house(wall, roof, sign) {
       R(x, 6, b - 18, 24, 18, wall); R(x, 6, b - 18, 24, 2, shade(wall, 0.2)); R(x, 6, b - 18, 1, 18, shade(wall, 0.15)); R(x, 29, b - 18, 1, 18, shade(wall, -0.3));
       for (var i = 0; i < 9; i++) R(x, 3 + i * 1.5, b - 19 - i, 30 - i * 3, 1, i === 0 ? shade(roof, -0.3) : i % 3 === 0 ? shade(roof, 0.15) : roof);
@@ -386,12 +444,12 @@ O.sprites = (function () {
         fl.forEach(function (q) { var hh = q[1] + ((f + q[0]) % 2) * 2; R(x, 18 - 3 + q[0], b - 3 - hh, 6 - q[0] * 2, hh, q[2]); });
         break;
     }
-    return (cache[key] = outline(c, '#1a1020'));
+    return (cache[key] = outline(rimLight(c), '#1a1020'));
   }
   // swirling portal oval (6 frames); kind: plain | gate | transport | secret
   function portal(kind, frame) {
     var key = 'pt:' + kind + (frame % 6); if (cache[key]) return cache[key];
-    var c = canvas(20, 32), x = c.getContext('2d'), col = { gate: '#a070ff', transport: '#ffd060', secret: '#60ffb0' }[kind] || '#60d8ff';
+    var c = canvas(20 * SC, 32 * SC), x = sctx(c.getContext('2d'), SC), col = { gate: '#a070ff', transport: '#ffd060', secret: '#60ffb0' }[kind] || '#60d8ff';
     for (var ring = 0; ring < 4; ring++) { x.globalAlpha = 0.25 + ring * 0.18; E(x, 10, 16, 8 - ring * 2, 14 - ring * 3, ring % 2 ? shade(col, 0.3) : col); }
     x.globalAlpha = 1;
     for (var i = 0; i < 6; i++) { var a = (i / 6 + frame / 6) * Math.PI * 2; R(x, 10 + Math.cos(a) * 6, 16 + Math.sin(a) * 11, 2, 1, '#ffffff'); }
@@ -399,9 +457,9 @@ O.sprites = (function () {
   }
   // ---------------- icons ----------------
   var POTION = { hp: '#e04040', mp: '#4060e0', end: '#e0b030' };
-  function itemIcon(id, def) {
-    var key = 'icon:' + id; if (cache[key]) return cache[key];
-    var c = canvas(14, 14), x = c.getContext('2d'), d = def || {};
+  function itemIcon(id, def, world) {
+    var key = 'icon:' + id + (world ? ':w' : ''); if (cache[key]) return cache[key];
+    var c = world ? canvas(14 * SC, 14 * SC) : canvas(14, 14), x = world ? sctx(c.getContext('2d'), SC) : c.getContext('2d'), d = def || {};
     var gcol = O.DATA.T.gradeColors[Math.min(5, d.grade || 1)] || '#fff';
     var cat = d.cat;
     if (cat === 'con' || cat === 'book' || cat === 'tool') {
@@ -413,7 +471,7 @@ O.sprites = (function () {
       else { R(x, 3, 3, 8, 8, '#a08a6a'); R(x, 4, 4, 6, 6, '#c8b08a'); }
     } else if (cat === 'wpn' || cat === 'shd' || cat === 'oo') {
       var w = d.wtype || (d.onlyOne ? 'sword' : 'sword');
-      O.rig.weapon(x, d.onlyOne || w, w === 'bow' ? [5, 7] : [3, 11], w === 'bow' ? 90 : 135, {});
+      O.rig.weapon(x, d.onlyOne || w, w === 'bow' ? [5, 7] : [3, 11], w === 'bow' ? 90 : 135, {}, 1);
       if (cat === 'oo') { x.globalCompositeOperation = 'source-atop'; R(x, 0, 0, 14, 14, 'rgba(255,200,60,0.4)'); x.globalCompositeOperation = 'source-over'; }
     } else if (cat === 'art') { x.strokeStyle = '#e0c060'; x.beginPath(); x.arc(7, 6, 4, 0, Math.PI * 2); x.stroke(); R(x, 6, 10, 3, 3, /ring/.test(id) ? '#c060ff' : '#60c0ff'); }
     else if (cat === 'fas') { R(x, 3, 3, 8, 9, FASHION[id] || '#7a8a5a'); R(x, 1, 3, 2, 5, FASHION[id] || '#7a8a5a'); R(x, 11, 3, 2, 5, FASHION[id] || '#7a8a5a'); }
@@ -438,7 +496,7 @@ O.sprites = (function () {
   }
   function nodeIcon(type) {
     var key = 'node:' + type; if (cache[key]) return cache[key];
-    var c = canvas(16, 16), x = c.getContext('2d');
+    var c = canvas(16 * SC, 16 * SC), x = sctx(c.getContext('2d'), SC);
     var map = { fossil: 'bone', rune: 'stone', relic: 'stone', farmplot: 'herb', sapling: 'herb', scenic: 'crystal', docs: 'tree', score: 'bone', clue: 'voidshard', memory: 'crystal',
       shadow: 'voidshard', anomaly: 'voidshard', meteor: 'ore', gate: 'voidshard', debris: 'stone', fire: 'obsidian', acro: 'cloud', tradegoods: 'tree', gamble: 'crystal' };
     if (type === 'livestock' || type === 'livestock_wild') { var s = monster({ body: 'beast', seed: O.util.hash(type), palette: ['#e8e0d0', '#ffffff', '#8a7a6a'] }, 1.0, 0.9, 1, 0); x.drawImage(s, 0, 0, 16, 16); return (cache[key] = c); }
@@ -446,7 +504,7 @@ O.sprites = (function () {
     nodeShape(x, map[type] || type, 2);
     return (cache[key] = outline(c));
   }
-  return { lookFor: lookFor, npcLook: npcLook, avatarSprite: avatarSprite, silhouette: silhouette, monster: monster, tile: tile, background: background, itemIcon: itemIcon,
+  return { PX: PX, SC: SC, rimLight: rimLight, sctx: sctx, lookFor: lookFor, npcLook: npcLook, avatarSprite: avatarSprite, silhouette: silhouette, monster: monster, tile: tile, background: background, itemIcon: itemIcon,
     decor: decor, DECOR: DECOR, clouds: clouds, glow: glow, vignette: vignette, station: station, portal: portal, mix: mix, rgba: rgba,
     nodeIcon: nodeIcon, THEME: THEME, shade: shade, FAM_COLOR: FAM_COLOR, canvas: canvas, outline: outline, rgb: rgb };
 })();

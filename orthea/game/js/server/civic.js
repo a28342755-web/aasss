@@ -27,7 +27,7 @@ O.civic = (function () {
     var x = inst.map.w * (0.35 + Math.random() * 0.5);
     var m = O.sim.spawnMonster(inst, { species: U.pick(Math.random, OUTLAW_SPECIES), x: x, y: inst.map.surfAt(x), grade: Math.min(5, Math.max(2, (inst.sub.grade || 1) + 1)) }, { minion: true });
     if (!m) return null;
-    m.name = '현상수배범 ' + U.pick(Math.random, ALIAS); m.title = '현상수배범'; m.aggressive = true;
+    m.name = '현상수배범 ' + U.pick(Math.random, ALIAS); m.title = ''; m.aggressive = true;
     m.hp = m.maxHp = Math.round(m.maxHp * 1.5);
     m.wanted = { bounty: 500 + 50 * (m.grade - 1) * (inst.sub.depth || 1) }; // 현상금 기본 500 Or 이상
     for (var id in inst.avatars) if (!inst.avatars[id].companion) world.toast(id, '⚠ ' + m.name + ' 출몰! 현상금 ' + m.wanted.bounty + ' Or', 'rumor');
