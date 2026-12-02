@@ -467,7 +467,7 @@ O.render = (function () {
     if (!a) return;
     var x = sx(a.x), y = sy(a.y); if (!me && (x < -60 || x > VW + 60)) return;
     var fam = a.job ? (O.prog.jobById[a.job] || {}).family : null;
-    var look = S.lookFor(a.look || {}, fam, a.fashion || a.fa, a.weaponId || a.w, a.off);
+    var look = S.lookFor(a.look || {}, fam, a.fashion || a.fa, a.weaponId || a.w, a.off, a.job);
     var anim = a.anim || (a.dead || a.d ? 'dead' : 'idle');
     var idx = RG.index(anim, a.animT != null ? a.animT : st.time + (a.seed || 0), a.animDur);
     var face = a.facing || a.f || 1, ox = face > 0 ? RG.FX : RG.CW - RG.FX;
