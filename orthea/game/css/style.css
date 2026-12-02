@@ -1,3 +1,6 @@
+/* Galmuri11 pixel font by Lee Minseo (quiple), SIL Open Font License 1.1, see fonts/Galmuri-OFL.md */
+@font-face{font-family:"Galmuri11";src:url(fonts/Galmuri11.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Galmuri11";src:url(fonts/Galmuri11-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
 :root{--bg:#0b0a14;--panel:rgba(18,14,30,.94);--line:#3a2f55;--txt:#ece6ff;--dim:#9a92b8;--gold:#ffd060;--good:#7dff9a;--bad:#ff6a6a;--hp:#e04050;--mp:#4a7cff;--end:#e0b030;--acc:#a58bff}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:13px/1.45 "DungGeunMo","Galmuri11","Noto Sans KR","Apple SD Gothic Neo",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
