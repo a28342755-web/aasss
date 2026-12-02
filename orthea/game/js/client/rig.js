@@ -6,13 +6,13 @@ var O = globalThis.O || (globalThis.O = {});
 
 O.rig = (function () {
   var K = 1.5, CW = 96, CH = 80, FX = 40, FY = 74; // scale vs. the 16 px rig, canvas, foot anchor (feet bottom row = FY - 1)
-  var D = Math.PI / 180, cache = {}, jcache = {};
+  var D = Math.PI / 180, cache = {}, jcache = {}, cacheN = 0;
   function dir(a) { return [Math.sin(a * D), Math.cos(a * D)]; } // 0 = down, 90 = forward, 180 = up
   function S() { return O.sprites; }
 
   // ---------------- poses & animations ----------------
   var BASE = { lean: 0, tilt: 0, aB: -8, eB: 12, aF: 8, eF: 12, hB: -4, kB: 0, hF: 4, kF: 0, w: null, rot: 0, air: 0, dy: 0, slide: 0,
-    smear: null, glow: 0, bow: 0, tail: 0, wing: 0, shieldUp: 0, lie: 0, blink: 0 };
+    smear: null, glow: 0, bow: 0, tail: 0, wing: 0, shieldUp: 0, lie: 0, blink: 0, wince: 0 };
   function P(o) { var p = {}, k; for (k in BASE) p[k] = BASE[k]; for (k in o) p[k] = o[k]; return p; }
   function cyc(n, fn) { var out = []; for (var i = 0; i < n; i++) out.push(P(fn(i / n * Math.PI * 2, i))); return out; }
   function lerp(a, b, t) { var p = {}; for (var k in BASE) { var va = a[k], vb = b[k]; p[k] = typeof va === 'number' && typeof vb === 'number' ? va + (vb - va) * t : (t < 0.5 ? va : vb); } return p; }
@@ -34,119 +34,119 @@ O.rig = (function () {
     return out;
   }
   var ANIM = {
-    idle: { fps: 6, loop: true, frames: cyc(8, function (p, i) { var b = Math.sin(p); return { dy: b > 0.3 ? 1 : 0, aF: 8 + b * 3, aB: -8 - b * 3, eF: 14 + b * 4, eB: 12 + b * 2, tilt: b * 2, wing: b * 0.3, tail: b, blink: i === 5 ? 1 : 0 }; }) },
-    walk: { fps: 16, loop: true, frames: cyc(12, function (p) { var s = Math.sin(p), c = Math.cos(p);
+    idle: { fps: 8, loop: true, frames: cyc(12, function (p, i) { var b = Math.sin(p); return { dy: b > 0.3 ? 1 : 0, aF: 8 + b * 3, aB: -8 - b * 3, eF: 14 + b * 4, eB: 12 + b * 2, tilt: b * 2, wing: b * 0.3, tail: b, blink: i === 8 ? 1 : 0 }; }) },
+    walk: { fps: 21, loop: true, frames: cyc(16, function (p) { var s = Math.sin(p), c = Math.cos(p);
       return { lean: 7, hF: 30 * s, kF: -50 * Math.max(0, c), hB: -30 * s, kB: -50 * Math.max(0, -c), aF: -26 * s, eF: 20 + 16 * Math.max(0, s), aB: 26 * s, eB: 20 + 16 * Math.max(0, -s),
         dy: Math.abs(c) > 0.7 ? 0 : 1, tail: s * 2, wing: s * 0.5 }; }) },
     jump: { fps: 1, loop: true, frames: [P({ air: 1, lean: 6, hF: 45, kF: -85, hB: -5, kB: -60, aF: 150, eF: -10, aB: 130, eB: -10, wing: 1 })] },
     fall: { fps: 1, loop: true, frames: [P({ air: 1, lean: -4, hF: 18, kF: -15, hB: -22, kB: -25, aF: 110, eF: 10, aB: 70, eB: 10, wing: -0.6 })] },
-    atk_slash: { fps: 20, loop: false, frames: keys(7, [
+    atk_slash: { fps: 20, loop: false, frames: keys(10, [
       [0, { lean: 0, aF: 30, eF: 30, w: 60, aB: -10, eB: 20, hF: 6, hB: -6 }],
       [0.3, { lean: -10, aF: 168, eF: 18, w: 210, aB: -30, eB: 30, hF: 10, hB: -16 }],
       [0.55, { lean: 14, aF: 70, eF: 4, w: 55, aB: -45, eB: 24, hF: 28, kF: -14, hB: -28, kB: -4 }, 'arc'],
       [1, { lean: 5, aF: 40, eF: 25, w: 75, aB: -20, eB: 20, hF: 16, hB: -16 }]]) },
-    atk_thrust: { fps: 20, loop: false, frames: keys(7, [
+    atk_thrust: { fps: 20, loop: false, frames: keys(10, [
       [0, { aF: 50, eF: 40, w: 95, hF: 8, hB: -8 }],
       [0.35, { lean: -8, aF: 70, eF: 75, w: 92, aB: -20, eB: 40, hF: 14, hB: -14, slide: -3 }],
       [0.6, { lean: 15, aF: 92, eF: 0, w: 90, aB: -40, eB: 20, hF: 30, kF: -8, hB: -30, slide: 2 }, 'line'],
       [1, { lean: 4, aF: 70, eF: 40, w: 95, hF: 14, hB: -14 }]]) },
-    atk_smash: { fps: 18, loop: false, frames: keys(7, [
+    atk_smash: { fps: 18, loop: false, frames: keys(10, [
       [0, { aF: 40, eF: 20, w: 80, aB: 30, eB: 20, hF: 6, hB: -6 }],
       [0.35, { lean: -14, aF: 192, eF: 0, w: 198, aB: 172, eB: 10, hF: 8, hB: -12, dy: -1 }],
       [0.6, { lean: 24, aF: 60, eF: 0, w: 65, aB: 60, eB: 10, hF: 34, kF: -48, hB: -30, kB: -48 }, 'arc'],
       [1, { lean: 10, aF: 50, eF: 20, w: 80, aB: 40, eB: 20, hF: 20, kF: -20, hB: -20, kB: -20 }]]) },
-    atk_shoot: { fps: 16, loop: false, frames: keys(7, [
+    atk_shoot: { fps: 16, loop: false, frames: keys(10, [
       [0, { aF: 60, eF: 10, aB: 20, eB: 30, bow: 0, hF: 10, hB: -10 }],
       [0.4, { aF: 90, eF: 0, aB: 82, eB: 150, bow: 1, lean: -4, hF: 12, hB: -12 }],
       [0.55, { aF: 90, eF: 0, aB: 40, eB: 60, bow: 0, lean: 3, hF: 12, hB: -12 }, 'arrow'],
       [1, { aF: 75, eF: 10, aB: 10, eB: 30, bow: 0, hF: 10, hB: -10 }]]) },
-    atk_cast: { fps: 16, loop: false, frames: keys(7, [
+    atk_cast: { fps: 16, loop: false, frames: keys(10, [
       [0, { aF: 40, eF: 30, w: 150, aB: 10, eB: 20 }],
       [0.35, { aF: 155, eF: -10, w: 178, aB: 125, eB: 20, glow: 1, lean: -5 }],
       [0.6, { aF: 100, eF: 0, w: 100, aB: 60, eB: 20, glow: 2, lean: 10, hF: 18, hB: -18 }, 'burst'],
       [1, { aF: 60, eF: 20, w: 80, aB: 10, eB: 15, lean: 2 }]]) },
-    atk_punch: { fps: 22, loop: false, frames: keys(7, [
+    atk_punch: { fps: 22, loop: false, frames: keys(10, [
       [0, { aF: 30, eF: 90, aB: 25, eB: 100, hF: 10, hB: -10 }],
       [0.3, { aF: 40, eF: 105, aB: 30, eB: 115, lean: -6, hF: 14, hB: -14 }],
       [0.5, { aF: 92, eF: 0, aB: 20, eB: 110, lean: 13, hF: 24, kF: -10, hB: -24 }, 'fist'],
       [0.75, { aF: 40, eF: 100, aB: 92, eB: 0, lean: 14, hF: 24, kF: -10, hB: -24 }, 'fistB'],
       [1, { aF: 30, eF: 60, aB: 20, eB: 60, lean: 4, hF: 12, hB: -12 }]]) },
-    cast: { fps: 8, loop: true, frames: cyc(4, function (p) { var s = Math.sin(p); return { aF: 140 + s * 4, eF: -10, aB: 125 - s * 4, eB: -5, glow: 1 + (s > 0 ? 1 : 0), lean: -3, w: 168, dy: s > 0.5 ? -1 : 0 }; }) },
-    hurt: { fps: 12, loop: false, frames: keys(3, [[0, { lean: -18, tilt: -16, aF: 145, eF: 30, aB: 35, eB: 50, hF: -6, hB: -26, kB: -12 }], [1, { lean: -6, tilt: -4, aF: 60, eF: 30, aB: 0, eB: 30, hF: 4, hB: -12 }]]) },
-    dodge: { fps: 28, loop: false, frames: cyc(8, function (p) { return { rot: p / Math.PI * 180, lean: 30, hF: 80, kF: -130, hB: 60, kB: -130, aF: 60, eF: 80, aB: 40, eB: 80 }; }) },
+    cast: { fps: 12, loop: true, frames: cyc(6, function (p) { var s = Math.sin(p); return { aF: 140 + s * 4, eF: -10, aB: 125 - s * 4, eB: -5, glow: 1 + (s > 0 ? 1 : 0), lean: -3, w: 168, dy: s > 0.5 ? -1 : 0 }; }) },
+    hurt: { fps: 20, loop: false, frames: keys(5, [[0, { lean: -20, tilt: -18, aF: 145, eF: 30, aB: 35, eB: 50, hF: -6, hB: -26, kB: -12, slide: -2, wince: 1 }], [0.5, { lean: -12, tilt: -10, aF: 100, eF: 30, aB: 20, eB: 40, hF: 0, hB: -18, slide: -1, wince: 1 }], [1, { lean: -4, tilt: -3, aF: 50, eF: 30, aB: 0, eB: 30, hF: 4, hB: -12 }]]) },
+    dodge: { fps: 35, loop: false, frames: cyc(10, function (p) { return { rot: p / Math.PI * 180, lean: 30, hF: 80, kF: -130, hB: 60, kB: -130, aF: 60, eF: 80, aB: 40, eB: 80 }; }) },
     guard: { fps: 1, loop: true, frames: [P({ lean: -4, aF: 75, eF: 70, w: 170, aB: 70, eB: 40, hF: 18, kF: -25, hB: -18, kB: -25, shieldUp: 1 })] },
-    climb: { fps: 8, loop: true, frames: cyc(6, function (p) { var s = Math.sin(p); return { aF: 150 + 25 * s, eF: -10, aB: 150 - 25 * s, eB: -10, hF: 30 + 25 * s, kF: -60, hB: 30 - 25 * s, kB: -60 }; }) },
+    climb: { fps: 11, loop: true, frames: cyc(8, function (p) { var s = Math.sin(p); return { aF: 150 + 25 * s, eF: -10, aB: 150 - 25 * s, eB: -10, hF: 30 + 25 * s, kF: -60, hB: 30 - 25 * s, kB: -60 }; }) },
     // family stances (idle variants): every job family stands and breathes its own way
-    idle_guard: { fps: 5, loop: true, frames: cyc(8, function (p, i) { var b = Math.sin(p); return { lean: 4, aF: 52 + b * 2, eF: 40, w: 72 + b * 3, aB: 62, eB: 50, hF: 14, kF: -18, hB: -14, kB: -14, shieldUp: 1, dy: b > 0.3 ? 1 : 0, blink: i === 6 ? 1 : 0 }; }) },
-    idle_heavy: { fps: 5, loop: true, frames: cyc(8, function (p, i) { var b = Math.sin(p); return { lean: 3, aF: 128 + b * 3, eF: -112, w: 215 + b * 4, aB: -16 - b * 3, eB: 18, hF: 18, kF: -6, hB: -18, kB: -4, dy: b > 0.3 ? 1 : 0, tilt: b, blink: i === 5 ? 1 : 0 }; }) },
-    idle_spear: { fps: 5, loop: true, frames: cyc(8, function (p, i) { var b = Math.sin(p); return { lean: 8, aF: 72 + b * 2, eF: 22, w: 84 + b * 2, aB: 58, eB: 42, hF: 22, kF: -22, hB: -22, kB: -12, dy: b > 0.3 ? 1 : 0, blink: i === 3 ? 1 : 0 }; }) },
-    idle_bow: { fps: 5, loop: true, frames: cyc(8, function (p, i) { var b = Math.sin(p); return { lean: 2, aF: 58 + b * 3, eF: 8, aB: 22 + b * 2, eB: 48, hF: 10, hB: -10, dy: b > 0.3 ? 1 : 0, tilt: b * 1.5, blink: i === 6 ? 1 : 0 }; }) },
-    idle_crouch: { fps: 7, loop: true, frames: cyc(8, function (p, i) { var b = Math.sin(p); return { lean: 14, aF: 42 + b * 4, eF: 84, w: 230, aB: 34 - b * 4, eB: 92, hF: 40, kF: -62, hB: -8, kB: -52, dy: b > 0 ? 1 : 0, blink: i === 2 ? 1 : 0 }; }) },
-    idle_caster: { fps: 5, loop: true, frames: cyc(8, function (p, i) { var b = Math.sin(p); return { lean: -2, aF: 28, eF: 22, w: 172, aB: 62 + b * 8, eB: 40 - b * 6, hF: 6, hB: -6, glow: i % 4 === 1 ? 1 : 0, dy: b > 0.3 ? 1 : 0, tilt: -b, blink: i === 6 ? 1 : 0 }; }) },
-    idle_fight: { fps: 8, loop: true, frames: cyc(6, function (p, i) { var b = Math.sin(p); return { lean: 8, aF: 42 + b * 6, eF: 112, aB: 30 - b * 6, eB: 122, hF: 22, kF: -24, hB: -22, kB: -14, dy: Math.abs(b) > 0.5 ? 1 : 0 }; }) },
-    idle_iai: { fps: 4, loop: true, frames: cyc(8, function (p, i) { var b = Math.sin(p); return { lean: 12, aF: 22, eF: 34, w: 248 + b * 2, aB: 40, eB: 80, hF: 32, kF: -42, hB: -26, kB: -20, dy: b > 0.4 ? 1 : 0, blink: i === 4 ? 1 : 0 }; }) },
-    idle_command: { fps: 5, loop: true, frames: cyc(8, function (p, i) { var b = Math.sin(p); return { lean: -3, aF: 24 + b * 2, eF: 88, aB: -34, eB: 104, hF: 6, hB: -6, dy: b > 0.4 ? 1 : 0, tilt: -1, blink: i === 5 ? 1 : 0 }; }) },
-    idle_dance: { fps: 7, loop: true, frames: cyc(8, function (p) { var b = Math.sin(p), c = Math.cos(p); return { lean: b * 7, tilt: -b * 6, aF: 120 + b * 30, eF: 20, aB: 110 - b * 30, eB: 24, hF: 10 + c * 12, kF: -10 - Math.max(0, c) * 20, hB: -10 + c * 12, kB: -8, dy: Math.abs(b) > 0.7 ? 1 : 0, wing: b }; }) },
-    land: { fps: 14, loop: false, frames: keys(3, [[0, { lean: 10, hF: 34, kF: -56, hB: -30, kB: -44, aF: 60, eF: 30, aB: 50, eB: 30, dy: 2 }], [1, { lean: 3, hF: 8, kF: -8, hB: -8, kB: -6, aF: 20, eF: 18, aB: -10, eB: 16 }]]) },
+    idle_guard: { fps: 8, loop: true, frames: cyc(12, function (p, i) { var b = Math.sin(p); return { lean: 4, aF: 52 + b * 2, eF: 40, w: 72 + b * 3, aB: 62, eB: 50, hF: 14, kF: -18, hB: -14, kB: -14, shieldUp: 1, dy: b > 0.3 ? 1 : 0, blink: i === 6 ? 1 : 0 }; }) },
+    idle_heavy: { fps: 8, loop: true, frames: cyc(12, function (p, i) { var b = Math.sin(p); return { lean: 3, aF: 128 + b * 3, eF: -112, w: 215 + b * 4, aB: -16 - b * 3, eB: 18, hF: 18, kF: -6, hB: -18, kB: -4, dy: b > 0.3 ? 1 : 0, tilt: b, blink: i === 5 ? 1 : 0 }; }) },
+    idle_spear: { fps: 8, loop: true, frames: cyc(12, function (p, i) { var b = Math.sin(p); return { lean: 8, aF: 72 + b * 2, eF: 22, w: 84 + b * 2, aB: 58, eB: 42, hF: 22, kF: -22, hB: -22, kB: -12, dy: b > 0.3 ? 1 : 0, blink: i === 3 ? 1 : 0 }; }) },
+    idle_bow: { fps: 8, loop: true, frames: cyc(12, function (p, i) { var b = Math.sin(p); return { lean: 2, aF: 58 + b * 3, eF: 8, aB: 22 + b * 2, eB: 48, hF: 10, hB: -10, dy: b > 0.3 ? 1 : 0, tilt: b * 1.5, blink: i === 6 ? 1 : 0 }; }) },
+    idle_crouch: { fps: 10, loop: true, frames: cyc(12, function (p, i) { var b = Math.sin(p); return { lean: 14, aF: 42 + b * 4, eF: 84, w: 230, aB: 34 - b * 4, eB: 92, hF: 40, kF: -62, hB: -8, kB: -52, dy: b > 0 ? 1 : 0, blink: i === 2 ? 1 : 0 }; }) },
+    idle_caster: { fps: 8, loop: true, frames: cyc(12, function (p, i) { var b = Math.sin(p); return { lean: -2, aF: 28, eF: 22, w: 172, aB: 62 + b * 8, eB: 40 - b * 6, hF: 6, hB: -6, glow: i % 6 === 1 ? 1 : 0, dy: b > 0.3 ? 1 : 0, tilt: -b, blink: i === 6 ? 1 : 0 }; }) },
+    idle_fight: { fps: 12, loop: true, frames: cyc(9, function (p, i) { var b = Math.sin(p); return { lean: 8, aF: 42 + b * 6, eF: 112, aB: 30 - b * 6, eB: 122, hF: 22, kF: -24, hB: -22, kB: -14, dy: Math.abs(b) > 0.5 ? 1 : 0 }; }) },
+    idle_iai: { fps: 6, loop: true, frames: cyc(12, function (p, i) { var b = Math.sin(p); return { lean: 12, aF: 22, eF: 34, w: 248 + b * 2, aB: 40, eB: 80, hF: 32, kF: -42, hB: -26, kB: -20, dy: b > 0.4 ? 1 : 0, blink: i === 4 ? 1 : 0 }; }) },
+    idle_command: { fps: 8, loop: true, frames: cyc(12, function (p, i) { var b = Math.sin(p); return { lean: -3, aF: 24 + b * 2, eF: 88, aB: -34, eB: 104, hF: 6, hB: -6, dy: b > 0.4 ? 1 : 0, tilt: -1, blink: i === 5 ? 1 : 0 }; }) },
+    idle_dance: { fps: 10, loop: true, frames: cyc(12, function (p) { var b = Math.sin(p), c = Math.cos(p); return { lean: b * 7, tilt: -b * 6, aF: 120 + b * 30, eF: 20, aB: 110 - b * 30, eB: 24, hF: 10 + c * 12, kF: -10 - Math.max(0, c) * 20, hB: -10 + c * 12, kB: -8, dy: Math.abs(b) > 0.7 ? 1 : 0, wing: b }; }) },
+    land: { fps: 20, loop: false, frames: keys(4, [[0, { lean: 10, hF: 34, kF: -56, hB: -30, kB: -44, aF: 60, eF: 30, aB: 50, eB: 30, dy: 2 }], [1, { lean: 3, hF: 8, kF: -8, hB: -8, kB: -6, aF: 20, eF: 18, aB: -10, eB: 16 }]]) },
     // signature attacks (alternate hits of a combo, when the weapon suits them)
-    atk_bash: { fps: 18, loop: false, frames: keys(7, [
+    atk_bash: { fps: 18, loop: false, frames: keys(10, [
       [0, { lean: -4, aF: 40, eF: 30, w: 70, aB: 62, eB: 50, shieldUp: 1, hF: 10, hB: -10 }],
       [0.35, { lean: -14, aF: 20, eF: 40, w: 60, aB: 50, eB: 80, shieldUp: 1, hF: 6, kF: -10, hB: -18, slide: -2 }],
       [0.6, { lean: 20, aF: 30, eF: 30, w: 70, aB: 92, eB: 0, shieldUp: 1, hF: 34, kF: -18, hB: -30, slide: 4 }, 'fistB'],
       [1, { lean: 6, aF: 40, eF: 30, w: 72, aB: 70, eB: 40, shieldUp: 1, hF: 14, hB: -14 }]]) },
-    atk_spin: { fps: 22, loop: false, frames: keys(8, [
+    atk_spin: { fps: 22, loop: false, frames: keys(11, [
       [0, { lean: -6, aF: 40, eF: 20, w: 30, aB: -20, eB: 20, hF: 14, hB: -14 }],
       [0.25, { lean: 8, aF: 120, eF: 10, w: 150, aB: 60, eB: 20, hF: 24, kF: -18, hB: -24, dy: -1 }, 'arc'],
       [0.6, { lean: 16, aF: 70, eF: 0, w: 330, aB: 100, eB: 10, hF: 30, kF: -24, hB: -30, kB: -10 }, 'arc'],
       [1, { lean: 6, aF: 50, eF: 20, w: 400, aB: 30, eB: 20, hF: 16, hB: -16 }]]) },
-    atk_lunge: { fps: 20, loop: false, frames: keys(7, [
+    atk_lunge: { fps: 20, loop: false, frames: keys(10, [
       [0, { lean: 4, aF: 70, eF: 22, w: 86, aB: 58, eB: 42, hF: 22, kF: -22, hB: -22, kB: -12 }],
       [0.35, { lean: -10, aF: 62, eF: 70, w: 88, aB: 40, eB: 70, hF: 10, kF: -20, hB: -30, kB: -20, slide: -3 }],
       [0.6, { lean: 26, aF: 92, eF: 0, w: 90, aB: 86, eB: 6, hF: 56, kF: -6, hB: -46, kB: 0, slide: 7 }, 'line'],
       [1, { lean: 8, aF: 74, eF: 24, w: 86, aB: 58, eB: 40, hF: 24, kF: -20, hB: -24, kB: -10, slide: 2 }]]) },
-    atk_volley: { fps: 20, loop: false, frames: keys(8, [
+    atk_volley: { fps: 20, loop: false, frames: keys(11, [
       [0, { aF: 88, eF: 0, aB: 70, eB: 120, bow: 1, lean: -3, hF: 12, hB: -12 }],
       [0.25, { aF: 90, eF: 0, aB: 40, eB: 60, bow: 0, lean: 2, hF: 12, hB: -12 }, 'arrow'],
       [0.55, { aF: 90, eF: 0, aB: 84, eB: 150, bow: 1, lean: -5, hF: 12, hB: -12 }],
       [0.8, { aF: 90, eF: 0, aB: 40, eB: 60, bow: 0, lean: 3, hF: 12, hB: -12 }, 'arrow'],
       [1, { aF: 72, eF: 10, aB: 14, eB: 30, bow: 0, hF: 10, hB: -10 }]]) },
-    atk_stab2: { fps: 24, loop: false, frames: keys(8, [
+    atk_stab2: { fps: 24, loop: false, frames: keys(11, [
       [0, { lean: 14, aF: 42, eF: 84, w: 230, aB: 34, eB: 92, hF: 40, kF: -60, hB: -8, kB: -50 }],
       [0.3, { lean: 20, aF: 95, eF: 0, w: 92, aB: 30, eB: 100, hF: 46, kF: -40, hB: -20, kB: -30, slide: 3 }, 'line'],
       [0.55, { lean: 16, aF: 40, eF: 90, w: 230, aB: 50, eB: 60, hF: 40, kF: -50, hB: -14, kB: -40, slide: 3 }],
       [0.8, { lean: 22, aF: 30, eF: 100, w: 230, aB: 95, eB: 0, hF: 48, kF: -36, hB: -22, kB: -30, slide: 5 }, 'fistB'],
       [1, { lean: 14, aF: 42, eF: 84, w: 230, aB: 34, eB: 92, hF: 40, kF: -60, hB: -8, kB: -50, slide: 3 }]]) },
-    atk_channel: { fps: 14, loop: false, frames: keys(7, [
+    atk_channel: { fps: 14, loop: false, frames: keys(10, [
       [0, { aF: 50, eF: 30, w: 160, aB: 40, eB: 40, lean: -2 }],
       [0.35, { aF: 100, eF: 10, w: 120, aB: 100, eB: 10, glow: 2, lean: -8, hF: 8, hB: -14 }],
       [0.6, { aF: 96, eF: 0, w: 96, aB: 92, eB: 4, glow: 3, lean: 10, hF: 18, hB: -18 }, 'burst'],
       [1, { aF: 50, eF: 24, w: 150, aB: 30, eB: 30, lean: 0 }]]) },
-    atk_summon: { fps: 14, loop: false, frames: keys(7, [
+    atk_summon: { fps: 14, loop: false, frames: keys(10, [
       [0, { aF: 40, eF: 30, w: 160, aB: 30, eB: 30 }],
       [0.4, { aF: 172, eF: -6, w: 182, aB: 162, eB: 0, glow: 2, lean: -8, dy: -1 }],
       [0.65, { aF: 110, eF: 0, w: 110, aB: 104, eB: 0, glow: 3, lean: 12, hF: 20, hB: -20 }, 'burst'],
       [1, { aF: 50, eF: 20, w: 150, aB: 30, eB: 20 }]]) },
-    atk_pray: { fps: 12, loop: false, frames: keys(7, [
+    atk_pray: { fps: 12, loop: false, frames: keys(10, [
       [0, { aF: 58, eF: 118, aB: 58, eB: 120, lean: 4, tilt: 6, hF: 6, hB: -6 }],
       [0.4, { aF: 62, eF: 122, aB: 62, eB: 124, lean: 8, tilt: 10, glow: 1, hF: 14, kF: -20, hB: -10 }],
       [0.65, { aF: 168, eF: 0, aB: 160, eB: 0, lean: -6, tilt: -10, glow: 3, dy: -1 }, 'burst'],
       [1, { aF: 40, eF: 30, aB: 30, eB: 30 }]]) },
-    atk_kick: { fps: 20, loop: false, frames: keys(7, [
+    atk_kick: { fps: 20, loop: false, frames: keys(10, [
       [0, { lean: 8, aF: 42, eF: 110, aB: 30, eB: 120, hF: 22, kF: -24, hB: -22, kB: -14 }],
       [0.35, { lean: -12, aF: 60, eF: 90, aB: 20, eB: 110, hF: 60, kF: -90, hB: -10, kB: -6, dy: -1 }],
       [0.6, { lean: -22, aF: 80, eF: 60, aB: 10, eB: 100, hF: 104, kF: -4, hB: -4, kB: 0 }, 'kick'],
       [1, { lean: 6, aF: 42, eF: 110, aB: 30, eB: 120, hF: 22, kF: -24, hB: -22, kB: -14 }]]) },
-    atk_iai: { fps: 26, loop: false, frames: keys(7, [
+    atk_iai: { fps: 26, loop: false, frames: keys(10, [
       [0, { lean: 14, aF: 20, eF: 34, w: 250, aB: 40, eB: 80, hF: 34, kF: -44, hB: -26, kB: -20 }],
       [0.3, { lean: 18, aF: 10, eF: 40, w: 262, aB: 50, eB: 90, hF: 40, kF: -50, hB: -30, kB: -24, slide: -1 }],
       [0.55, { lean: 26, aF: 120, eF: 0, w: 62, aB: -30, eB: 20, hF: 50, kF: -20, hB: -40, kB: -6, slide: 7 }, 'arc'],
       [1, { lean: 10, aF: 70, eF: 20, w: 40, aB: -20, eB: 30, hF: 24, kF: -16, hB: -20, kB: -10, slide: 6 }]]) },
-    atk_command: { fps: 16, loop: false, frames: keys(7, [
+    atk_command: { fps: 16, loop: false, frames: keys(10, [
       [0, { aF: 24, eF: 88, aB: -34, eB: 104, lean: -3 }],
       [0.4, { aF: 140, eF: 20, aB: -30, eB: 100, lean: -6, glow: 1, dy: -1 }],
       [0.65, { aF: 92, eF: 0, aB: -30, eB: 100, lean: 10, glow: 2, hF: 16, hB: -16 }, 'burst'],
       [1, { aF: 40, eF: 60, aB: -34, eB: 104, lean: 0 }]]) },
-    dead: { fps: 10, loop: false, frames: keys(6, [[0, { lean: 10, tilt: -10, aF: 120, eF: 30, aB: 40, eB: 30, hF: 0, hB: -20 }], [0.35, { lean: 28, hF: 85, kF: -120, hB: 40, kB: -110, aF: 30, eF: 20, aB: 10, eB: 20 }],
+    dead: { fps: 16, loop: false, frames: keys(10, [[0, { lean: 10, tilt: -10, aF: 120, eF: 30, aB: 40, eB: 30, hF: 0, hB: -20, wince: 1 }], [0.35, { lean: 28, hF: 85, kF: -120, hB: 40, kB: -110, aF: 30, eF: 20, aB: 10, eB: 20 }],
       [0.7, { rot: -55, lean: 10, aF: 120, aB: 100, hF: 10, hB: -10 }], [1, { rot: -90, lean: 0, aF: 160, aB: 150, hF: 5, hB: -5, eF: 10, eB: 10, lie: 1 }]]) }
   };
   var ATK = { sword: 'slash', dagger: 'slash', axe: 'smash', spear: 'thrust', bow: 'shoot', staff: 'cast', book: 'cast', shield: 'smash',
@@ -364,12 +364,14 @@ O.rig = (function () {
     rc(x, hc[0] + 1 * fwd - (fwd < 0 ? 4 : 0), hc[1] + 4, 4, 2, SK.b); rc(x, hc[0] + 1 * fwd - (fwd < 0 ? 4 : 0), hc[1] + 5, 4, 1, SK.sd); // jaw
     if (!p.lie) {
       var ex = hc[0] + 2.5 * fwd, ey = hc[1];
-      if (look.glowEye) { rc(x, ex - 0.5, ey, 2, 1, look.glowEye); rc(x, ex - 3.5 * fwd, ey, 1, 1, sh(look.glowEye, -0.2)); }
+      if (p.wince) { rc(x, ex - 1, ey, 3, 1, '#160f12'); rc(x, ex - 1, ey + 1, 1, 1, '#160f12'); } // squeezed shut
+      else if (look.glowEye) { rc(x, ex - 0.5, ey, 2, 1, look.glowEye); rc(x, ex - 3.5 * fwd, ey, 1, 1, sh(look.glowEye, -0.2)); }
       else if (p.blink) rc(x, ex - 0.5, ey + 1, 2, 1, '#24181a');
       else { rc(x, ex - 0.5, ey, 2, 2, '#160f12'); rc(x, ex - 0.5, ey, 1, 1, look.eye || '#b0bccb'); rc(x, ex - 3 * fwd, ey + 0.5, 1, 1, '#24181a'); }
       rc(x, ex - 1, ey - 1.6, 3, 1, HR.dk); // brow
       rc(x, hc[0] + 4.6 * fwd, hc[1] + 1, 1, 2, SK.li); // nose
-      if (p.smear) { rc(x, hc[0] + 2.5 * fwd, hc[1] + 2.5, 2, 2, '#2e0b14'); rc(x, ex - 1, ey - 1, 3, 1, HR.dk); } // strike: shout, narrowed brow
+      if (p.wince) rc(x, hc[0] + 2 * fwd, hc[1] + 3, 3, 1, '#f4f7fa'); // gritted teeth
+      else if (p.smear) { rc(x, hc[0] + 2.5 * fwd, hc[1] + 2.5, 2, 2, '#2e0b14'); rc(x, ex - 1, ey - 1, 3, 1, HR.dk); } // strike: shout, narrowed brow
       else rc(x, hc[0] + 3 * fwd, hc[1] + 3, 2, 1, SK.dk); // mouth
       rc(x, hc[0] - 1.6 * fwd, hc[1] + 0.5, 1, 2, SK.dk); // ear
     }
@@ -378,7 +380,7 @@ O.rig = (function () {
     var cap = look.helm || look.hood || look.hat || look.crown;
     if (!bald && !look.helm && !look.hood) { // hair: 0 spiky, 1 swept, 2 bob, 3 long
       var hs = look.hs || 0;
-      for (var yy = -6; yy <= (hs === 2 ? 3 : 0); yy++) { var w3 = Math.round(Math.sqrt(Math.max(0, 30 - yy * yy))); x.fillStyle = yy <= -5 ? HR.li : HR.b; x.fillRect(Math.round(hc[0] - w3), Math.round(hc[1] + yy), yy < -2 || hs === 2 ? w3 * 2 + 1 : w3 + 1, 1); }
+      for (var yy = -6; yy <= (hs === 2 ? 3 : 0); yy++) { var w3 = Math.round(Math.sqrt(Math.max(0, 30 - yy * yy))); x.fillStyle = yy <= -5 ? HR.li : HR.b; x.fillRect(Math.round(hc[0] - w3), Math.round(hc[1] + yy), yy < -2 ? w3 * 2 + 1 : w3 + 1, 1); } // below the brow only the back half: the face stays clear
       rc(x, hc[0] - 5, hc[1] - 3, 2, hs === 2 ? 7 : 5, HR.sd); // back of head shade
       if (hs === 0) for (var sp = 0; sp < 4; sp++) rc(x, hc[0] - 4 + sp * 2.5, hc[1] - 8 + (sp % 2), 2, 3, sp % 2 ? HR.b : HR.li);
       if (hs === 1) { rc(x, hc[0] + 1, hc[1] - 4, 5, 2, HR.b); rc(x, hc[0] + 4, hc[1] - 3, 2, 2, HR.b); }
@@ -492,7 +494,7 @@ O.rig = (function () {
   function frame(look, anim, idx) {
     var A = ANIM[anim] || ANIM.idle, n = A.frames.length, i = ((idx % n) + n) % n;
     var key = anim + i + '|' + JSON.stringify(look);
-    if (!cache[key]) { var r = draw(look, A.frames[i], i); cache[key] = S().snap(r.c); jcache[key] = r.j; }
+    if (!cache[key]) { if (++cacheN > 1200) { cache = {}; jcache = {}; cacheN = 1; } var r = draw(look, A.frames[i], i); cache[key] = S().snap(r.c); jcache[key] = r.j; } // ~37 MB of 96x80 frames
     return cache[key];
   }
   // joint anchors of a cached frame (canvas coords) for capes / hair / scarves simulated by the renderer

@@ -12,7 +12,7 @@ O.render = (function () {
   var gameCv, cv, cx, tv, tx, glCv, dpr = 1, usePost = false, quality = 'high';
   var tileLayer = null, mapRef = null, light = null, lx = null, emitters = [], fgProps = [], fogTex = null;
   var bgCv = null, bgx = null, mask = null, mk = null; // backdrop pass + world coverage mask
-  var particles = [], texts = [], weather = [], motes = [], npcLooks = {}, meTrail = [], mfx = {}, ghosts = [], cloth = {}, rt = 0;
+  var particles = [], texts = [], weather = [], motes = [], npcLooks = {}, meTrail = [], mfx = {}, ghosts = [], cloth = {}, rt = 0, rimC = '#ffe6b8';
   var shk = { t: 0, dur: 0, mag: 0, on: true }, fxs = { flash: 0, ca: 0, zoom: 0 }, perf = { n: 0, acc: 0, done: false };
   var PRIMER_COL = { '빙결': '#7fe9ff', '혹한': '#7fe9ff', '화상': '#ff9a3c', '침수': '#4aa8ff', '습기': '#4aa8ff', '감전': '#ffe95a', '부식': '#b6ff4a', '산성': '#b6ff4a',
     '출혈': '#8a2be2', '맹독': '#8a2be2', '에어본': '#d0a070', '속박': '#ff5a5a', '골절': '#ff5a5a', '기절': '#ffd0d0', '수면': '#8080ff', '공포': '#5a3d8a',
@@ -124,6 +124,8 @@ O.render = (function () {
     if (shk.t > 0) { shk.t -= dt; var kk = Math.max(0, shk.t / shk.dur) * shk.mag * U; shx = Math.round((Math.random() * 2 - 1) * kk); shy = Math.round((Math.random() * 2 - 1) * kk); cam.x += shx; cam.y += shy; }
     var theme = mapRef.sub.theme, sub = mapRef.sub, P0 = S.THEME[theme] || S.THEME.plains;
     var open = sub.realm !== 'katabra' && sub.realm !== 'thalassia' && !/cave|crystal|dwarf|necro|inferno|void|abyss|deep/.test(theme);
+    var ph0 = st.clock && st.clock.phase; // the key light (upper left, like the light shafts) rims every sprite in the scene's colour
+    rimC = sub.realm === 'thalassia' ? '#7ab8ff' : sub.realm === 'katabra' || /crystal/.test(theme) ? '#d29cff' : /inferno|lava/.test(theme) ? '#ff8a3d' : ph0 === 'night' ? '#a8c8ff' : ph0 === 'dusk' || ph0 === 'dawn' ? '#ff9a5a' : '#ffe6b8';
     // backdrop pass on its own canvas, lit on its own: the world's light map must neither crush it at night nor halo it
     var cx0 = cx; cx = bgx;
     var layers = backdrop(st, sub, sy(mapRef.base));
@@ -366,7 +368,7 @@ O.render = (function () {
     if (sub.realm === 'erdeon' || sub.realm === 'aerion') {
       if (ph === 'dawn') set({ lift: [0.04, 0.012, 0.03], gain: [1.09, 0.97, 0.88], sat: 1.18 });
       if (ph === 'dusk') set({ lift: [0.05, 0.0, 0.06], gain: [1.07, 0.9, 0.96], sat: 1.14 });
-      if (ph === 'night') set({ lift: [0.0, 0.012, 0.05], gain: [0.86, 0.93, 1.1], sat: 0.85, con: 1.2, bloom: 1.0, th: 0.52 });
+      if (ph === 'night') set({ lift: [0.0, 0.012, 0.05], gain: [0.86, 0.93, 1.1], sat: 0.85, con: 1.2, bloom: 1.0, th: 0.64 }); // lit pale fur / armour keeps its detail, emissives still bloom
     }
     G.flash = fxs.flash; G.ca = fxs.ca; G.zoom = 1 + fxs.zoom; G.zc = [(sx(st.me.x)) / VW, 1 - (sy(st.me.y) - 20) / VH]; G.time = st.time;
     return G;
@@ -395,10 +397,11 @@ O.render = (function () {
     var spr = S.avatarSprite(look, 'idle', idx, face), ox = face > 0 ? RG.FX : RG.CW - RG.FX;
     shadow(n.x, n.y, 0.55);
     drawCloth('npc' + d.id, look, 'idle', idx, face, x - ox, y - RG.FY, 0, st);
-    cx.drawImage(spr, x - ox, y - RG.FY);
+    cx.drawImage(spr, x - ox, y - RG.FY); rim(spr, x - ox, y - RG.FY, 1);
     if (n.mark) { var my = y - 66 - Math.round(Math.sin(st.time * 4) * 2); cx.fillStyle = st.time % 1 < 0.5 ? '#ffd040' : '#c070ff'; cx.fillRect(x - 3, my, 6, 9); cx.fillRect(x - 3, my + 11, 6, 3); }
   }
-  // monsters: 4-frame cycles that speed up while moving, hop, hit flash + squash, red telegraph pulse
+  function rim(spr, x, y, dir) { var a = cx.globalAlpha; cx.globalAlpha = a * 0.75; cx.drawImage(S.sceneRim(spr, rimC, dir), x, y); cx.globalAlpha = a; }
+  // monsters: frame cycles that speed up while moving, a held wind-up and the strike, hit flash + squash, red telegraph pulse
   function drawMonster(m, st) {
     if (m.dead || m.d) return;
     var f = mfx[m.id] || (mfx[m.id] = { px: m.x, mv: 0, ph: (O.util.hash(m.id) >>> 0) % 100 / 25, ph0: (O.util.hash(m.id) >>> 0) % 7 });
@@ -408,16 +411,19 @@ O.render = (function () {
     f.mv = moving ? Math.min(1, f.mv + 0.2) : Math.max(0, f.mv - 0.08);
     f.ph += st.dt * (m.boss || m.b ? 4 : 6) * (1 + f.mv * 0.8);
     var low = /beast|bug|fish|serpent|slime|bird/.test(cls.body), face = m.facing || m.f || -1, wind = m.windup ? m.windup.kind : m.wu;
-    var hurtT = f.sq ? st.time - f.sq : 9, anim = wind ? 'atk' : hurtT < 0.3 ? 'hurt' : f.mv > 0.3 ? 'walk' : 'idle';
-    f.at = wind ? (f.at || 0) + st.dt * 9 : 0; // wind-up frames, then the strike as the attack lands
-    var fi = anim === 'atk' ? Math.min(5, Math.floor(f.at)) : anim === 'hurt' ? Math.min(2, Math.floor(hurtT / 0.1)) : Math.floor(f.ph * (anim === 'walk' ? 2 : 1.2));
+    var hurtT = f.sq ? st.time - f.sq : 9, NF = O.creature.NF;
+    if (wind) f.at = (f.at || 0) + st.dt * 12; else if (f.at) { f.st = st.time; f.at = 0; } // telegraph over: the blow lands now
+    var strT = f.st ? st.time - f.st : 9, anim = wind || strT < 0.33 ? 'atk' : hurtT < 0.3 ? 'hurt' : f.mv > 0.3 ? 'walk' : 'idle';
+    // attack frames 0-3 gather and hold at the coil until the telegraph ends, 4+ strike (overshoot) and settle
+    var fi = anim === 'atk' ? (wind ? Math.min(3, Math.floor(f.at)) : Math.min(NF.atk - 1, 4 + Math.floor(strT / 0.066))) : anim === 'hurt' ? Math.min(NF.hurt - 1, Math.floor(hurtT / 0.075)) : Math.floor(f.ph * (anim === 'walk' ? 3 : 2));
     var spr = O.creature.sprite(cls, m.h * PX * (low ? 0.72 : 1), anim, fi, m.grade || m.g, m.night || m.ng);
     var k = f.sq ? Math.max(0, 1 - (st.time - f.sq) / 0.16) : 0, scx = 1 + 0.2 * k, scy = 1 - 0.18 * k;
     var fl = cls.flying ? Math.round(Math.sin(st.time * 2.2 + f.ph0) * 3) : 0; // animated frames: only the float and hit squash here
     shadow(m.x, m.y, Math.max(0.45, m.w * 0.6));
     var w = Math.round(spr.width * scx), h = Math.round(spr.height * scy);
-    cx.save(); cx.translate(x, y + 3 - fl); if (face < 0) cx.scale(-1, 1);
-    cx.drawImage(f.flash > st.time ? S.silhouette(spr, '#ffffff') : spr, -Math.round(w / 2), -h, w, h);
+    cx.save(); cx.translate(x + (wind && f.at > 4 ? Math.floor(st.time * 30) % 2 : 0), y + 3 - fl); if (face < 0) cx.scale(-1, 1);
+    if (f.flash > st.time) cx.drawImage(S.silhouette(spr, '#ffffff'), -Math.round(w / 2), -h, w, h);
+    else { cx.drawImage(spr, -Math.round(w / 2), -h, w, h); cx.globalAlpha = 0.75; cx.drawImage(S.sceneRim(spr, rimC, face < 0 ? -1 : 1), -Math.round(w / 2), -h, w, h); cx.globalAlpha = 1; }
     if (wind) { cx.globalAlpha = 0.3 + 0.3 * Math.sin(st.time * 24); cx.drawImage(S.silhouette(spr, '#ff3030'), -Math.round(w / 2), -h, w, h); cx.globalAlpha = 1; }
     cx.restore();
     f.spr = spr; f.x = m.x; f.y = m.y; f.face = face; f.cls = cls;
@@ -457,7 +463,7 @@ O.render = (function () {
     }
     drawCloth((me ? 'me' : 'av') + (a.id || a.name), look, anim, idx, face, x - ox, y - RG.FY, a.vx || 0, st);
     cx.globalAlpha = me && a.flash ? 0.55 + 0.45 * Math.sin(st.time * 40) : 1;
-    cx.drawImage(spr, x - ox, y - RG.FY);
+    cx.drawImage(spr, x - ox, y - RG.FY); rim(spr, x - ox, y - RG.FY, 1);
     cx.globalAlpha = 1;
     if (me && a.guarding) { cx.strokeStyle = 'rgba(160,210,255,0.6)'; cx.lineWidth = 2; cx.beginPath(); cx.arc(x + face * 10, y - 22, 17, face > 0 ? -1 : 2.1, face > 0 ? 1 : 4.2); cx.stroke(); cx.lineWidth = 1; }
     if (a.shield > 0) { cx.strokeStyle = 'rgba(120,220,255,' + (0.5 + 0.2 * Math.sin(st.time * 6)) + ')'; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(x, y - 22, 18, 26, 0, 0, 6.283); cx.stroke(); cx.lineWidth = 1; }

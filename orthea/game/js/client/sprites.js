@@ -69,6 +69,17 @@ O.sprites = (function () {
     x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height);
     return (m[col] = c);
   }
+  // scene light on a sprite: the outline pixels facing the key light (upper left) in the scene's light colour, cached per source.
+  // dir -1 = the sprite will be drawn mirrored, so its lit edge is taken from the other side and still lands upper left on screen
+  var rimCache = new WeakMap();
+  function sceneRim(src, col, dir) {
+    var m = rimCache.get(src), k = col + dir; if (!m) rimCache.set(src, m = {});
+    if (m[k]) return m[k];
+    var c = canvas(src.width, src.height), x = c.getContext('2d');
+    x.drawImage(src, 0, 0); x.globalCompositeOperation = 'destination-out'; x.drawImage(src, dir, 1); // keep pixels whose light-side neighbour is empty
+    x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height);
+    return (m[k] = c);
+  }
   function flip(src) { var c = canvas(src.width, src.height), x = c.getContext('2d'); x.translate(src.width, 0); x.scale(-1, 1); x.drawImage(src, 0, 0); return c; }
 
   // ---------------- humanoids (players, NPCs, humanoid monsters) — drawn by the skeletal rig (client/rig.js) ----------------
@@ -320,13 +331,14 @@ O.sprites = (function () {
     if (npc.race === 'spirit') o.spirit = 1;
     return o;
   }
-  var flipCache = {};
+  var flipCache = {}, flipN = 0;
   // rig frame for a look/animation, mirrored for left-facing entities
   function avatarSprite(look, anim, idx, face) {
     var c = O.rig.frame(look, anim, idx);
     if (face > 0) return c;
     var k = anim + idx + '|' + JSON.stringify(look);
-    return flipCache[k] || (flipCache[k] = flip(c));
+    if (!flipCache[k]) { if (++flipN > 1200) { flipCache = {}; flipN = 1; } flipCache[k] = flip(c); }
+    return flipCache[k];
   }
 
   // ---------------- monsters ----------------
@@ -859,7 +871,7 @@ O.sprites = (function () {
     }
     return imgs[key] || null;
   }
-  return { PX: PX, SC: SC, rimLight: rimLight, sctx: sctx, lookFor: lookFor, npcLook: npcLook, avatarSprite: avatarSprite, silhouette: silhouette, monster: monster, tile: tile, parallax: parallax, tintLayer: tintLayer, LW: LW, LH: LH, snap: snap, itemIcon: itemIcon,
+  return { PX: PX, SC: SC, rimLight: rimLight, sctx: sctx, lookFor: lookFor, npcLook: npcLook, avatarSprite: avatarSprite, silhouette: silhouette, sceneRim: sceneRim, monster: monster, tile: tile, parallax: parallax, tintLayer: tintLayer, LW: LW, LH: LH, snap: snap, itemIcon: itemIcon,
     img: img,
     decor: decor, DECOR: DECOR, glow: glow, vignette: vignette, station: station, portal: portal, mix: mix, rgba: rgba,
     nodeIcon: nodeIcon, THEME: THEME, shade: shade, FAM_COLOR: FAM_COLOR, canvas: canvas, outline: outline, rgb: rgb };
