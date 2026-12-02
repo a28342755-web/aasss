@@ -299,7 +299,8 @@ O.ui = (function () {
   }
   function closeModal() { $('modal').className = ''; $('modal').innerHTML = ''; if (!panelOpen) O.input.setEnabled(true); shopCtx = null; }
   function dialog(m) {
-    var h = '<div class="dlg"><div class="who"><b>' + esc(m.name) + '</b> <small>' + esc(m.title || '') + '</small></div>';
+    var face = O.sprites.img('npc/' + m.npc); // generated portrait, when there is one
+    var h = '<div class="dlg">' + (face ? '<img class="portrait" src="' + face.src + '" alt="">' : '') + '<div class="who"><b>' + esc(m.name) + '</b> <small>' + esc(m.title || '') + '</small></div>';
     m.lines.forEach(function (l) { h += '<p>' + esc(l) + '</p>'; });
     h += '<div class="opts">' + m.opts.map(function (o) { return o.id === 'bye' ? B('closeModal', o.label) : B('dlg', o.label, { npc: m.npc, opt: o.id }); }).join('') + '</div></div>';
     modal(h, 'dialog');

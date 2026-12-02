@@ -269,8 +269,7 @@ O.sprites = (function () {
     var key = 'tile:' + theme + kind + v; if (cache[key]) return cache[key];
     var P = THEME[theme] || THEME.plains, T2 = PX, c = canvas(T2, T2), x = c.getContext('2d'), r = O.util.rng(O.util.hash(key)), i;
     var dark = shade(P.fill, -0.22), lite = shade(P.fill, 0.14);
-    if (kind === 'fill' || kind === 'top' || kind === 'turf') {
-      if (kind !== 'turf') {
+    if (kind === 'fill' || kind === 'top') {
       R(x, 0, 0, T2, T2, P.fill);
       for (i = 0; i < 4; i++) { var sy0 = 3 + Math.floor(r() * 20); for (var sx0 = 0; sx0 < T2; sx0++) if (r() < 0.75) R(x, sx0, sy0 + Math.round(Math.sin(sx0 * 0.4 + v) * 0.8), 1, 1, i % 2 ? dark : shade(P.fill, -0.1)); } // strata
       for (i = 0; i < 26; i++) R(x, Math.floor(r() * T2), Math.floor(r() * T2), 1 + Math.floor(r() * 2), 1, r() < 0.5 ? dark : lite);
@@ -279,13 +278,12 @@ O.sprites = (function () {
       if (/crystal|void|abyss|deep/.test(theme) && r() < 0.7) { var gx = 3 + Math.floor(r() * 16), gy = 10 + Math.floor(r() * 10); R(x, gx, gy, 2, 4, P.acc); R(x, gx + 2, gy + 1, 2, 3, shade(P.acc, -0.3)); R(x, gx, gy, 1, 2, '#ffffff'); }
       if (/volcano|inferno/.test(theme) && r() < 0.6) { R(x, Math.floor(r() * 22), 8 + Math.floor(r() * 14), 2, 1, '#ff8030'); }
       if (/coral|seacity|seaforest|seamount/.test(theme) && r() < 0.6) { R(x, Math.floor(r() * 20), 9 + Math.floor(r() * 12), 3, 2, '#e08a8a'); }
-      }
-      if (kind === 'top' || kind === 'turf') {
-        if (kind === 'top' && /plains|forest|swamp|mountain|coast|wind/.test(theme)) for (i = 0; i < 3; i++) { var rx0 = Math.floor(r() * 22); for (var ry = 7; ry < 7 + 4 + Math.floor(r() * 6); ry++) R(x, rx0 + Math.round(Math.sin(ry) * 0.7), ry, 1, 1, '#5a3a22'); } // roots
+      if (kind === 'top') {
+        if (/plains|forest|swamp|mountain|coast|wind/.test(theme)) for (i = 0; i < 3; i++) { var rx0 = Math.floor(r() * 22); for (var ry = 7; ry < 7 + 4 + Math.floor(r() * 6); ry++) R(x, rx0 + Math.round(Math.sin(ry) * 0.7), ry, 1, 1, '#5a3a22'); } // roots
         var turf = /snow/.test(theme) ? 5 : 6;
         R(x, 0, 0, T2, turf, P.top); R(x, 0, 0, T2, 1, shade(P.top, 0.4)); R(x, 0, 1, T2, 1, shade(P.top, 0.18)); R(x, 0, turf - 1, T2, 1, shade(P.top, -0.12));
         for (var j = 0; j < T2; j++) { var dp = Math.floor(r() * 4); if (dp) R(x, j, turf, 1, dp, j % 3 === 0 ? shade(P.top, -0.25) : P.top); if (r() < 0.25) R(x, j, 2 + Math.floor(r() * 2), 1, 1, shade(P.top, 0.3)); } // ragged hanging edge + tufts
-        if (kind === 'top') R(x, 0, turf + 3, T2, 1, shade(P.fill, -0.18));
+        R(x, 0, turf + 3, T2, 1, shade(P.fill, -0.18));
         if (theme === 'snow') { for (i = 0; i < T2; i += 4) R(x, i + Math.floor(r() * 2), turf, 2, 1, '#c8dcf0'); }
       }
     } else if (kind === 'plat') {
@@ -536,7 +534,6 @@ O.sprites = (function () {
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height);
     return (cache[key] = c);
   }
-  function ground(theme) { return img('tex/' + theme); } // seamless painted ground fill, 96 px = 4 tiles
   function backdrop(theme, variant, h) { // painted realm panorama, horizontally seamless; .tone = mean colour of its lower part
     var im = img('bg/' + theme + '_' + variant); if (!im) return null;
     var c = resampled('bd:' + theme + variant + h, im, im.width * h / im.height, h);
@@ -564,7 +561,7 @@ O.sprites = (function () {
   }
 
   return { PX: PX, SC: SC, rimLight: rimLight, sctx: sctx, lookFor: lookFor, npcLook: npcLook, avatarSprite: avatarSprite, silhouette: silhouette, monster: monster, tile: tile, background: background, itemIcon: itemIcon,
-    img: img, backdrop: backdrop, monsterArt: monsterArt, ground: ground,
+    img: img, backdrop: backdrop, monsterArt: monsterArt,
     decor: decor, DECOR: DECOR, clouds: clouds, glow: glow, vignette: vignette, station: station, portal: portal, mix: mix, rgba: rgba,
     nodeIcon: nodeIcon, THEME: THEME, shade: shade, FAM_COLOR: FAM_COLOR, canvas: canvas, outline: outline, rgb: rgb };
 })();

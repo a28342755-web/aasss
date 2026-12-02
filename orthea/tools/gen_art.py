@@ -6,14 +6,14 @@
   monsters:    side-view sprites on white -> background keyed out, trimmed, scaled, palette-reduced
   title:       key art for the title screen
 
-  textures:    seamless ground fill per theme (4x4 tiles)
+  portraits:   NPC dialogue portraits
 
-Usage: python3 orthea/tools/gen_art.py bg|title|tex|mon [names...]   (outputs into orthea/game/assets/)
+Usage: python3 orthea/tools/gen_art.py bg|title|mon|npc|pack [names...]   (outputs into orthea/game/assets/)
 Art comes from Pollinations.ai (free, no key). Re-running skips files that already exist.
 """
 import base64, hashlib, io, json, os, sys, time, urllib.parse, urllib.request
 from collections import deque
-from PIL import Image
+from PIL import Image, ImageChops, ImageOps
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'game', 'assets')
@@ -63,19 +63,10 @@ BG = {
     'deep': ('deep sea abyss in darkness, bioluminescent creatures, faint glowing particles', None),
 }
 SEED_BUMP = {'crystal': 50, 'necro': 50, 'seacity': 50}  # re-rolled scenes
-
-# ground fill materials per theme (seamless, 4x4 tiles at 24 px/m)
-TEX = {
-    'plains': 'rich brown soil with small pebbles and thin roots', 'forest': 'dark loamy forest soil with roots and moss patches',
-    'snow': 'packed snow over blue grey frozen rock', 'desert': 'layered golden sandstone with sand', 'swamp': 'dark wet mud with moss and puddles',
-    'volcano': 'dark basalt rock with glowing orange lava cracks', 'coast': 'light sandstone with embedded shells and sand',
-    'mountain': 'grey granite rock with cracks', 'cave': 'dark brown cave rock with cracks and pebbles', 'crystal': 'dark purple rock with small glowing violet crystals',
-    'dwarf': 'carved dwarven stone bricks', 'necro': 'old grey crypt stone bricks with small bones', 'abyss': 'dark blue black rock with faint glowing blue fissures',
-    'inferno': 'black obsidian rock with red magma veins', 'void': 'dark violet cosmic stone with tiny stars', 'sky': 'white marble stone with faint gold veins',
-    'cloud': 'soft packed pale blue white cloud stone', 'wind': 'pale grey wind eroded stone', 'city': 'white marble paving stones with gold inlay',
-    'storm': 'dark slate rock', 'coral': 'pink coral rock and sand', 'seacity': 'ancient underwater stone tiles with barnacles',
-    'seaforest': 'dark green seabed rock with kelp roots', 'seamount': 'dark blue volcanic seabed rock', 'deep': 'black abyssal rock with faint glowing specks',
-}
+# monsters: results that came out facing left are mirrored (the game draws sprites facing right); re-rolled seeds for weak ones
+MON_FLIP = {'m001', 'm005', 'm011', 'm013', 'm017', 'm021', 'm023', 'm025', 'm031', 'm035', 'm037', 'm039', 'm041', 'm045', 'm051', 'm065',
+            'm067', 'm069', 'm071', 'm259'}
+MON_SEED_BUMP = {'m053': 7, 'm061': 7}
 
 TITLE = ('epic fantasy key art: a vast world of four realms, grand green plains with a castle, floating islands with waterfalls '
          'in the sky above, glowing crystal caverns below the ground, an underwater city, sunrise, painterly detailed pixel art, '
@@ -137,12 +128,6 @@ def seamless(im, frac=0.18):
     mask = Image.linear_gradient('L').rotate(-90).resize((o, h))  # 255 at the left edge (tail) -> 0 where the original head resumes
     out.paste(Image.composite(tail, head, mask), (0, 0))
     return out
-
-
-def seamless2(im, frac=0.25):
-    """Seamless in both axes: wrap-around cross-fade of the edges (horizontal pass, then vertical)."""
-    im = seamless(im, frac)
-    return seamless(im.rotate(90, expand=True), frac).rotate(-90, expand=True)
 
 
 def pixelate(im, height, colors):
@@ -235,7 +220,6 @@ def sprite(im, height, colors=28, dark=False):
     im = crop_mark(im, 0.07)
     m = cutout(im)
     if m is not None:  # model matte, sharpened; the flood fill still clears plain background it left behind
-        from PIL import ImageChops
         keyed = key_white(im, dark).split()[3]
         im = im.convert('RGBA')
         im.putalpha(ImageChops.darker(m.point(lambda v: 255 if v > 128 else 0), keyed))
@@ -279,22 +263,6 @@ def do_title():
             print('  skip title', e, flush=True)
 
 
-def do_tex(names):
-    for name in names or TEX:
-        key = 'tex/' + name
-        if os.path.exists(pack_path(key)):
-            continue
-        print('tex', name, flush=True)
-        try:
-            im = fetch('seamless tileable texture of ' + TEX[name] + ', flat front view, even lighting, 16-bit pixel art game tileset, no objects, no text',
-                       512, 512, 2000 + len(name) * 11)
-            im = crop_mark(im, 0.08)
-            side = min(im.size)
-            save(key, pixelate(seamless2(im.crop((0, 0, side, side))), 96, 24))
-        except Exception as e:
-            print('  skip', name, e, flush=True)
-
-
 def do_mon(names):
     """names: entries of mon_prompts.json {id: [prompt, height_px]} (built by the client data, see build_mon_prompts)."""
     src = os.path.join(ROOT, 'tools', 'mon_prompts.json')
@@ -307,15 +275,33 @@ def do_mon(names):
         print('mon', mid, prompt[:70], flush=True)
         try:
             im = fetch(prompt + ', side view facing right, full body, 16-bit pixel art game sprite, bold dark outline, centered, no ground, no shadow, plain '
-                       + ('black' if dark else 'white') + ' background', 512, 512, 4000 + int(mid[1:]))
-            save(key, sprite(im, height, dark=dark))
+                       + ('black' if dark else 'white') + ' background', 512, 512, 4000 + int(mid[1:]) + MON_SEED_BUMP.get(mid, 0))
+            im = sprite(im, height, dark=dark)
+            save(key, ImageOps.mirror(im) if mid in MON_FLIP else im)
         except Exception as e:
             print('  skip', mid, e, flush=True)
 
 
+def do_npc(names):
+    """Dialogue portraits: tools/npc_prompts.json {npc id: subject}, 96 px, 48 colours."""
+    table = json.load(open(os.path.join(ROOT, 'tools', 'npc_prompts.json'), encoding='utf-8'))
+    for nid in names or table:
+        key = 'npc/' + nid
+        if os.path.exists(pack_path(key)):
+            continue
+        print('npc', nid, flush=True)
+        try:
+            im = crop_mark(fetch('fantasy RPG character portrait, head and shoulders, ' + table[nid] + ', detailed 16-bit pixel art, dark plain background, soft rim light, no text',
+                                 512, 512, 6000 + sum(map(ord, nid))), 0.08)
+            side = min(im.size)
+            save(key, pixelate(im.crop(((im.width - side) // 2, 0, (im.width + side) // 2, side)), 96, 48))
+        except Exception as e:
+            print('  skip', nid, e, flush=True)
+
+
 def do_pack(names):
-    """Move loose PNGs (assets/{bg,mon,tex}/*.png) into packs."""
-    for kind in ('bg', 'mon', 'tex'):
+    """Move loose PNGs (assets/{bg,mon}/*.png) into packs."""
+    for kind in ('bg', 'mon'):
         d = os.path.join(OUT, kind)
         for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
             if f.endswith('.png'):
@@ -327,4 +313,4 @@ def do_pack(names):
 
 if __name__ == '__main__':
     cmd, rest = sys.argv[1], sys.argv[2:]
-    {'bg': do_bg, 'title': lambda r: do_title(), 'mon': do_mon, 'tex': do_tex, 'pack': do_pack}[cmd](rest)
+    {'bg': do_bg, 'title': lambda r: do_title(), 'mon': do_mon, 'npc': do_npc, 'pack': do_pack}[cmd](rest)

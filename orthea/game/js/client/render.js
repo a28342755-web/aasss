@@ -12,7 +12,6 @@ O.render = (function () {
   var gameCv, cv, cx, tv, tx, glCv, dpr = 1, usePost = false, quality = 'high';
   var tileLayer = null, mapRef = null, light = null, lx = null, emitters = [], fgProps = [], fogTex = null;
   var bgCv = null, bgx = null, mask = null, mk = null, BH = Math.round(VH * 1.2), bdIn = {}; // backdrop pass + world coverage mask
-  var tileTex = false; // tile layer baked with the painted ground texture
   var particles = [], texts = [], weather = [], motes = [], npcLooks = {}, meTrail = [], mfx = {}, ghosts = [], cloth = {}, rt = 0;
   var shk = { t: 0, dur: 0, mag: 0, on: true }, fxs = { flash: 0, ca: 0, zoom: 0 }, perf = { n: 0, acc: 0, done: false };
   var PRIMER_COL = { '빙결': '#7fe9ff', '혹한': '#7fe9ff', '화상': '#ff9a3c', '침수': '#4aa8ff', '습기': '#4aa8ff', '감전': '#ffe95a', '부식': '#b6ff4a', '산성': '#b6ff4a',
@@ -57,19 +56,18 @@ O.render = (function () {
   function setMap(map) {
     mapRef = map;
     S.backdrop(map.sub.theme, 'day', BH); S.backdrop(map.sub.theme, 'night', BH); // start loading the painted panorama
+    (map.sub.monsters || []).forEach(function (id) { S.img('mon/' + id); }); // and this area's monster sprites and portraits
+    O.DATA.world.npcs.forEach(function (n) { if (n.sub === map.sub.id) S.img('npc/' + n.id); });
     var theme = map.sub.theme, dec = S.DECOR[theme] || S.DECOR.plains, r = O.util.rng(O.util.hash(map.id + ':decor'));
     tileLayer = document.createElement('canvas'); tileLayer.width = map.w * PX; tileLayer.height = map.h * PX;
-    var t = tileLayer.getContext('2d'), P = S.THEME[theme] || S.THEME.plains, gt = S.ground(theme);
-    tileTex = !!gt; // loaded (used or not): no further re-bake
-    if (gt && (gt.width % PX || gt.height % PX)) gt = null; // tile-aligned textures only
+    var t = tileLayer.getContext('2d'), P = S.THEME[theme] || S.THEME.plains;
     function solid(x, y) { return map.get(x, y) === MG.SOLID; }
     emitters = [];
     for (var y = 0; y < map.h; y++) for (var x = 0; x < map.w; x++) {
       var v = map.get(x, y), px = x * PX, py = y * PX, vr = (x * 7 + y * 13) % 3;
       if (v === MG.SOLID) {
         var top = !solid(x, y - 1), d = 0;
-        if (gt) { t.drawImage(gt, px % gt.width, py % gt.height, PX, PX, px, py, PX, PX); if (top) t.drawImage(S.tile(theme, 'turf', vr), px, py); }
-        else t.drawImage(S.tile(theme, top ? 'top' : 'fill', vr), px, py);
+        t.drawImage(S.tile(theme, top ? 'top' : 'fill', vr), px, py);
         while (d < 7 && solid(x, y - d - 1)) d++;
         if (d) { t.fillStyle = 'rgba(8,4,16,' + Math.min(0.62, d * 0.095).toFixed(3) + ')'; t.fillRect(px, py, PX, PX); }
         if (!solid(x - 1, y)) { t.fillStyle = 'rgba(255,255,255,0.13)'; t.fillRect(px, py, 2, PX); t.fillStyle = 'rgba(255,255,255,0.06)'; t.fillRect(px + 2, py, 1, PX); }
@@ -118,7 +116,6 @@ O.render = (function () {
   // ---------------- frame ----------------
   function draw(st, dt) {
     if (!mapRef) return;
-    if (!tileTex && S.ground(mapRef.sub.theme)) { var keep = [particles, mfx, cloth]; setMap(mapRef); particles = keep[0]; mfx = keep[1]; cloth = keep[2]; } // ground texture arrived
     st.dt = dt; rt = st.time;
     // weak device guard: if post-processing holds the game under ~24 fps for 5 s, drop to the plain renderer once
     if (usePost && !perf.done) { perf.acc += dt; perf.n++; if (perf.acc > 5) { perf.done = true; if (perf.n / perf.acc < 24) setQuality('low'); } }

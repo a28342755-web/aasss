@@ -73,7 +73,7 @@ node orthea/server/selftest.js
 
 ## 아트 생성
 
-영역 원경 파노라마, 타이틀 키 아트, 몬스터 스프라이트는 무료 이미지 생성 API인 [Pollinations.ai](https://pollinations.ai)(API 키 없이 사용)로 만들었습니다.
+영역 원경 파노라마, 타이틀 키 아트, 몬스터 스프라이트, NPC 대화 초상화는 무료 이미지 생성 API인 [Pollinations.ai](https://pollinations.ai)(API 키 없이 사용)로 만들었습니다.
 몬스터 배경 제거에는 [rembg](https://github.com/danielgatis/rembg)(MIT)가 배포하는 `silueta` 모델을 onnxruntime으로 돌립니다.
 다시 만들려면 아래를 실행합니다. 이미 있는 파일은 건너뛰고, 내려받은 원본은 `~/.cache/orthea-gen`에 캐시합니다.
 
@@ -85,7 +85,7 @@ python3 orthea/tools/gen_art.py bg
 python3 orthea/tools/gen_art.py mon
 ```
 
-`title`(타이틀), `tex`(지면 텍스처)도 같은 방식입니다. 배경 제거 모델을 쓰려면 `pip install onnxruntime numpy pillow` 후
+`title`(타이틀 키 아트), `npc`(NPC 초상화)도 같은 방식입니다. 배경 제거 모델을 쓰려면 `pip install onnxruntime numpy pillow` 후
 `https://github.com/danielgatis/rembg/releases/download/v0.0.0/silueta.onnx`를 캐시 폴더에 받아 두세요. 모델이 없으면 흰 배경 키잉만 합니다.
 이미지가 없는 항목은 게임이 절차적 아트로 그립니다.
 
@@ -99,8 +99,8 @@ python3 orthea/tools/gen_art.py mon
 | `game/js/server/` | 권위 월드 서버: 상태, 핸들러, 이벤트, 동료, 해금 행동(검거·호위·중재·선거) |
 | `game/js/client/` | 픽셀 렌더러, 입력, HUD와 메뉴, 오디오 |
 | `server/` | Node 온라인 서버, 로더, 셀프테스트 |
-| `game/assets/` | 생성 아트: 원경·몬스터 이미지 팩(`pack/*.js`)과 목록(`index.js`), 타이틀 키 아트(`ui/title.png`) |
+| `game/assets/` | 생성 아트: 원경·몬스터·초상화 이미지 팩(`pack/*.js`)과 목록(`index.js`), 타이틀 키 아트(`ui/title.png`) |
 | `android/` | Gradle `:orthea` 모듈 (assets = `../game`) |
-| `tools/` | PDF 추출·데이터 생성 스크립트, 아트 생성기(`gen_art.py`, 몬스터 묘사 `mon_prompts.json`) |
+| `tools/` | PDF 추출·데이터 생성 스크립트, 아트 생성기(`gen_art.py`, 묘사 표 `mon_prompts.json`·`npc_prompts.json`) |
 
 기획서 각 장과 코드의 대응 관계는 [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md), 설계 결정과 메시지 프로토콜은 [docs/DESIGN-NOTES.md](docs/DESIGN-NOTES.md)에 있습니다.
