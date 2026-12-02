@@ -3,10 +3,10 @@
 
   backgrounds: wide realm panoramas -> watermark cropped, made horizontally seamless, scaled to 540 px tall,
                reduced to a limited palette (pixel-art texture at the game's 24 px/m resolution)
-  monsters:    side-view sprites on white -> background keyed out, trimmed, scaled, palette-reduced
+  monsters:    side-view sprites -> background removed (salient-object matte + plain-background keying), trimmed,
+               scaled, palette-reduced
   title:       key art for the title screen
-
-  portraits:   NPC dialogue portraits
+  portraits:   NPC dialogue portraits, centre-cropped to 96 px
 
 Usage: python3 orthea/tools/gen_art.py bg|title|mon|npc|pack [names...]   (outputs into orthea/game/assets/)
 Art comes from Pollinations.ai (free, no key). Re-running skips files that already exist.
