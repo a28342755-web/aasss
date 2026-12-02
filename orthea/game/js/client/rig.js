@@ -49,12 +49,13 @@ O.rig = (function () {
     FI = { lean: 6, aF: 34, eF: 96, aB: 26, eB: 104, hF: 14, kF: -12, hB: -12, kB: -8 };
   var ANIM = {
     idle: { fps: 8, loop: true, frames: cyc(12, function (p, i) { var b = Math.sin(p); return { dy: b > 0.3 ? 1 : 0, aF: 8 + b * 3, aB: -8 - b * 3, eF: 14 + b * 4, eB: 12 + b * 2, tilt: b * 2, wing: b * 0.3, tail: b, blink: i === 8 ? 1 : 0 }; }) },
-    walk: { fps: 28, loop: true, frames: cyc(16, function (p) { var s = Math.sin(p), c = Math.cos(p);
+    walk: { fps: 28, loop: true, strideM: 1.33, frames: cyc(16, function (p) { var s = Math.sin(p), c = Math.cos(p);
       return { lean: 2, hF: 24 * s, kF: -4 - 30 * Math.max(0, c), hB: -24 * s, kB: -4 - 30 * Math.max(0, -c), aF: -16 * s, eF: 14 + 8 * Math.max(0, s), aB: 16 * s, eB: 14 + 8 * Math.max(0, -s),
         dy: Math.abs(s) > 0.7 ? 1 : 0, tail: s, wing: s * 0.3 }; }) },
-    run: { fps: 34, loop: true, frames: cyc(16, function (p) { var s = Math.sin(p), c = Math.cos(p); // flight phase high, mid-stance low, pumping bent arms
+    run: { fps: 34, loop: true, strideM: 2.26, frames: cyc(16, function (p) { var s = Math.sin(p), c = Math.cos(p); // flight phase high, mid-stance low, pumping bent arms
       return { lean: 13, tilt: 3, hF: 46 * s, kF: -12 - 74 * Math.max(0, c), hB: -46 * s, kB: -12 - 74 * Math.max(0, -c), aF: -42 * s + 12, eF: 84, aB: 42 * s + 12, eB: 84,
         dy: Math.abs(s) > 0.7 ? -1 : Math.abs(s) < 0.35 ? 1 : 0, tail: s * 2, wing: s * 0.6 }; }) },
+    skid: { fps: 1, loop: true, frames: [P({ lean: 18, tilt: 4, hF: 24, kF: -34, hB: -46, kB: -14, aF: 70, eF: 20, aB: 50, eB: 40, slide: -2, dy: 1 })] }, // pivoting out of a sprint
     jump_prep: { fps: 1, loop: true, frames: [P({ lean: 14, hF: 34, kF: -60, hB: -26, kB: -50, aF: 40, eF: 30, aB: -30, eB: 30, dy: 3 })] }, // the 30 ms crouch before take-off
     // take-off, rise, slowing, apex tuck, fall start, fall, fast-fall brace (frame picked from the vertical speed)
     air: { fps: 1, loop: false, frames: [P({ air: 1, lean: 10, hF: 20, kF: -20, hB: -30, kB: -10, aF: 120, eF: 10, aB: 100, eB: 10 }),

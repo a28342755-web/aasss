@@ -85,3 +85,12 @@ input,select{background:#120e20;border:1px solid #3a2f55;color:var(--txt);paddin
 .tbox{width:min(560px,94vw);max-height:92vh;overflow:auto;background:rgba(14,10,26,.8);backdrop-filter:blur(3px);border:1px solid var(--line);border-radius:10px;padding:18px}
 .tbox h1{margin:0 0 4px;font-size:30px;color:var(--gold)}.tbox h1 small{display:block;font-size:13px;color:var(--dim)}.tbox .sub{color:#cfc8e8}
 #touch .tb.pulse{animation:pulse .6s infinite alternate}
+/* area title card: fades in over the scene when a new area is entered */
+#areacard { position: fixed; left: 0; right: 0; top: 22%; text-align: center; pointer-events: none; opacity: 0; z-index: 30; font-family: 'Galmuri11', monospace; color: #f0e6cc; text-shadow: 0 2px 0 #000, 0 0 12px rgba(0,0,0,.8); }
+#areacard .t { font-size: 30px; letter-spacing: 4px; }
+#areacard .s { font-size: 12px; letter-spacing: 3px; color: #d8c8a0; margin-top: 9px; }
+#areacard .l { width: 220px; height: 1px; margin: 6px auto 0; background: linear-gradient(90deg, transparent, #d8c08a, transparent); position: relative; }
+#areacard .l::after { content: ''; position: absolute; left: 50%; top: -2px; width: 5px; height: 5px; margin-left: -2.5px; background: #d8c08a; transform: rotate(45deg); }
+#areacard.show { animation: areacard 3.4s ease forwards; }
+@keyframes areacard { 0% { opacity: 0; transform: translateY(6px); } 15% { opacity: 1; transform: translateY(0); } 75% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #areacard.show { animation-duration: 2.4s; } }

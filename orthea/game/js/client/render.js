@@ -13,7 +13,7 @@ O.render = (function () {
   var tileLayer = null, mapRef = null, light = null, lx = null, emitters = [], fgProps = [], fogTex = null;
   var bgCv = null, bgx = null, mask = null, mk = null; // backdrop pass + world coverage mask
   var particles = [], texts = [], weather = [], motes = [], npcLooks = {}, meTrail = [], mfx = {}, ghosts = [], cloth = {}, rt = 0, rimC = '#ffe6b8';
-  var shk = { t: 0, dur: 0, mag: 0, on: true }, fxs = { flash: 0, ca: 0, zoom: 0 }, perf = { n: 0, acc: 0, done: false };
+  var shk = { tr: 0, on: true }, fxs = { flash: 0, ca: 0, zoom: 0 }, perf = { n: 0, acc: 0, done: false };
   var PRIMER_COL = { '빙결': '#7fe9ff', '혹한': '#7fe9ff', '화상': '#ff9a3c', '침수': '#4aa8ff', '습기': '#4aa8ff', '감전': '#ffe95a', '부식': '#b6ff4a', '산성': '#b6ff4a',
     '출혈': '#8a2be2', '맹독': '#8a2be2', '에어본': '#d0a070', '속박': '#ff5a5a', '골절': '#ff5a5a', '기절': '#ffd0d0', '수면': '#8080ff', '공포': '#5a3d8a',
     '시야 차단': '#c0c0ff', '실명': '#c0c0ff', '저주': '#fff1a8', '역병': '#fff1a8', '암흑': '#fff1a8', '불안정 룬 각인': '#7f9cff', '약점 스캔': '#7f9cff', '공허 잠식': '#ff3cf0', '시간 정지': '#ff3cf0' };
@@ -53,11 +53,18 @@ O.render = (function () {
     if (glCv) { glCv.width = Math.min(2560, Math.floor(cw * dpr)); glCv.height = Math.min(1440, Math.floor(ch * dpr)); }
     return { scale: scale, left: (w - cw) / 2, top: (h - ch) / 2 };
   }
+  var vines = [];
   function setMap(map) {
     mapRef = map;
     (map.sub.monsters || []).forEach(function (id) { S.img('mon/' + id); }); // and this area's monster sprites and portraits
     O.DATA.world.npcs.forEach(function (n) { if (n.sub === map.sub.id) S.img('npc/' + n.id); });
     var theme = map.sub.theme, dec = S.DECOR[theme] || S.DECOR.plains, r = O.util.rng(O.util.hash(map.id + ':decor'));
+    vines = [];
+    var vc = /forest|swamp|jungle|grove|marsh|bog/.test(theme) ? ['#2c6440', '#5c9e56'] : /cave|ruin|dwarf|necro|deep|crystal|mine/.test(theme) ? ['#3c4a36', '#6a7a4a'] : null;
+    if (vc) (map.platforms || []).forEach(function (pl) { for (var n = 1 + Math.floor(r() * 2), i = 0; i < n; i++) {
+      var vx = (pl[0] + 0.3 + r() * (pl[1] - pl[0] + 0.4)) * PX, vy = (pl[2] + 0.45) * PX, len = 4 + Math.floor(r() * 6), pts = [];
+      for (var k = 0; k <= len; k++) pts.push([vx, vy + k * 4, vx, vy + k * 4]);
+      vines.push({ p: pts, c: vc, front: vines.length % 3 === 0, ph: r() * 6.283 }); } });
     tileLayer = document.createElement('canvas'); tileLayer.width = map.w * PX; tileLayer.height = map.h * PX;
     var t = tileLayer.getContext('2d'), P = S.THEME[theme] || S.THEME.plains;
     function solid(x, y) { return map.get(x, y) === MG.SOLID; }
@@ -121,7 +128,8 @@ O.render = (function () {
     if (usePost && !perf.done) { perf.acc += dt; perf.n++; if (perf.acc > 5) { perf.done = true; if (perf.n / perf.acc < 24) setQuality('low'); } }
     updateCam(st.me, dt);
     var shx = 0, shy = 0;
-    if (shk.t > 0) { shk.t -= dt; var kk = Math.max(0, shk.t / shk.dur) * shk.mag * U; shx = Math.round((Math.random() * 2 - 1) * kk); shy = Math.round((Math.random() * 2 - 1) * kk); cam.x += shx; cam.y += shy; }
+    if (shk.tr > 0) { shk.tr = Math.max(0, shk.tr - dt * 1.5); var kk = shk.tr * shk.tr * 9 * U, tq = st.time * 29; // trauma model: big hits shake hard, small ones barely
+      shx = Math.round(kk * (Math.sin(tq) * 0.6 + Math.sin(tq * 2.13 + 1.7) * 0.4)); shy = Math.round(kk * (Math.sin(tq * 1.37 + 0.5) * 0.6 + Math.sin(tq * 2.71 + 2.3) * 0.4)); cam.x += shx; cam.y += shy; }
     var theme = mapRef.sub.theme, sub = mapRef.sub, P0 = S.THEME[theme] || S.THEME.plains;
     var open = sub.realm !== 'katabra' && sub.realm !== 'thalassia' && !/cave|crystal|dwarf|necro|inferno|void|abyss|deep/.test(theme);
     var ph0 = st.clock && st.clock.phase; // the key light (upper left, like the light shafts) rims every sprite in the scene's colour
@@ -153,6 +161,7 @@ O.render = (function () {
       var ic = S.nodeIcon(n.type); cx.globalAlpha = n.ready === false ? 0.35 : 1; cx.drawImage(ic, x - 12, y - 24); cx.globalAlpha = 1;
     });
     if (st.reveal) st.reveal.forEach(function (rv) { cx.strokeStyle = 'rgba(255,255,120,0.85)'; cx.lineWidth = 2; cx.strokeRect(sx(rv.x) - 14, sy(rv.y) - 27, 28, 28); cx.lineWidth = 1; });
+    vinesStep(st, dt); drawVines(false);
     (st.zones || []).forEach(function (z) { drawZone(z, st); });
     (st.npcs || []).forEach(function (n) { drawNpc(n, st); });
     (st.drops || []).forEach(function (d) {
@@ -178,6 +187,7 @@ O.render = (function () {
     });
     (st.avatars || []).forEach(function (a) { drawAvatar(a, st, false); });
     drawAvatar(st.me, st, true);
+    drawVines(true);
     (st.projectiles || []).forEach(function (p) { drawProjectile(p, st); });
     updateParticles(st, dt, false);
     drawForeground(st);
@@ -396,11 +406,56 @@ O.render = (function () {
     var face = Math.abs(st.me.x - n.x) < 6 ? (st.me.x > n.x ? 1 : -1) : (h % 2 ? 1 : -1), idx = RG.index('idle', st.time + (h % 9) * 0.11);
     var spr = S.avatarSprite(look, 'idle', idx, face), ox = face > 0 ? RG.FX : RG.CW - RG.FX;
     shadow(n.x, n.y, 0.55);
-    drawCloth('npc' + d.id, look, 'idle', idx, face, x - ox, y - RG.FY, 0, st);
+    drawCloth('npc' + d.id, look, 'idle', idx, face, x, y, ONE, st);
     cx.drawImage(spr, x - ox, y - RG.FY); rim(spr, x - ox, y - RG.FY, 1);
     if (n.mark) { var my = y - 66 - Math.round(Math.sin(st.time * 4) * 2); cx.fillStyle = st.time % 1 < 0.5 ? '#ffd040' : '#c070ff'; cx.fillRect(x - 3, my, 6, 9); cx.fillRect(x - 3, my + 11, 6, 3); }
   }
-  function rim(spr, x, y, dir) { var a = cx.globalAlpha; cx.globalAlpha = a * 0.75; cx.drawImage(S.sceneRim(spr, rimC, dir), x, y); cx.globalAlpha = a; }
+  function rim(spr, x, y, dir, w, h) { var a = cx.globalAlpha; cx.globalAlpha = a * 0.75; cx.drawImage(S.sceneRim(spr, rimC, dir), x, y, w || spr.width, h || spr.height); cx.globalAlpha = a; }
+  // squash & stretch: an underdamped spring (scale -> 1) per character, kicked by events read off its animation and fall speed
+  var sq = {}, ONE = { sx: 1, sy: 1 };
+  function squash(id, a, anim, face, st) {
+    var s = sq[id], dt = Math.min(0.033, st.dt || 0.016);
+    if (!s) s = sq[id] = { sx: 1, sy: 1, vx: 0, vy: 0, anim: anim, y: a.y, fall: 0 };
+    var vy = (a.y - s.y) / Math.max(dt, 0.001); s.y = a.y;
+    if (anim !== s.anim) {
+      var k = Math.min(1, Math.max(0.3, s.fall / 12));
+      if (s.anim === 'air' && !/^dodge|^air/.test(anim)) { s.vy -= 7 * k; s.vx += 6 * k; kickCloth(id, 0, -110 * k); } // touch-down: squash by impact, cloak flares up
+      if (anim === 'jump_prep') { s.vy -= 2.5; s.vx += 2.5; }
+      else if (anim === 'air' && s.anim !== 'air') { s.vy += 4.5; s.vx -= 3.5; kickCloth(id, 0, 70); } // take-off stretch, cloth drags behind
+      else if (/^dodge/.test(anim)) { s.vx += 5; s.vy -= 3; kickCloth(id, -face * 140, -30); }
+      else if (/^(hurt|knockback|wallhit|guard_hit)/.test(anim)) { s.vx += 3; s.vy -= 3; kickCloth(id, -face * 90, -40); }
+      else if (/^atk_|^sk:.*:r$/.test(anim)) kickCloth(id, face * 50, -20); // a swing whips the cloth forward
+      s.anim = anim;
+    }
+    s.fall = vy;
+    var w = 44, z = 0.42, h = dt / 6; // 7 Hz, a little overshoot; sub-stepped so the damping stays stable at any frame rate
+    for (var n = 0; n < 6; n++) {
+      s.vx += (-w * w * (s.sx - 1) - 2 * z * w * s.vx) * h; s.sx = Math.max(0.75, Math.min(1.3, s.sx + s.vx * h));
+      s.vy += (-w * w * (s.sy - 1) - 2 * z * w * s.vy) * h; s.sy = Math.max(0.75, Math.min(1.3, s.sy + s.vy * h));
+    }
+    return s;
+  }
+  function kickCloth(id, ivx, ivy) { var C = cloth[id], k, i, r, f; for (k in C) { r = C[k]; for (i = 1; i < r.length; i++) { f = i / (r.length - 1) / 60; r[i][2] -= ivx * f; r[i][3] -= ivy * f; } } } // velocity = pos - prev
+  // vines: verlet with wind and a push from bodies passing through (players, companions, monsters); every third hangs in front
+  function vinesStep(st, dt) {
+    if (!vines.length) return;
+    var bodies = (st.avatars || []).concat([st.me]).concat(st.monsters || []), t = st.time, d2 = Math.min(0.033, dt || 0.016);
+    vines.forEach(function (v) {
+      var p = v.p, x0 = p[0][0] - cam.x; if (x0 < -40 || x0 > VW + 40) return;
+      for (var k = 1; k < p.length; k++) { var q = p[k], wnd = (Math.sin(t * 1.3 + v.ph + k * 0.4) * 9 + 4) * d2 * d2 * 60, nx = q[0] + (q[0] - q[2]) * 0.94 + wnd, ny = q[1] + (q[1] - q[3]) * 0.94 + 300 * d2 * d2; q[2] = q[0]; q[3] = q[1]; q[0] = nx; q[1] = ny;
+        bodies.forEach(function (b) { if (!b || b.dead || b.d) return; var bx = b.x * PX, by = b.y * PX, dx = q[0] - bx; if (Math.abs(dx) < 7 && q[1] < by && q[1] > by - (b.h || 1.65) * PX) q[0] += (dx >= 0 ? 1 : -1) * (7 - Math.abs(dx)) * 0.35 + (b.vx || 0) * d2 * 4; }); }
+      for (var it = 0; it < 3; it++) for (k = 1; k < p.length; k++) { var A = p[k - 1], B = p[k], ex = B[0] - A[0], ey = B[1] - A[1], dl = Math.sqrt(ex * ex + ey * ey) || 1, df = (dl - 4) / dl; if (k === 1) { B[0] -= ex * df; B[1] -= ey * df; } else { A[0] += ex * df * 0.5; A[1] += ey * df * 0.5; B[0] -= ex * df * 0.5; B[1] -= ey * df * 0.5; } }
+    });
+  }
+  function drawVines(front) {
+    vines.forEach(function (v) {
+      if (v.front !== front) return; var p = v.p; if (p[0][0] - cam.x < -40 || p[0][0] - cam.x > VW + 40) return;
+      cx.strokeStyle = v.c[0]; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(Math.round(p[0][0] - cam.x) + 0.5, Math.round(p[0][1] - cam.y));
+      for (var k = 1; k < p.length; k++) cx.lineTo(Math.round(p[k][0] - cam.x) + 0.5, Math.round(p[k][1] - cam.y));
+      cx.stroke();
+      cx.fillStyle = v.c[1]; for (k = 1; k < p.length; k += 2) cx.fillRect(Math.round(p[k][0] - cam.x) + (k % 4 === 1 ? 0 : -2), Math.round(p[k][1] - cam.y), 2, 1); // leaves
+    });
+  }
   // monsters: frame cycles that speed up while moving, a held wind-up and the strike, hit flash + squash, red telegraph pulse
   function drawMonster(m, st) {
     if (m.dead || m.d) return;
@@ -461,20 +516,23 @@ O.render = (function () {
       meTrail.forEach(function (t) { var al = 1 - (st.time - t.t) / 0.24; cx.globalAlpha = 0.45 * al; cx.drawImage(S.silhouette(t.spr, '#9fd8ff'), sx(t.x) - t.ox, sy(t.y) - RG.FY); });
       cx.globalAlpha = 1;
     }
-    drawCloth((me ? 'me' : 'av') + (a.id || a.name), look, anim, idx, face, x - ox, y - RG.FY, a.vx || 0, st);
+    var cid = (me ? 'me' : 'av') + (a.id || a.name), q = squash(cid, a, anim, face, st), dw = Math.round(spr.width * q.sx), dh = Math.round(spr.height * q.sy);
+    var dx = Math.round(x - ox * q.sx), dy = Math.round(y - RG.FY * q.sy); // scaled about the feet
+    drawCloth(cid, look, anim, idx, face, x, y, q, st);
     cx.globalAlpha = me && a.flash ? 0.55 + 0.45 * Math.sin(st.time * 40) : 1;
-    cx.drawImage(spr, x - ox, y - RG.FY); rim(spr, x - ox, y - RG.FY, 1);
-    if (anim === 'frozen') { cx.globalAlpha = 0.45; cx.drawImage(S.silhouette(spr, '#bff8ff'), x - ox, y - RG.FY); } // encased in frost
+    cx.drawImage(spr, dx, dy, dw, dh); rim(spr, dx, dy, 1, dw, dh);
+    if (anim === 'frozen') { cx.globalAlpha = 0.45; cx.drawImage(S.silhouette(spr, '#bff8ff'), dx, dy, dw, dh); } // encased in frost
     cx.globalAlpha = 1;
     if (me && a.guarding) { cx.strokeStyle = 'rgba(160,210,255,0.6)'; cx.lineWidth = 2; cx.beginPath(); cx.arc(x + face * 10, y - 22, 17, face > 0 ? -1 : 2.1, face > 0 ? 1 : 4.2); cx.stroke(); cx.lineWidth = 1; }
     if (a.shield > 0) { cx.strokeStyle = 'rgba(120,220,255,' + (0.5 + 0.2 * Math.sin(st.time * 6)) + ')'; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(x, y - 22, 18, 26, 0, 0, 6.283); cx.stroke(); cx.lineWidth = 1; }
     return spr;
   }
   // verlet ropes for capes / long hair / scarves, anchored to the rig joints of the frame being shown
-  function drawCloth(id, look, anim, idx, face, ox, oy, vx, st) {
-    if (!(look.cape || look.long || look.scarf || look.coat) || anim === 'dodge' || anim === 'dead') { delete cloth[id]; return; }
+  function drawCloth(id, look, anim, idx, face, fx, fy, q, st) {
+    if (!(look.cape || look.long || look.scarf || look.coat || look.sash || look.weapon) || anim === 'dodge' || anim === 'dead') { delete cloth[id]; return; }
     var j = RG.joints(look, anim, idx); if (!j) return;
-    function wpt(p) { return [ox + (face > 0 ? p[0] : RG.CW - p[0]) + cam.x, oy + p[1] + cam.y]; }
+    var oa = face > 0 ? RG.FX : RG.CW - RG.FX;
+    function wpt(p) { return [fx + ((face > 0 ? p[0] : RG.CW - p[0]) - oa) * q.sx + cam.x, fy + (p[1] - RG.FY) * q.sy + cam.y]; } // follows the squash
     var C = cloth[id] || (cloth[id] = {});
     var specs = [];
     // dmp: velocity kept per step (inertia), grav: weight, wnd: wind response, it: constraint passes (stiffness)
@@ -484,7 +542,7 @@ O.render = (function () {
     if (look.long && !look.hood && !look.helm) specs.push({ k: 'hair', a: wpt([j.head[0] - 4, j.head[1] - 1]), n: 5, seg: 3.2, w0: 5, w1: 2, col: look.hair, dmp: 0.88, grav: 420, wnd: 0.9, it: 4 });
     if (look.weapon && /sword|spear|staff|dagger|axe/.test(look.weapon)) specs.push({ k: 'tassel', a: wpt([j.haF[0], j.haF[1] + 1]), n: 3, seg: 2.4, w0: 2, w1: 1, col: look.trim || '#c4323a', dmp: 0.96, grav: 300, wnd: 1.6, it: 2 }); // pommel tassel
     if (look.sash) specs.push({ k: 'sash', a: wpt([j.hip[0] + 1, j.hip[1]]), n: 3, seg: 2.8, w0: 2, w1: 2, col: look.sash, dmp: 0.9, grav: 480, wnd: 1.1, it: 3 }); // belt tail
-    var dt = Math.min(0.033, st.dt || 0.016), wind = Math.sin(st.time * 1.7 + ox * 0.01) * 18 + (mapRef.sub.realm === 'aerion' ? 30 : 0);
+    var dt = Math.min(0.033, st.dt || 0.016), wind = Math.sin(st.time * 1.7 + fx * 0.01) * 18 + (mapRef.sub.realm === 'aerion' ? 30 : 0);
     specs.forEach(function (sp) {
       var r = C[sp.k];
       if (!r || r.length !== sp.n) { r = C[sp.k] = []; for (var i = 0; i < sp.n; i++) r.push([sp.a[0] - face * i * sp.seg * 0.5, sp.a[1] + i * sp.seg, sp.a[0] - face * i * sp.seg * 0.5, sp.a[1] + i * sp.seg]); }
@@ -572,7 +630,7 @@ O.render = (function () {
     impact(f.x, f.y - 0.6, pal[1], 2);
     delete mfx[id];
   }
-  function shake(mag, dur) { if (!shk.on) return; var cur = shk.t > 0 ? shk.mag * shk.t / shk.dur : 0; if (mag >= cur) { shk.mag = mag; shk.dur = dur; shk.t = dur; } }
+  function shake(mag, dur) { if (!shk.on) return; shk.tr = Math.min(1, (shk.tr || 0) + mag * 0.12 + dur * 0.4); }
   function punch(zoom, ca, flash) { if (!shk.on) return; fxs.zoom = Math.max(fxs.zoom, zoom || 0); fxs.ca = Math.max(fxs.ca, ca || 0); fxs.flash = Math.max(fxs.flash, flash || 0); }
   function dust(x, y, n, col) {
     var c0 = col || S.shade((S.THEME[mapRef ? mapRef.sub.theme : 'plains'] || S.THEME.plains).top, 0.35);

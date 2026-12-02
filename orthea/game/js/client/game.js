@@ -104,9 +104,16 @@ O.game = (function () {
     G.me = { x: m.x, y: m.y, w: T.frames.hurtbox[0], h: T.frames.hurtbox[1], vx: 0, vy: 0, facing: 1, onGround: false, kbTime: 0, dashTime: 0, stunUntil: 0, fallStartY: null };
     G.inst = G.net.instance(m.sub); G.mirror = m.snap; G.nodes = (m.snap && m.snap.nodes) || []; G.envAt = 0; G.envLocal = null; G.avState = {}; G.avAnim = {};
     if (m.clock) G.clock = m.clock;
-    UI.toast(G.map.sub.name + ' — ' + O.DATA.world.regions.find(function (r) { return r.id === G.map.sub.region; }).name, 'loc');
+    if (G.cardSub !== G.map.sub.id) { G.cardSub = G.map.sub.id; areaCard(G.map.sub.name, O.DATA.world.regions.find(function (r) { return r.id === G.map.sub.region; }).name); }
   }
   function myAv() { return G.inst ? G.inst.avatars[G.char.id] : null; }
+  // entering a new area: its name fades in large over the scene, with the region beneath an ornament line
+  function areaCard(title, sub) {
+    var el = document.getElementById('areacard');
+    if (!el) { el = document.createElement('div'); el.id = 'areacard'; el.setAttribute('aria-live', 'polite'); el.innerHTML = '<div class="t"></div><div class="l"></div><div class="s"></div>'; document.body.appendChild(el); }
+    el.querySelector('.t').textContent = title; el.querySelector('.s').textContent = sub;
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); // restart the fade
+  }
   function loadSettings() { var s = { partyFx: 100, shake: true }; try { Object.assign(s, JSON.parse(localStorage.getItem('orthea.settings') || '{}')); } catch (e) { /* private mode: defaults */ } return s; }
   function saveSettings() { try { localStorage.setItem('orthea.settings', JSON.stringify(G.settings)); } catch (e) { /* not persisted */ } }
   function onEvent(e) {
@@ -122,6 +129,7 @@ O.game = (function () {
           if (e.kb) O.physics.knock(G.me, e.dir, e.kb);
           if (e.just) G.counterUntil = G.t + 0.6; // the next swing becomes a riposte
           var front = e.dir === -G.me.facing; // knocked away from a foe it faces
+          if (!e.guard) G.hitstop = Math.max(G.hitstop, e.kb ? 0.07 : 0.04); // the blow you take lands harder than the ones you deal
           G.poses.react = e.just ? { anim: 'guard_parry', t0: G.t, dur: 0.3 } : e.guard ? { anim: 'guard_hit', t0: G.t, dur: T.frames.guard.stun }
             : e.kb ? { anim: front ? 'knockback' : 'hurt_back', t0: G.t, dur: (G.me.kbTime || 0) + T.frames.kbExtra } : { anim: front ? 'hurt' : 'hurt_back', t0: G.t, dur: T.frames.hitstun };
           if (e.just) R.burst(e.x + G.me.facing * 0.5, e.y + 0.6, '#bfe8ff', 10, 5, 0);
@@ -292,11 +300,13 @@ O.game = (function () {
     // storm gusts (XIV 강풍 L1 2 m / L2 3 m) shove the player every few seconds
     if (env && env.gust > 0 && G.t > G.gustAt && !me.onLadder) { G.gustAt = G.t + 4 + Math.random() * 3; O.physics.knock(me, Math.sin(G.t * 0.37) > 0 ? 1 : -1, env.gust, 0.4); R.text(me.x, me.y - 2.2, '강풍!', '#c0e0ff', 9); }
     var casting = (G.poses.cast || 0) > G.t;
-    var input = { left: st.left && !uiOpen, right: st.right && !uiOpen, up: st.up && !uiOpen, down: st.down && !uiOpen, jump: p.jump && !uiOpen, jumpHeld: st.jumpHeld,
+    if (p.jump) G.buf.jump = G.t + 0.1; // a jump pressed just before touching down still counts
+    var input = { left: st.left && !uiOpen, right: st.right && !uiOpen, up: st.up && !uiOpen, down: st.down && !uiOpen, jump: (G.buf.jump || 0) > G.t && !uiOpen, jumpHeld: st.jumpHeld,
       move: (sheet.moveSpd || 1) * (1 + (env ? env.move : 0)), jumpMul: 1 + (env ? env.jump : 0) + (G.rtJump || 0), lock: me.stunUntil > G.t || casting || (av && av.dead), fly: G.flyUntil > G.t };
     if (input.fly) input.move *= 2;
     if (p.jump && me.onGround && !input.lock) { O.audio.play('jump'); R.dust(me.x, me.y, 4); }
     var ev = O.physics.step(me, G.map, simDt, input, G.t);
+    if (me.jumpAt || me.vy < -1 || me.onLadder) G.buf.jump = 0;
     if (ev.landed) { R.dust(me.x, me.y, ev.landed > 3 ? 10 : 4); if (ev.landed > T.frames.fallSafe) R.shake(2, 0.15); G.poses.land = G.t + 0.18; }
     if (ev.landed && ev.landed > T.frames.fallSafe) { G.send({ op: 'fall', dist: ev.landed }); G.poses.react = { anim: 'down', t0: G.t, dur: 0.7, lock: T.frames.fallStun }; } // crash, then get up
     if (ev.splat) G.poses.react = { anim: 'wallhit', t0: G.t, dur: 0.35 }; // knocked into a wall
@@ -311,6 +321,8 @@ O.game = (function () {
     // animation state (skeletal rig): one-shots carry their start time and duration, loops their own clock
     var weaponId = G.char.equip.weapon && (G.char.equip.weapon.onlyOne || G.char.equip.weapon.wtype);
     if (me.onGround || G.map.water) G.airAt = 0; else if (!G.airAt) G.airAt = G.t;
+    if (me.onGround && me.facing !== G.lastFace && Math.abs(G.lastVx || 0) > 3) { G.poses.skid = G.t + 0.13; R.dust(me.x + me.facing * 0.3, me.y, 5); } // sharp reversal at speed
+    G.lastFace = me.facing; G.lastVx = me.vx;
     if (guarding && !G.guardWas) G.guardAt = G.t; G.guardWas = guarding;
     var rx = G.poses.react && G.t < G.poses.react.t0 + G.poses.react.dur ? G.poses.react : null, sk = G.poses.skill;
     var fam = G.char.job ? (O.prog.jobById[G.char.job] || {}).family : null, anim = O.rig.idleAnim(fam), animT = null, animDur = 0, isDead = av ? av.dead : (G.meStats && G.meStats.dead);
@@ -329,7 +341,8 @@ O.game = (function () {
       else if (guarding && me.onGround) { if (G.t - G.guardAt < 0.05) { anim = 'guard_raise'; animT = G.t - G.guardAt; animDur = 0.05; } else anim = O.rig.guardAnim(weaponId, !!G.char.equip.offhand); }
       else if (me.jumpAt > G.t) anim = 'jump_prep';
       else if (!me.onGround && !G.map.water) { anim = 'air'; animT = airFrame(me.vy, G.t - G.airAt); animDur = 1; }
-      else if (Math.abs(me.vx) > 0.5) { var sp = Math.abs(me.vx), run = sp >= 3.5; G.walkT = (G.walkT || 0) + dt * Math.min(1.5, sp / (run ? 5.5 : 3)); anim = run ? 'run' : 'walk'; animT = G.walkT; }
+      else if ((G.poses.skid || 0) > G.t && me.onGround) anim = 'skid';
+      else if (Math.abs(me.vx) > 0.5) { var sp = Math.abs(me.vx), run = sp >= 3.5; anim = run ? 'run' : 'walk'; G.walkT = (G.walkT || 0) + gaitStep(anim, sp * dt); animT = G.walkT; }
       else if ((G.poses.land || 0) > G.t) { anim = 'land'; animT = 0.18 - (G.poses.land - G.t); animDur = 0.18; }
     }
     var meDraw = { x: me.x, y: me.y, vx: me.vx, vy: me.vy, facing: me.facing, name: G.char.name, look: G.char.look, job: G.char.job, fashion: G.char.equip.fashion && G.char.equip.fashion.id,
@@ -359,6 +372,8 @@ O.game = (function () {
     return (job && O.prog.jobById[job]) || {};
   }
   function famOf(id, job) { return jobOf(id, job).family || null; }
+  // the gait advances by distance, not time: one cycle per measured stride, so feet stay planted instead of sliding
+  function gaitStep(anim, dist) { var A = O.rig.ANIM[anim]; return dist * A.frames.length / A.fps / A.strideM; }
   function recOf(id) { var s = skillById[id]; return Math.max(0.3, (s && SP.get(s).recovery) || 0.35); } // visual recovery: the skill's stagger
   // airborne phase from the vertical speed (take-off 10.7 m/s up ... 22 m/s terminal): take-off, rise, slowing, apex, fall start, fall, brace
   function airFrame(vy, airT) { return ((vy < -7 ? (airT < 0.06 ? 0 : 1) : vy < -2.5 ? 2 : vy < 2.5 ? 3 : vy < 7 ? 4 : vy < 14 ? 5 : 6) + 0.5) / 7; }
@@ -374,7 +389,7 @@ O.game = (function () {
       a.anim = mk + (inCast ? ':c' : ':r'); a.animT = inCast ? G.t - ev.t0 : G.t - ev.t0 - ev.cast; a.animDur = inCast ? ev.cast : ev.rec; }
     else if (ev && ev.until > G.t) { a.anim = ev.anim; a.animT = G.t - ev.t0; a.animDur = ev.dur || 0; }
     else if (!grounded && !G.map.water) { a.anim = 'air'; a.animT = airFrame(vy, 1); a.animDur = 1; }
-    else if (Math.abs(vx) > 0.6) { var sp = Math.abs(vx), run = sp >= 3.5; s.walkT += dt * Math.min(1.5, sp / (run ? 5.5 : 3)); a.anim = run ? 'run' : 'walk'; a.animT = s.walkT; }
+    else if (Math.abs(vx) > 0.6) { var sp = Math.abs(vx), run = sp >= 3.5; a.anim = run ? 'run' : 'walk'; s.walkT += gaitStep(a.anim, Math.min(12, sp) * dt); a.animT = s.walkT; }
     else a.anim = O.rig.idleAnim(famOf(a.id, a.job));
     return a;
   }
