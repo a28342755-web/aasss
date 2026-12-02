@@ -68,8 +68,10 @@ SEED_BUMP = {'crystal': 50, 'necro': 50, 'seacity': 50}  # re-rolled scenes
 MON_FLIP = {'m001', 'm005', 'm011', 'm013', 'm017', 'm021', 'm023', 'm025', 'm031', 'm035', 'm037', 'm039', 'm041', 'm045', 'm051', 'm065',
             'm067', 'm069', 'm071', 'm259', 'm079', 'm081', 'm087', 'm091', 'm093', 'm097', 'm101', 'm105', 'm113', 'm123', 'm127', 'm137',
             'm139', 'm147', 'm151', 'm445', 'm029', 'm077', 'm153', 'm157', 'm167', 'm169', 'm171', 'm173', 'm175', 'm177', 'm179',
-            'm181', 'm183', 'm185', 'm195', 'm201', 'm203'}
-MON_SEED_BUMP = {'m053': 7, 'm061': 7, 'm085': 7, 'm109': 7, 'm115': 7, 'm131': 7, 'm159': 7, 'm189': 7, 'm191': 7, 'm199': 7}
+            'm181', 'm183', 'm185', 'm195', 'm201', 'm203', 'm205', 'm209', 'm225', 'm227', 'm229', 'm233', 'm235', 'm237', 'm239',
+            'm241', 'm243', 'm247', 'm249', 'm251', 'm253', 'm257', 'm263', 'm265', 'm271', 'm273', 'm279', 'm281'}
+MON_SEED_BUMP = {'m053': 7, 'm061': 7, 'm085': 7, 'm109': 7, 'm115': 7, 'm131': 7, 'm159': 7, 'm189': 7, 'm191': 7, 'm199': 7,
+                 'm217': 7, 'm219': 7, 'm261': 7}
 
 TITLE = ('epic fantasy key art: a vast world of four realms, grand green plains with a castle, floating islands with waterfalls '
          'in the sky above, glowing crystal caverns below the ground, an underwater city, sunrise, painterly detailed pixel art, '
