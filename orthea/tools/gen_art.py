@@ -65,8 +65,9 @@ BG = {
 SEED_BUMP = {'crystal': 50, 'necro': 50, 'seacity': 50}  # re-rolled scenes
 # monsters: results that came out facing left are mirrored (the game draws sprites facing right); re-rolled seeds for weak ones
 MON_FLIP = {'m001', 'm005', 'm011', 'm013', 'm017', 'm021', 'm023', 'm025', 'm031', 'm035', 'm037', 'm039', 'm041', 'm045', 'm051', 'm065',
-            'm067', 'm069', 'm071', 'm259'}
-MON_SEED_BUMP = {'m053': 7, 'm061': 7}
+            'm067', 'm069', 'm071', 'm259', 'm079', 'm081', 'm087', 'm091', 'm093', 'm097', 'm101', 'm105', 'm113', 'm123', 'm127', 'm137',
+            'm139', 'm147', 'm151', 'm445'}
+MON_SEED_BUMP = {'m053': 7, 'm061': 7, 'm085': 7, 'm109': 7, 'm115': 7, 'm131': 7}
 
 TITLE = ('epic fantasy key art: a vast world of four realms, grand green plains with a castle, floating islands with waterfalls '
          'in the sky above, glowing crystal caverns below the ground, an underwater city, sunrise, painterly detailed pixel art, '
@@ -293,6 +294,7 @@ def do_npc(names):
         try:
             im = crop_mark(fetch('fantasy RPG character portrait, head and shoulders, ' + table[nid] + ', detailed 16-bit pixel art, dark plain background, soft rim light, no text',
                                  512, 512, 6000 + sum(map(ord, nid))), 0.08)
+            im = im.crop((0, int(im.height * 0.02), im.width, im.height))  # some come with a light line along the top edge
             side = min(im.size)
             save(key, pixelate(im.crop(((im.width - side) // 2, 0, (im.width + side) // 2, side)), 96, 48))
         except Exception as e:
