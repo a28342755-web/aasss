@@ -17,7 +17,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageEnhance, ImageFilter, ImageOps
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, 'game', 'assets')
+OUT = os.environ.get('ORTHEA_ART_OUT', os.path.join(ROOT, 'game', 'assets'))  # a staging copy keeps long batches out of the tree
 API = 'https://image.pollinations.ai/prompt/'
 PACK = os.path.join(OUT, 'pack')
 CACHE = os.environ.get('ORTHEA_GEN_CACHE', os.path.expanduser('~/.cache/orthea-gen'))  # raw downloads, so re-processing is free
