@@ -173,7 +173,7 @@ O.DATA.T = {
     guard: { startup: 0.05, arc: 120, stun: 0.20, extraEnd: 4 },
     justGuard: { window: 0.20, endRefund: 10, profMult: 2 },
     postHit: 0.40, dotTick: 0.5,
-    jumpHeight: 2.4, moveSpeed: 5.5, gravity: 24.0, landing: 0.06,
+    jumpHeight: 2.4, moveSpeed: 5.5, gravity: 24.0, jumpStart: 0.03, landing: 0.06,
     fallSafe: 6.0, fallPerM: 0.05, fallStun: 0.35,
     attackSplit: [0.25, 0.20, 0.55], cancelAt: 0.5,
     hitstop: { normal: 0.03, strong: 0.05, combo: 0.075 },

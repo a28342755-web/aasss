@@ -583,7 +583,7 @@ O.creature = (function () {
     look.skin = '#e0a982'; look.hair = '#24181a'; look.cloth = '#263042';
     for (k in L) look[k] = L[k];
     if (night) look.cloth = S().shade(look.cloth, -0.25);
-    var ra = anim === 'atk' ? O.rig.attackAnim(look.weapon) : anim === 'hurt' ? 'hurt' : anim, A = O.rig.ANIM[ra] || O.rig.ANIM.idle, fi = idx % A.frames.length, fr = O.rig.frame(look, ra, fi);
+    var ra = anim === 'atk' ? O.rig.attackAnim(look.weapon) : anim === 'hurt' ? 'hurt' : anim, A = O.rig.ANIM[ra] || O.rig.ANIM.idle, n = A.frames.length, fi = anim === 'atk' ? (idx <= 3 ? idx : Math.min(n - 1, 4 + Math.round((idx - 4) / (NF.atk - 5) * (n - 5)))) : idx % n, fr = O.rig.frame(look, ra, fi);
     var scale = Math.max(1, Math.round(hpx / (L.small ? 34 : L.big ? 40 : 46))), key = 'rig|' + P.name + scale + ra + fi + (night ? 'n' : '');
     if (cache[key]) return cache[key];
     // re-frame so the feet sit at the bottom centre like every monster sprite (rig frames anchor feet at FX, FY)

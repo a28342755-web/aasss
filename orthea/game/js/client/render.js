@@ -464,6 +464,7 @@ O.render = (function () {
     drawCloth((me ? 'me' : 'av') + (a.id || a.name), look, anim, idx, face, x - ox, y - RG.FY, a.vx || 0, st);
     cx.globalAlpha = me && a.flash ? 0.55 + 0.45 * Math.sin(st.time * 40) : 1;
     cx.drawImage(spr, x - ox, y - RG.FY); rim(spr, x - ox, y - RG.FY, 1);
+    if (anim === 'frozen') { cx.globalAlpha = 0.45; cx.drawImage(S.silhouette(spr, '#bff8ff'), x - ox, y - RG.FY); } // encased in frost
     cx.globalAlpha = 1;
     if (me && a.guarding) { cx.strokeStyle = 'rgba(160,210,255,0.6)'; cx.lineWidth = 2; cx.beginPath(); cx.arc(x + face * 10, y - 22, 17, face > 0 ? -1 : 2.1, face > 0 ? 1 : 4.2); cx.stroke(); cx.lineWidth = 1; }
     if (a.shield > 0) { cx.strokeStyle = 'rgba(120,220,255,' + (0.5 + 0.2 * Math.sin(st.time * 6)) + ')'; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(x, y - 22, 18, 26, 0, 0, 6.283); cx.stroke(); cx.lineWidth = 1; }

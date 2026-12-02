@@ -316,12 +316,15 @@ O.sim = (function () {
     var now = inst.time;
     var stunned = av.status['기절'] || av.status['빙결'] || av.status['수면'] || av.status['공포'];
     if (stunned && a.type !== 'guardOff') return { ok: false, why: '행동 불가' };
+    // v2.64: dodge / guard / skills chain out of a basic attack only after its cancel point (60 ms slack for network timing)
+    if ((a.type === 'dodge' || a.type === 'guardOn' || a.type === 'skill') && now < (av.cancelOkAt || 0) - 0.06) return { ok: false, why: '' };
     if (a.type === 'dodge') {
       var d = F.dodge;
       if (now < av.dodgeCdUntil || av.end < d.end * (av.st.endCostMul || 1)) return { ok: false, why: av.end < d.end ? 'END 부족' : '' };
       av.end -= d.end * (av.st.endCostMul || 1);
       av.dodgeUntil = now + d.startup + d.iframe + (av.st.iframe || 0);
       av.dodgeCdUntil = now + d.cd;
+      inst.emit({ t: 'dodge', id: av.id });
       return { ok: true };
     }
     if (a.type === 'guardOn') { if (!av.guarding) { av.guarding = true; av.guardSince = now; } return { ok: true }; }
@@ -335,7 +338,10 @@ O.sim = (function () {
     if (now < av.atkReadyAt || now < av.castUntil) return { ok: false };
     var ht = st.hitTime * (1 - Math.min(0.5, st.atkSpd + C.modSum(av, 'atkSpd', now) / 100)) * (1 - (av.envFx ? av.envFx.atkSpd || 0 : 0)); // 혹한: 공속 -10/-22%
     av.atkReadyAt = now + ht * (st.cancelAt ? 0.75 : 0.9);
-    var startup = ht * F.attackSplit[0];
+    // windup 25% / active 20% / recovery 55%: cancel at half the recovery, 30% for sword, dagger and the blade master's breathing
+    var sp = F.attackSplit, cf = st.cancelAt || ((av.passives || []).some(function (p) { return p.id === 'blade_master.p1'; }) ? 0.3 : F.cancelAt);
+    av.cancelOkAt = now + ht * (sp[0] + sp[1] + sp[2] * cf);
+    var startup = ht * sp[0];
     var dir = av.facing;
     inst.later(startup, function () {
       if (av.dead) return;
@@ -346,7 +352,7 @@ O.sim = (function () {
         meleeBox(inst, av, av.x, dir, st.range, 2.2, { S: 1.0, text: st.wtype || '맨손', melee: true, attrs: C.detAttrs(st.attackText || '') }, 1);
       }
     });
-    inst.emit({ t: 'swing', id: av.id, dur: ht, w: st.wtype });
+    inst.emit({ t: 'swing', id: av.id, dur: ht, w: st.wtype, cf: cf });
     return { ok: true, dur: ht };
   }
   function meleeBox(inst, av, x0, dir, range, height, hit, maxTargets) {

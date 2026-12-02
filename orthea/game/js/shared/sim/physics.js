@@ -57,8 +57,9 @@ O.physics = (function () {
       } else {
         if (input.jump && (b.onGround || b.coyote > 0) && !input.lock) {
           if (input.down && b.onPlatform) { b.dropUntil = now + 0.25; b.onGround = false; }
-          else { b.vy = -JUMP_V * (input.jumpMul || 1); b.onGround = false; b.coyote = 0; b.fallStartY = b.y; }
+          else if (!b.jumpAt) { b.jumpAt = now + F.jumpStart; b.jumpMul = input.jumpMul || 1; } // v2.64: a 30 ms crouch before take-off
         }
+        if (b.jumpAt && now >= b.jumpAt) { b.vy = -JUMP_V * b.jumpMul; b.onGround = false; b.coyote = 0; b.fallStartY = b.y; b.jumpAt = 0; }
         if (input.fly) { b.vy = input.up ? -6 : input.down ? 6 : 0; }
         else { b.vy += F.gravity * dt * (input.gravMul || 1); if (b.vy > 22) b.vy = 22; }
       }

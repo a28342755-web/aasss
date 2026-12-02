@@ -254,7 +254,7 @@ O.combat = (function () {
     var res = Math.min(0.8, av.st.statusRes + modSum(av, 'statusRes', inst.time) / 100);
     if (av.immuneUntil > inst.time || Math.random() < res) return false;
     av.status[key] = inst.time + dur * (1 - res * 0.5);
-    inst.emit({ t: 'pstatus', id: av.id, k: key, until: av.status[key] });
+    inst.emit({ t: 'pstatus', id: av.id, k: key, until: av.status[key], dur: av.status[key] - inst.time });
     return true;
   }
   function healAvatar(inst, a, v, src, silent) {

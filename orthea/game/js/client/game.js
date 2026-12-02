@@ -6,7 +6,7 @@ O.game = (function () {
   var T = O.DATA.T, U = O.util, R = O.render, UI = O.ui, IN = O.input, SP = O.skillparse;
   var skillById = U.byId(O.DATA.skills), npcById = U.byId(O.DATA.world.npcs);
   var G = { net: null, char: null, sub: null, map: null, me: null, inst: null, mirror: null, nodes: [], reveal: null, cds: {}, registry: null, t: 0,
-    offline: true, poses: {}, avAnim: {}, avState: {}, envList: [], primers: {}, rhythm: null, gustAt: 0, envAt: 0, envLocal: null, rtJump: 0, settings: loadSettings(), hitstop: 0, lastTarget: null, flyUntil: 0, sendTimer: 0, hazardTimer: 0, lastFrame: 0, running: false };
+    offline: true, poses: {}, buf: {}, pst: {}, avAnim: {}, avState: {}, envList: [], primers: {}, rhythm: null, gustAt: 0, envAt: 0, envLocal: null, rtJump: 0, settings: loadSettings(), hitstop: 0, lastTarget: null, flyUntil: 0, sendTimer: 0, hazardTimer: 0, lastFrame: 0, running: false };
   G.now = function () { return G.t; };
   G.send = function (m) { if (G.net) G.net.send(m); };
   G.count = function (id) {
@@ -120,11 +120,17 @@ O.game = (function () {
         if (e.id === meId && G.me) {
           R.text(e.x, e.y, e.just ? 'JUST GUARD!' : e.guard ? '가드 ' + U.fmt(e.v) : '-' + U.fmt(e.v), e.just ? '#80d0ff' : e.guard ? '#a0c0ff' : '#ff5050', e.just ? 12 : 11);
           if (e.kb) O.physics.knock(G.me, e.dir, e.kb);
+          if (e.just) G.counterUntil = G.t + 0.6; // the next swing becomes a riposte
+          var front = e.dir === -G.me.facing; // knocked away from a foe it faces
+          G.poses.react = e.just ? { anim: 'guard_parry', t0: G.t, dur: 0.3 } : e.guard ? { anim: 'guard_hit', t0: G.t, dur: T.frames.guard.stun }
+            : e.kb ? { anim: front ? 'knockback' : 'hurt_back', t0: G.t, dur: (G.me.kbTime || 0) + T.frames.kbExtra } : { anim: front ? 'hurt' : 'hurt_back', t0: G.t, dur: T.frames.hitstun };
+          if (e.just) R.burst(e.x + G.me.facing * 0.5, e.y + 0.6, '#bfe8ff', 10, 5, 0);
           G.me.stunUntil = Math.max(G.me.stunUntil, G.t + (e.stun || 0));
           G.me.flashUntil = G.t + 0.4;
           R.shake(e.just ? 1 : e.guard ? 1.5 : 2.5, 0.18);
           O.audio.play(e.just || e.guard ? 'guard' : 'hurt');
-        } else R.text(e.x, e.y, '-' + U.fmt(e.v), '#ff8080', 9);
+        } else { R.text(e.x, e.y, '-' + U.fmt(e.v), '#ff8080', 9); var sj = G.avState[e.id]; if (e.just && sj) sj.counterUntil = G.t + 0.6;
+          var rd = e.just ? 0.3 : e.guard ? T.frames.guard.stun : e.kb ? 0.35 : T.frames.hitstun; G.avAnim[e.id] = { anim: e.just ? 'guard_parry' : e.guard ? 'guard_hit' : e.kb ? 'knockback' : 'hurt', t0: G.t, until: G.t + rd, dur: rd }; }
         break;
       case 'kill': { var km = findMon(e.id); R.kill(e.id); R.burst(e.x, e.y - 0.6, '#ffe0a0', 8, 5); if (km && (km.boss || km.b)) { R.shake(4, 0.35); R.punch(0.05, 0.8, 0.25); G.hitstop = Math.max(G.hitstop, 0.25); } O.audio.play('kill'); break; }
       case 'combo': R.text(e.x, e.y - 0.6, e.name + '! ' + e.eng.toUpperCase() + ' ' + U.fmt(e.dmg), e.color, 16, 1.6); R.ring(e.x, e.y + 0.4, 4, e.color); G.hitstop = Math.max(G.hitstop, e.hitstop || 0.075); R.shake(3, 0.25); R.punch(0.04, 0.7, 0.15); O.audio.play('combo'); break;
@@ -148,14 +154,15 @@ O.game = (function () {
         break;
       case 'tele': if (e.k === 'wipe') UI.toast('⚠ 전멸기 전조! 회피(무적 프레임)·보호막을 준비하라!', 'bad'); break;
       case 'cast': if (e.id === meId) G.poses.cast = G.t + Math.max(0.25, e.dur || 0.25); else G.avAnim[e.id] = { anim: 'cast', t0: G.t, until: G.t + Math.max(0.25, e.dur || 0.25) }; break;
-      case 'swing': {
-        var sd = Math.max(0.2, Math.min(0.36, (e.dur || 0.5) * 0.6));
-        if (e.id === meId) { G.poses.attack = G.t + sd; G.poses.attackAt = G.t; G.atkN = (G.atkN || 0) + 1; }
-        else { var so = G.avState[e.id] || (G.avState[e.id] = { px: 0, py: 0, walkT: 0, deadAt: 0, seed: (U.hash(e.id) % 100) / 37 }); so.n = (so.n || 0) + 1;
-          G.avAnim[e.id] = { anim: O.rig.attackAnim(e.w, famOf(e.id), so.n), t0: G.t, until: G.t + sd, dur: sd }; }
+      case 'dodge': if (e.id !== meId) G.avAnim[e.id] = { anim: O.rig.dodgeAnim(famOf(e.id)), t0: G.t, until: G.t + 0.4, dur: 0.4 }; break;
+      case 'swing': { // the whole weapon period: windup 25 %, strike 20 %, recovery 55 % (v2.64)
+        var sd = Math.max(0.2, e.dur || 0.5);
+        if (e.id === meId) { G.poses.attack = G.t + sd; G.poses.attackAt = G.t; G.atkN = (G.atkN || 0) + 1; G.cancelOkAt = G.t + sd * (0.45 + 0.55 * (e.cf || 0.5)); G.atkCounter = G.t < (G.counterUntil || 0); G.counterUntil = 0; }
+        else { var so = G.avState[e.id] || (G.avState[e.id] = { px: 0, py: 0, walkT: 0, deadAt: 0, seed: (U.hash(e.id) % 100) / 37 }), oj = jobOf(e.id); so.n = (so.n || 0) + 1;
+          G.avAnim[e.id] = { anim: O.rig.attackAnim(e.w, oj.family, so.n, oj.tier, G.t < (so.counterUntil || 0)), t0: G.t, until: G.t + sd, dur: sd }; so.counterUntil = 0; }
         break;
       }
-      case 'pstatus': if (e.id === meId) UI.toast('상태이상: ' + e.k, 'bad'); break;
+      case 'pstatus': if (e.id === meId) { UI.toast('상태이상: ' + e.k, 'bad'); G.pst[e.k] = G.t + (e.dur || 1); } break;
     }
   }
   function findMon(id) { var list = G.inst ? G.inst.monsters : (G.mirror ? G.mirror.mons : []); return list.find(function (m) { return m.id === id; }); }
@@ -255,9 +262,15 @@ O.game = (function () {
       var stunned = me.stunUntil > G.t || (av && (av.status['기절'] || av.status['빙결'] || av.status['수면']));
       if (!dead && !stunned) {
         if (p.attack) { G.send({ op: 'act', a: { type: 'attack' } }); }
-        if (p.dodge) { if (!av || av.end >= T.frames.dodge.end) { me.dashTime = 0.26; me.dashVx = me.facing * T.frames.dodge.dist / 0.26; me.dodgeUntil = G.t + 0.28; if (me.onGround) R.dust(me.x, me.y, 6); } G.send({ op: 'act', a: { type: 'dodge' } }); }
+        // dodge / skills pressed during an attack's recovery fire at its cancel point (v2.64); presses older than 0.4 s drop
         var skills = G.char.skillsActive || [];
-        ['s1', 's2', 's3', 's4', 's5', 's6'].forEach(function (k, i) { if (p[k] && skills[i]) G.useSkill(skills[i]); });
+        if (p.dodge) G.buf.dodge = G.t + 0.4;
+        ['s1', 's2', 's3', 's4', 's5', 's6'].forEach(function (k, i) { if (p[k] && skills[i]) G.buf.skill = { id: skills[i], until: G.t + 0.4 }; });
+        if (G.t >= (G.cancelOkAt || 0)) {
+          if (G.buf.dodge > G.t) { if (!av || av.end >= T.frames.dodge.end) { me.dashTime = 0.26; me.dashVx = me.facing * T.frames.dodge.dist / 0.26; me.dodgeUntil = G.t + 0.28; if (me.onGround) R.dust(me.x, me.y, 6); } G.send({ op: 'act', a: { type: 'dodge' } }); }
+          if (G.buf.skill && G.buf.skill.until > G.t) G.useSkill(G.buf.skill.id);
+          G.buf.dodge = 0; G.buf.skill = null;
+        }
         if (p.interact) doInteract();
         if (p.potion) G.quickPotion();
         if (p.power) G.send({ op: 'guardian' });
@@ -281,8 +294,9 @@ O.game = (function () {
     if (input.fly) input.move *= 2;
     if (p.jump && me.onGround && !input.lock) { O.audio.play('jump'); R.dust(me.x, me.y, 4); }
     var ev = O.physics.step(me, G.map, simDt, input, G.t);
-    if (ev.landed) { R.dust(me.x, me.y, ev.landed > 3 ? 10 : 4); if (ev.landed > T.frames.fallSafe) R.shake(2, 0.15); G.poses.land = G.t + 0.16; }
-    if (ev.landed && ev.landed > T.frames.fallSafe) G.send({ op: 'fall', dist: ev.landed });
+    if (ev.landed) { R.dust(me.x, me.y, ev.landed > 3 ? 10 : 4); if (ev.landed > T.frames.fallSafe) R.shake(2, 0.15); G.poses.land = G.t + 0.18; }
+    if (ev.landed && ev.landed > T.frames.fallSafe) { G.send({ op: 'fall', dist: ev.landed }); G.poses.react = { anim: 'down', t0: G.t, dur: 0.7, lock: T.frames.fallStun }; } // crash, then get up
+    if (ev.splat) G.poses.react = { anim: 'wallhit', t0: G.t, dur: 0.35 }; // knocked into a wall
     if (me.onGround && Math.abs(me.vx) > 3 && G.t > (G.dustAt || 0)) { G.dustAt = G.t + 0.22; R.dust(me.x - me.facing * 0.3, me.y, 1); } // footstep puffs
     if (ev.hazard && G.t > G.hazardTimer) { G.hazardTimer = G.t + 0.5; G.send({ op: 'hazard' }); }
     if (ev.fellOut) { G.send({ op: 'fellOut' }); me.y = G.map.entry.y; me.x = G.map.entry.x; me.vy = 0; }
@@ -293,18 +307,26 @@ O.game = (function () {
     G.net.tick(simDt);
     // animation state (skeletal rig): one-shots carry their start time and duration, loops their own clock
     var weaponId = G.char.equip.weapon && (G.char.equip.weapon.onlyOne || G.char.equip.weapon.wtype);
+    if (me.onGround || G.map.water) G.airAt = 0; else if (!G.airAt) G.airAt = G.t;
+    if (guarding && !G.guardWas) G.guardAt = G.t; G.guardWas = guarding;
+    var rx = G.poses.react && G.t < G.poses.react.t0 + G.poses.react.dur ? G.poses.react : null;
     var fam = G.char.job ? (O.prog.jobById[G.char.job] || {}).family : null, anim = O.rig.idleAnim(fam), animT = null, animDur = 0, isDead = av ? av.dead : (G.meStats && G.meStats.dead);
     if (isDead) { G.deadAt = G.deadAt || G.t; anim = 'dead'; animT = G.t - G.deadAt; } else G.deadAt = 0;
     if (!isDead) {
-      if ((me.dodgeUntil || 0) > G.t) { anim = 'dodge'; animT = G.t - (me.dodgeUntil - 0.28); animDur = 0.28; }
+      if (me.dodgeUntil && G.t < me.dodgeUntil + 0.12) { anim = O.rig.dodgeAnim(fam); animT = G.t - (me.dodgeUntil - 0.28); animDur = 0.4; } // 30 ms + 250 ms + 120 ms recovery
+      else if (rx && (rx.anim === 'down' || rx.anim === 'wallhit' || rx.anim === 'knockback') && !(G.t > rx.t0 + (rx.lock || rx.dur) && (Math.abs(me.vx) > 0.5 || p.attack))) { anim = rx.anim; animT = G.t - rx.t0; animDur = rx.dur; }
+      else if ((G.pst['빙결'] || 0) > G.t) anim = 'frozen';
+      else if ((G.pst['공포'] || 0) > G.t) anim = 'cower';
+      else if ((G.pst['기절'] || 0) > G.t || (G.pst['수면'] || 0) > G.t) anim = 'dazed';
       else if (me.onLadder) { G.climbT = (G.climbT || 0) + (Math.abs(me.vy) > 0.1 || Math.abs(me.vx) > 0.1 ? dt : 0); anim = 'climb'; animT = G.climbT; }
       else if ((G.poses.cast || 0) > G.t) anim = 'cast';
-      else if ((G.poses.attack || 0) > G.t) { anim = O.rig.attackAnim(weaponId, fam, G.atkN || 0); animT = G.t - (G.poses.attackAt || G.t); animDur = G.poses.attack - (G.poses.attackAt || G.t); }
-      else if ((me.flashUntil || 0) - 0.15 > G.t) { anim = 'hurt'; animT = 0.4 - (me.flashUntil - G.t); animDur = 0.25; }
-      else if (guarding && me.onGround) anim = 'guard';
-      else if (!me.onGround && !G.map.water) anim = me.vy < 0 ? 'jump' : 'fall';
-      else if (Math.abs(me.vx) > 0.5) { G.walkT = (G.walkT || 0) + dt * Math.min(1.5, Math.abs(me.vx) / 5.5); anim = 'walk'; animT = G.walkT; }
-      else if ((G.poses.land || 0) > G.t) { anim = 'land'; animT = 0.16 - (G.poses.land - G.t); animDur = 0.16; }
+      else if ((G.poses.attack || 0) > G.t && (G.t < G.cancelOkAt || !(guarding || Math.abs(me.vx) > 0.5 || !me.onGround))) { anim = O.rig.attackAnim(weaponId, fam, G.atkN || 0, (O.prog.jobById[G.char.job] || {}).tier, G.atkCounter); animT = G.t - (G.poses.attackAt || G.t); animDur = G.poses.attack - (G.poses.attackAt || G.t); }
+      else if (rx && (rx.anim === 'guard_parry' || rx.anim === 'guard_hit' || rx.anim === 'hurt' || rx.anim === 'hurt_back')) { anim = rx.anim; animT = G.t - rx.t0; animDur = rx.dur; }
+      else if (guarding && me.onGround) { if (G.t - G.guardAt < 0.05) { anim = 'guard_raise'; animT = G.t - G.guardAt; animDur = 0.05; } else anim = O.rig.guardAnim(weaponId, !!G.char.equip.offhand); }
+      else if (me.jumpAt > G.t) anim = 'jump_prep';
+      else if (!me.onGround && !G.map.water) { anim = 'air'; animT = airFrame(me.vy, G.t - G.airAt); animDur = 1; }
+      else if (Math.abs(me.vx) > 0.5) { var sp = Math.abs(me.vx), run = sp >= 3.5; G.walkT = (G.walkT || 0) + dt * Math.min(1.5, sp / (run ? 5.5 : 3)); anim = run ? 'run' : 'walk'; animT = G.walkT; }
+      else if ((G.poses.land || 0) > G.t) { anim = 'land'; animT = 0.18 - (G.poses.land - G.t); animDur = 0.18; }
     }
     var meDraw = { x: me.x, y: me.y, vx: me.vx, vy: me.vy, facing: me.facing, name: G.char.name, look: G.char.look, job: G.char.job, fashion: G.char.equip.fashion && G.char.equip.fashion.id,
       weaponId: weaponId, off: G.char.equip.offhand ? G.char.equip.offhand.wtype : false, anim: anim, animT: animT, animDur: animDur, guarding: guarding,
@@ -328,21 +350,24 @@ O.game = (function () {
     UI.hud(G.char, avStats, clock, G.map.sub, env);
   }
   // job family of another avatar (stance and signature moves)
-  function famOf(id, job) {
+  function jobOf(id, job) {
     if (!job) { var src = G.inst ? G.inst.avatars[id] : (G.mirror && (G.mirror.avs || []).find(function (v) { return v.id === id; })); job = src && src.job; }
-    return job ? (O.prog.jobById[job] || {}).family : null;
+    return (job && O.prog.jobById[job]) || {};
   }
+  function famOf(id, job) { return jobOf(id, job).family || null; }
+  // airborne phase from the vertical speed (take-off 10.7 m/s up ... 22 m/s terminal): take-off, rise, slowing, apex, fall start, fall, brace
+  function airFrame(vy, airT) { return ((vy < -7 ? (airT < 0.06 ? 0 : 1) : vy < -2.5 ? 2 : vy < 2.5 ? 3 : vy < 7 ? 4 : vy < 14 ? 5 : 6) + 0.5) / 7; }
   // other players / companions: animation from their motion between frames plus swing/cast events
   function animate(a, dt) {
     var s = G.avState[a.id] || (G.avState[a.id] = { px: a.x, py: a.y, walkT: 0, deadAt: 0, seed: (U.hash(a.id) % 100) / 37 });
     var vx = (a.x - s.px) / Math.max(dt, 0.001), vy = (a.y - s.py) / Math.max(dt, 0.001), ev = G.avAnim[a.id];
-    s.px = a.x; s.py = a.y; a.seed = s.seed;
+    s.px = a.x; s.py = a.y; a.seed = s.seed; a.animDur = 0;
     if (a.dead) { s.deadAt = s.deadAt || G.t; a.anim = 'dead'; a.animT = G.t - s.deadAt; return a; }
     s.deadAt = 0;
     var grounded = Math.abs(a.y - G.map.surfBelow(a.x, a.y - 0.05)) < 0.12;
     if (ev && ev.until > G.t) { a.anim = ev.anim; a.animT = G.t - ev.t0; a.animDur = ev.dur || 0; }
-    else if (!grounded && !G.map.water) a.anim = vy < 0 ? 'jump' : 'fall';
-    else if (Math.abs(vx) > 0.6) { s.walkT += dt * Math.min(1.5, Math.abs(vx) / 5.5); a.anim = 'walk'; a.animT = s.walkT; }
+    else if (!grounded && !G.map.water) { a.anim = 'air'; a.animT = airFrame(vy, 1); a.animDur = 1; }
+    else if (Math.abs(vx) > 0.6) { var sp = Math.abs(vx), run = sp >= 3.5; s.walkT += dt * Math.min(1.5, sp / (run ? 5.5 : 3)); a.anim = run ? 'run' : 'walk'; a.animT = s.walkT; }
     else a.anim = O.rig.idleAnim(famOf(a.id, a.job));
     return a;
   }
