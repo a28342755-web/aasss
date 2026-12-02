@@ -7,8 +7,8 @@
 var O = globalThis.O || (globalThis.O = {});
 
 O.creature = (function () {
-  var cache = {}, specs = {};
-  var NF = { idle: 6, walk: 8, atk: 6 };
+  var cache = {}, specs = {}, BLINK = false, EYEH = 0;
+  var NF = { idle: 6, walk: 8, atk: 6, hurt: 3 };
   function S() { return O.sprites; }
   function R() { return O.rig; }
   function ramp(c) { return R().ramp(c); }
@@ -29,7 +29,25 @@ O.creature = (function () {
       }
     }
   }
-  function eye(x, X, Y, col, big) { rc(x, X, Y, big ? 2 : 1, big ? 2 : 1, col); px(x, X + (big ? 1 : 0), Y, '#fff0a8'); }
+  // eyes: closed on blink / hurt frames; large monsters get an iris, pupil and catch light
+  function eye(x, X, Y, col, big) {
+    if (BLINK) { rc(x, X - 1, Y + 1, big ? 3 : 2, 1, '#141a26'); return; }
+    if (big && EYEH > 46) { rc(x, X - 1, Y - 1, 4, 3, col); rc(x, X + 1, Y, 1, 2, '#06070d'); px(x, X - 1, Y - 1, '#fff0a8'); return; }
+    rc(x, X, Y, big ? 2 : 1, big ? 2 : 1, col); px(x, X + (big ? 1 : 0), Y, '#fff0a8');
+  }
+  // rim light in the creature's element colour on edges facing the sky, a little occlusion on edges facing the ground
+  var RIM = { fire: '#ffb24a', ice: '#bff8ff', dark: '#b067d4', holy: '#fff0a8', water: '#7ab8ff', wind: '#f4f7fa', earth: '#d8ae88', crystal: '#ff6fc8', poison: '#bfe08e', none: '#d6dee7' };
+  function rimTint(c, col) {
+    var g = c.getContext('2d'), w = c.width, h = c.height, d = g.getImageData(0, 0, w, h), s = d.data, o = new Uint8ClampedArray(s), C = S().rgb(col);
+    function a(xx, yy) { return xx < 0 || yy < 0 || xx >= w || yy >= h ? 0 : s[(yy * w + xx) * 4 + 3]; }
+    for (var y = 0; y < h; y++) for (var xx = 0; xx < w; xx++) {
+      var i = (y * w + xx) * 4; if (!s[i + 3]) continue;
+      if (!a(xx, y - 1) || !a(xx + 1, y - 1)) { o[i] = s[i] + (C[0] - s[i]) * 0.45; o[i + 1] = s[i + 1] + (C[1] - s[i + 1]) * 0.45; o[i + 2] = s[i + 2] + (C[2] - s[i + 2]) * 0.45; }
+      else if (!a(xx, y + 1)) { o[i] = s[i] * 0.72; o[i + 1] = s[i + 1] * 0.72; o[i + 2] = s[i + 2] * 0.8; }
+    }
+    d.data.set(o); g.putImageData(d, 0, 0);
+    return c;
+  }
 
   // ---------------- species features from the plan's names ----------------
   var RULES = [
@@ -134,7 +152,7 @@ O.creature = (function () {
   }
 
   // ---------------- body drawers: (x, P, W, H, anim, i, n) at the final pixel size ----------------
-  function atkK(anim, i) { return anim === 'atk' ? [-0.4, -0.8, -1, 1, 0.8, 0.2][i] : 0; } // wind-up (-) then strike (+)
+  function atkK(anim, i) { return anim === 'atk' ? [-0.4, -0.8, -1, 1, 0.8, 0.2][i] : anim === 'hurt' ? [-1.3, -0.9, -0.4][i] : 0; } // wind-up / recoil (-), strike (+)
   var DRAW = {
     beast: function (x, P, W, H, anim, i, n) {
       var u = H / 24, gy = H + 1, t = i / n * 6.283, s = Math.sin(t), c = Math.cos(t), walk = anim === 'walk', a = atkK(anim, i);
@@ -160,6 +178,7 @@ O.creature = (function () {
       blob(x, bx - BL * 0.22, by + BH * 0.02, BL * 0.3, BH * 0.48, M, bel, tx); // haunch
       blob(x, bx, by, BL * 0.5, BH * 0.46, M, bel, tx);
       blob(x, bx + BL * 0.24, by - BH * 0.04, BL * 0.3, BH * 0.54, M, bel, tx); // chest
+      if (!P.scale && !P.plate && H > 16) for (var fs = 0; fs < 12; fs++) { var fxs = bx - BL * 0.45 + fs * BL * 0.08, top = by - BH * (0.42 - Math.abs(fs - 6) * 0.004); rc(x, fxs, top + (fs % 2), 1, 2, M.li); rc(x, fxs + 1, by + BH * 0.4 - (fs % 3), 1, 2, M.dk); }
       if (P.stripe) for (var k = -3; k <= 3; k++) for (var yy = -BH * 0.4; yy < BH * 0.25; yy++) px(x, bx + k * BL * 0.12 + yy * 0.4, by + yy, '#141a26');
       if (P.spot) for (var q = 0; q < 12; q++) px(x, bx - BL * 0.4 + ((q * 37) % 100) / 100 * BL * 0.8, by - BH * 0.3 + ((q * 53) % 100) / 100 * BH * 0.5, '#263042');
       if (P.bristle || P.mane) for (var b = 0; b < 10; b++) { var xb = bx - BL * 0.35 + b * BL * 0.075; rc(x, xb, by - BH * 0.5 - (P.bristle ? 2 + (b % 2) * 2 : 1 + (b % 3)) * u * 0.6, 1, (P.bristle ? 3 : 2) * u * 0.7 + 1, b % 2 ? M.dk : M.sd); }
@@ -314,7 +333,8 @@ O.creature = (function () {
       if (P.spider) { blob(x, bx - H * 0.32, by - H * 0.05, H * 0.36, H * 0.3, M, null, 6); rc(x, bx - H * 0.36, by - H * 0.12, 3 * u, 4 * u, P.crystal ? '#ff6fc8' : '#c4323a'); }
       if (P.crawler) for (var cr = 0; cr < 4; cr++) blob(x, bx - H * 0.45 + cr * H * 0.2, by, H * 0.16, H * 0.14, M);
       blob(x, bx, by, H * (P.spider ? 0.2 : 0.42), H * (P.spider ? 0.16 : 0.24), M, null, P.spider ? 0 : 7);
-      if (!P.spider) rc(x, bx - H * 0.3, by - H * 0.18, H * 0.5, 1, M.hi);
+      if (!P.spider) { rc(x, bx - H * 0.3, by - H * 0.18, H * 0.5, 1, M.hi); for (var sl = 1; sl < 4; sl++) rc(x, bx - H * 0.42 + sl * H * 0.2, by - H * 0.2, 1, H * 0.38, M.dk); }
+      else { px(x, bx - H * 0.4, by - H * 0.25, M.hi); px(x, bx - H * 0.38, by - H * 0.27, M.hi); }
       legs(bx, by, P.spider ? 4 : 3, H * 0.55, H * (P.spider ? 0.55 : 0.36), false);
       var hx = bx + H * (P.spider ? 0.18 : 0.4); blob(x, hx, by, H * 0.11, H * 0.1, M);
       eye(x, hx + H * 0.04, by - H * 0.05, P.eye); if (P.spider) { eye(x, hx + H * 0.08, by - H * 0.01, P.eye); px(x, hx + H * 0.12, by + H * 0.06, '#f4f7fa'); }
@@ -438,6 +458,7 @@ O.creature = (function () {
       if (P.metal) { for (var rv = 0; rv < 4; rv++) px(x, cx - H * 0.2 + rv * H * 0.13, ty - H * 0.2, M.hi); blob(x, cx + H * 0.02, ty, H * 0.07, H * 0.07, ramp(P.lava ? '#ff8a3d' : '#6fe4dc')); }
       else for (var cr = 0; cr < 4; cr++) rc(x, cx - H * 0.15 + cr * H * 0.1, ty - H * 0.1 + (cr % 2) * H * 0.12, 1, H * 0.12, M.dk);
       if (P.moss) for (var ms = 0; ms < 7; ms++) rc(x, cx - H * 0.28 + ms * H * 0.08, ty - H * 0.3 + (ms % 3) * u, H * 0.06, 2 * u, ms % 2 ? '#3f804c' : '#5c9e56');
+      if (P.crystal || P.el === 'holy') { rc(x, cx - H * 0.12, ty, H * 0.24, 1, P.el === 'holy' ? '#fff0a8' : '#ff6fc8'); rc(x, cx, ty - H * 0.12, 1, H * 0.24, P.el === 'holy' ? '#fff0a8' : '#ff6fc8'); }
       if (P.crystal) for (var cs = 0; cs < 3; cs++) poly(x, [cx - H * 0.2 + cs * H * 0.15, ty - H * 0.25, cx - H * 0.12 + cs * H * 0.15, ty - H * 0.25, cx - H * 0.16 + cs * H * 0.15, ty - H * 0.45], cs % 2 ? '#ff6fc8' : '#b067d4');
       if (P.frost) for (var fr = 0; fr < 3; fr++) poly(x, [cx - H * 0.2 + fr * H * 0.15, ty - H * 0.25, cx - H * 0.14 + fr * H * 0.15, ty - H * 0.25, cx - H * 0.17 + fr * H * 0.15, ty - H * 0.4], '#bff8ff');
       if (P.lava && !P.metal) for (var lv = 0; lv < 5; lv++) px(x, cx - H * 0.15 + lv * H * 0.08, ty + ((lv * 7) % 5 - 2) * u * 2, i % 2 ? '#ffb24a' : '#ff8a3d');
@@ -522,11 +543,12 @@ O.creature = (function () {
     var nf = NF[anim] || 6, i = ((idx % nf) + nf) % nf, H = Math.max(10, Math.round(hpx)), key = cls.name + '|' + H + anim + i + (grade >= 4 ? 'g' : '') + (night ? 'n' : '');
     if (cache[key]) return cache[key];
     var dim = SIZE[P.body] || SIZE.beast, W = Math.round(H * dim[0]) + 8, CH = Math.round(H * dim[1]) + 6, c = S().canvas(W, CH), x = c.getContext('2d');
+    BLINK = (anim === 'idle' && i === 3) || anim === 'hurt'; EYEH = H;
     x.save(); x.translate(4, CH - H - 3);
     (DRAW[P.body] || DRAW.beast)(x, P, W - 8, H, anim, i, nf);
-    x.restore();
+    x.restore(); BLINK = false;
     if (night || grade >= 4) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = night ? 'rgba(40,16,80,0.34)' : 'rgba(255,220,120,0.14)'; x.fillRect(0, 0, W, CH); x.globalCompositeOperation = 'source-over'; }
-    return (cache[key] = S().snap(S().outline(S().rimLight(c))));
+    return (cache[key] = S().snap(S().outline(rimTint(c, RIM[P.el] || RIM.none))));
   }
   // humanoid monsters: the character rig with their look, scaled by whole steps when much larger than a person
   function rigSprite(P, hpx, anim, idx, grade, night) {
@@ -534,7 +556,7 @@ O.creature = (function () {
     look.skin = '#e0a982'; look.hair = '#24181a'; look.cloth = '#263042';
     for (k in L) look[k] = L[k];
     if (night) look.cloth = S().shade(look.cloth, -0.25);
-    var ra = anim === 'atk' ? O.rig.attackAnim(look.weapon) : anim, A = O.rig.ANIM[ra] || O.rig.ANIM.idle, fi = idx % A.frames.length, fr = O.rig.frame(look, ra, fi);
+    var ra = anim === 'atk' ? O.rig.attackAnim(look.weapon) : anim === 'hurt' ? 'hurt' : anim, A = O.rig.ANIM[ra] || O.rig.ANIM.idle, fi = idx % A.frames.length, fr = O.rig.frame(look, ra, fi);
     var scale = Math.max(1, Math.round(hpx / (L.small ? 34 : L.big ? 40 : 46))), key = 'rig|' + P.name + scale + ra + fi + (night ? 'n' : '');
     if (cache[key]) return cache[key];
     // re-frame so the feet sit at the bottom centre like every monster sprite (rig frames anchor feet at FX, FY)

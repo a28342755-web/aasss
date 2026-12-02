@@ -76,6 +76,76 @@ O.rig = (function () {
     dodge: { fps: 28, loop: false, frames: cyc(8, function (p) { return { rot: p / Math.PI * 180, lean: 30, hF: 80, kF: -130, hB: 60, kB: -130, aF: 60, eF: 80, aB: 40, eB: 80 }; }) },
     guard: { fps: 1, loop: true, frames: [P({ lean: -4, aF: 75, eF: 70, w: 170, aB: 70, eB: 40, hF: 18, kF: -25, hB: -18, kB: -25, shieldUp: 1 })] },
     climb: { fps: 8, loop: true, frames: cyc(6, function (p) { var s = Math.sin(p); return { aF: 150 + 25 * s, eF: -10, aB: 150 - 25 * s, eB: -10, hF: 30 + 25 * s, kF: -60, hB: 30 - 25 * s, kB: -60 }; }) },
+    // family stances (idle variants): every job family stands and breathes its own way
+    idle_guard: { fps: 5, loop: true, frames: cyc(8, function (p, i) { var b = Math.sin(p); return { lean: 4, aF: 52 + b * 2, eF: 40, w: 72 + b * 3, aB: 62, eB: 50, hF: 14, kF: -18, hB: -14, kB: -14, shieldUp: 1, dy: b > 0.3 ? 1 : 0, blink: i === 6 ? 1 : 0 }; }) },
+    idle_heavy: { fps: 5, loop: true, frames: cyc(8, function (p, i) { var b = Math.sin(p); return { lean: 3, aF: 128 + b * 3, eF: -112, w: 215 + b * 4, aB: -16 - b * 3, eB: 18, hF: 18, kF: -6, hB: -18, kB: -4, dy: b > 0.3 ? 1 : 0, tilt: b, blink: i === 5 ? 1 : 0 }; }) },
+    idle_spear: { fps: 5, loop: true, frames: cyc(8, function (p, i) { var b = Math.sin(p); return { lean: 8, aF: 72 + b * 2, eF: 22, w: 84 + b * 2, aB: 58, eB: 42, hF: 22, kF: -22, hB: -22, kB: -12, dy: b > 0.3 ? 1 : 0, blink: i === 3 ? 1 : 0 }; }) },
+    idle_bow: { fps: 5, loop: true, frames: cyc(8, function (p, i) { var b = Math.sin(p); return { lean: 2, aF: 58 + b * 3, eF: 8, aB: 22 + b * 2, eB: 48, hF: 10, hB: -10, dy: b > 0.3 ? 1 : 0, tilt: b * 1.5, blink: i === 6 ? 1 : 0 }; }) },
+    idle_crouch: { fps: 7, loop: true, frames: cyc(8, function (p, i) { var b = Math.sin(p); return { lean: 14, aF: 42 + b * 4, eF: 84, w: 230, aB: 34 - b * 4, eB: 92, hF: 40, kF: -62, hB: -8, kB: -52, dy: b > 0 ? 1 : 0, blink: i === 2 ? 1 : 0 }; }) },
+    idle_caster: { fps: 5, loop: true, frames: cyc(8, function (p, i) { var b = Math.sin(p); return { lean: -2, aF: 28, eF: 22, w: 172, aB: 62 + b * 8, eB: 40 - b * 6, hF: 6, hB: -6, glow: i % 4 === 1 ? 1 : 0, dy: b > 0.3 ? 1 : 0, tilt: -b, blink: i === 6 ? 1 : 0 }; }) },
+    idle_fight: { fps: 8, loop: true, frames: cyc(6, function (p, i) { var b = Math.sin(p); return { lean: 8, aF: 42 + b * 6, eF: 112, aB: 30 - b * 6, eB: 122, hF: 22, kF: -24, hB: -22, kB: -14, dy: Math.abs(b) > 0.5 ? 1 : 0 }; }) },
+    idle_iai: { fps: 4, loop: true, frames: cyc(8, function (p, i) { var b = Math.sin(p); return { lean: 12, aF: 22, eF: 34, w: 248 + b * 2, aB: 40, eB: 80, hF: 32, kF: -42, hB: -26, kB: -20, dy: b > 0.4 ? 1 : 0, blink: i === 4 ? 1 : 0 }; }) },
+    idle_command: { fps: 5, loop: true, frames: cyc(8, function (p, i) { var b = Math.sin(p); return { lean: -3, aF: 24 + b * 2, eF: 88, aB: -34, eB: 104, hF: 6, hB: -6, dy: b > 0.4 ? 1 : 0, tilt: -1, blink: i === 5 ? 1 : 0 }; }) },
+    idle_dance: { fps: 7, loop: true, frames: cyc(8, function (p) { var b = Math.sin(p), c = Math.cos(p); return { lean: b * 7, tilt: -b * 6, aF: 120 + b * 30, eF: 20, aB: 110 - b * 30, eB: 24, hF: 10 + c * 12, kF: -10 - Math.max(0, c) * 20, hB: -10 + c * 12, kB: -8, dy: Math.abs(b) > 0.7 ? 1 : 0, wing: b }; }) },
+    land: { fps: 14, loop: false, frames: keys(3, [[0, { lean: 10, hF: 34, kF: -56, hB: -30, kB: -44, aF: 60, eF: 30, aB: 50, eB: 30, dy: 2 }], [1, { lean: 3, hF: 8, kF: -8, hB: -8, kB: -6, aF: 20, eF: 18, aB: -10, eB: 16 }]]) },
+    // signature attacks (alternate hits of a combo, when the weapon suits them)
+    atk_bash: { fps: 18, loop: false, frames: keys(7, [
+      [0, { lean: -4, aF: 40, eF: 30, w: 70, aB: 62, eB: 50, shieldUp: 1, hF: 10, hB: -10 }],
+      [0.35, { lean: -14, aF: 20, eF: 40, w: 60, aB: 50, eB: 80, shieldUp: 1, hF: 6, kF: -10, hB: -18, slide: -2 }],
+      [0.6, { lean: 20, aF: 30, eF: 30, w: 70, aB: 92, eB: 0, shieldUp: 1, hF: 34, kF: -18, hB: -30, slide: 4 }, 'fistB'],
+      [1, { lean: 6, aF: 40, eF: 30, w: 72, aB: 70, eB: 40, shieldUp: 1, hF: 14, hB: -14 }]]) },
+    atk_spin: { fps: 22, loop: false, frames: keys(8, [
+      [0, { lean: -6, aF: 40, eF: 20, w: 30, aB: -20, eB: 20, hF: 14, hB: -14 }],
+      [0.25, { lean: 8, aF: 120, eF: 10, w: 150, aB: 60, eB: 20, hF: 24, kF: -18, hB: -24, dy: -1 }, 'arc'],
+      [0.6, { lean: 16, aF: 70, eF: 0, w: 330, aB: 100, eB: 10, hF: 30, kF: -24, hB: -30, kB: -10 }, 'arc'],
+      [1, { lean: 6, aF: 50, eF: 20, w: 400, aB: 30, eB: 20, hF: 16, hB: -16 }]]) },
+    atk_lunge: { fps: 20, loop: false, frames: keys(7, [
+      [0, { lean: 4, aF: 70, eF: 22, w: 86, aB: 58, eB: 42, hF: 22, kF: -22, hB: -22, kB: -12 }],
+      [0.35, { lean: -10, aF: 62, eF: 70, w: 88, aB: 40, eB: 70, hF: 10, kF: -20, hB: -30, kB: -20, slide: -3 }],
+      [0.6, { lean: 26, aF: 92, eF: 0, w: 90, aB: 86, eB: 6, hF: 56, kF: -6, hB: -46, kB: 0, slide: 7 }, 'line'],
+      [1, { lean: 8, aF: 74, eF: 24, w: 86, aB: 58, eB: 40, hF: 24, kF: -20, hB: -24, kB: -10, slide: 2 }]]) },
+    atk_volley: { fps: 20, loop: false, frames: keys(8, [
+      [0, { aF: 88, eF: 0, aB: 70, eB: 120, bow: 1, lean: -3, hF: 12, hB: -12 }],
+      [0.25, { aF: 90, eF: 0, aB: 40, eB: 60, bow: 0, lean: 2, hF: 12, hB: -12 }, 'arrow'],
+      [0.55, { aF: 90, eF: 0, aB: 84, eB: 150, bow: 1, lean: -5, hF: 12, hB: -12 }],
+      [0.8, { aF: 90, eF: 0, aB: 40, eB: 60, bow: 0, lean: 3, hF: 12, hB: -12 }, 'arrow'],
+      [1, { aF: 72, eF: 10, aB: 14, eB: 30, bow: 0, hF: 10, hB: -10 }]]) },
+    atk_stab2: { fps: 24, loop: false, frames: keys(8, [
+      [0, { lean: 14, aF: 42, eF: 84, w: 230, aB: 34, eB: 92, hF: 40, kF: -60, hB: -8, kB: -50 }],
+      [0.3, { lean: 20, aF: 95, eF: 0, w: 92, aB: 30, eB: 100, hF: 46, kF: -40, hB: -20, kB: -30, slide: 3 }, 'line'],
+      [0.55, { lean: 16, aF: 40, eF: 90, w: 230, aB: 50, eB: 60, hF: 40, kF: -50, hB: -14, kB: -40, slide: 3 }],
+      [0.8, { lean: 22, aF: 30, eF: 100, w: 230, aB: 95, eB: 0, hF: 48, kF: -36, hB: -22, kB: -30, slide: 5 }, 'fistB'],
+      [1, { lean: 14, aF: 42, eF: 84, w: 230, aB: 34, eB: 92, hF: 40, kF: -60, hB: -8, kB: -50, slide: 3 }]]) },
+    atk_channel: { fps: 14, loop: false, frames: keys(7, [
+      [0, { aF: 50, eF: 30, w: 160, aB: 40, eB: 40, lean: -2 }],
+      [0.35, { aF: 100, eF: 10, w: 120, aB: 100, eB: 10, glow: 2, lean: -8, hF: 8, hB: -14 }],
+      [0.6, { aF: 96, eF: 0, w: 96, aB: 92, eB: 4, glow: 3, lean: 10, hF: 18, hB: -18 }, 'burst'],
+      [1, { aF: 50, eF: 24, w: 150, aB: 30, eB: 30, lean: 0 }]]) },
+    atk_summon: { fps: 14, loop: false, frames: keys(7, [
+      [0, { aF: 40, eF: 30, w: 160, aB: 30, eB: 30 }],
+      [0.4, { aF: 172, eF: -6, w: 182, aB: 162, eB: 0, glow: 2, lean: -8, dy: -1 }],
+      [0.65, { aF: 110, eF: 0, w: 110, aB: 104, eB: 0, glow: 3, lean: 12, hF: 20, hB: -20 }, 'burst'],
+      [1, { aF: 50, eF: 20, w: 150, aB: 30, eB: 20 }]]) },
+    atk_pray: { fps: 12, loop: false, frames: keys(7, [
+      [0, { aF: 58, eF: 118, aB: 58, eB: 120, lean: 4, tilt: 6, hF: 6, hB: -6 }],
+      [0.4, { aF: 62, eF: 122, aB: 62, eB: 124, lean: 8, tilt: 10, glow: 1, hF: 14, kF: -20, hB: -10 }],
+      [0.65, { aF: 168, eF: 0, aB: 160, eB: 0, lean: -6, tilt: -10, glow: 3, dy: -1 }, 'burst'],
+      [1, { aF: 40, eF: 30, aB: 30, eB: 30 }]]) },
+    atk_kick: { fps: 20, loop: false, frames: keys(7, [
+      [0, { lean: 8, aF: 42, eF: 110, aB: 30, eB: 120, hF: 22, kF: -24, hB: -22, kB: -14 }],
+      [0.35, { lean: -12, aF: 60, eF: 90, aB: 20, eB: 110, hF: 60, kF: -90, hB: -10, kB: -6, dy: -1 }],
+      [0.6, { lean: -22, aF: 80, eF: 60, aB: 10, eB: 100, hF: 104, kF: -4, hB: -4, kB: 0 }, 'kick'],
+      [1, { lean: 6, aF: 42, eF: 110, aB: 30, eB: 120, hF: 22, kF: -24, hB: -22, kB: -14 }]]) },
+    atk_iai: { fps: 26, loop: false, frames: keys(7, [
+      [0, { lean: 14, aF: 20, eF: 34, w: 250, aB: 40, eB: 80, hF: 34, kF: -44, hB: -26, kB: -20 }],
+      [0.3, { lean: 18, aF: 10, eF: 40, w: 262, aB: 50, eB: 90, hF: 40, kF: -50, hB: -30, kB: -24, slide: -1 }],
+      [0.55, { lean: 26, aF: 120, eF: 0, w: 62, aB: -30, eB: 20, hF: 50, kF: -20, hB: -40, kB: -6, slide: 7 }, 'arc'],
+      [1, { lean: 10, aF: 70, eF: 20, w: 40, aB: -20, eB: 30, hF: 24, kF: -16, hB: -20, kB: -10, slide: 6 }]]) },
+    atk_command: { fps: 16, loop: false, frames: keys(7, [
+      [0, { aF: 24, eF: 88, aB: -34, eB: 104, lean: -3 }],
+      [0.4, { aF: 140, eF: 20, aB: -30, eB: 100, lean: -6, glow: 1, dy: -1 }],
+      [0.65, { aF: 92, eF: 0, aB: -30, eB: 100, lean: 10, glow: 2, hF: 16, hB: -16 }, 'burst'],
+      [1, { aF: 40, eF: 60, aB: -34, eB: 104, lean: 0 }]]) },
     dead: { fps: 10, loop: false, frames: keys(6, [[0, { lean: 10, tilt: -10, aF: 120, eF: 30, aB: 40, eB: 30, hF: 0, hB: -20 }], [0.35, { lean: 28, hF: 85, kF: -120, hB: 40, kB: -110, aF: 30, eF: 20, aB: 10, eB: 20 }],
       [0.7, { rot: -55, lean: 10, aF: 120, aB: 100, hF: 10, hB: -10 }], [1, { rot: -90, lean: 0, aF: 160, aB: 150, hF: 5, hB: -5, eF: 10, eB: 10, lie: 1 }]]) }
   };
@@ -84,7 +154,19 @@ O.rig = (function () {
     prism_fork: 'cast', pixel_cutter: 'slash', aeolus_vane: 'thrust', iris_brush: 'cast', metatron_quill: 'cast', seraphim_baton: 'cast',
     siren_conch: 'cast', morpheus_net: 'thrust', abyss_gauge: 'punch', atlantis_key: 'smash' };
   var UPRIGHT = { spear: 1, staff: 1, aeolus_vane: 1, morpheus_net: 1, solarium_sundial: 1, prism_fork: 1, iris_brush: 1 };
-  function attackAnim(weapon) { return 'atk_' + (ATK[weapon] || 'punch'); }
+  // every family: its own stance, and a signature move on alternate hits when the weapon suits it (melee / cast / bow)
+  var FAM_IDLE = { knight: 'idle_guard', warrior: 'idle_heavy', farm: 'idle_heavy', craft: 'idle_heavy', lancer: 'idle_spear', archer: 'idle_bow', huntsman: 'idle_bow',
+    rogue: 'idle_crouch', mage: 'idle_caster', summoner: 'idle_caster', cleric: 'idle_caster', academic: 'idle_caster', econ: 'idle_caster', unique: 'idle_caster',
+    martial: 'idle_fight', swordsman: 'idle_iai', tactician: 'idle_command', social: 'idle_command', art: 'idle_dance' };
+  var FAM_ALT = { knight: 'bash', warrior: 'spin', farm: 'spin', craft: 'smash', lancer: 'lunge', archer: 'volley', huntsman: 'volley', rogue: 'stab2', mage: 'channel',
+    summoner: 'summon', cleric: 'pray', academic: 'channel', econ: 'command', unique: 'summon', martial: 'kick', swordsman: 'iai', tactician: 'command', social: 'command', art: 'spin' };
+  var KIND = { slash: 'melee', thrust: 'melee', smash: 'melee', punch: 'melee', bash: 'melee', spin: 'melee', lunge: 'melee', stab2: 'melee', kick: 'melee', iai: 'melee',
+    cast: 'cast', channel: 'cast', summon: 'cast', pray: 'cast', command: 'cast', shoot: 'bow', volley: 'bow' };
+  function attackAnim(weapon, fam, n) {
+    var base = ATK[weapon] || 'punch', alt = FAM_ALT[fam];
+    return 'atk_' + ((n % 2) && alt && KIND[alt] === KIND[base] ? alt : base);
+  }
+  function idleAnim(fam) { return FAM_IDLE[fam] || 'idle'; }
 
   // ---------------- raster helpers ----------------
   function seg(x, a, b, th, col) {
@@ -287,7 +369,8 @@ O.rig = (function () {
       else { rc(x, ex - 0.5, ey, 2, 2, '#160f12'); rc(x, ex - 0.5, ey, 1, 1, look.eye || '#b0bccb'); rc(x, ex - 3 * fwd, ey + 0.5, 1, 1, '#24181a'); }
       rc(x, ex - 1, ey - 1.6, 3, 1, HR.dk); // brow
       rc(x, hc[0] + 4.6 * fwd, hc[1] + 1, 1, 2, SK.li); // nose
-      rc(x, hc[0] + 3 * fwd, hc[1] + 3, 2, 1, SK.dk); // mouth
+      if (p.smear) { rc(x, hc[0] + 2.5 * fwd, hc[1] + 2.5, 2, 2, '#2e0b14'); rc(x, ex - 1, ey - 1, 3, 1, HR.dk); } // strike: shout, narrowed brow
+      else rc(x, hc[0] + 3 * fwd, hc[1] + 3, 2, 1, SK.dk); // mouth
       rc(x, hc[0] - 1.6 * fwd, hc[1] + 0.5, 1, 2, SK.dk); // ear
     }
     if (look.mask) { rc(x, hc[0] - 1, hc[1] + 2, 7, 4, look.mask); rc(x, hc[0] + 2, hc[1] + 2, 3, 1, sh(look.mask, 0.3)); }
@@ -379,8 +462,8 @@ O.rig = (function () {
       }
       x.globalAlpha = 1;
     }
-    if (p.smear && wp) smear(x, p.smear, j, wp, wAng);
-    else if (p.smear === 'fist' || p.smear === 'fistB') { var hd = p.smear === 'fist' ? j.haF : j.haB; for (var q2 = 0; q2 < 4; q2++) { x.fillStyle = 'rgba(255,255,255,' + (0.85 - q2 * 0.2) + ')'; x.fillRect(Math.round(hd[0] - 4 - q2 * 3), Math.round(hd[1] - 2 + (q2 - 1.5) * 2), 4, 1); } }
+    if (p.smear === 'fist' || p.smear === 'fistB' || p.smear === 'kick') { var hd = p.smear === 'fist' ? j.haF : p.smear === 'kick' ? j.anF : j.haB; for (var q2 = 0; q2 < (p.smear === 'kick' ? 6 : 4); q2++) { x.fillStyle = 'rgba(255,255,255,' + (0.85 - q2 * 0.14) + ')'; x.fillRect(Math.round(hd[0] - 4 - q2 * 3), Math.round(hd[1] - 2 + (q2 - 1.5) * 2), 4, 1); } }
+    else if (p.smear && wp) smear(x, p.smear, j, wp, wAng); // body-move smears (strings above) never reach the arc code
     if (p.glow) {
       var gc = look.orb || '#7ab8ff', gh = wp && /staff|sundial|fork|brush/.test(wp) ? wpt(j.haF, wAng, weaponLen(wp) / K - 1, 0) : j.haF;
       for (var g = 0; g < 6 + p.glow * 4; g++) { var ga = g * 2.4 + p.glow, gr = 3 + (g % 4) + p.glow * 1.5; x.globalAlpha = 0.45 + 0.55 * ((g + p.glow) % 2); x.fillStyle = g % 3 ? gc : '#ffffff'; x.fillRect(Math.round(gh[0] + Math.cos(ga) * gr), Math.round(gh[1] + Math.sin(ga) * gr), g % 4 ? 1 : 2, g % 4 ? 1 : 2); }
@@ -424,6 +507,6 @@ O.rig = (function () {
     var i = Math.floor(t * A.fps);
     return A.loop ? i % n : Math.min(n - 1, i);
   }
-  return { frame: frame, joints: joints, index: index, attackAnim: attackAnim, weapon: drawWeapon, ANIM: ANIM, CW: CW, CH: CH, FX: FX, FY: FY, K: K,
+  return { frame: frame, joints: joints, index: index, attackAnim: attackAnim, idleAnim: idleAnim, weapon: drawWeapon, ANIM: ANIM, CW: CW, CH: CH, FX: FX, FY: FY, K: K,
     ramp: ramp, tube: tube, rc: rc };
 })();

@@ -161,9 +161,9 @@ O.render = (function () {
     (st.monsters || []).forEach(function (m) { drawMonster(m, st); });
     ghosts = ghosts.filter(function (gh) { return st.time - gh.t0 < 0.55; });
     ghosts.forEach(function (gh) {
-      var a = (st.time - gh.t0) / 0.55, gx = sx(gh.x), gy = sy(gh.y) + 3;
-      cx.save(); cx.translate(gx, gy - Math.round(a * 9)); if (gh.face < 0) cx.scale(-1, 1);
-      cx.globalAlpha = 1 - a; var w = gh.spr.width * (1 + a * 0.35), h = gh.spr.height * (1 - a * 0.55);
+      var a = (st.time - gh.t0) / 0.55, gx = sx(gh.x), gy = sy(gh.y) + 3, slump = Math.min(1, a * 1.6);
+      cx.save(); cx.translate(gx + Math.round((gh.face < 0 ? 1 : -1) * slump * 3), gy); if (gh.face < 0) cx.scale(-1, 1);
+      cx.globalAlpha = a < 0.6 ? 1 : 1 - (a - 0.6) / 0.4; var w = gh.spr.width * (1 + slump * 0.22), h = gh.spr.height * (1 - slump * 0.78);
       cx.drawImage(a < 0.15 ? S.silhouette(gh.spr, '#ffffff') : gh.spr, -Math.round(w / 2), -Math.round(h), Math.round(w), Math.round(h));
       cx.restore(); cx.globalAlpha = 1;
     });
@@ -408,9 +408,10 @@ O.render = (function () {
     f.mv = moving ? Math.min(1, f.mv + 0.2) : Math.max(0, f.mv - 0.08);
     f.ph += st.dt * (m.boss || m.b ? 4 : 6) * (1 + f.mv * 0.8);
     var low = /beast|bug|fish|serpent|slime|bird/.test(cls.body), face = m.facing || m.f || -1, wind = m.windup ? m.windup.kind : m.wu;
-    var anim = wind ? 'atk' : f.mv > 0.3 ? 'walk' : 'idle';
+    var hurtT = f.sq ? st.time - f.sq : 9, anim = wind ? 'atk' : hurtT < 0.3 ? 'hurt' : f.mv > 0.3 ? 'walk' : 'idle';
     f.at = wind ? (f.at || 0) + st.dt * 9 : 0; // wind-up frames, then the strike as the attack lands
-    var spr = O.creature.sprite(cls, m.h * PX * (low ? 0.72 : 1), anim, anim === 'atk' ? Math.min(5, Math.floor(f.at)) : Math.floor(f.ph * (anim === 'walk' ? 2 : 1.2)), m.grade || m.g, m.night || m.ng);
+    var fi = anim === 'atk' ? Math.min(5, Math.floor(f.at)) : anim === 'hurt' ? Math.min(2, Math.floor(hurtT / 0.1)) : Math.floor(f.ph * (anim === 'walk' ? 2 : 1.2));
+    var spr = O.creature.sprite(cls, m.h * PX * (low ? 0.72 : 1), anim, fi, m.grade || m.g, m.night || m.ng);
     var k = f.sq ? Math.max(0, 1 - (st.time - f.sq) / 0.16) : 0, scx = 1 + 0.2 * k, scy = 1 - 0.18 * k;
     var fl = cls.flying ? Math.round(Math.sin(st.time * 2.2 + f.ph0) * 3) : 0; // animated frames: only the float and hit squash here
     shadow(m.x, m.y, Math.max(0.45, m.w * 0.6));
