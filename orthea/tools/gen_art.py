@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate painted / pixel art for Orthea with the free Pollinations.ai image API, then post-process it for the game.
 
-  backgrounds: wide realm panoramas -> watermark cropped, made horizontally seamless, scaled to 540 px tall,
-               reduced to a limited palette (pixel-art texture at the game's 24 px/m resolution)
+  backgrounds: wide realm panoramas -> watermark cropped, made horizontally seamless, turned into 243 px pixel art
+               (32 colours) that the game draws at 2x
   monsters:    side-view sprites -> background removed (salient-object matte + plain-background keying), trimmed,
                scaled, palette-reduced
   title:       key art for the title screen
@@ -13,7 +13,8 @@ Art comes from Pollinations.ai (free, no key). Re-running skips files that alrea
 """
 import base64, hashlib, io, json, os, sys, time, urllib.parse, urllib.request
 from collections import deque
-from PIL import Image, ImageChops, ImageOps
+import numpy as np
+from PIL import Image, ImageChops, ImageEnhance, ImageFilter, ImageOps
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'game', 'assets')
@@ -137,6 +138,38 @@ def pixelate(im, height, colors):
     return im.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
 
 
+def cleanup(p, passes=2, skip=None):
+    """Pixel-art clean-up on a palette-index array: a pixel with no same-coloured 8-neighbour takes its neighbours' most
+    common colour (no single-pixel noise left from the downscale). `skip` = index left alone (transparency)."""
+    H, W = p.shape
+    for _ in range(passes):
+        pad = np.pad(p, 1, mode='edge')
+        neigh = np.stack([pad[dy:dy + H, dx:dx + W] for dy in range(3) for dx in range(3) if (dy, dx) != (1, 1)])
+        iso = (neigh == p[None]).sum(0) == 0
+        if skip is not None:
+            iso &= p != skip
+        if not iso.any():
+            break
+        for y, x in zip(*np.nonzero(iso)):
+            v, c = np.unique(neigh[:, y, x], return_counts=True)
+            p[y, x] = v[c.argmax()]
+    return p
+
+
+def pixel_art(im, height, colors, pre=3):
+    """Turn a painting into pixel art at its final pixel size: median flattening of brush texture, area downscale (no
+    ringing), a little more contrast and colour, k-means-refined palette without dithering, isolated-pixel clean-up."""
+    im = im.convert('RGB')
+    if pre:
+        im = im.filter(ImageFilter.MedianFilter(pre))
+    im = ImageEnhance.Color(ImageEnhance.Contrast(im).enhance(1.08)).enhance(1.15)
+    small = im.resize((max(1, round(im.width * height / im.height)), height), Image.BOX)
+    q = small.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, kmeans=4, dither=Image.Dither.NONE)
+    out = Image.fromarray(cleanup(np.array(q)).astype('uint8'), 'P')
+    out.putpalette(q.getpalette())
+    return out
+
+
 def key_white(im, dark=False):
     """Flood-fill the plain background from the borders to transparency: light and unsaturated (and its soft shadow), or
     near-black for pale subjects drawn on black."""
@@ -217,7 +250,7 @@ def cutout(im):
     return Image.fromarray((pred * 255).astype('uint8'), 'L').resize(im.size, Image.LANCZOS)
 
 
-def sprite(im, height, colors=28, dark=False):
+def sprite(im, height, colors=16, dark=False):
     im = crop_mark(im, 0.07)
     m = cutout(im)
     if m is not None:  # model matte, sharpened; the flood fill still clears plain background it left behind
@@ -231,11 +264,17 @@ def sprite(im, height, colors=28, dark=False):
         raise RuntimeError('empty sprite')
     im = im.crop(bbox)
     w = max(1, round(im.width * height / im.height))
-    im = im.resize((w, height), Image.LANCZOS)
-    a = im.split()[3].point(lambda v: 255 if v > 110 else 0)  # hard pixel edges
-    rgb = im.convert('RGB').quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')
-    rgb.putalpha(a)
-    return rgb
+    im = im.resize((w, height), Image.BOX)
+    q = im.convert('RGB').quantize(colors=colors, method=Image.Quantize.MEDIANCUT, kmeans=4, dither=Image.Dither.NONE)
+    p = np.array(q)
+    p[np.array(im.split()[3]) <= 110] = 255  # hard pixel edges; 255 = transparent
+    p = cleanup(p, skip=255)
+    pal = np.array(q.getpalette()[:colors * 3], dtype=np.uint8).reshape(-1, 3)
+    out = np.zeros((height, w, 4), np.uint8)
+    solid = p != 255
+    out[solid, :3] = pal[p[solid]]
+    out[solid, 3] = 255
+    return Image.fromarray(out, 'RGBA')
 
 
 def do_bg(names):
@@ -248,7 +287,7 @@ def do_bg(names):
             print('bg', name, variant, flush=True)
             try:
                 im = fetch(scene + BG_STYLE, 1792, 768, 1000 + len(name) * 7 + (0 if variant == 'day' else 1) + SEED_BUMP.get(name, 0))
-                save(key, pixelate(seamless(crop_mark(im)), 540, 72))
+                save(key, pixel_art(seamless(crop_mark(im)), 243, 32, pre=5))  # half the 486 px backdrop: drawn at 2x
             except Exception as e:
                 print('  skip', name, variant, e, flush=True)
 
@@ -259,7 +298,7 @@ def do_title():
     if not os.path.exists(path):
         try:
             im = fetch(TITLE, 1792, 1008, 77)
-            pixelate(crop_mark(im), 540, 96).save(path, optimize=True)
+            pixel_art(crop_mark(im), 270, 48, pre=5).save(path, optimize=True)
         except Exception as e:
             print('  skip title', e, flush=True)
 
@@ -284,7 +323,7 @@ def do_mon(names):
 
 
 def do_npc(names):
-    """Dialogue portraits: tools/npc_prompts.json {npc id: subject}, 96 px, 48 colours."""
+    """Dialogue portraits: tools/npc_prompts.json {npc id: subject}, 48 px pixel art (shown at 2x), 20 colours."""
     table = json.load(open(os.path.join(ROOT, 'tools', 'npc_prompts.json'), encoding='utf-8'))
     for nid in names or table:
         key = 'npc/' + nid
@@ -292,11 +331,11 @@ def do_npc(names):
             continue
         print('npc', nid, flush=True)
         try:
-            im = crop_mark(fetch('fantasy RPG character portrait, head and shoulders, ' + table[nid] + ', detailed 16-bit pixel art, dark plain background, soft rim light, no text',
-                                 512, 512, 6000 + sum(map(ord, nid))), 0.08)
+            im = crop_mark(fetch('pixel art character portrait of a ' + table[nid] + ', bust, retro 16-bit JRPG dialogue portrait, cel shaded, flat colors,'
+                                 ' bold dark outlines, limited palette, vibrant, simple dark background', 512, 512, 7000 + sum(map(ord, nid))), 0.08)
             im = im.crop((0, int(im.height * 0.02), im.width, im.height))  # some come with a light line along the top edge
             side = min(im.size)
-            save(key, pixelate(im.crop(((im.width - side) // 2, 0, (im.width + side) // 2, side)), 96, 48))
+            save(key, pixel_art(im.crop(((im.width - side) // 2, 0, (im.width + side) // 2, side)), 48, 20))
         except Exception as e:
             print('  skip', nid, e, flush=True)
 

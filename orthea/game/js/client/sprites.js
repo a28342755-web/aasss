@@ -527,37 +527,68 @@ O.sprites = (function () {
     }
     return imgs[key] || null;
   }
-  // smooth (high quality) resample once, so a painting is blitted 1:1 every frame
-  function resampled(key, im, w, h) {
-    if (cache[key]) return cache[key];
-    var c = canvas(w, h), g = c.getContext('2d');
-    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height);
-    return (cache[key] = c);
-  }
-  function backdrop(theme, variant, h) { // painted realm panorama, horizontally seamless; .tone = mean colour of its lower part
+  // realm panorama (pixel art, horizontally seamless) blown up by a whole factor so its pixels stay crisp blocks;
+  // .tone = mean colour of its lower part
+  function backdrop(theme, variant, h) {
     var im = img('bg/' + theme + '_' + variant); if (!im) return null;
-    var c = resampled('bd:' + theme + variant + h, im, im.width * h / im.height, h);
+    var key = 'bd:' + theme + variant + h; if (cache[key]) return cache[key];
+    var k = Math.max(1, Math.round(h / im.height)), c = canvas(im.width * k, im.height * k), g = c.getContext('2d');
+    g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height);
+    h = c.height;
     if (!c.tone) {
       var d = c.getContext('2d').getImageData(0, Math.round(h * 0.55), c.width, h - Math.round(h * 0.55)).data, t = [0, 0, 0], n = 0;
       for (var i = 0; i < d.length; i += 4 * 7) { t[0] += d[i]; t[1] += d[i + 1]; t[2] += d[i + 2]; n++; }
       c.tone = hex(t[0] / n, t[1] / n, t[2] / n);
     }
-    return c;
+    return (cache[key] = c);
   }
-  // monster sprite painted by the generator, resampled to the on-screen height with hard alpha, palette tint for nocturnal
-  // variants, gold sheen for G4+, the shared rim light and outline. Faces right like the procedural sprites.
+  // monster sprite from the generator, re-made as pixel art at its exact on-screen height: area downscale, hard alpha,
+  // every pixel snapped back to the sprite's own palette, lone pixels removed; then the nocturnal / G4+ tint and the shared
+  // rim light and outline. Faces right like the procedural sprites.
   function monsterArt(id, hpx, grade, night) {
     var key = 'ma:' + id + hpx + ':' + (grade >= 4 ? 1 : 0) + (night ? 'n' : '');
     if (cache[key]) return cache[key];
     var im = img('mon/' + id); if (!im) return null;
     var h = Math.max(8, Math.round(hpx)), w = Math.max(4, Math.round(im.width * h / im.height));
-    var c = canvas(w + 2, h + 2), g = c.getContext('2d');
+    var c = canvas(w + 2, h + 2), g = c.getContext('2d'), pal = palette(im);
     g.imageSmoothingEnabled = h < im.height; g.imageSmoothingQuality = 'high'; g.drawImage(im, 1, 1, w, h);
     var d = g.getImageData(0, 0, c.width, c.height), p = d.data;
-    for (var i = 3; i < p.length; i += 4) p[i] = p[i] > 120 ? 255 : 0;
+    for (var i = 0; i < p.length; i += 4) {
+      if (p[i + 3] <= 120) { p[i + 3] = 0; continue; }
+      var best = 0, bd = 1e9;
+      for (var j = 0; j < pal.length; j += 3) { var dr = p[i] - pal[j], dg = p[i + 1] - pal[j + 1], db = p[i + 2] - pal[j + 2], dd = dr * dr + dg * dg + db * db; if (dd < bd) { bd = dd; best = j; } }
+      p[i] = pal[best]; p[i + 1] = pal[best + 1]; p[i + 2] = pal[best + 2]; p[i + 3] = 255;
+    }
+    despeck(p, c.width, c.height);
     g.putImageData(d, 0, 0);
     if (night || grade >= 4) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = night ? 'rgba(40,16,80,0.38)' : 'rgba(255,220,120,0.16)'; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over'; }
     return (cache[key] = outline(rimLight(c)));
+  }
+
+  function palette(im) { // the sprite's own colours (its pack is palette-reduced), read once
+    if (im.pal) return im.pal;
+    var c = canvas(im.width, im.height), g = c.getContext('2d'); g.drawImage(im, 0, 0);
+    var p = g.getImageData(0, 0, c.width, c.height).data, seen = {}, pal = [];
+    for (var i = 0; i < p.length; i += 4) { if (p[i + 3] < 128) continue; var k = p[i] << 16 | p[i + 1] << 8 | p[i + 2]; if (!seen[k]) { seen[k] = 1; pal.push(p[i], p[i + 1], p[i + 2]); } }
+    return (im.pal = pal.length ? pal : [0, 0, 0]);
+  }
+  // pixel-art clean-up: a lone opaque dot goes, a pixel with no same-coloured neighbour takes the most common neighbour colour
+  function despeck(p, w, h) {
+    var o = new Uint8ClampedArray(p);
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      var i = (y * w + x) * 4; if (!p[i + 3]) continue;
+      var opaque = 0, same = 0, cnt = {}, bestK = -1, bestN = 0;
+      for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+        var xx = x + dx, yy = y + dy; if ((!dx && !dy) || xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+        var j = (yy * w + xx) * 4; if (!p[j + 3]) continue;
+        if (!dx || !dy) opaque++;
+        if (p[j] === p[i] && p[j + 1] === p[i + 1] && p[j + 2] === p[i + 2]) { same++; continue; }
+        var k = p[j] << 16 | p[j + 1] << 8 | p[j + 2]; cnt[k] = (cnt[k] || 0) + 1; if (cnt[k] > bestN) { bestN = cnt[k]; bestK = k; }
+      }
+      if (!opaque) o[i + 3] = 0;
+      else if (!same && bestK >= 0) { o[i] = bestK >> 16 & 255; o[i + 1] = bestK >> 8 & 255; o[i + 2] = bestK & 255; }
+    }
+    p.set(o);
   }
 
   return { PX: PX, SC: SC, rimLight: rimLight, sctx: sctx, lookFor: lookFor, npcLook: npcLook, avatarSprite: avatarSprite, silhouette: silhouette, monster: monster, tile: tile, background: background, itemIcon: itemIcon,

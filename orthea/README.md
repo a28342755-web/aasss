@@ -74,6 +74,7 @@ node orthea/server/selftest.js
 ## 아트 생성
 
 영역 원경 파노라마, 타이틀 키 아트, 몬스터 스프라이트, NPC 대화 초상화는 무료 이미지 생성 API인 [Pollinations.ai](https://pollinations.ai)(API 키 없이 사용)로 만들었습니다.
+생성된 그림은 모두 도트로 변환합니다(제한 팔레트, 외톨이 픽셀 정리, 원경·초상화는 저해상도로 만들어 2배 블록 표시).
 몬스터 배경 제거에는 [rembg](https://github.com/danielgatis/rembg)(MIT)가 배포하는 `silueta` 모델을 onnxruntime으로 돌립니다.
 다시 만들려면 아래를 실행합니다. 이미 있는 파일은 건너뛰고, 내려받은 원본은 `~/.cache/orthea-gen`에 캐시합니다.
 

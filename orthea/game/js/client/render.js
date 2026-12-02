@@ -130,12 +130,12 @@ O.render = (function () {
     var fa = pd ? Math.min(1, (st.time - (bdIn[theme] == null ? (bdIn[theme] = st.time) : bdIn[theme])) / 0.8) : 0; // fade in once loaded
     if (fa < 1) proceduralSky(st, theme, sub, P0, open, hor);
     if (pd) { // generated realm painting (tools/gen_art.py): slow parallax, day/night cross-fade, then the near layer for depth
-      var bw = pd.width, bx0 = -Math.round((cam.x * 0.08) % bw), by0 = Math.max(VH - BH, Math.min(0, Math.round((VH - BH) / 2 + (hor - VH * 0.85) * 0.2)));
+      var bw = pd.width, bh = pd.height, bx0 = -Math.round((cam.x * 0.08) % bw), by0 = Math.max(VH - bh, Math.min(0, Math.round((VH - bh) / 2 + (hor - VH * 0.85) * 0.2)));
       cx.globalAlpha = fa; for (var xx = bx0; xx < VW; xx += bw) cx.drawImage(pd, xx, by0);
       if (nt > 0.01) { cx.globalAlpha = fa * nt; for (xx = bx0; xx < VW; xx += bw) cx.drawImage(pn, xx, by0); }
       cx.globalAlpha = 1;
       if (open && st.daylight > 0.3) birds(st);
-      fogBand(st, by0 + BH * 0.62, 0.16, 0.2);
+      fogBand(st, by0 + bh * 0.62, 0.16, 0.2);
       // near layer pulled into the painting's palette: its shapes, washed with a dark version of the painting's ground tone
       var nl = S.background(theme, 'near', 960, 270), nox = -((cam.x * 0.55) % 1440), noy = Math.round((hor - VH * 0.85) * 0.68);
       var tone = S.shade(pn ? S.mix(pd.tone, pn.tone, Math.round(nt * 4) / 4) : pd.tone, -0.55), sil = S.silhouette(nl, tone);
