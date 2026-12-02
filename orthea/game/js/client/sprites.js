@@ -304,6 +304,22 @@ O.sprites = (function () {
     if (o.c2) { o.cloth2 = o.c2; delete o.c2; }
     return (jobLooks[id] = o);
   }
+  var REALM_NAME = { sylvania: /실바니아/, glacion: /글라키온/, arakar: /아라카르/, thalassia: /탈라시아/, aerion: /아에리온/, katabra: /카타브라/, erdeon: /에르데온/ };
+  var REALM_THEME = { glacion: /빙결|서리|설원|빙하|혹한|겨울/, arakar: /사막|모래|유적/, thalassia: /바다|해적|심해|파도|해양|항해|선장/, aerion: /하늘|천공|폭풍|구름|비행|천둥/,
+    sylvania: /숲|정령|자연|드루이드|덩굴|야생/, katabra: /지하|광산|드워프|그림자|심연|공허|암흑/ };
+  var REGION = { sylvania: { cape: '#2c6440', sash: '#5c9e56', trim: '#d8c070' }, glacion: { cape: '#5a7a9a', fur: '#e8eef4', trim: '#cfe8f4' },
+    arakar: { cape: '#c2662f', sash: '#d8b878', trim: '#ffd36b', scarf: '#e8d8b0' }, thalassia: { cape: '#2a6f8a', sash: '#2aa8a8', trim: '#ff9ab8' },
+    aerion: { cape: '#e8f0ff', trim: '#ffd36b', scarf: '#9fd8ff' }, katabra: { cape: '#2a2238', sash: '#5a3a7a', trim: '#ffb24a' } };
+  var realmCache = {};
+  function realmOf(id) {
+    if (!id || id in realmCache) return realmCache[id] || null;
+    var j = O.prog.jobById[id], t = j ? (j.unlockText || '') + ' ' + (j.role || '') + ' ' + j.name + ' ' + (j.desc || '') : '', r = null, k, i, subs = O.DATA.world.subregions;
+    for (k in REALM_NAME) if (!r && REALM_NAME[k].test(t)) r = k;
+    for (i = 0; i < subs.length && !r; i++) if (subs[i].name && subs[i].name.length > 1 && t.indexOf(subs[i].name) >= 0) r = subs[i].realm;
+    for (k in REALM_THEME) if (!r && REALM_THEME[k].test(t)) r = k;
+    if (!r && j && j.parent) r = realmOf(j.parent);
+    return (realmCache[id] = r);
+  }
   function lookFor(look, family, fashion, weapon, offhand, job) {
     var J = jobLook(job), cloth = fashion && FASHION[fashion] ? FASHION[fashion] : (J && J.cloth) || FAM_COLOR[family] || CLOTH[(look && look.color) || 0];
     var o = { skin: SKIN[(look && look.skin) || 0], hair: HAIR[(look && look.hair) || 0], cloth: cloth, weapon: weapon || null, hs: ((look && look.hair) || 0) % 4 }, F = J || FAM_LOOK[family] || {};
@@ -312,6 +328,8 @@ O.sprites = (function () {
     if (F === FAM_LOOK[family] && family === 'tactician') o.hatType = 'tricorne';
     if (offhand === 'shield') o.shield = 1; else if (offhand === false) delete o.shield;
     if (o.shield) o.shieldCol = shade(cloth, -0.1);
+    var A = !fashion && REGION[realmOf(job)]; // regional accents on top of the job's own colours, never replacing them
+    if (A) { if (typeof o.cape === 'string') o.cape = mix(o.cape, A.cape, 0.45); if (A.sash && !o.sash) o.sash = A.sash; if (!o.trim) o.trim = A.trim; if (A.fur && !o.fur) o.fur = A.fur; if (A.scarf && !o.scarf && !o.cape) o.scarf = A.scarf; }
     return o;
   }
   function npcLook(npc) {
@@ -871,7 +889,7 @@ O.sprites = (function () {
     }
     return imgs[key] || null;
   }
-  return { PX: PX, SC: SC, rimLight: rimLight, sctx: sctx, lookFor: lookFor, npcLook: npcLook, avatarSprite: avatarSprite, silhouette: silhouette, sceneRim: sceneRim, monster: monster, tile: tile, parallax: parallax, tintLayer: tintLayer, LW: LW, LH: LH, snap: snap, itemIcon: itemIcon,
+  return { PX: PX, SC: SC, rimLight: rimLight, sctx: sctx, lookFor: lookFor, npcLook: npcLook, avatarSprite: avatarSprite, silhouette: silhouette, sceneRim: sceneRim, realmOf: realmOf, monster: monster, tile: tile, parallax: parallax, tintLayer: tintLayer, LW: LW, LH: LH, snap: snap, itemIcon: itemIcon,
     img: img,
     decor: decor, DECOR: DECOR, glow: glow, vignette: vignette, station: station, portal: portal, mix: mix, rgba: rgba,
     nodeIcon: nodeIcon, THEME: THEME, shade: shade, FAM_COLOR: FAM_COLOR, canvas: canvas, outline: outline, rgb: rgb };

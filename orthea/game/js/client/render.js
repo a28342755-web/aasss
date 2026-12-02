@@ -477,17 +477,20 @@ O.render = (function () {
     function wpt(p) { return [ox + (face > 0 ? p[0] : RG.CW - p[0]) + cam.x, oy + p[1] + cam.y]; }
     var C = cloth[id] || (cloth[id] = {});
     var specs = [];
-    if (look.cape) specs.push({ k: 'cape', a: wpt([j.sho[0] - 3, j.sho[1] + 1]), n: 7, seg: 4.2, w0: 6, w1: 10, col: look.cape });
-    if (look.coat) specs.push({ k: 'coat', a: wpt([j.hip[0] - 3, j.hip[1] - 2]), n: 5, seg: 3.4, w0: 8, w1: 9, col: look.coat });
-    if (look.scarf) specs.push({ k: 'scarf', a: wpt([j.neck[0] - 1, j.neck[1] + 1]), n: 7, seg: 4, w0: 3, w1: 3, col: look.scarf });
-    if (look.long && !look.hood && !look.helm) specs.push({ k: 'hair', a: wpt([j.head[0] - 4, j.head[1] - 1]), n: 5, seg: 3.2, w0: 5, w1: 2, col: look.hair });
+    // dmp: velocity kept per step (inertia), grav: weight, wnd: wind response, it: constraint passes (stiffness)
+    if (look.cape) specs.push({ k: 'cape', a: wpt([j.sho[0] - 3, j.sho[1] + 1]), n: 7, seg: 4.2, w0: 6, w1: 10, col: look.cape, dmp: 0.93, grav: 620, wnd: 0.7, it: 4 });
+    if (look.coat) specs.push({ k: 'coat', a: wpt([j.hip[0] - 3, j.hip[1] - 2]), n: 5, seg: 3.4, w0: 8, w1: 9, col: look.coat, dmp: 0.82, grav: 700, wnd: 0.3, it: 6 });
+    if (look.scarf) specs.push({ k: 'scarf', a: wpt([j.neck[0] - 1, j.neck[1] + 1]), n: 7, seg: 4, w0: 3, w1: 3, col: look.scarf, dmp: 0.95, grav: 260, wnd: 1.4, it: 3 });
+    if (look.long && !look.hood && !look.helm) specs.push({ k: 'hair', a: wpt([j.head[0] - 4, j.head[1] - 1]), n: 5, seg: 3.2, w0: 5, w1: 2, col: look.hair, dmp: 0.88, grav: 420, wnd: 0.9, it: 4 });
+    if (look.weapon && /sword|spear|staff|dagger|axe/.test(look.weapon)) specs.push({ k: 'tassel', a: wpt([j.haF[0], j.haF[1] + 1]), n: 3, seg: 2.4, w0: 2, w1: 1, col: look.trim || '#c4323a', dmp: 0.96, grav: 300, wnd: 1.6, it: 2 }); // pommel tassel
+    if (look.sash) specs.push({ k: 'sash', a: wpt([j.hip[0] + 1, j.hip[1]]), n: 3, seg: 2.8, w0: 2, w1: 2, col: look.sash, dmp: 0.9, grav: 480, wnd: 1.1, it: 3 }); // belt tail
     var dt = Math.min(0.033, st.dt || 0.016), wind = Math.sin(st.time * 1.7 + ox * 0.01) * 18 + (mapRef.sub.realm === 'aerion' ? 30 : 0);
     specs.forEach(function (sp) {
       var r = C[sp.k];
       if (!r || r.length !== sp.n) { r = C[sp.k] = []; for (var i = 0; i < sp.n; i++) r.push([sp.a[0] - face * i * sp.seg * 0.5, sp.a[1] + i * sp.seg, sp.a[0] - face * i * sp.seg * 0.5, sp.a[1] + i * sp.seg]); }
       r[0][0] = r[0][2] = sp.a[0]; r[0][1] = r[0][3] = sp.a[1];
-      for (var k = 1; k < r.length; k++) { var p = r[k], nx = p[0] + (p[0] - p[2]) * 0.9 + (wind - face * 26) * dt * dt * 60, ny = p[1] + (p[1] - p[3]) * 0.9 + 520 * dt * dt; p[2] = p[0]; p[3] = p[1]; p[0] = nx; p[1] = ny; }
-      for (var it = 0; it < 4; it++) for (var q = 1; q < r.length; q++) { var A = r[q - 1], B = r[q], dx = B[0] - A[0], dy = B[1] - A[1], d = Math.sqrt(dx * dx + dy * dy) || 1, df = (d - sp.seg) / d; if (q === 1) { B[0] -= dx * df; B[1] -= dy * df; } else { A[0] += dx * df * 0.5; A[1] += dy * df * 0.5; B[0] -= dx * df * 0.5; B[1] -= dy * df * 0.5; } }
+      for (var k = 1; k < r.length; k++) { var p = r[k], nx = p[0] + (p[0] - p[2]) * sp.dmp + (wind - face * 26) * sp.wnd * dt * dt * 60, ny = p[1] + (p[1] - p[3]) * sp.dmp + sp.grav * dt * dt; p[2] = p[0]; p[3] = p[1]; p[0] = nx; p[1] = ny; }
+      for (var it = 0; it < sp.it; it++) for (var q = 1; q < r.length; q++) { var A = r[q - 1], B = r[q], dx = B[0] - A[0], dy = B[1] - A[1], d = Math.sqrt(dx * dx + dy * dy) || 1, df = (d - sp.seg) / d; if (q === 1) { B[0] -= dx * df; B[1] -= dy * df; } else { A[0] += dx * df * 0.5; A[1] += dy * df * 0.5; B[0] -= dx * df * 0.5; B[1] -= dy * df * 0.5; } }
       // tapered strip, darker inner half, lighter outer edge
       var dk = S.shade(sp.col, -0.28), lt = S.shade(sp.col, 0.2);
       for (var s2 = 0; s2 < r.length - 1; s2++) {

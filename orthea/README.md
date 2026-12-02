@@ -77,6 +77,12 @@ node orthea/server/selftest.js
 185개 직업별 장비를 입는 캐릭터 리그, 몸 구조별 고유 공격으로 움직이는 몬스터 224종(`game/js/client/creature.js`).
 스프라이트·타일은 61색 공용 팔레트에 맞추고, 캐릭터·몬스터의 빛 쪽 외곽선은 장면의 빛 색(햇빛·노을·달빛·해저·수정 동굴)으로 물듭니다.
 
+직업별·동작별 스프라이트 시트(투명 PNG + 타이밍 JSON)는 게임과 같은 리그로 내보낼 수 있습니다(Playwright 필요, 결과는 `orthea/build/sheets/`).
+
+```bash
+node orthea/tools/export_sheets.js
+```
+
 NPC 대화 초상화만 무료 이미지 생성 API [Pollinations.ai](https://pollinations.ai)(API 키 없이 사용)로 만든 뒤 48px 도트로 변환했습니다.
 다시 만들려면 아래를 실행합니다. 이미 있는 파일은 건너뛰고, 내려받은 원본은 `~/.cache/orthea-gen`에 캐시합니다.
 
