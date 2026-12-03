@@ -875,14 +875,16 @@ O.sprites = (function () {
       imgs[key] = null;
       if (typeof document === 'undefined' || !(O.ART && O.ART[key])) return null;
       var sc = document.createElement('script');
-      sc.onload = function () {
+      function use() {
         var data = O.ARTDATA && O.ARTDATA[key], im = new Image();
         if (!data) { imgs[key] = false; return; }
-        delete O.ARTDATA[key]; sc.remove();
+        delete O.ARTDATA[key];
         im.onload = function () { imgs[key] = im; };
         im.onerror = function () { imgs[key] = false; };
         im.src = data;
-      };
+      }
+      if (O.ARTDATA && O.ARTDATA[key]) { use(); return null; } // already in the page (tools/make_preview.js bundles every pack)
+      sc.onload = function () { use(); sc.remove(); };
       sc.onerror = function () { imgs[key] = false; };
       sc.src = 'assets/pack/' + key.replace('/', '_') + '.js';
       document.head.appendChild(sc);

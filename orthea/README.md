@@ -77,6 +77,12 @@ node orthea/server/selftest.js
 185개 직업별 장비를 입는 캐릭터 리그, 몸 구조별 고유 공격으로 움직이는 몬스터 224종(`game/js/client/creature.js`).
 스프라이트·타일은 61색 공용 팔레트에 맞추고, 캐릭터·몬스터의 빛 쪽 외곽선은 장면의 빛 색(햇빛·노을·달빛·해저·수정 동굴)으로 물듭니다.
 
+서버 없이 열어 볼 수 있는 단일 파일 미리보기(스크립트·스타일·폰트·초상화를 모두 넣은 HTML)는 아래로 만듭니다.
+
+```bash
+node orthea/tools/make_preview.js   # -> orthea/build/orthea-preview.html
+```
+
 직업별·동작별 스프라이트 시트(투명 PNG + 타이밍 JSON)는 게임과 같은 리그로 내보낼 수 있습니다(Playwright 필요, 결과는 `orthea/build/sheets/`).
 
 ```bash
