@@ -1061,6 +1061,170 @@ O.creature = (function () {
     if (hit > 0.9 && a > 1 && tips[6]) dust(x, tips[6][0], gy - u, 7, u, sky ? '#d6dee7' : '#bff8ff'); // the slam
     if (recoil > 0.4) for (k = 0; k < 5; k++) rc(x, hd[0] - H * (0.22 + k * 0.05), hd[1] + H * 0.08 + ((k * 3) % 4) * u, 2 * u, 2 * u, '#141a26'); // a puff of ink
   }
+  // a point on a ring of radii R, ry around c, tilted by tl; s = sin of the angle (< 0 on the far half)
+  function ringPt(c, R, ry, th, tl) { var co = Math.cos(th), s = Math.sin(th); return [c[0] + co * R * Math.cos(tl) - s * ry * Math.sin(tl), c[1] + co * R * Math.sin(tl) + s * ry * Math.cos(tl), s]; }
+  function bubble(x, X, Y, r) { if (r < 2) { px(x, X, Y, '#bff8ff'); px(x, X + 1, Y - 1, '#f4f7fa'); return; } for (var k = 0; k < 12; k++) px(x, X + Math.cos(k * 0.524) * r, Y + Math.sin(k * 0.524) * r, k === 9 ? '#f4f7fa' : '#7ab8ff'); }
+  // the heart of Atlantis: a crystal heart the size of a house, its great vessels capped in the old city's gold, beating
+  // lub-dub inside a tilted ring of runes and a slow vortex of seawater; it draws the sea in, then looses it as a torrent
+  function heartCore(x, P, W, H, anim, i, n) {
+    var gy = H + 1, u = H / 40, f = i / n, t = f * 6.283, a = atkK(anim, i), walk = anim === 'walk', k, q;
+    var up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? Math.min(1, -a) : 0;
+    function bp(c) { var d = Math.abs(f - c); d = Math.min(d, 1 - d); return Math.max(0, 1 - d * 9); }
+    var beat = anim === 'atk' ? 0 : Math.max(bp(0), bp(0.2) * 0.7), sc = 1 + beat * 0.07 - up * 0.1 + (a > 1 ? 0.14 : hit * 0.04);
+    var C = [W * 0.42 - recoil * H * 0.08 + (walk ? Math.sin(t) * u : 0), gy - H * 0.56 + Math.sin(t) * 1.5 * u - up * H * 0.04], cx = C[0], cy = C[1];
+    var CR = lined(ramp('#17787e'), '#bff8ff'), CD = lined(ramp('#11505a'), '#6fe4dc'), GO = ramp('#ffb24a'), GL = ['#f4f7fa', '#bff8ff', '#6fe4dc', '#2aa8a8'];
+    var spin = t * (walk ? 1.4 : 1) + up * 2.5, tl = -0.2 + recoil * 0.15, RR = H * 0.5, Rry = H * 0.13, VR = H * (0.66 - up * 0.2), rune = up > 0.3 || a > 1 ? '#f4f7fa' : beat > 0.5 ? '#bff8ff' : '#6fe4dc';
+    function vortex(far) { // streaks of seawater wheeling round it, drawn in toward it as it charges
+      for (k = 0; k < 14; k++) for (q = 0; q < 4; q++) {
+        var th = k * 0.449 + spin * 0.8 - q * 0.07, p = ringPt(C, VR * (1 - (k % 3) * 0.06), H * 0.17, th, tl - 0.1);
+        if ((p[2] < 0) === far) px(x, p[0], p[1] + (k % 2) * u, q ? (q > 2 ? '#3f80e0' : '#7ab8ff') : '#bff8ff');
+      }
+    }
+    function goldRing(far) { // a ring of the old city's gold turning round it, runes glowing along it
+      for (k = 0; k < 28; k++) { var a0 = ringPt(C, RR, Rry, k * 0.2244 + spin * 0.3, tl), a1 = ringPt(C, RR, Rry, (k + 1) * 0.2244 + spin * 0.3, tl); if ((a0[2] + a1[2] < 0) === far) tube(x, a0, a1, Math.max(2, H * 0.035), Math.max(2, H * 0.035), far ? ramp('#c2662f') : GO); }
+      for (k = 0; k < 10; k++) { var rp = ringPt(C, RR, Rry, k * 0.628 + spin * 0.3 + 0.1, tl); if ((rp[2] < 0) === far) { px(x, rp[0], rp[1], rune); if (H > 60) { px(x, rp[0] + 1, rp[1], rune); px(x, rp[0], rp[1] - 1, far ? '#2aa8a8' : rune); } } }
+    }
+    vortex(true); goldRing(true);
+    // great vessels: the aortic arch over the top with three branches, the pulmonary trunk in front, each cut off in a gold
+    // collar where the old city's conduits held it; light runs up them on every beat
+    var lit = beat > 0.2 || up > 0.3, ap = bez([cx - H * 0.02, cy - H * 0.12 * sc], [cx - H * 0.01, cy - H * 0.4], [cx - H * 0.27, cy - H * 0.4], [cx - H * 0.25, cy - H * 0.04], 6);
+    function cap(p, d, w) { box(x, p, H * 0.02, w * 0.62, d, GO, 0); px(x, p[0] + Math.cos(d) * H * 0.022, p[1] + Math.sin(d) * H * 0.022, '#0b2e36'); }
+    for (k = 0; k < 3; k++) { var bb = ap[1 + k], btp = [bb[0] - H * 0.015 * k, bb[1] - H * (0.13 - k * 0.025) + Math.sin(t + k) * u * 0.5]; tube(x, bb, btp, H * 0.05, H * 0.045, CD); cap(btp, -1.57 - k * 0.12, H * 0.05); }
+    for (q = 0; q < 6; q++) tube(x, ap[q], ap[q + 1], H * 0.1, H * 0.09, CR); // the arch, falling away behind the heart
+    var pt = bez([cx + H * 0.07, cy - H * 0.1 * sc], [cx + H * 0.08, cy - H * 0.24], [cx + H * 0.13, cy - H * 0.27], [cx + H * 0.15, cy - H * 0.33], 4);
+    for (q = 0; q < 4; q++) tube(x, pt[q], pt[q + 1], H * 0.085, H * 0.075, CR);
+    cap(pt[4], Math.atan2(pt[4][1] - pt[3][1], pt[4][0] - pt[3][0]), H * 0.075);
+    if (lit) for (k = 0; k < 2; k++) { var lp = (k ? pt : ap)[Math.floor(((f * 4 + k * 0.5) % 1) * (k ? 4 : 6))]; px(x, lp[0], lp[1], '#f4f7fa'); px(x, lp[0] + 1, lp[1], '#bff8ff'); }
+    // the heart: two atria, two ventricles and the apex, fused crystal with light in the seams
+    SEP = true;
+    blob(x, cx - H * 0.1, cy - H * 0.1, H * 0.11 * sc, H * 0.09 * sc, CD, null, 0); // left atrium, behind
+    blob(x, cx + H * 0.05, cy + H * 0.04, H * 0.19 * sc, H * 0.2 * sc, CR, null, 0); // right ventricle
+    blob(x, cx - H * 0.08, cy + H * 0.06, H * 0.15 * sc, H * 0.18 * sc, CR, null, 0); // left ventricle
+    tube(x, [cx - H * 0.01, cy + H * 0.12 * sc], [cx + H * 0.06, cy + H * 0.33 * sc], H * 0.26 * sc, H * 0.05, CR); // apex
+    blob(x, cx + H * 0.1, cy - H * 0.13, H * 0.1 * sc, H * 0.08 * sc, CR, null, 0); // right atrium
+    SEP = false;
+    // coronary vessels glowing on its face, brighter on the beat
+    var cv = beat > 0.5 || up > 0.4 ? '#bff8ff' : '#6fe4dc', CV = [[[0.02, -0.08], [0.0, 0.05], [0.08, 0.16], [0.05, 0.3]], [[0.12, -0.04], [0.16, 0.06], [0.1, 0.14], [0.13, 0.2]], [[-0.08, -0.02], [-0.12, 0.08], [-0.06, 0.16], [-0.04, 0.22]]];
+    for (k = 0; k < CV.length; k++) { var cvp = bez([cx + CV[k][0][0] * H * sc, cy + CV[k][0][1] * H * sc], [cx + CV[k][1][0] * H * sc, cy + CV[k][1][1] * H * sc], [cx + CV[k][2][0] * H * sc, cy + CV[k][2][1] * H * sc], [cx + CV[k][3][0] * H * sc, cy + CV[k][3][1] * H * sc], 10); for (q = 0; q < 10; q++) { px(x, cvp[q][0], cvp[q][1], cv); if (H > 70) px(x, cvp[q][0] + 1, cvp[q][1], '#2aa8a8'); } }
+    var ig = 1 + beat * 0.6 + up * 0.9 + (a > 1 ? 0.8 : 0) - recoil * 0.5; // the light inside, seen through the crystal
+    glow(x, [['e', cx + H * 0.02, cy + H * 0.08, H * 0.06 * ig, H * 0.07 * ig]], GL, i, true);
+    // a band of gold binding it, riveted
+    var bd = bez([cx - H * 0.2 * sc, cy - H * 0.02], [cx - H * 0.08, cy + H * 0.16 * sc], [cx + H * 0.12, cy + H * 0.12 * sc], [cx + H * 0.22 * sc, cy - H * 0.04], 6);
+    Z(1); for (k = 0; k < 6; k++) tube(x, bd[k], bd[k + 1], Math.max(2, H * 0.04), Math.max(2, H * 0.04), GO); Z(0);
+    for (k = 1; k < 6; k += 2) px(x, bd[k][0], bd[k][1], '#fff0a8');
+    goldRing(false); vortex(false);
+    for (k = 0; k < 6; k++) { var bph = (f + k * 0.37) % 1; bubble(x, cx - H * 0.4 + ((k * 23) % 11) / 11 * H * 0.85 + Math.sin(t * 2 + k) * u, cy + H * 0.35 - bph * H * 0.8, H > 80 ? 2 + (k % 2) : 1); } // bubbles rising
+    if (recoil > 0.3) { var ck = [[0.0, -0.1], [0.05, -0.02], [0.0, 0.06], [0.07, 0.14], [0.03, 0.22]]; for (k = 0; k < 4; k++) { var c0 = [cx + ck[k][0] * H, cy + ck[k][1] * H], c1 = [cx + ck[k + 1][0] * H, cy + ck[k + 1][1] * H]; for (q = 0; q <= 4; q++) px(x, c0[0] + (c1[0] - c0[0]) * q / 4, c0[1] + (c1[1] - c0[1]) * q / 4, '#f4f7fa'); } } // a crack of light
+    if (up > 0.2) for (k = 0; k < 8; k++) { var ia = k * 0.785 + t, ir = H * (0.62 - up * 0.3) * (1 - ((i + k) % 3) * 0.12); for (q = 0; q < 3; q++) px(x, cx + Math.cos(ia) * (ir + q * 2 * u), cy + Math.sin(ia) * (ir + q * 2 * u) * 0.5, q ? '#7ab8ff' : '#f4f7fa'); } // the sea drawn in
+    if (hit > 0) { // the torrent, then its spray
+      var bx0 = cx + H * 0.18, bw0 = H * 0.09 * (a > 1 ? 1 : hit), bw1 = H * 0.15 * (a > 1 ? 1 : hit), ex = W - 6;
+      if (bw0 > 1.5) glow(x, [['c', bx0, cy + H * 0.02, ex, cy - H * 0.02, bw0, bw1]], BREATH.water, i, true);
+      for (k = 0; k < 12; k++) { var sx = bx0 + ((k * 37 + i * 11) % 100) / 100 * (ex - bx0), sy = cy + ((k % 2) ? -1 : 1) * (bw1 * 0.9 + ((k * 5) % 4) * u); px(x, sx, sy, k % 3 ? '#bff8ff' : '#f4f7fa'); }
+      if (a > 1) for (k = 0; k < 24; k++) { var sa = k * 0.2618; if ((k * 7 + i) % 3) px(x, cx + Math.cos(sa) * H * 0.42, cy + Math.sin(sa) * H * 0.3, '#bff8ff'); } // the shock of its release
+    }
+  }
+  // Katabra's destroyer god: a horned head of obsidian plates floating over its own molten core, amethyst grown from its
+  // crown, one slit eye; the plates part as it draws in heat, the jaw drops and it breathes a beam of magma
+  function destroyer(x, P, W, H, anim, i, n) {
+    var gy = H + 1, u = H / 40, f = i / n, t = f * 6.283, a = atkK(anim, i), walk = anim === 'walk', k, q;
+    var up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? Math.min(1, -a) : 0;
+    var cx = W * 0.4 - recoil * H * 0.07 - up * H * 0.04 + (walk ? Math.sin(t) * u : 0), cy = gy - H * 0.52 + Math.sin(t) * 1.5 * u - up * H * 0.04, C = [cx, cy];
+    var sp = up * H * 0.045 + (a > 1 ? H * 0.04 : hit * H * 0.015) + recoil * H * 0.03, jaw = up * 0.2 + (a > 1 ? 0.6 : hit * 0.45) + recoil * 0.2, FI = BREATH.fire;
+    var OB = lined(ramp('#1c2433'), '#ff8a3d'), OH = ramp('#323e53'), tl = -0.15, orb = H * (0.5 - up * 0.16 + (a > 1 ? 0.12 : 0)), osp = t + up * 3;
+    G.tex[matId(OB)] = 3;
+    function chunks(far) { // obsidian shards circling it, dragged in as it charges, flung out when it fires
+      for (k = 0; k < 6; k++) { var p = ringPt(C, orb * (1 - (k % 2) * 0.1), H * 0.13, k * 1.047 + osp, tl); if ((p[2] < 0) === far) box(x, p, H * (0.035 + (k % 3) * 0.01), H * 0.03, k + t, OB, 0); }
+    }
+    function horn(near) { // swept back from the temple, then up and forward, ridged, the tip burning
+      var b = [cx + H * (near ? -0.05 : 0.07), cy - H * (near ? 0.16 : 0.2) - sp], s = near ? 1 : 0.8;
+      var hp = bez(b, [b[0] - H * 0.24 * s, b[1] - H * 0.02], [b[0] - H * 0.33 * s, b[1] - H * 0.33 * s], [b[0] - H * 0.13 * s, b[1] - H * 0.42 * s], 7), HM = near ? OH : ramp('#263042');
+      for (q = 0; q < 7; q++) tube(x, hp[q], hp[q + 1], H * 0.14 * s * (1 - q * 0.12), H * 0.14 * s * (1 - (q + 1) * 0.12), q > 5 ? ramp('#ff8a3d') : HM);
+      for (q = 1; q < 6; q++) { var hd = Math.atan2(hp[q + 1][1] - hp[q][1], hp[q + 1][0] - hp[q][0]), hw = H * 0.065 * s * (1 - q * 0.12); for (var r = -hw; r <= hw; r += 1) px(x, hp[q][0] - Math.sin(hd) * r, hp[q][1] + Math.cos(hd) * r, near ? '#1c2433' : '#141a26'); } // ridges
+    }
+    chunks(true); horn(false);
+    glow(x, [['e', cx + H * 0.02, cy + H * 0.02, H * (0.22 + up * 0.06), H * (0.21 + up * 0.06)]], ['#ffd36b', '#ff8a3d', '#c4323a', '#8a1f2e'], i, true); // the molten core
+    for (k = 0; k < 4; k++) shard(x, [cx - H * (0.06 + k * 0.07), cy - H * (0.2 - k * 0.05) - sp], H * (0.27 - k * 0.04), -1.85 - k * 0.32, k === 1 ? '#ff6fc8' : '#b067d4', '#552a80'); // amethyst crown
+    SEP = true; // plates of obsidian with magma in the seams
+    box(x, [cx - H * 0.17 - sp, cy], H * 0.11, H * 0.18, 0.2, OB, 0); // back of the skull
+    box(x, [cx - H * 0.02, cy - H * 0.16 - sp], H * 0.17, H * 0.085, -0.12, OB, 0); // crown
+    box(x, [cx - H * 0.05, cy + H * 0.15 + sp], H * 0.13, H * 0.07, 0.1, OB, 0); // throat
+    var hg = [cx - H * 0.02, cy + H * 0.06], jc = [hg[0] + Math.cos(jaw + 0.25) * H * 0.15, hg[1] + Math.sin(jaw + 0.25) * H * 0.15 + sp];
+    box(x, jc, H * 0.15, H * 0.055, jaw + 0.15, OB, 0); // the jaw, hinged under the skull
+    var jt = [jc[0] + Math.cos(jaw + 0.15) * H * 0.13, jc[1] + Math.sin(jaw + 0.15) * H * 0.13];
+    box(x, [cx + H * 0.12 + sp, cy - H * 0.01], H * 0.1, H * 0.09, 0.08, OB, 0); // face
+    var E = [cx + H * 0.16 + sp, cy - H * 0.02], el = H * (0.03 + up * 0.015 + (a > 1 ? 0.015 : 0));
+    blob(x, E[0], E[1], H * 0.035, H * 0.055, VOID, null, 0); // the socket
+    box(x, [cx + H * 0.12 + sp * 0.6, cy - H * 0.1 - sp * 0.6], H * 0.11, H * 0.05, 0.3, OB, 0); // the brow, heavy over the eye
+    SEP = false;
+    if (jaw > 0.15) for (k = 0; k < 3; k++) { var tx = cx + H * (0.08 + k * 0.06) + sp, ty = cy + H * 0.08; poly(x, [tx - H * 0.015, ty, tx + H * 0.015, ty, tx + H * 0.005, ty + H * 0.05], '#b0bccb'); var lt = mix(jc, jt, 0.3 + k * 0.25); poly(x, [lt[0] - H * 0.015, lt[1] - H * 0.04, lt[0] + H * 0.015, lt[1] - H * 0.04, lt[0], lt[1] - H * 0.085], '#8d9bb0'); } // fangs
+    if (BLINK && recoil < 0.5) rc(x, E[0] - 1, E[1], 3, 1, '#ff8a3d'); else if (!(recoil > 0.5 && i % 2)) glow(x, [['c', E[0], E[1] - el, E[0], E[1] + el, H * 0.025 + 1, H * 0.025 + 1]], FI, i, false); // one slit eye
+    horn(true); chunks(false);
+    for (k = 0; k < 8; k++) { var eph = (f * (walk ? 1.5 : 1) + k * 0.13) % 1; px(x, cx - H * 0.3 + ((k * 29) % 13) / 13 * H * 0.6 + Math.sin(t + k) * u, cy + H * 0.1 - eph * H * 0.6, eph < 0.5 ? '#ffb24a' : '#c2662f'); } // embers rising
+    for (k = 0; k < 2; k++) { var dph = (f + k * 0.5) % 1; rc(x, cx - H * 0.03 + k * H * 0.06, cy + H * 0.22 + dph * H * 0.25, 1, Math.max(1, 2 * u), dph < 0.6 ? '#ff8a3d' : '#c4323a'); } // magma dripping from its underside
+    if (up > 0.2) for (k = 0; k < 6; k++) { var ia = 0.5 + k * 1.1, ir = H * (0.5 - up * 0.25) * (1 - ((i + k) % 3) * 0.15); px(x, jt[0] + Math.cos(ia) * ir, jt[1] + Math.sin(ia) * ir * 0.5, '#ffd36b'); px(x, jt[0] + Math.cos(ia) * (ir + 2 * u), jt[1] + Math.sin(ia) * (ir + 2 * u) * 0.5, '#ff8a3d'); } // heat drawn in to the jaw
+    if (hit > 0) { // the beam from its throat
+      var b0 = [cx + H * 0.2 + sp, cy + H * 0.1], bw0 = H * 0.07 * (a > 1 ? 1 : hit), ex = W - 6;
+      if (bw0 > 1.5) glow(x, [['c', b0[0], b0[1], ex, b0[1] + H * 0.04, bw0, bw0 * 1.6]], FI, i, true);
+      for (k = 0; k < 10; k++) px(x, b0[0] + ((k * 41 + i * 13) % 100) / 100 * (ex - b0[0]), b0[1] + ((k % 2) ? -1 : 1) * (bw0 * 1.4 + ((k * 3) % 4) * u), k % 2 ? '#ffd36b' : '#ff8a3d'); // sparks off it
+    }
+  }
+  // Apeiron, the absolute void: a sphere of nothing with a disc of burning matter wheeling round it, the light of the
+  // disc's far side bent over its top and under its bottom, and an eye that opens in the dark; it pulls the world in,
+  // then the void bursts outward in a ring and lances of black glass
+  function voidCore(x, P, W, H, anim, i, n) {
+    var gy = H + 1, u = H / 40, f = i / n, t = f * 6.283, a = atkK(anim, i), walk = anim === 'walk', k, q, X, Y;
+    var up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? Math.min(1, -a) : 0;
+    var cx = W * 0.47 - recoil * H * 0.05, cy = gy - H * 0.55 + Math.sin(t) * u, Rs = H * 0.19 * (1 + up * 0.06 - recoil * 0.06), C = [cx, cy];
+    var tl = -0.12 + recoil * 0.12 + (walk ? Math.sin(t) * 0.03 : 0), ct = Math.cos(tl), st = Math.sin(tl), R0 = Rs * 1.3, R1 = Rs * (3.1 + up * 0.25), fl2 = 0.2, sw = t * (walk ? 1.5 : 1) + up * 3;
+    var DC = ['#fff0a8', '#ffd36b', '#ffb24a', '#ff6fc8', '#b067d4', '#7c41a8', '#552a80', '#36195a'], hot = up > 0.4 || a > 1 ? 1 : 0;
+    function disc(front) { // banded, streaked by turbulence, brighter on the side wheeling toward us
+      var ex = R1 + 1, ey = R1 * (fl2 + Math.abs(st)) + 2;
+      for (Y = Math.floor(cy - ey); Y <= cy + ey; Y++) for (X = Math.floor(cx - ex); X <= cx + ex; X++) {
+        var dx = X - cx, dy = Y - cy, lx = dx * ct + dy * st, ly = (dy * ct - dx * st) / fl2, r = Math.sqrt(lx * lx + ly * ly);
+        if (r < R0 || r > R1 || (ly > 0) !== front) continue;
+        var s = (r - R0) / (R1 - R0), th = Math.atan2(ly, lx), tb = Math.sin(th * 3 + r * 0.35 / u - sw * 2) + Math.sin(th * 7 - r * 0.2 / u + sw);
+        if (s > 0.7 && tb + (s - 0.7) * 6 > 1.2) continue; // a ragged rim
+        var ix = Math.floor(s * 7.5 + tb * 0.45 - hot + (lx < 0 ? -0.6 : 0.5));
+        px(x, X, Y, DC[Math.max(0, Math.min(7, ix))]);
+      }
+    }
+    function stars(front) { // matter spiralling in
+      var N2 = 10 + Math.round(up * 8);
+      for (k = 0; k < N2; k++) {
+        var ph = (f * (1 + up) + k / N2) % 1, rr = R1 * (1.25 - ph * 0.85), an = k * 2.4 + ph * 3 + sw * 0.5, lx = Math.cos(an) * rr, ly = Math.sin(an) * rr * fl2;
+        if ((ly > 0) !== front) continue;
+        var X0 = cx + lx * ct - ly * st, Y0 = cy + lx * st + ly * ct; px(x, X0, Y0, k % 3 ? '#d6dee7' : '#f4f7fa');
+        if (up > 0.2) { px(x, X0 + Math.sin(an) * 2 * u, Y0 - Math.cos(an) * u, '#b067d4'); } // stretched as it falls
+      }
+    }
+    disc(false); stars(false);
+    blob(x, cx, cy, Rs, Rs, VOID, null, 0); // the void itself
+    for (k = 0; k < 64; k++) { var pa = k * 0.0982, pr = Rs + 0.6; if (!(recoil > 0.3 && k % 3 === 0)) px(x, cx + Math.cos(pa) * pr, cy + Math.sin(pa) * pr, Math.sin(pa) < 0 ? '#ffd36b' : '#7c41a8'); } // photon ring
+    // the eye that opens in the dark: an almond of dim violet, a ringed iris, a slit pupil; it looks at what it hunts
+    var eo = BLINK ? 0.08 : recoil > 0 ? 0.15 : up > 0 ? 0.5 + up * 0.5 : a > 1 ? 1 : hit > 0 ? 0.6 + hit * 0.4 : 0.42 + Math.sin(t) * 0.08;
+    var ew = Rs * 0.62, eh = Math.max(1, Rs * 0.42 * eo), E = [cx + Rs * 0.1, cy - Rs * 0.05], ir = Rs * 0.34, IC = [E[0] + Rs * 0.14, E[1]], pw = Math.max(0.6, ir * (a > 1 || up > 0.6 ? 0.1 : 0.22));
+    for (Y = Math.floor(E[1] - eh); Y <= E[1] + eh; Y++) {
+      var yy = (Y - E[1]) / eh, hw = ew * (1 - yy * yy);
+      for (X = Math.round(E[0] - hw); X <= E[0] + hw; X++) {
+        var ddx = X - IC[0], ddy = Y - IC[1], dd = Math.sqrt(ddx * ddx + ddy * ddy);
+        px(x, X, Y, dd < ir && Math.abs(ddx) < pw ? '#06070d' : dd < ir * 0.55 ? '#ff6fc8' : dd < ir ? '#b067d4' : Math.abs(yy) > 0.7 ? '#1e1030' : '#36195a');
+      }
+    }
+    if (eo > 0.3) px(x, IC[0] + ir * 0.5, IC[1] - ir * 0.5, '#f4f7fa');
+    // the far side of the disc, bent over its top and under its bottom
+    var lw = Math.max(2, Rs * 0.16);
+    for (k = 0; k <= 80; k++) {
+      var la = Math.PI + k / 80 * Math.PI, end = Math.min(k, 80 - k) / 80;
+      for (q = 0; q < lw; q++) if (end > 0.04 || q < 1) px(x, cx + Math.cos(la) * (Rs * 1.08 + q), cy + Math.sin(la) * (Rs * 1.08 + q), DC[Math.max(0, Math.min(7, Math.floor(q / lw * 4 + (end < 0.12 ? 2 : 0) - hot)))]);
+    }
+    for (k = 8; k <= 32; k++) { var lb = k / 40 * Math.PI; px(x, cx + Math.cos(lb) * Rs * 1.06, cy + Math.sin(lb) * Rs * 1.06, k % 2 ? '#ffb24a' : '#b067d4'); }
+    disc(true); stars(true);
+    if (hit > 0) { // the void bursts: a ring, and lances of black glass flung at what it faces
+      var Rr = Rs * (a > 1 ? 1.7 : 1.7 + (1 - hit) * 1.6);
+      for (k = 0; k < 72; k++) { var ra = k * 0.0873; if ((k * 5 + i) % 4) { px(x, cx + Math.cos(ra) * Rr, cy + Math.sin(ra) * Rr * 0.8, '#b067d4'); px(x, cx + Math.cos(ra) * (Rr - 1.5), cy + Math.sin(ra) * (Rr - 1.5) * 0.8, '#1e1030'); } }
+      for (k = 0; k < 5; k++) { var la2 = (k - 2) * 0.2, lr = Rs * (1.1 + (a > 1 ? 0 : (1 - hit) * 1.2)); shard(x, [cx + Math.cos(la2) * lr, cy + Math.sin(la2) * lr], H * (0.22 + (k % 2) * 0.08) * (a > 1 ? 1 : 0.6 + hit * 0.4), la2, '#7c41a8', '#1e1030'); }
+    }
+  }
   var DRAW = {
     // quadruped on a skeleton: shoulder and hip joints, legs solved by two-bone reach (elbow back, stifle forward, hock
     // behind the foot), a lateral-sequence gait, clay masses for chest, ribs, haunch and withers, a skull with muzzle and a
@@ -1384,15 +1548,7 @@ O.creature = (function () {
       return vine(x, P, W, H, anim, i, n);
     },
     kraken: function (x, P, W, H, anim, i, n) { return kraken(x, P, W, H, anim, i, n); },
-    core: function (x, P, W, H, anim, i, n) {
-      var u = H / 40, t = i / n * 6.283, M = ramp(P.col), cx = W / 2, cy = H * 0.5 + Math.sin(t) * 2 * u, heart = /심장/.test(P.name || ''), god = /파괴신/.test(P.name || ''), R = 1 + atkK(anim, i) * 0.2;
-      for (var r = 0; r < 2; r++) for (var k = 0; k < 28; k++) { var an = k / 28 * 6.283 + t * (r ? -0.5 : 0.5); px(x, cx + Math.cos(an) * H * (0.46 + r * 0.04), cy + Math.sin(an) * H * (0.16 + r * 0.06), k % 3 ? M.li : '#fff0a8'); }
-      blob(x, cx, cy, H * 0.3, H * 0.3, heart ? ramp('#c4323a') : M, null, heart ? 0 : 5);
-      blob(x, cx - H * 0.05, cy - H * 0.05, H * 0.12, H * 0.12, ramp(heart ? '#ef5a45' : P.acc || '#bff8ff'));
-      if (god) { tube(x, [cx - H * 0.15, cy - H * 0.25], [cx - H * 0.3, cy - H * 0.5], 4 * u, 1, ramp('#263042')); tube(x, [cx + H * 0.15, cy - H * 0.25], [cx + H * 0.3, cy - H * 0.5], 4 * u, 1, ramp('#263042')); }
-      eye(x, cx + H * 0.06, cy - H * 0.04, '#fff0a8', true);
-      for (var sh = 0; sh < 5; sh++) { var sa = sh / 5 * 6.283 + t, sr = H * 0.4 * R; poly(x, [cx + Math.cos(sa) * sr, cy + Math.sin(sa) * sr - 3 * u, cx + Math.cos(sa) * sr + 2 * u, cy + Math.sin(sa) * sr, cx + Math.cos(sa) * sr, cy + Math.sin(sa) * sr + 3 * u], P.acc || '#bff8ff'); }
-    },
+    core: function (x, P, W, H, anim, i, n) { var nm = P.name || ''; return /심장/.test(nm) ? heartCore(x, P, W, H, anim, i, n) : /파괴신/.test(nm) ? destroyer(x, P, W, H, anim, i, n) : voidCore(x, P, W, H, anim, i, n); },
     // wraiths: a hood over a dark opening with burning eyes, a robe that hangs from the shoulders and streams back into
     // tattered wisps, and two sleeved arms ending in bony fingers. It rises with its claws raised, then lunges and rakes
     // forward with its mouth open. Variants carry their story: the priest's mitre and cross, the gravekeeper's lantern,
@@ -1650,18 +1806,64 @@ O.creature = (function () {
       if (a > 1) { var hit = TIP || AR[1].hd, A1 = AR[1], rr2 = Math.sqrt((hit[0] - A1.sh[0]) * (hit[0] - A1.sh[0]) + (hit[1] - A1.sh[1]) * (hit[1] - A1.sh[1])); dust(x, hit[0], gy - 1, 8, u, M.dk); smear(x, A1.sh, rr2, Math.atan2(hit[1] - A1.sh[1], hit[0] - A1.sh[0]), 1.5, 3 * u); }
     }
   };
+  // treasure mimic seen from the end: a banded chest whose domed lid is its upper jaw, hinged at the back, teeth on both
+  // rims, an eye glowing in the dark inside, a long tongue and coins; it scuttles on clawed legs, gapes as it crouches
+  // trembling, lunges with the tongue out, and snaps shut on the next frame
   DRAW.chest = function (x, P, W, H, anim, i, n) {
-    var u = H / 20, gy = H + 1, t = i / n * 6.283, a = atkK(anim, i), hop = anim === 'walk' ? Math.abs(Math.sin(t)) * 3 * u : 0, cx = W / 2 + a * 2 * u, WD = ramp('#7d5442'), GD = ramp('#ffb24a');
-    var open = anim === 'atk' ? Math.max(0, a) * 0.9 + (a < 0 ? 0.15 : 0) : anim === 'walk' ? 0.25 + 0.15 * Math.sin(t * 2) : 0.08 + 0.06 * Math.sin(t), bw = H * 0.55, bh = H * 0.42, by = gy - bh - hop - (a > 1 ? 3 * u : 0);
-    tube(x, [cx - bw * 0.5, by + bh], [cx - bw * 0.55, gy], 3 * u, 2 * u, WD); tube(x, [cx + bw * 0.5, by + bh], [cx + bw * 0.55, gy], 3 * u, 2 * u, WD);
-    rc(x, cx - bw, by, bw * 2, bh, WD.b); rc(x, cx - bw, by, bw * 2, 2 * u, WD.li); rc(x, cx - bw, by + bh - 2 * u, bw * 2, 2 * u, WD.sd);
-    for (var p2 = 0; p2 < 3; p2++) rc(x, cx - bw + p2 * bw * 0.66 + bw * 0.3, by, 1, bh, WD.dk); // planks
-    rc(x, cx - bw, by, 3 * u, bh, GD.b); rc(x, cx + bw - 3 * u, by, 3 * u, bh, GD.b); // metal corners
-    var lidY = by - H * 0.42 * open, mouth = by - lidY;
-    if (mouth > 2) { rc(x, cx - bw + 2 * u, lidY + 2 * u, bw * 2 - 4 * u, mouth, '#2e0b14'); for (var tt = 0; tt < 7; tt++) { var tx = cx - bw + 4 * u + tt * (bw * 2 - 8 * u) / 6; poly(x, [tx - 1.5 * u, by, tx + 1.5 * u, by, tx, by - 3 * u], '#f4f7fa'); poly(x, [tx - 1.5 * u, lidY + 2 * u, tx + 1.5 * u, lidY + 2 * u, tx, lidY + 5 * u], '#f4f7fa'); }
-      tube(x, [cx, by - 1], [cx + bw * 0.8 + a * 4 * u, by + H * 0.08], 4 * u, 3 * u, ramp('#c4323a')); eye(x, cx - bw * 0.3, lidY + mouth * 0.45, '#ffd36b', true); eye(x, cx + bw * 0.2, lidY + mouth * 0.45, '#ffd36b', true); }
-    poly(x, [cx - bw - u, by - (by - lidY) * 0.2, cx + bw + u, by - (by - lidY) * 0.2, cx + bw, lidY - H * 0.14, cx - bw, lidY - H * 0.14], WD.li); // lid
-    rc(x, cx - bw, lidY - H * 0.14, bw * 2, 2 * u, WD.hi); rc(x, cx - 2 * u, lidY - H * 0.04, 4 * u, 4 * u, GD.b); px(x, cx, lidY - H * 0.02, '#141a26'); // lock
+    var gy = H + 1, u = H / 30, f = i / n, t = f * 6.283, a = atkK(anim, i), walk = anim === 'walk', k, q;
+    var up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? Math.min(1, -a) : 0;
+    var WD = ramp('#7d5442'), GO = ramp('#ffb24a'), TG = ramp('#c4323a'), LG = ramp('#4a302a'), LF = ramp('#352322');
+    G.tex[matId(WD)] = 6;
+    var bw = H * 0.66, bh = H * 0.36, lh = H * 0.24, legH = H * 0.2, hop = walk ? Math.abs(Math.sin(t)) * 3 * u : 0;
+    var cx = W * 0.4 + (a > 1 ? H * 0.22 : hit * H * 0.14) - recoil * H * 0.08 + (up > 0 ? (i % 2 ? u : -u) * up : 0), by1 = gy - legH - hop + up * 4 * u - (a > 1 ? H * 0.1 : 0);
+    var by0 = by1 - bh, hg = [cx - bw / 2, by0], th = up > 0 ? 0.15 + up * 0.9 : a > 1 ? 1.05 : hit > 0 ? 0.1 * (1 - hit) : recoil > 0 ? 0.4 * recoil : walk ? 0.12 + Math.abs(Math.sin(t * 2)) * 0.12 : 0.08 + Math.sin(t) * 0.05;
+    var co = Math.cos(th), sn = Math.sin(th);
+    function L(lx, ly) { return [hg[0] + lx * co + ly * sn, hg[1] - lx * sn + ly * co]; } // lid space to screen: hinge at the origin, rim along +x
+    function leg(k2, near) { // a crab's leg from under the box, knee high, three claws
+      var hip = [cx + (k2 ? 0.28 : -0.28) * bw + (near ? 0 : -H * 0.05), by1 - 2 * u], st = step(f * (walk ? 2 : 0) + (k2 ? 0.5 : 0) + (near ? 0 : 0.25), hip[0] + (k2 ? 1 : -1) * H * 0.08, walk ? H * 0.12 : 0, H * 0.06, gy);
+      var ft = [st[0] + (a > 1 ? H * 0.05 : 0), Math.min(gy, st[1])], kn = ik(hip, ft, H * 0.14, H * 0.15, k2 ? -1 : 1), M2 = near ? LG : LF;
+      tube(x, hip, kn, H * 0.085, H * 0.065, M2); tube(x, kn, ft, H * 0.065, H * 0.035, M2);
+      for (var c = -1; c <= 1; c++) tube(x, ft, [ft[0] + (k2 ? 1 : -1) * H * (0.03 + c * 0.015) + c * u, ft[1] + (c < 1 ? 0 : -u)], 1.5, 1, ramp(near ? '#d6dee7' : '#8d9bb0'));
+    }
+    leg(0, false); leg(1, false);
+    box(x, [cx, by1 - bh / 2], bw / 2, bh / 2, 0, WD, 0); // the chest, planks with grain
+    rc(x, cx - bw / 2 + 2 * u, by1 - bh * 0.45, bw - 4 * u, 1, '#4a302a'); // a plank seam
+    Z(1); for (k = -1; k <= 1; k += 2) box(x, [cx + k * (bw / 2 - 1.5 * u), by1 - bh / 2], 1.6 * u, bh / 2, 0, GO, 0); Z(0); // gold corner bands
+    for (k = -1; k <= 1; k += 2) for (q = 0; q < 3; q++) px(x, cx + k * (bw / 2 - 1.5 * u), by0 + bh * (0.2 + q * 0.3), '#fff0a8'); // rivets
+    var LF0 = L(bw, 0), RF = [cx + bw / 2, by0];
+    if (th > 0.05) { // the mouth: dark inside, gold glinting at the back, a glowing eye
+      fpoly(x, [hg[0] + u, hg[1], RF[0], RF[1], LF0[0], LF0[1]], ['#561424', '#2e0b14', '#160f12']);
+      if (th > 0.3) for (k = 0; k < 4; k++) rc(x, hg[0] + bw * (0.15 + k * 0.12), by0 - 1 - (k % 2), 2, 1, k % 2 ? '#ffb24a' : '#ffd36b');
+      var em = mix(hg, mix(RF, LF0, 0.5), 0.72), er = Math.max(1, Math.round(H * 0.035 * Math.min(1, th * 3)));
+      if (BLINK && recoil < 0.3) rc(x, em[0] - er, em[1], 2 * er + 1, 1, '#ffb24a');
+      else { rc(x, em[0] - er, em[1] - er, 2 * er + 1, 2 * er + 1, '#ffd36b'); rc(x, em[0], em[1] - er, 1, 2 * er + 1, '#06070d'); px(x, em[0] + er, em[1] - er, '#fff0a8'); }
+    }
+    // the tongue: lolling over the front rim, curled inside while it gapes, lashing out when it lunges
+    var T0 = [hg[0] + bw * 0.3, by0 - 1], TP;
+    if (a > 1) TP = bez(T0, [RF[0], by0 - H * 0.08], [RF[0] + H * 0.35, by0 - H * 0.12], [RF[0] + H * 0.55, by0 - H * 0.2], 6);
+    else if (up > 0) TP = bez(T0, [hg[0] + bw * 0.6, by0 - H * 0.12 * up], [hg[0] + bw * 0.8, by0 - H * 0.2 * up], [hg[0] + bw * 0.55, by0 - H * 0.16 * up + Math.sin(t * 3) * u], 6);
+    else TP = th > 0.04 ? bez(T0, [RF[0] - bw * 0.2, by0 - H * 0.03], [RF[0] + H * 0.06, by0 - H * 0.02], [RF[0] + H * 0.05 + Math.sin(t) * u, by0 + bh * 0.35 + Math.sin(t + 1) * u], 6) : null;
+    if (TP) for (k = 0; k < 6; k++) tube(x, TP[k], TP[k + 1], H * (0.075 - k * 0.006), H * (0.075 - (k + 1) * 0.006), TG, '#8a1f2e');
+    var TH = Math.max(2, H * 0.055);
+    if (th > 0.05) for (k = 0; k < 5; k++) { var bx = hg[0] + bw * (0.3 + k * 0.16), tz = TH * (0.7 + k * 0.1); poly(x, [bx - tz * 0.45, by0 + 1, bx + tz * 0.45, by0 + 1, bx + tz * 0.1, by0 - tz], '#f4f7fa'); } // lower teeth
+    // the lid: a domed wooden end, banded and riveted in gold, a hasp at the front
+    var LP = [L(0, 0), L(bw, 0), L(bw, -lh * 0.35)];
+    for (k = 1; k < 10; k++) { var ph = k / 10 * Math.PI; LP.push(L(bw / 2 + Math.cos(ph) * bw / 2, -lh * 0.35 - Math.sin(ph) * lh * 0.65)); }
+    LP.push(L(0, -lh * 0.35));
+    poly(x, fl(LP), '#9a6c52');
+    var lg = []; for (k = 0; k <= 10; k++) { var pa = k / 10 * Math.PI; lg.push(L(bw / 2 + Math.cos(pa) * (bw / 2 - 1.5 * u), -lh * 0.35 - Math.sin(pa) * (lh * 0.65 - 1.5 * u))); }
+    Z(1); for (k = 0; k < 10; k++) tube(x, lg[k], lg[k + 1], 1.6 * u, 1.6 * u, GO); Z(0); // the gold band round its dome
+    for (k = 1; k < 10; k += 3) px(x, lg[k][0], lg[k][1], '#fff0a8');
+    var ls = L(bw * 0.25, -lh * 0.2), le2 = L(bw * 0.75, -lh * 0.2); for (q = 0; q <= 8; q++) px(x, ls[0] + (le2[0] - ls[0]) * q / 8, ls[1] + (le2[1] - ls[1]) * q / 8, '#624034'); // a plank seam
+    poly(x, fl([L(bw - 4 * u, -lh * 0.3), L(bw + u, -lh * 0.3), L(bw + u, H * 0.07), L(bw - 4 * u, H * 0.07)]), '#ffb24a'); // hasp
+    var kh = L(bw - 1.5 * u, H * 0.01); rc(x, kh[0] - 0.5, kh[1], 1, Math.max(1, 2 * u), '#141a26');
+    var LT = Math.min(1, th * 6 + 0.3); for (k = 0; k < 5; k++) { var tl0 = bw * (0.32 + k * 0.15), tz2 = TH * (0.7 + k * 0.1) * LT; poly(x, fl([L(tl0 - tz2 * 0.45, -1), L(tl0 + tz2 * 0.45, -1), L(tl0 + tz2 * 0.1, tz2)]), '#d6dee7'); } // upper teeth
+    if (th < 0.15) for (k = 0; k < 5; k++) { var bx2 = hg[0] + bw * (0.3 + k * 0.16), tz3 = TH * (0.5 + k * 0.08); poly(x, [bx2 - tz3 * 0.45, by0 + 1, bx2 + tz3 * 0.45, by0 + 1, bx2 + tz3 * 0.1, by0 - tz3], '#d6dee7'); } // shut, its fangs lock over the seam
+    if (th > 0.4) for (k = 0; k < 2; k++) { var dr = L(bw * (0.5 + k * 0.25), TH); rc(x, dr[0], dr[1], 1, (2 + ((i + k) % 3)) * u, '#bff8ff'); } // drool
+    leg(0, true); leg(1, true);
+    for (k = 0; k < 3; k++) { var gx = cx - bw * 0.7 + k * bw * 0.65 + (k === 2 ? H * 0.1 : 0); rc(x, gx, gy - 1, 3 * u, Math.max(1, u), '#ffb24a'); px(x, gx + u, gy - 1, '#fff0a8'); } // coins on the floor
+    if (a > 1 || recoil > 0.6) for (k = 0; k < 5; k++) { var cp = mix(RF, LF0, 0.5), ca = -2.4 + k * 0.45; rc(x, cp[0] + Math.cos(ca) * H * (0.15 + k * 0.03), cp[1] + Math.sin(ca) * H * (0.12 + (k % 2) * 0.05), 2 * u, 2 * u, k % 2 ? '#ffd36b' : '#ffb24a'); } // coins flung out
+    if (hit >= 1 && a <= 1) { speed(x, cx - bw * 0.6, by1 - bh * 0.5, H * 0.25, 3 * u); for (k = 0; k < 5; k++) { var sa2 = -0.9 + k * 0.45; rc(x, RF[0] + H * 0.04 + Math.cos(sa2) * H * 0.08, by0 + Math.sin(sa2) * H * 0.08, Math.max(1, u * 2), 1, '#f4f7fa'); } dust(x, cx, gy - 1, 5, u, '#9a6c52'); } // the snap
   };
   // wing from a shoulder joint, flapping with the frame phase: feathered = one filled shape with a serrated trailing edge
   // (light coverts, dark primaries); membrane = skin stretched between finger bones
