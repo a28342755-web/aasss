@@ -5,47 +5,68 @@
 var O = globalThis.O || (globalThis.O = {});
 
 O.motion = (function () {
-  var R = O.rig, keys = R.keys, ANIM = R.ANIM, byId = null, ARCH = {};
+  var R = O.rig, keys = R.keys, ANIM = R.ANIM, byId = null, ARCH = {}, JOB = {};
   var EL = [[/화염|불꽃|불길|화상|용암|태양|작열|폭염/, '#ff8a3d'], [/빙결|얼음|서리|냉기|혹한|눈보라/, '#8fe8ff'], [/번개|전격|감전|뇌전|낙뢰/, '#fff060'],
     [/신성|성스|축복|심판|성광|빛의/, '#fff4b0'], [/암흑|어둠|저주|그림자|흑마/, '#a060ff'], [/맹독|독침|독성|부식|산성|독을/, '#90ff60'], [/바람|폭풍|돌풍|기류|회오리/, '#d0ffff'],
     [/대지|바위|지진|암석|흙/, '#c09060'], [/공허|차원|시공|균열/, '#ff40f0'], [/물|해류|파도|수압|조류/, '#4aa8ff'], [/출혈|피의|혈/, '#e83a3a'], [/자연|덩굴|숲|꽃|생명/, '#7ccf5a']];
-  // special jobs: the work their skill describes (first match wins), else a default per utility kind
-  var WORK = [[/경작|밭을|토양|비옥|퇴비/, 'till'], [/파종|씨앗|모종|이식|교배|살포/, 'sow'], [/수확|낫|가위질|채집|약초|벌목|베어 내/, 'harvest'], [/단조|망치|대장|모루|용광로|세공/, 'hammer'],
-    [/제련|녹여|연금|조합|양조|요리|끓|영약|플라스크|약품/, 'stir'], [/수리|정비|보수|보강|코팅/, 'repair'], [/감정|검수|평가|시세|분석|관찰|진단|예측/, 'inspect'],
-    [/거래|흥정|판매|구매|경매|계약|대출|투자|오르|환전|중개/, 'trade'], [/운송|배송|수송|배달|운반|짐을/, 'carry'], [/지도|측량|지형|항로|별자리|천체/, 'map'],
-    [/탐지|탐색|추적|수색|정찰|감지|청음|반향/, 'survey'], [/발굴|유물|화석|채굴|광석|곡괭이|굴착/, 'dig'], [/연주|악기|선율|노래|곡을|합창|공연|피리|북을/, 'play'],
-    [/그림|붓|채색|드로잉|스케치|도안/, 'paint'], [/조각|끌로|석상|조형/, 'sculpt'], [/춤|무용|스텝/, 'dance'], [/구조|구출|부축|들어 올/, 'rescue'],
-    [/안내|인도|신호|호각|선도|지휘/, 'guide'], [/치료|붕대|응급|간호|처치/, 'tend'], [/기록|필사|문서|서류|집필|편찬|장부/, 'write'], [/연설|선언|홍보|설교|외쳐|선포/, 'orate']];
+  // special jobs: the work their skill describes (first match wins; trade last, as "make it and sell it" is about the making), else a default per utility kind
+  var WORK = [[/경작|밭을|토양|비옥|퇴비/, 'till'], [/파종|씨앗|모종|이식|교배|살포/, 'sow'], [/수확|낫(?!싱)|가위질|채집|약초|벌목|베어 내/, 'harvest'], [/단조|망치|대장|모루|용광로|세공/, 'hammer'],
+    [/제련|녹여|연금|조합|양조|요리|끓(?!어오)|영약|플라스크|약품/, 'stir'], [/수리|정비|보수(?!를)|보강|코팅/, 'repair'], [/감정|검수|평가|시세|분석|관찰|진단|예측/, 'inspect'],
+    [/운송|배송|수송|배달|운반|짐을/, 'carry'], [/지도|측량|지형|항로|별자리|천체/, 'map'],
+    [/탐지|탐색|추적|수색|정찰|감지|청음|반향/, 'survey'], [/발굴|유물|화석|채굴|곡괭이|굴착/, 'dig'], [/연주|악기|선율|노래|곡을|합창|공연|피리|북을/, 'play'],
+    [/그림|붓|채색|드로잉|스케치|도안/, 'paint'], [/조각|끌로|석상|조형/, 'sculpt'], [/춤|무용|스텝/, 'dance'], [/구조[하한대]|긴급 구조|구출|부축|들어 올/, 'rescue'],
+    [/안내|인도|신호|호각|선도|지휘/, 'guide'], [/치료|붕대|응급|간호|처치/, 'tend'], [/기록|필사|문서|서류|집필|편찬|장부/, 'write'], [/연설|선언|홍보|설교|외쳐|선포/, 'orate'], [/거래|흥정|판매|구매|경매|계약|대출|투자|오르(?![며게고는다])|환전|중개/, 'trade']];
   var WORK_KIND = { gather: 'harvest', craft: 'hammer', econ: 'trade', research: 'inspect', social: 'guide', art: 'play' };
   var SWING = { slash: 'arc', stab: 'line', smash: 'arc', thrust: 'line', shoot: 'arrow', bolt: 'burst', tome: 'circle', shove: 'fistB', punch: 'fist' };
   var ST = { aF: 40, eF: 30, aB: 10, eB: 30, hF: 10, kF: -8, hB: -10, kB: -6 }, KN = { dy: 6, hF: 70, kF: -110, hB: -20, kB: -100, lean: 16 }; // stance; kneel
 
   function mix() { var o = {}, i, k; for (i = 0; i < arguments.length; i++) for (k in arguments[i]) o[k] = arguments[i][k]; return o; }
   function pk(f, i, o) { var p = mix(f[Math.min(i, f.length - 1)], o); p.smear = null; return p; } // a pose sampled from a baked attack
+  // the archetypes a skill fits, best first, then related ones to fall back on when the job's other skills took them
   function classify(s, fx, job, base) {
-    var t = s.name + ' ' + (s.desc || ''), melee = R.KIND[base] === 'melee', m, i;
-    if (job.kind === 'special' || /gather|craft|econ|research|social|art/.test(fx.utilKind || '')) {
-      for (i = 0; i < WORK.length; i++) if (WORK[i][0].test(t)) return WORK[i][1];
-      if (!fx.S) return WORK_KIND[fx.utilKind] || 'inspect';
+    var t = s.name + ' ' + (s.desc || ''), melee = R.KIND[base] === 'melee', out = [], m, i,
+      work = job.kind === 'special' || /gather|craft|econ|research|social|art/.test(fx.utilKind || '');
+    function add(a) { if (a === 'shot' && /^(slash|smash|thrust|shove)$/.test(base)) a = 'power'; if (out.indexOf(a) < 0) out.push(a); } // A.shot draws power for these
+    if (work) {
+      for (i = 0; i < WORK.length; i++) if (WORK[i][0].test(t)) add(WORK[i][1]);
+      if (!fx.S && !out.length) add(WORK_KIND[fx.utilKind] || 'inspect');
     }
-    if (fx.teleport) return 'blink';
-    if ((fx.dash || /돌진|돌격|질주|파고들/.test(t)) && !fx.projectile) return 'dash';
-    if (melee && /연타|난타|연격|난무|연속 찌르|연속 베/.test(t)) return 'flurry';
-    if (fx.launch || /올려 베|올려 치|어퍼|띄워/.test(t)) return 'uppercut';
-    if (/도약|뛰어올라|점프|낙하하|공중으로|솟구쳐/.test(t)) return 'leap';
-    if (fx.summon || /소환/.test(t)) return 'summon';
-    if (fx.trap || fx.deploy || fx.zone || /덫|설치|장판|함정|토템|포탑|결계를/.test(t)) return 'place';
-    if (fx.healS || fx.healPct || fx.revive || fx.cleanse || /치유|회복시|부활|정화/.test(t)) return 'heal';
-    if (fx.taunt || /도발|포효|함성|위협/.test(t)) return 'roar';
-    if (fx.stealth || /은신|연막|모습을 감/.test(t)) return 'vanish';
-    if (fx.pull || /끌어당|갈고리|사슬로/.test(t)) return 'hook';
-    if (fx.projectile) return fx.hits > 1 || /연사|난사|속사|부채꼴|화살비|일제|연발/.test(t) ? 'barrage' : 'shot';
-    m = (fx.mods || []).some(function (d) { return d.key === 'dmgTaken' && d.v < 0; });
-    if (m || fx.shieldPct || fx.shieldPctMP || fx.invuln || fx.undying || /보호막|방벽|막아|흘려|패링|방어 태세|버티/.test(t)) return 'ward';
-    if (fx.radius) return melee && base !== 'punch' ? (/지면|땅|대지|충격파|내리찍|내려찍|지진/.test(t) ? 'slam' : 'whirl') : melee ? 'slam' : 'nova';
-    if (!fx.S) return 'rally';
-    if (melee && /후리기|쓸어|휩쓸|회전/.test(t)) return 'whirl';
-    return melee ? (fx.range > 2.5 || fx.cone || /광역|넓게|전방/.test(t) ? 'sweep' : 'power') : 'shot';
+    if (!work || fx.S) {
+      if (fx.teleport) add('blink');
+      if ((fx.dash || /돌진|돌격|질주|파고들/.test(t)) && !fx.projectile) add('dash');
+      if (melee && /연타|난타|연격|난무|연속 찌르|연속 베/.test(t)) add('flurry');
+      if (fx.launch || /올려 베|올려 치|어퍼|띄워/.test(t)) add('uppercut');
+      if (/도약|뛰어올라|점프|낙하하|공중으로|솟구쳐/.test(t)) add('leap');
+      if (fx.summon || /소환/.test(t)) add('summon');
+      if (fx.trap || fx.deploy || fx.zone || /덫|설치|장판|함정|토템|포탑|결계를/.test(t)) add('place');
+      if (fx.healS || fx.healPct || fx.revive || fx.cleanse || /치유|회복시|부활|정화/.test(t)) add('heal');
+      if (fx.taunt || /도발|포효|함성|위협/.test(t)) add('roar');
+      if (fx.stealth || /은신|연막|모습을 감/.test(t)) add('vanish');
+      if (fx.pull || /끌어당|갈고리|사슬로/.test(t)) add('hook');
+      if (fx.projectile) add(fx.hits > 1 || /연사|난사|속사|부채꼴|화살비|일제|연발/.test(t) ? 'barrage' : 'shot');
+      m = (fx.mods || []).some(function (d) { return d.key === 'dmgTaken' && d.v < 0; });
+      if (m || fx.shieldPct || fx.shieldPctMP || fx.invuln || fx.undying || /보호막|방벽|막아|흘려|패링|방어 태세|버티/.test(t)) add('ward');
+      if (fx.radius) add(melee && base !== 'punch' ? (/지면|땅|대지|충격파|내리찍|내려찍|지진/.test(t) ? 'slam' : 'whirl') : melee ? 'slam' : 'nova');
+      if (!fx.S) add('rally');
+      else { if (melee && /후리기|쓸어|휩쓸|회전/.test(t)) add('whirl'); add(melee ? (fx.range > 2.5 || fx.cone || /광역|넓게|전방/.test(t) ? 'sweep' : 'power') : 'shot'); }
+    }
+    ALT[out[0]].forEach(add);
+    return out;
+  }
+  var ALT = { power: ['sweep', 'dash'], sweep: ['whirl', 'power'], whirl: ['sweep', 'slam'], slam: ['leap', 'uppercut'], dash: ['power', 'leap'], uppercut: ['leap', 'power'],
+    leap: ['slam', 'dash'], flurry: ['power', 'dash'], shot: ['barrage', 'leap'], barrage: ['shot', 'nova'], nova: ['shot', 'rally'], summon: ['rally', 'nova'], place: ['shot', 'nova'],
+    heal: ['ward', 'rally'], ward: ['rally', 'heal'], roar: ['rally', 'slam'], vanish: ['blink', 'dash'], hook: ['dash', 'shot'], rally: ['ward', 'nova'], blink: ['vanish', 'dash'],
+    till: ['sow', 'dig'], dig: ['harvest', 'carry'], sow: ['till', 'tend'], harvest: ['carry', 'sow'], hammer: ['repair', 'sculpt'], stir: ['inspect', 'carry'], repair: ['hammer', 'inspect'],
+    inspect: ['write', 'survey'], trade: ['write', 'orate'], carry: ['trade', 'harvest'], map: ['survey', 'write'], survey: ['map', 'inspect'], play: ['dance', 'orate'],
+    paint: ['sculpt', 'inspect'], sculpt: ['hammer', 'paint'], dance: ['play', 'orate'], rescue: ['tend', 'carry'], guide: ['orate', 'survey'], tend: ['rescue', 'stir'],
+    write: ['orate', 'inspect'], orate: ['guide', 'write'] };
+  // a job's three actives never share a motion: in slot order, each takes its best archetype the earlier slots left free
+  function archOf(s, base) {
+    var n = /\.a([123])$/.exec(s.id || ''), k = s.job + ':' + base, J;
+    function c(x) { return classify(x, O.skillparse.get(x), O.prog.jobById[x.job] || {}, base); }
+    if (!n || !byId[s.job + '.a1'] || !byId[s.job + '.a2'] || !byId[s.job + '.a3']) return c(s)[0];
+    if (!JOB[k]) { J = JOB[k] = []; [1, 2, 3].forEach(function (a) { var l = c(byId[s.job + '.a' + a]); J.push(l.filter(function (x) { return J.indexOf(x) < 0; })[0] || l[0]); }); }
+    return JOB[k][n[1] - 1];
   }
 
   // archetypes: c = 4 cast keys (t 0, .35, .7, 1), r = 4 release keys (t .15 strike, .35, .6, 1) or rk = a full release key list
@@ -169,7 +190,11 @@ O.motion = (function () {
     write: function (v) { var a = { aF: 70, eF: 70, w: 104, open: 1, aB: 80, eB: 50, tilt: 10, lean: 6 };
       return { c: [v.st, mix(a, { aB: 60, eB: 60 }), mix(a, { glow: 1 }), a], rk: [[0, a], [0.2, mix(a, { aB: 84, eB: 46 })], [0.4, mix(a, { aB: 78, eB: 52 })], [0.6, mix(a, { aB: 86, eB: 44, glow: 2 }), 'circle'], [1, v.st]] }; },
     orate: function (v) { return { c: [v.st, { lean: -6, tilt: -6, aF: 60, eF: 40 }, { aF: 150, eF: 20, lean: -4, tilt: -8 }, { aF: 156, eF: 16, lean: -6, tilt: -8, glow: 1 }],
-      r: [{ aF: 120, eF: 0, lean: 8, tilt: 2, glow: v.g || 1 }, { aF: 60, eF: 20, aB: 40, eB: 30, lean: 6 }, { aF: 40, eF: 30, lean: 2 }, v.st], sw: 'burst' }; }
+      r: [{ aF: 120, eF: 0, lean: 8, tilt: 2, glow: v.g || 1 }, { aF: 60, eF: 20, aB: 40, eB: 30, lean: 6 }, { aF: 40, eF: 30, lean: 2 }, v.st], sw: 'burst' }; },
+    fish: function (v) { var back = { aF: 176, eF: 6, w: 236, aB: 164, eB: 14, lean: -12, tilt: -4, hF: 12, hB: -16 }, wait = { aF: 92, eF: 14, w: 84, aB: 84, eB: 22, lean: 6 }; // cast, wait for a bite, strike
+      return { c: [v.st, { aF: 110, eF: 20, w: 150, aB: 100, eB: 30, lean: -4 }, back, back],
+        rk: [[0, back], [0.12, { aF: 104, eF: 0, w: 96, aB: 96, eB: 8, lean: 16, hF: 22, kF: -18, hB: -20, kB: -12, slide: 1 }, 'arc'], [0.3, wait], [0.5, mix(wait, { aF: 86, w: 76, lean: 8 })], [0.62, wait],
+          [0.78, { aF: 140, eF: 30, w: 150, aB: 130, eB: 44, lean: -16, tilt: -6, hF: 8, kF: -12, hB: -22, kB: -16, glow: 1 }], [1, v.st]] }; }
   };
 
   // per-skill identity: deterministic offsets from the skill id so no two skills move alike, scaled by the spec
@@ -179,10 +204,10 @@ O.motion = (function () {
     var base = R.base(weapon), key = 'sk:' + id + ':' + base;
     if (ANIM[key + ':r']) return key;
     if (!byId) byId = O.util.byId(O.DATA.skills);
-    var s = byId[id] || { name: '', job: '' }, fx = O.skillparse.get(s), job = O.prog.jobById[s.job] || {}, t = s.name + ' ' + (s.desc || ''), h = O.util.hash(id) >>> 0, i, gc = null;
+    var s = byId[id] || { name: '', job: '' }, fx = O.skillparse.get(s), t = s.name + ' ' + (s.desc || ''), h = O.util.hash(id) >>> 0, i, gc = null;
     for (i = 0; i < EL.length; i++) if (EL[i][0].test(t)) { gc = EL[i][1]; break; }
     var v = vOf(base, h); v.kb = Math.min(4, (fx.kb || 0) * 1.5); v.g = (fx.cost && fx.cost.MP > 25) || fx.radius > 4 ? 3 : 2; v.sh = /방패|가드/.test(t);
-    ARCH[id] = classify(s, fx, job, base);
+    ARCH[id] = archOf(s, base);
     return compose(key, ARCH[id], v, h, gc, 1 + Math.min(1, fx.cast || 0) * 0.4); // longer casts wind up deeper
   }
   function compose(key, arch, v, h, gc, deep) {
@@ -201,7 +226,8 @@ O.motion = (function () {
   // life actions: gathering nodes and crafting play the same work motions, without a skill behind them
   var NODE = { farmplot: 'till', sapling: 'sow', herb: 'harvest', tree: 'harvest', livestock: 'tend', livestock_wild: 'tend', injured: 'rescue', ore: 'dig', crystal: 'dig', obsidian: 'dig',
     meteor: 'dig', stone: 'dig', debris: 'dig', voidshard: 'dig', fossil: 'dig', relic: 'dig', bone: 'dig', rune: 'inspect', clue: 'inspect', memory: 'inspect', shadow: 'inspect', anomaly: 'inspect',
-    gate: 'inspect', scenic: 'survey', acro: 'survey', cloud: 'survey', docs: 'write', score: 'write', tradegoods: 'carry', gamble: 'trade', fire: 'stir' };
+    gate: 'inspect', scenic: 'paint', acro: 'survey', cloud: 'survey', docs: 'write', score: 'write', tradegoods: 'carry', gamble: 'trade', fire: 'stir', fish: 'fish', ice: 'dig', scrap: 'dig',
+    windcrystal: 'dig', mushroom: 'tend', shell: 'tend', pearl: 'tend', cactus: 'harvest', coral: 'harvest', seaweed: 'harvest', stage: 'play', telescope: 'inspect' };
   function work(arch, weapon) { var base = R.base(weapon), key = 'wk:' + arch + ':' + base; return ANIM[key + ':r'] ? key : compose(key, arch, vOf(base, 0), 0, null, 1); }
-  return { anims: anims, work: work, forNode: function (type) { return NODE[type] || 'harvest'; }, arch: function (id) { return ARCH[id]; } };
+  return { anims: anims, work: work, forNode: function (type) { return NODE[type] || 'harvest'; }, arch: function (id) { return ARCH[id]; }, NODE: NODE };
 })();

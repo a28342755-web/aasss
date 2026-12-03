@@ -298,11 +298,12 @@ O.rig = (function () {
     summoner: 'summon', cleric: 'pray', academic: 'channel', econ: 'command', unique: 'summon', martial: 'kick', swordsman: 'iai', tactician: 'command', social: 'command', art: 'spin' };
   var KIND = { slash: 'melee', stab: 'melee', smash: 'melee', thrust: 'melee', shove: 'melee', punch: 'melee', bash: 'melee', spin: 'melee', lunge: 'melee', stab2: 'melee', kick: 'melee', iai: 'melee',
     bolt: 'cast', tome: 'cast', channel: 'cast', summon: 'cast', pray: 'cast', command: 'cast', shoot: 'bow', volley: 'bow' };
+  var KIND_ALT = { melee: 'spin', cast: 'channel', bow: 'volley' }; // the signature when the family's own does not suit the weapon
   // the combo grows with evolution: tier 1 two moves, tier 2 adds the family signature, tier 3 adds the finisher
   function attackAnim(weapon, fam, n, tier, counter) {
     var base = ATK[weapon] || 'punch', ch = CHAIN[base], alt = FAM_ALT[fam], seq = [ch[0], ch[1]];
     if (counter && KIND[base] === 'melee') return 'atk_riposte';
-    if (tier >= 2 && alt && KIND[alt] === KIND[base]) seq.push(alt);
+    if (tier >= 2) seq.push(alt && KIND[alt] === KIND[base] && ch.indexOf(alt) < 0 ? alt : KIND_ALT[KIND[base]]);
     if (tier >= 3) seq.push(ch[2]);
     return 'atk_' + seq[(n || 0) % seq.length];
   }

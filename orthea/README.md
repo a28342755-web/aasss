@@ -89,6 +89,12 @@ node orthea/tools/make_preview.js   # -> orthea/build/orthea-preview.html
 node orthea/tools/export_sheets.js
 ```
 
+모든 직업·스킬의 동작이 실제로 적용됐는지(빈 프레임, 연속기 길이, 스킬 동작 중복, 작업 동작, 프레임 수치, 게임 안에서 555개 스킬 실제 사용)는 아래로 검사합니다(`--static`은 게임 실행 검사 생략).
+
+```bash
+node orthea/tools/verify_motions.js
+```
+
 NPC 대화 초상화만 무료 이미지 생성 API [Pollinations.ai](https://pollinations.ai)(API 키 없이 사용)로 만든 뒤 48px 도트로 변환했습니다.
 다시 만들려면 아래를 실행합니다. 이미 있는 파일은 건너뛰고, 내려받은 원본은 `~/.cache/orthea-gen`에 캐시합니다.
 
