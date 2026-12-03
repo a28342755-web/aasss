@@ -63,19 +63,21 @@ O.creature = (function () {
       var w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (yy * yy) / (ry * ry))));
       for (var xx = -w; xx <= w; xx++) {
         var lx = xx / rx, ly = yy / ry, q = Math.min(1, lx * lx + ly * ly);
-        shape(Math.round(cx + xx), Math.round(cy + yy), rz * Math.sqrt(1 - q * 0.95), belly && ly > 0.4 && Math.abs(lx) < 0.8 ? bm : mat, mass, T, xx + sd, yy + sd);
+        var ib = belly && ly > 0.4 && Math.abs(lx) < 0.8;
+        shape(Math.round(cx + xx), Math.round(cy + yy), rz * Math.sqrt(1 - q * 0.95), ib ? bm : mat, mass, ib && G.tex[bm] !== undefined ? G.tex[bm] : T, xx + sd, yy + sd);
       }
     }
     return mass;
   }
-  // tapered capsule of clay from a to b (widths w0, w1); limbs inherit their material's texture
-  function tube(x, a, b, w0, w1, M) {
+  // tapered capsule of clay from a to b (widths w0, w1); limbs inherit their material's texture; the optional belly band
+  // runs along the right-hand side of travel, the underside of a body drawn tail to head
+  function tube(x, a, b, w0, w1, M, belly) {
     G.seq++;
-    var mat = matId(M), mass = massOf(mat), T = G.tex[mat] || 0, dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-6, L = Math.sqrt(L2), r0 = Math.max(0.5, w0 / 2), r1 = Math.max(0.5, w1 / 2), E = Math.max(r0, r1) + 1, sd = (G.seq * 3) & 7;
+    var mat = matId(M), mass = massOf(mat), bm = belly ? matId(ramp(belly)) : mat, T = G.tex[mat] || 0, dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-6, L = Math.sqrt(L2), r0 = Math.max(0.5, w0 / 2), r1 = Math.max(0.5, w1 / 2), E = Math.max(r0, r1) + 1, sd = (G.seq * 3) & 7;
     for (var Y = Math.floor(Math.min(a[1], b[1]) - E); Y <= Math.ceil(Math.max(a[1], b[1]) + E); Y++) for (var X = Math.floor(Math.min(a[0], b[0]) - E); X <= Math.ceil(Math.max(a[0], b[0]) + E); X++) {
       var t = ((X - a[0]) * dx + (Y - a[1]) * dy) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
       var ex = X - a[0] - dx * t, ey = Y - a[1] - dy * t, d2 = ex * ex + ey * ey, r = r0 + (r1 - r0) * t;
-      if (d2 <= r * r + 0.2) shape(X, Y, Math.sqrt(Math.max(r * r * 0.05, r * r - d2)) * 0.95, mat, mass, T, Math.round(t * L) + sd, Math.round((ex * dy - ey * dx) / L) + sd);
+      if (d2 <= r * r + 0.2) { var sv = (ex * dy - ey * dx) / L, ib = sv < -r * 0.3; shape(X, Y, Math.sqrt(Math.max(r * r * 0.05, r * r - d2)) * 0.95, ib ? bm : mat, mass, ib && G.tex[bm] !== undefined ? G.tex[bm] : T, Math.round(t * L) + sd, Math.round(sv) + sd); }
     }
     return mass;
   }
@@ -137,6 +139,7 @@ O.creature = (function () {
       }
       return d2 - d1 === 0 ? 2 : d2 - d1 === 1 && b <= 2 ? -1 : 0;
     }
+    if (c === 5) { var m5 = ((u % 4) + 4) % 4; return m5 === 0 ? 2 : m5 === 1 && b <= 2 ? -1 : 0; } // body rings: a groove with a lit lip
     if (c === 4) { // warts and suckers: a lit bump over a dark underside
       var wu = Math.floor(u / 4), wv = Math.floor(v / 4); hs = (wu * 2654435761 ^ wv * 40503) >>> 0;
       if (hs % 3) return 0;
@@ -239,6 +242,10 @@ O.creature = (function () {
     [/트레저 미믹|미믹/, 'chest', {}],
     [/록 페이커/, 'golem', { boulder: 1 }],
     [/베히모스|마그마 로드|제단|디멘션 왜퍼/, 'beast', { heavy: 1, plate: 1, horn: 'bull', bl: 1.4, bh: 0.55, ll: 0.34 }],
+    [/레서 드래곤/, 'dragon', { col: '#3f804c', acc: '#c2662f' }],
+    [/디멘션 드래곤/, 'dragon', { col: '#2b2140', acc: '#7c41a8', eye: '#ff6fc8', breath: 'dark' }],
+    [/천상룡/, 'dragon', { col: '#e8e2d4', acc: '#ffd36b', eye: '#6fe4dc', breath: 'holy' }],
+    [/와이번/, 'dragon', { col: '#5a6272', acc: '#9a6c52' }],
     [/드래곤|드레이크|와이번|천상룡/, 'dragon', {}],
     [/히드라|다두사/, 'serpent', { heads: 3 }],
     [/웜/, 'serpent', { worm: 1 }],
@@ -370,6 +377,133 @@ O.creature = (function () {
     [[-0.04, MB], [0.12, M]].forEach(function (e) { var ec = B(H * (0.2 + e[0]), -H * 0.27); blob(x, ec[0], ec[1], H * 0.08, H * 0.075, e[1]); if (e[1] === M) { if (BLINK) rc(x, ec[0] - u, ec[1], 3 * u, 1, MB.dk); else { rc(x, ec[0] - u * 0.5, ec[1] - u, 2.5 * u, 2 * u, '#ffd36b'); rc(x, ec[0] - u * 0.5, ec[1] - u * 0.2, 2.5 * u, Math.max(1, u * 0.6), '#141a26'); } } }); // bulging eyes
     if (hit) { var tg0 = B(H * 0.4, -H * 0.03), len = H * (0.25 + hit * 0.75) * (a > 1 ? 1.1 : 1); tube(x, tg0, [tg0[0] + len, tg0[1] + H * 0.04], H * 0.07, H * 0.05, ramp('#e0607e')); blob(x, tg0[0] + len + H * 0.03, tg0[1] + H * 0.04, H * 0.06, H * 0.05, ramp('#ff9ab8')); } // tongue lash
   }
+  function fl(a) { var o = []; for (var k = 0; k < a.length; k++) o.push(a[k][0], a[k][1]); return o; }
+  function bez(p0, c1, c2, p3, m) { var o = []; for (var j = 0; j <= m; j++) { var q = j / m, w = 1 - q; o.push([w * w * w * p0[0] + 3 * w * w * q * c1[0] + 3 * w * q * q * c2[0] + q * q * q * p3[0], w * w * w * p0[1] + 3 * w * w * q * c1[1] + 3 * w * q * q * c2[1] + q * q * q * p3[1]]); } return o; }
+  // snake head at p turned to angle d (half-height s), built from capsules so it turns with the neck: cranium, tapering
+  // snout and a pale lower jaw that gapes by op; lip scales, a slit eye under a brow ridge, fangs when open, a forked
+  // tongue flicking when shut; the lamia spreads a cobra hood behind it
+  function shead(x, p, d, s, op, M, P, i, hood) {
+    var c = Math.cos(d), sn = Math.sin(d), u = s / 2.2, k, JW = ramp(S().shade(P.col, 0.3));
+    function R(dx, dy) { return [p[0] + dx * c - dy * sn, p[1] + dx * sn + dy * c]; }
+    if (hood) { // a flared hood behind the head: dark rim, pale inner panel, two spectacle marks
+      poly(x, fl([R(-s * 0.1, -s * 0.8), R(-s * 1.0, -s * 1.15), R(-s * 1.9, -s * 0.3), R(-s * 2.1, s * 1.2), R(-s * 1.3, s * 2.2), R(-s * 0.3, s * 1.3)]), S().shade(P.col, -0.18));
+      poly(x, fl([R(-s * 0.5, -s * 0.45), R(-s * 1.15, -s * 0.65), R(-s * 1.65, s * 0.2), R(-s * 1.6, s * 1.3), R(-s * 0.7, s * 1.2)]), S().shade(P.col, 0.3));
+      for (k = 0; k < 2; k++) { var hm = R(-s * (0.95 + k * 0.4), s * (0.05 + k * 0.75)); rc(x, hm[0] - 1, hm[1] - 1, 3, 3, '#141a26'); px(x, hm[0], hm[1], '#ffd36b'); }
+    }
+    if (op > 0.15) poly(x, fl([R(-s * 0.2, s * 0.2), R(s * 1.5, s * 0.15), R(s * 1.3, s * (0.3 + op * 1.1)), R(-s * 0.1, s * 0.6)]), '#7a1c2c'); // mouth
+    tube(x, R(-s * 0.45, s * 0.4), R(s * 1.3, s * (0.32 + op * 1.1)), s * 0.8, s * 0.45, JW); // lower jaw
+    tube(x, R(-s * 0.55, -s * 0.12), R(s * 0.55, -s * 0.08), s * 1.5, s * 1.3, M); // cranium
+    tube(x, R(s * 0.45, -s * 0.08), R(s * 1.55, s * 0.05), s * 1.2, s * 0.72, M); // snout
+    for (k = 0; k < 4; k++) { var ls = R(s * (0.05 + k * 0.38), s * 0.42); px(x, ls[0], ls[1], JW.li); } // lip scales
+    if (op > 0.3) for (k = 0; k < 2; k++) { var fx = s * (1.25 - k * 0.4); poly(x, fl([R(fx - u * 0.6, s * 0.3), R(fx + u * 0.6, s * 0.3), R(fx + u * 0.2, s * (0.35 + 0.55 * op))]), '#f4f7fa'); } // fangs
+    else if (i % 4 < 2) { var t0 = R(s * 1.5, s * 0.3), t1 = R(s * 2.2, s * 0.32); tube(x, t0, t1, 1, 1, ramp('#c4323a')); px(x, t1[0] + u * 0.6, t1[1] - u * 0.5, '#c4323a'); px(x, t1[0] + u * 0.6, t1[1] + u * 0.6, '#c4323a'); } // tongue
+    poly(x, fl([R(-s * 0.1, -s * 0.72), R(s * 0.85, -s * 0.62), R(s * 0.55, -s * 0.42), R(s * 0.05, -s * 0.5)]), S().shade(P.col, -0.3)); // brow ridge
+    var e = R(s * 0.4, -s * 0.28), es = Math.max(2, Math.round(s * 0.5));
+    if (BLINK) rc(x, e[0] - es / 2, e[1], es + 1, 1, '#141a26'); else { rc(x, e[0] - es / 2, e[1] - es / 2, es, es, P.eye === '#ef5a45' ? '#ffd36b' : P.eye); rc(x, e[0], e[1] - es / 2, 1, es, '#141a26'); if (es > 2) px(x, e[0] - es / 2, e[1] - es / 2, '#fff0a8'); }
+    var ns = R(s * 1.38, -s * 0.18); px(x, ns[0], ns[1], '#141a26');
+  }
+  // speed lines streaming behind something that lunged on its impact frame
+  function speed(x, X, Y, len, gap) { for (var k = -1; k <= 1; k++) rc(x, X - len * (1 + Math.abs(k) * 0.3), Y + k * gap, len * (1 - Math.abs(k) * 0.35), 1, k ? '#d6dee7' : '#f4f7fa'); }
+  // giant worm: ringed segments bursting out of a mound in an arch, a blunt head whose lip petals peel back off a maw
+  // ringed with teeth; it rears back, then arches high and slams its maw down on whatever is in front
+  function worm(x, P, W, H, anim, i, n) {
+    var u = H / 20, gy = H + 1, f = i / n, t = f * 6.283, walk = anim === 'walk', a = atkK(anim, i), M = ramp(P.col), M2 = ramp(S().shade(P.col, -0.1)), k;
+    var up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? -a : 0, sw = Math.sin(t * (walk ? 2 : 1)) * u;
+    SEP = true;
+    var bx = W * 0.3 + (walk ? Math.sin(t) * u : 0), R = H * 0.17, N = 9, rings = [];
+    var hd = [bx + H * (0.45 - up * 0.25 + hit * 0.5) - recoil * H * 0.1 + sw, gy - H * (0.72 + up * 0.26 - hit * 0.5 - recoil * 0.06)];
+    var p0 = [bx - H * 0.05, gy + R * 0.6], c = [bx + H * (-0.1 - up * 0.15 + hit * 0.4), gy - H * (0.85 - up * 0.1 + hit * 0.35)];
+    for (k = 0; k <= N; k++) { var q = k / N, w = 1 - q; rings.push([w * w * p0[0] + 2 * w * q * c[0] + q * q * hd[0], w * w * p0[1] + 2 * w * q * c[1] + q * q * hd[1]]); }
+    for (k = 0; k < N; k++) { var r0 = rings[k], r1 = rings[k + 1], dx = r1[0] - r0[0], dy = r1[1] - r0[1]; box(x, [(r0[0] + r1[0]) / 2, (r0[1] + r1[1]) / 2], Math.sqrt(dx * dx + dy * dy) * 0.62, R * (1 - k * 0.025), Math.atan2(dy, dx), k % 2 ? M : M2, 0); } // ring segments
+    var d = Math.atan2(hd[1] - rings[N - 1][1], hd[0] - rings[N - 1][0]), cs = Math.cos(d), sn = Math.sin(d), op = up ? 0.2 + up * 0.5 : hit ? 1 : recoil ? 0.6 : 0.12 + Math.sin(t) * 0.06;
+    function Rr(a2, b2) { return [hd[0] + a2 * cs - b2 * sn, hd[1] + a2 * sn + b2 * cs]; }
+    box(x, hd, R * 0.5, R * 0.95, d, M, 0); // the head ring
+    var ma = R * 0.24, mb = R * (0.15 + 0.6 * op), mc = Rr(R * 0.5, 0);
+    blob(x, mc[0], mc[1], Math.sqrt(ma * ma * cs * cs + mb * mb * sn * sn), Math.sqrt(ma * ma * sn * sn + mb * mb * cs * cs), ramp('#2e0b14')); // maw
+    if (op > 0.3) for (k = 0; k < 10; k++) { var ta = k / 10 * 6.283, tp = Rr(R * 0.5 + Math.cos(ta) * ma * 0.6, Math.sin(ta) * mb * 0.8); px(x, tp[0], tp[1], k % 2 ? '#f4f7fa' : '#d6dee7'); } // a ring of teeth
+    for (var sd = -1; sd <= 1; sd += 2) { // lip petals: a blunt cone shut, peeled back open with the raw flesh inside showing
+      var pb = Rr(R * 0.3, sd * R * 0.98), pi = Rr(R * 0.3, sd * R * 0.22), pt = Rr(R * (1.3 - op * 0.55), sd * R * (0.14 + op * 1.3));
+      poly(x, fl([pb, pi, pt]), S().shade(P.col, sd < 0 ? -0.05 : -0.22));
+      if (op > 0.3) poly(x, fl([pi, mix(pi, pb, 0.3), mix(pi, pt, 0.85)]), '#c4626e');
+    }
+    var mud = ramp(/데저트|샌드|사막/.test(P.name || '') ? '#d8ae88' : '#7d5442');
+    poly(x, [bx - H * 0.38, gy + 1, bx - H * 0.2, gy - H * 0.12, bx + H * 0.02, gy - H * 0.16, bx + H * 0.22, gy - H * 0.08, bx + H * 0.34, gy + 1], mud.b); // the burrow's mound
+    for (k = 0; k < 5; k++) px(x, bx - H * 0.3 + k * H * 0.13, gy - H * (0.04 + (k % 2) * 0.05), k % 2 ? mud.li : mud.dk);
+    if (a > 1) dust(x, hd[0] + R * 0.5, gy - 1, 7, u, mud.b);
+  }
+  // leech: a ringed, glistening body anchored by its rear sucker; the front third rears up and sways, searching, then
+  // lunges down to latch with the toothed front sucker; it travels like an inchworm, arching up and stretching out
+  function leech(x, P, W, H, anim, i, n) {
+    var u = H / 20, gy = H + 1, f = i / n, t = f * 6.283, walk = anim === 'walk', a = atkK(anim, i), M = ramp(P.col), k;
+    var up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? -a : 0;
+    var cb = walk ? 0.5 + 0.5 * Math.sin(t) : 0, L = H * (1.0 - cb * 0.35 - up * 0.12 + hit * 0.35), R = H * 0.14 * (1 + cb * 0.2), rear = walk ? 0.3 + 0.7 * cb : 1;
+    var x0 = W * 0.5 - H * 0.6 + (walk ? (1 - cb) * H * 0.2 : 0) - recoil * 2 * u, lift = walk ? H * 0.08 : H * (0.3 + up * 0.14 - hit * 0.3 + recoil * 0.05), pts = [];
+    for (k = 0; k <= 8; k++) { var q = k / 8, fq = Math.max(0, (q - 0.5) / 0.5); pts.push([x0 + q * L - fq * fq * up * H * 0.15, gy - R * 0.85 - Math.sin(q * 3.14) * cb * H * 0.3 - fq * fq * lift * rear + Math.sin(t + q * 3) * u * 1.2 * fq]); }
+    G.tex[matId(M)] = 5;
+    for (k = 0; k < 8; k++) tube(x, pts[k], pts[k + 1], R * 2 * (0.7 + 0.3 * Math.sin((k + 0.5) / 8 * 3.14)), R * 2 * (0.7 + 0.3 * Math.sin((k + 1.5) / 8 * 3.14)), M);
+    for (k = 1; k < 8; k++) { var p = pts[k]; if (k % 2) { px(x, p[0], p[1] - R * 0.55, M.hi); px(x, p[0] + 1, p[1] - R * 0.55, M.hi); } else rc(x, p[0] - 1, p[1] - R * 0.2, 2, 2, '#e8b04a'); } // wet glints and a row of spots along the back
+    var fr = pts[8], d = Math.atan2(fr[1] - pts[7][1], fr[0] - pts[7][0]), cs = Math.cos(d), sn = Math.sin(d), op = up ? 0.3 + up * 0.5 : hit ? 1 : 0.25;
+    function F(a2, b2) { return [fr[0] + a2 * cs - b2 * sn, fr[1] + a2 * sn + b2 * cs]; }
+    var sc = F(R * 0.45, 0); blob(x, sc[0], sc[1], R * 0.62, R * 0.62, ramp(S().shade(P.col, 0.2)), null, 0); // front sucker, a paler rim
+    var mo = F(R * 0.8, 0), mr = R * (0.2 + 0.45 * op); blob(x, mo[0], mo[1], Math.max(1, R * 0.22), mr, ramp('#2e0b14')); // its mouth, a toothed slit that opens to a ring
+    for (k = 0; k < 4; k++) px(x, mo[0], mo[1] - mr * 0.7 + k * mr * 0.47, '#f4f7fa');
+    blob(x, pts[0][0] - R * 0.2, pts[0][1] + R * 0.25, R * 0.7, R * 0.6, M, null, 0); // rear sucker
+    if (!BLINK) for (k = 0; k < 3; k++) { var ey = F(R * 0.2 - k * R * 0.3, -R * (0.62 - k * 0.04)); px(x, ey[0], ey[1], P.eye); } // a row of eye spots
+  }
+  // membrane wing from the shoulder sh (span len, spread sp: -1 down-stroke .. 1 raised): upper arm and forearm, four
+  // finger spars fanning down and back from the wrist, membrane panels between them with a scalloped trailing edge,
+  // the last panel running back to the body at att; a hooked thumb claw on the wrist
+  function dwing(x, sh, len, sp, MBn, MW, att) {
+    var A1 = 3.9 + sp * 0.5, A2 = 3.45 + sp * 0.45, el = [sh[0] + Math.cos(A1) * len * 0.3, sh[1] + Math.sin(A1) * len * 0.3], wr = [el[0] + Math.cos(A2) * len * 0.34, el[1] + Math.sin(A2) * len * 0.34], tips = [], k;
+    for (k = 0; k < 4; k++) { var fa = A2 - 0.2 - k * (0.42 + sp * 0.06), fln = len * [0.62, 0.56, 0.47, 0.37][k]; tips.push([wr[0] + Math.cos(fa) * fln, wr[1] + Math.sin(fa) * fln]); }
+    var edge = tips.concat([att]);
+    poly(x, fl([sh, el, wr]), MW.li); // the leading edge
+    for (k = 0; k < 4; k++) { var p0 = edge[k], p1 = edge[k + 1]; poly(x, fl([wr, p0, mix(mix(p0, p1, 0.5), wr, 0.22), p1]), k % 2 ? MW.sd : MW.b); } // membrane panels
+    tube(x, sh, el, len * 0.11, len * 0.075, MBn); tube(x, el, wr, len * 0.075, len * 0.055, MBn); // arm
+    for (k = 0; k < 4; k++) tube(x, wr, tips[k], len * 0.04, 1, MBn); // finger spars
+    poly(x, fl([wr, [wr[0] + len * 0.02, wr[1] - len * 0.07], [wr[0] + len * 0.05, wr[1] - len * 0.01]]), '#d6dee7'); // thumb claw
+  }
+  // triangular spikes along a chain on its dorsal side (left of travel when the belly runs on the right), raked back
+  // toward the chain's start
+  function spikes(x, pts, rf, ln, col, k0, k1, st) {
+    for (var k = k0; k < k1; k += st) {
+      var p = pts[k], q = pts[k + 1], dx = q[0] - p[0], dy = q[1] - p[1], L = Math.sqrt(dx * dx + dy * dy) || 1, tx = dx / L, ty = dy / L, nx = ty, ny = -tx, r = rf(k), h = ln(k);
+      poly(x, [p[0] + nx * r * 0.5 - tx * h * 0.35, p[1] + ny * r * 0.5 - ty * h * 0.35, p[0] + nx * r * 0.5 + tx * h * 0.35, p[1] + ny * r * 0.5 + ty * h * 0.35, p[0] + nx * (r + h) - tx * h * 0.45, p[1] + ny * (r + h) - ty * h * 0.45], col);
+    }
+  }
+  // a breath cone from p along d: core, body and ragged edge colours, flickering with the frame
+  function flame(x, p, d, len, w, C, i) {
+    var c = Math.cos(d), sn = Math.sin(d), E = len + w + 2;
+    for (var Y = Math.floor(p[1] - E); Y <= p[1] + E; Y++) for (var X = Math.floor(p[0] - E); X <= p[0] + E; X++) {
+      var dx = X - p[0], dy = Y - p[1], l = dx * c + dy * sn, m = Math.abs(dy * c - dx * sn); if (l < 0 || l > len) continue;
+      var q = l / len, e = m / (1 + w * Math.sqrt(q) * (1 + 0.25 * Math.sin(l * 0.7 - i * 2.3))); if (e > 1) continue;
+      if (e > 0.75 && (X * 7 + Y * 13 + i * 5) % 3 === 0) continue; // ragged edge
+      px(x, X, Y, e < 0.35 && q < 0.8 ? C[0] : e < 0.6 ? C[1] : e < 0.85 ? C[2] : C[3]);
+    }
+  }
+  var BREATH = { fire: ['#fff0a8', '#ffd36b', '#ff8a3d', '#c4323a'], ice: ['#ffffff', '#bff8ff', '#6fe4dc', '#3f80e0'], dark: ['#ffd6f4', '#ff6fc8', '#b067d4', '#5a2a8a'], holy: ['#ffffff', '#fff0a8', '#ffd36b', '#d8a040'], poison: ['#f4ffd0', '#bfe08e', '#5c9e56', '#2c6440'], water: ['#ffffff', '#bff8ff', '#7ab8ff', '#3f80e0'] };
+  // dragon head at p turned to d (half-height s): swept horns, cranium, long snout and a pale lower jaw gaping by op over
+  // rows of teeth, a frill at the jaw hinge, a burning slit eye under a heavy brow; the mouth glows with gl when charged
+  function dhead(x, p, d, s, op, M, P, gl, HC) {
+    var c = Math.cos(d), sn = Math.sin(d), u = s / 3, k, JW = ramp(S().shade(P.acc || P.col, 0.3)), DKc = S().shade(P.col, -0.45);
+    function R(dx, dy) { return [p[0] + dx * c - dy * sn, p[1] + dx * sn + dy * c]; }
+    var hf = R(-s * 0.1, -s * 0.5); tube(x, hf, R(-s * 1.0, -s * 1.3), s * 0.5, s * 0.25, ramp(S().shade(HC, -0.35))); // far horn
+    poly(x, fl([R(-s * 0.3, s * 0.05), R(-s * 0.35, s * 0.7), R(-s * 1.4, s * 0.55), R(-s * 1.1, s * 0.2)]), DKc); // jaw frill
+    if (op > 0.1) poly(x, fl([R(-s * 0.2, s * 0.2), R(s * 1.7, s * 0.2), R(s * 1.45, s * (0.3 + op * 1.2)), R(-s * 0.1, s * 0.65)]), gl || '#7a1c2c'); // mouth
+    tube(x, R(-s * 0.45, s * 0.42), R(s * 1.45, s * (0.36 + op * 1.2)), s * 0.85, s * 0.5, JW); // lower jaw
+    if (op > 0.2) for (k = 0; k < 4; k++) { var lt = mix(R(s * 0.1, s * 0.25 + op * s * 0.2), R(s * 1.3, s * (0.15 + op * 1.15)), k / 3); px(x, lt[0], lt[1], '#f4f7fa'); } // lower teeth
+    tube(x, R(-s * 0.6, -s * 0.12), R(s * 0.45, -s * 0.06), s * 1.55, s * 1.35, M); // cranium
+    tube(x, R(s * 0.35, -s * 0.05), R(s * 1.75, s * 0.1), s * 1.15, s * 0.78, M); // snout
+    for (k = 0; k < 5; k++) { var tt = R(s * (0.25 + k * 0.33), s * 0.45); px(x, tt[0], tt[1], op > 0.2 || k === 4 ? '#f4f7fa' : JW.li); } // upper teeth, the front fang always showing
+    if (op > 0.3) poly(x, fl([R(s * 1.5, s * 0.4), R(s * 1.7, s * 0.4), R(s * 1.58, s * (0.55 + op * 0.4))]), '#f4f7fa');
+    var nh = R(s * 1.45, -s * 0.38); poly(x, fl([R(s * 1.25, -s * 0.3), R(s * 1.55, -s * 0.32), [nh[0] + c * u - sn * u * 0, nh[1] - u * 1.5]]), DKc); // nose horn
+    poly(x, fl([R(-s * 0.15, -s * 0.78), R(s * 0.95, -s * 0.6), R(s * 0.6, -s * 0.4), R(-s * 0.05, -s * 0.48)]), DKc); // brow
+    var e = R(s * 0.45, -s * 0.3), es = Math.max(2, Math.round(s * 0.45));
+    if (BLINK) rc(x, e[0] - es / 2, e[1], es + 1, 1, '#141a26'); else { rc(x, e[0] - es / 2, e[1] - es / 2, es + 1, es, P.eye); rc(x, e[0] + 0.5, e[1] - es / 2, 1, es, '#141a26'); px(x, e[0] - es / 2, e[1] - es / 2, '#fff0a8'); }
+    var ns = R(s * 1.55, -s * 0.15); px(x, ns[0], ns[1], '#141a26');
+    var hb = R(-s * 0.3, -s * 0.55), hm = R(-s * 1.2, -s * 1.15), ht = R(-s * 2.2, -s * 1.05), HN = ramp(HC); // near horn, curving back
+    tube(x, hb, hm, s * 0.62, s * 0.4, HN); tube(x, hm, ht, s * 0.4, s * 0.12, HN);
+  }
   var DRAW = {
     // quadruped on a skeleton: shoulder and hip joints, legs solved by two-bone reach (elbow back, stifle forward, hock
     // behind the foot), a lateral-sequence gait, clay masses for chest, ribs, haunch and withers, a skull with muzzle and a
@@ -476,61 +610,116 @@ O.creature = (function () {
       var ex = HD[0] + hh * 0.3, ey = HD[1] - hh * 0.18; eye(x, ex, ey, P.eye, H > 30);
       if (!BLINK) { px(x, ex - u, ey - 1.6 * u, DK.dk); px(x, ex, ey - 1.3 * u, DK.dk); px(x, ex + u, ey - u, DK.dk); } // brow
     },
+    // dragons on a quadruped skeleton: deep chest, hips over clawed hind legs (knee forward, hock back), forelegs with
+    // the elbow back, an S-necked horned head, a long tapering tail with a spade, dorsal spikes from crown to tail, and
+    // membrane wings with finger spars. It rears back with wings raised and fire rising in its throat, then lunges with
+    // a down-stroke and breathes. Wyverns stand on their hind legs alone and sting with the tail.
     dragon: function (x, P, W, H, anim, i, n) {
-      var u = H / 30, gy = H + 1, t = i / n * 6.283, s = Math.sin(t), walk = anim === 'walk', a = atkK(anim, i), M = ramp(P.col), MB = ramp(S().shade(P.col, -0.3));
-      var BL = H * 1.05, BH = H * 0.36, LL = H * 0.3, bx = W * 0.44 + a * 3 * u, by = gy - LL - BH * 0.5 - (P.flying || anim !== 'walk' ? Math.abs(s) * 2 * u : 0), wf = anim === 'atk' ? (a < 0 ? 1 : -0.7) : null;
-      wing(x, [bx - BL * 0.05, by - BH * 0.4], H * 1.3, wf === null ? s : wf, true, P, true);
-      [[bx + BL * 0.25 - 2 * u, t + Math.PI, MB], [bx - BL * 0.25 - 2 * u, t, MB], [bx + BL * 0.25, t, M], [bx - BL * 0.25, t + Math.PI, M]].forEach(function (L, k) {
-        if (k === 2) { // body between far and near legs
-          var tb = [bx - BL * 0.5, by], t1 = [tb[0] - H * 0.35, tb[1] + H * 0.08 + s * u], t2 = [t1[0] - H * 0.35, t1[1] - H * 0.15 - s * 2 * u];
-          tube(x, tb, t1, BH * 0.5, BH * 0.3, M); tube(x, t1, t2, BH * 0.3, 2, M); poly(x, [t2[0], t2[1] - 3 * u, t2[0] - 5 * u, t2[1], t2[0], t2[1] + 3 * u], M.dk);
-          blob(x, bx, by, BL * 0.5, BH * 0.5, M, S().shade(P.acc || P.col, 0.2), 6);
-          for (var sp2 = 0; sp2 < 7; sp2++) { var xs = bx - BL * 0.45 + sp2 * BL * 0.15; poly(x, [xs - 2 * u, by - BH * 0.45, xs + 2 * u, by - BH * 0.45, xs - u, by - BH * 0.45 - 4 * u], M.dk); }
-        }
-        var sw = walk ? Math.sin(L[1]) * 0.5 : a * 0.3, lift = walk ? Math.max(0, Math.cos(L[1])) * LL * 0.3 : 0, hip = [L[0], by + BH * 0.2], knee = [L[0] + Math.sin(sw) * LL * 0.5, hip[1] + LL * 0.55 - lift * 0.4], foot = [knee[0] + 2 * u, gy - lift];
-        tube(x, hip, knee, LL * 0.42, LL * 0.3, L[2]); tube(x, knee, foot, LL * 0.3, LL * 0.22, L[2]); rc(x, foot[0] - 2, foot[1] - 1, 5 * u, 2, L[2].dk); px(x, foot[0] + 3 * u, foot[1], '#d6dee7');
-      });
-      wing(x, [bx + BL * 0.02, by - BH * 0.45], H * 1.3, wf === null ? Math.sin(t + 0.4) : wf, false, P, true);
-      var nk0 = [bx + BL * 0.42, by - BH * 0.2], nk1 = [nk0[0] + H * 0.18 + a * 3 * u, nk0[1] - H * 0.28 + (a > 0 ? H * 0.12 : a * H * 0.1)], hd = [nk1[0] + H * 0.12, nk1[1] - H * 0.02];
-      tube(x, nk0, nk1, BH * 0.55, BH * 0.38, M);
-      if (anim === 'atk' && a < -0.5) for (var gl = 0; gl < 3; gl++) rc(x, nk0[0] + (nk1[0] - nk0[0]) * (0.3 + gl * 0.3) - u, nk0[1] + (nk1[1] - nk0[1]) * (0.3 + gl * 0.3) + BH * 0.1, 3 * u, 2 * u, gl === 2 ? '#fff0a8' : '#ffb24a'); // fire rising in the throat
-      blob(x, hd[0], hd[1], H * 0.12, H * 0.09, M); tube(x, hd, [hd[0] + H * 0.17, hd[1] + H * 0.04], H * 0.12, H * 0.08, M);
-      tube(x, [hd[0] - H * 0.06, hd[1] - H * 0.05], [hd[0] - H * 0.2, hd[1] - H * 0.16], 3 * u, 1, ramp('#d8ae88')); tube(x, [hd[0] - H * 0.02, hd[1] - H * 0.07], [hd[0] - H * 0.12, hd[1] - H * 0.2], 2 * u, 1, ramp('#b98a68'));
-      eye(x, hd[0] + H * 0.03, hd[1] - H * 0.04, P.eye, true);
-      if (a > 0.5) { rc(x, hd[0], hd[1] + H * 0.05, H * 0.16, H * 0.04, '#2e0b14'); for (var f = 0; f < (a > 1 ? 14 : 10); f++) { var fx = hd[0] + H * 0.2 + f * H * 0.05, fy = hd[1] + H * 0.06 + Math.sin(f + i) * H * 0.04; rc(x, fx, fy, 3 * u, 2 * u, f % 3 ? '#ff8a3d' : '#fff0a8'); } }
+      var u = H / 30, gy = H + 1, f = i / n, t = f * 6.283, walk = anim === 'walk', a = atkK(anim, i), nm = P.name || '', k;
+      var wyv = /와이번/.test(nm), up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? -a : 0;
+      var M = ramp(P.col), MB = ramp(S().shade(P.col, -0.3)), DK = ramp(S().shade(P.col, -0.5)), bel = S().shade(P.acc || P.col, 0.3), wc = P.acc && P.acc !== P.col ? P.acc : S().shade(P.col, -0.15);
+      if (P.lava) { M = lined(M, '#ff8a3d'); MB = lined(MB, '#c4323a'); } // seams glow like cooling lava
+      var WM = ramp(wc), WF = ramp(S().shade(wc, -0.35)), HC = /천상/.test(nm) ? '#ffd36b' : /디멘션/.test(nm) ? '#b067d4' : '#d8ae88', C = BREATH[P.breath || P.el] || BREATH.fire;
+      G.tex[matId(M)] = 2; G.tex[matId(MB)] = 2; G.tex[matId(ramp(bel))] = 5;
+      var LL = H * (wyv ? 0.44 : 0.38), BL = H * 0.8, BH = H * 0.36, w = H * 0.13, WL = H * (wyv ? 1.0 : 0.88);
+      var bx = W * 0.42 + hit * H * 0.1 - up * H * 0.06 - recoil * H * 0.06, by = gy - LL - BH * 0.42 + up * H * 0.02 - (walk ? Math.abs(Math.cos(t)) * u : 0);
+      var pitch = (wyv ? -0.32 : -0.12) - up * 0.1 + hit * 0.1 - recoil * 0.08, pc = Math.cos(pitch), ps = Math.sin(pitch);
+      function rot(dx, dy) { return [bx + dx * pc - dy * ps, by + dx * ps + dy * pc]; }
+      var SJ = rot(BL * 0.3, BH * 0.2), HJ = rot(-BL * 0.3, BH * 0.12), WJ = rot(BL * 0.12, -BH * 0.42), NB = rot(BL * 0.42, -BH * 0.18), TB = rot(-BL * 0.46, -BH * 0.05);
+      var stride = walk ? BL * 0.36 : 0, lift = LL * 0.3, sp = anim === 'atk' ? (up ? 0.05 + up * 0.9 : 0.05 - hit * 0.45) : recoil ? 0.6 : walk ? -0.25 + Math.sin(t * 2) * 0.12 : 0.1 + Math.sin(t) * 0.22;
+      function claws(ft, MM, far) { blob(x, ft[0] + u * 1.5, ft[1] - u, u * 3.2, u * 1.6, MM); if (!far) for (var c2 = 0; c2 < 3; c2++) px(x, ft[0] + u * (2.6 + c2 * 1.3), ft[1], '#d6dee7'); }
+      function legH(ph, far) { // hip -> knee (forward) -> hock (back) -> clawed foot
+        var root = far ? [HJ[0] - 3 * u, HJ[1] - u] : HJ, MM = far ? MB : M, ft = walk ? step(f + ph, root[0] + LL * 0.05, stride, lift, gy) : [root[0] - LL * (far ? 0.02 : 0.2) + up * LL * 0.12 + hit * LL * 0.25, gy, 0];
+        var ml = LL * 0.38, ma = 0.5 - ft[2] * 0.3, hk = [ft[0] - Math.sin(ma) * ml, ft[1] - Math.cos(ma) * ml], kn = ik(root, hk, LL * 0.6, LL * 0.5, -1);
+        tube(x, root, kn, w * 1.9, w * 1.0, MM); tube(x, kn, hk, w * 0.85, w * 0.6, MM); tube(x, hk, ft, w * 0.6, w * 0.5, MM); claws(ft, MM, far);
+      }
+      function legF(ph, far) { // shoulder -> elbow (back) -> wrist -> clawed foot; it reaches out with the lunge
+        var root = far ? [SJ[0] - 3 * u, SJ[1] - u] : SJ, MM = far ? MB : M, ft = walk ? step(f + ph, root[0] + LL * 0.12, stride, lift, gy) : hit > 0.3 ? [root[0] + LL * 0.5 * hit, gy, 0] : [root[0] + LL * (far ? -0.02 : 0.12) - up * LL * 0.1, gy, 0];
+        var wr = [ft[0] - LL * 0.04, ft[1] - LL * 0.22], el = ik(root, wr, LL * 0.55, LL * 0.55, 1);
+        tube(x, root, el, w * 1.45, w * 0.85, MM); tube(x, el, wr, w * 0.75, w * 0.55, MM); tube(x, wr, ft, w * 0.55, w * 0.45, MM); claws(ft, MM, far);
+      }
+      // far side first: wing, legs
+      dwing(x, [WJ[0] - 4 * u, WJ[1] - 3 * u], WL, Math.min(1, sp + 0.2), MB, WF, rot(-BL * 0.25, -BH * 0.3));
+      legH(0.5, true); if (!wyv) legF(0, true);
+      // tail, tip first so its belly band runs underneath; a spade (or a wyvern's sting) at the tip
+      var tsw = Math.sin(t) * u * 2, tl = bez([TB[0] - H * 0.76, gy - H * (0.24 + up * 0.12) + Math.sin(t + 1) * u * 3 - (wyv && hit ? H * 0.2 : 0)], [TB[0] - H * 0.56, gy - H * 0.05 + tsw], [TB[0] - H * 0.3, TB[1] + H * 0.16], TB, 10);
+      function trf(k2) { return H * (0.02 + k2 * 0.009); }
+      spikes(x, tl, trf, function (k2) { return H * (0.025 + k2 * 0.004); }, DK.b, 1, 9, 2);
+      for (k = 0; k < 10; k++) tube(x, tl[k], tl[k + 1], trf(k) * 2, trf(k + 1) * 2, M, bel);
+      var t0 = tl[0], tdx = tl[0][0] - tl[1][0], tdy = tl[0][1] - tl[1][1], tL = Math.sqrt(tdx * tdx + tdy * tdy) || 1, tx = tdx / tL, ty = tdy / tL;
+      if (wyv) poly(x, [t0[0] - ty * H * 0.03, t0[1] + tx * H * 0.03, t0[0] + ty * H * 0.03, t0[1] - tx * H * 0.03, t0[0] + tx * H * 0.12 - ty * H * 0.05, t0[1] + ty * H * 0.12 + tx * H * 0.05], '#2e0b14'); // sting
+      else poly(x, [t0[0] - ty * H * 0.07, t0[1] + tx * H * 0.07, t0[0] + tx * H * 0.12, t0[1] + ty * H * 0.12, t0[0] + ty * H * 0.07, t0[1] - tx * H * 0.07, t0[0] + tx * H * 0.02, t0[1] + ty * H * 0.02], DK.b); // spade
+      // body: hips, belly, deep chest; dorsal spikes along the back
+      for (k = 0; k < 5; k++) { var bk = rot(-BL * 0.36 + k * BL * 0.15, -BH * 0.46); poly(x, [bk[0] - 2 * u, bk[1] + 2 * u, bk[0] + 2 * u, bk[1] + 2 * u, bk[0] - 1.5 * u, bk[1] - H * (0.05 + (k % 2) * 0.015)], DK.b); }
+      var hp = rot(-BL * 0.3, -BH * 0.04), cp = rot(BL * 0.3, BH * 0.06), mp = rot(0, 0); // hips, a tucked waist, a deep chest
+      blob(x, hp[0], hp[1], H * 0.21, H * 0.19, M, bel, 1); blob(x, mp[0], mp[1], H * 0.28, H * 0.16, M, bel, 1); blob(x, cp[0], cp[1], H * 0.25, H * 0.26, M, bel, 1);
+      // near wing over the flank, then the near hind leg
+      dwing(x, WJ, WL, sp, M, WM, rot(-BL * 0.3, -BH * 0.05));
+      legH(0, false);
+      // neck and head
+      var hx = NB[0] + H * (0.34 - up * 0.2 + hit * 0.36 - recoil * 0.12), hy = NB[1] - H * (0.46 + up * 0.16 - hit * 0.2 + recoil * 0.06) + (walk ? Math.sin(t * 2) * u : Math.sin(t) * u * 0.8);
+      var nk = bez(NB, [NB[0] + H * 0.16, NB[1] - H * 0.1], [hx - H * (0.2 + up * 0.1 - hit * 0.1), hy + H * (0.16 + up * 0.08)], [hx, hy], 8);
+      function nrf(k2) { return H * (0.15 - k2 * 0.009); }
+      spikes(x, nk, nrf, function () { return H * 0.03; }, DK.b, 1, 7, 2);
+      if (/천상/.test(nm)) for (k = 1; k < 8; k++) { var mn = nk[k]; tuft(x, mn[0] - H * 0.02, mn[1] - H * 0.04, H * 0.09, 3.6 + Math.sin(t + k) * 0.2, H * 0.04, ramp('#fff0a8')); } // celestial mane
+      for (k = 0; k < 8; k++) tube(x, nk[k], nk[k + 1], nrf(k) * 2, nrf(k + 1) * 2, M, bel);
+      if (up > 0.4) for (k = 2; k < 8; k += 2) { var gq = nk[k]; rc(x, gq[0] + u, gq[1] + nrf(k) * 0.4, 2 * u, 1.5 * u, k > 5 ? C[0] : C[1]); } // the breath rising in its throat
+      var hd = -0.1 - up * 0.35 + hit * 0.25 - recoil * 0.3, op = hit > 0.2 ? 0.6 + hit * 0.4 : up > 0.5 ? 0.35 : recoil > 0.3 ? 0.5 : 0, s = H * 0.115;
+      dhead(x, [hx, hy], hd, s, op, M, P, up > 0.5 || hit > 0.2 ? C[2] : null, HC);
+      if (hit > 0.25) { var mc = Math.cos(hd), ms = Math.sin(hd), mo = [hx + s * 1.6 * mc - s * 0.5 * ms, hy + s * 1.6 * ms + s * 0.5 * mc]; flame(x, mo, hd + 0.12, H * (0.3 + 0.55 * hit), H * 0.13 * hit, C, i); }
+      if (!wyv) legF(0.5, false);
+      if (P.lava) for (k = 0; k < 4; k++) px(x, bx - BL * 0.3 + ((k * 37 + i * 11) % 23) / 23 * BL * 0.6, by - BH * 0.6 - ((k * 13 + i * 7) % 9) * u, k % 2 ? '#ffb24a' : '#ff8a3d'); // embers
     },
+    // serpents on a spine: one continuous tapering body (scales on the back, a pale belly underneath) lying along the
+    // ground and rising into an S-shaped neck; the neck draws back into a tight S, then strikes forward with the jaw agape.
+    // Hydras fan several necks from a heavy four-legged body and strike in a ripple; sea serpents and eels carry a
+    // continuous dorsal fin; the lamia rears under a cobra hood. Worms and leeches have their own bodies.
     serpent: function (x, P, W, H, anim, i, n) {
-      var u = H / 20, gy = H + 1, t = i / n * 6.283, a = atkK(anim, i), M = ramp(P.col), belly = S().shade(P.col, 0.35);
-      if (P.heads) { // hydra: a body mound with several necks
-        blob(x, W * 0.42, gy - H * 0.22, H * 0.55, H * 0.24, M, belly, 6);
-        for (var hN = 0; hN < P.heads; hN++) {
-          var base = [W * 0.32 + hN * H * 0.28, gy - H * 0.35], sw = Math.sin(t + hN * 2) * 3 * u + a * 4 * u, top = [base[0] + H * 0.25 + sw, base[1] - H * (0.45 + 0.08 * (hN % 2) - Math.min(1, a) * 0.08)];
-          var mid = [(base[0] + top[0]) / 2 - 2 * u, (base[1] + top[1]) / 2 + 2 * u];
-          tube(x, base, mid, H * 0.22, H * 0.17, M); tube(x, mid, top, H * 0.17, H * 0.13, M); blob(x, top[0] + H * 0.06, top[1], H * 0.14, H * 0.1, M);
-          blob(x, top[0] + H * 0.18, top[1] + H * 0.04, H * 0.09, H * 0.07, M); eye(x, top[0] + H * 0.07, top[1] - H * 0.04, P.eye, true);
-          if (a > 0.5) { rc(x, top[0] + H * 0.08, top[1] + H * 0.05, H * 0.12, 2, '#2e0b14'); px(x, top[0] + H * 0.14, top[1] + H * 0.07, '#f4f7fa'); }
+      if (P.worm) return worm(x, P, W, H, anim, i, n);
+      if (P.leech) return leech(x, P, W, H, anim, i, n);
+      var u = H / 20, gy = H + 1, f = i / n, t = f * 6.283, walk = anim === 'walk', a = atkK(anim, i), M = ramp(P.col), bel = S().shade(P.col, 0.38), DK = ramp(S().shade(P.col, -0.5)), k, nm = P.name || '';
+      var up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? -a : 0, R0 = H * 0.11;
+      G.tex[matId(M)] = 2; G.tex[matId(ramp(bel))] = 5; // scale rows along the back, transverse scutes along the belly
+      function body(pts, rf) { for (var j = 0; j < pts.length - 1; j++) tube(x, pts[j], pts[j + 1], rf(j / (pts.length - 1)) * 2, rf((j + 1) / (pts.length - 1)) * 2, M, bel); }
+      if (P.heads) {
+        var bx = W * 0.34 - recoil * 2 * u, by = gy - H * 0.27, MB = ramp(S().shade(P.col, -0.3)), st = walk ? H * 0.2 : 0, OFF = [[0.52, 0.34], [0.3, 0.62], [0.06, 0.5], [0.4, 0.8]];
+        function hleg(rx, ph, fore, MM) { // hind knees forward, fore elbows back
+          var root = [rx, by + H * 0.06], ft = walk ? step(f + ph, rx + H * 0.03, st, H * 0.07, gy) : [rx + H * 0.03, gy, 0], fp = [ft[0], ft[1] - u], kn = ik(root, fp, H * 0.12, H * 0.12, fore ? 1 : -1);
+          tube(x, root, kn, H * 0.16, H * 0.11, MM); tube(x, kn, fp, H * 0.11, H * 0.08, MM); blob(x, ft[0] + u * 1.2, ft[1] - u, H * 0.065, H * 0.035, MM); px(x, ft[0] + H * 0.08, ft[1], '#d6dee7');
+        }
+        body([[bx - H * 0.92, by + H * 0.12 - Math.sin(t + 1) * u * 1.5], [bx - H * 0.72, by + H * 0.16 - Math.sin(t) * u], [bx - H * 0.48, by + H * 0.1], [bx - H * 0.2, by + H * 0.02]], function (q) { return R0 * (0.25 + q * 1.15); }); // tail, tip first so the belly band runs underneath
+        hleg(bx - H * 0.2, 0.5, false, MB); hleg(bx + H * 0.2, 0, true, MB); // far legs
+        blob(x, bx, by, H * 0.36, H * 0.2, M, bel, 1);
+        for (k = 0; k < 5; k++) { var px0 = bx - H * 0.28 + k * H * 0.13, pt0 = by - H * 0.19 + Math.abs(k - 2) * H * 0.012; poly(x, [px0 - 2 * u, pt0 + u, px0 + 2 * u, pt0 + u, px0 - u * 0.5, pt0 - 2.5 * u], DK.b); } // back plates
+        hleg(bx - H * 0.24, 0, false, M); hleg(bx + H * 0.16, 0.5, true, M);
+        for (var h = P.heads - 1; h >= 0; h--) { // back necks first; the strike ripples from the front head to the back
+          var hk = anim === 'atk' && i >= 4 ? Math.max(0, 1 - Math.abs(i - 4 - h) * 0.45) : 0, uh = anim === 'atk' && i >= 4 && i < 4 + h ? 0.8 : up, of = OFF[h % 4];
+          var base = [bx + H * (0.2 - h * 0.05), by - H * 0.1], sw = Math.sin(t + h * 2.1) * u * 1.5;
+          var hd = [base[0] + H * (of[0] - uh * 0.14 + hk * 0.36) + sw, base[1] - H * (of[1] - uh * 0.04 - hk * of[1] * 0.45)];
+          var nk = bez(base, [base[0] + H * 0.04, base[1] - H * 0.18], [hd[0] - H * (0.26 + uh * 0.16 - hk * 0.2), hd[1] + H * (0.12 + uh * 0.12)], hd, 8);
+          body(nk, function (q) { return R0 * (1.25 - q * 0.6); });
+          shead(x, hd, -0.05 - uh * 0.2 + hk * 0.2 + Math.sin(t + h) * 0.06, H * 0.1, hk > 0.2 ? hk : uh > 0.6 ? 0.3 : 0, h ? ramp(S().shade(P.col, -0.1 * h)) : M, P, i + h, false);
+          if (hk === 1) speed(x, hd[0] - H * 0.06, hd[1], H * 0.2, H * 0.06);
         }
         return;
       }
-      var N = 11, pts = [];
-      for (var k = 0; k < N; k++) {
-        var q = k / (N - 1), xk = W * (P.leech ? 0.3 : 0.2) + q * W * (P.leech ? 0.35 : 0.5) + (q > 0.7 ? a * 6 * u * (q - 0.7) / 0.3 : 0), wave = Math.sin(t * (P.worm ? 1 : 1.5) - k * 0.9) * (P.leech ? 1.5 : 3) * u;
-        var rise = q > 0.6 && !P.leech ? (q - 0.6) / 0.4 * H * (P.worm ? 0.5 : 0.55) * (1 - Math.max(-1, Math.min(1, a)) * 0.3) : 0;
-        pts.push([xk, gy - H * 0.16 - wave * (q < 0.72 ? 0.5 : 0.2) - rise]);
+      var x0 = W * 0.08, x1 = W * 0.5 - up * H * 0.08 + hit * H * 0.08 - recoil * H * 0.05, sl = walk ? t * 2 : t, gp = [];
+      for (k = 0; k <= 12; k++) { var q = k / 12; var cl = Math.max(0, (0.3 - q) / 0.3); gp.push([x0 + (x1 - x0) * q + cl * cl * H * 0.06, gy - R0 * (0.35 + 0.65 * Math.min(1, q * 1.6)) - Math.max(0, Math.sin(q * 9 + sl)) * u * (walk ? 1.4 : 0.5) * q - cl * cl * H * (0.16 + 0.03 * Math.sin(t + 1))]); } // humps run tailward; the tail tip curls up
+      var hd2 = [x1 + H * (0.38 - up * 0.2 + hit * 0.55) - recoil * H * 0.1, gy - H * (0.62 + up * 0.02 - hit * 0.2) + (walk ? Math.sin(t * 2) : Math.sin(t)) * u * 0.6 + recoil * H * 0.04];
+      var nk2 = bez(gp[12], [x1 + H * 0.22, gy - R0], [hd2[0] - H * (0.4 + up * 0.25 - hit * 0.3), hd2[1] + H * (0.12 + up * 0.2 - hit * 0.06)], hd2, 10), pts = gp.concat(nk2.slice(1));
+      function rf(q) { return R0 * (q < 0.5 ? 0.3 + 0.7 * Math.sqrt(q / 0.5) : 1 - (q - 0.5) * 0.9); } // thin tail, full coils, a slim neck under a broad head
+      if (P.fin || /뱀장어/.test(nm)) { // a continuous dorsal fin; the seams between its panels read as fin rays
+        var FH = H * (P.fin ? 0.13 : 0.06), k0 = 2, k1 = pts.length - 5;
+        for (k = k0; k < k1; k++) {
+          var pa = pts[k], pb2 = pts[k + 1], ra = rf(k / (pts.length - 1)), rb = rf((k + 1) / (pts.length - 1)), ha = FH * Math.sin((k - k0 + 0.5) / (k1 - k0) * 3.14) * (k % 2 ? 0.75 : 1), hb = FH * Math.sin((k - k0 + 1.5) / (k1 - k0) * 3.14) * (k % 2 ? 1 : 0.75);
+          poly(x, [pa[0], pa[1] - ra * 0.5, pb2[0], pb2[1] - rb * 0.5, pb2[0] - u, pb2[1] - rb - hb, pa[0] - u, pa[1] - ra - ha], S().shade(P.col, k % 2 ? -0.2 : -0.28));
+        }
+        if (P.fin) { var pq = pts[13]; poly(x, [pq[0] - H * 0.04, pq[1] + R0 * 0.3, pq[0] + H * 0.06, pq[1] + R0 * 0.4, pq[0] - H * 0.14, pq[1] + R0 + H * 0.12 + Math.sin(t) * u], S().shade(P.col, -0.2)); } // pectoral fin
       }
-      for (k = 0; k < N; k++) {
-        var r = H * (P.leech ? 0.26 : 0.15 + 0.08 * (k / (N - 1))) * (P.worm ? 1.3 : 1);
-        blob(x, pts[k][0], pts[k][1], r * 1.15, r, M, belly, P.worm ? 0 : 4);
-        if (P.worm && k % 2) rc(x, pts[k][0] - 1, pts[k][1] - r, 2, r * 2, M.sd);
-      }
-      if (P.fin) for (k = 2; k < N - 2; k += 2) poly(x, [pts[k][0] - 2 * u, pts[k][1] - H * 0.12, pts[k][0] + 2 * u, pts[k][1] - H * 0.12, pts[k][0], pts[k][1] - H * 0.26], M.li);
-      var hd = pts[N - 1], hr = H * (P.worm ? 0.24 : 0.2);
-      if (P.worm) { blob(x, hd[0] + hr * 0.3, hd[1], hr, hr * 1.05, M); rc(x, hd[0] + hr * 0.7, hd[1] - hr * 0.6, hr * 0.6, hr * 1.2, '#2e0b14'); for (var tt = -2; tt <= 2; tt++) px(x, hd[0] + hr * 0.75, hd[1] + tt * hr * 0.25, '#f4f7fa'); return; }
-      if (P.leech) { rc(x, hd[0] + hr * 0.6, hd[1] - hr * 0.3, hr * 0.5, hr * 0.6, '#2e0b14'); return; }
-      blob(x, hd[0] + hr * 0.4, hd[1], hr * 1.3, hr * 0.85, M);
-      eye(x, hd[0] + hr * 0.7, hd[1] - hr * 0.35, P.eye, true);
-      if (a > 0.5) { rc(x, hd[0] + hr * 0.6, hd[1] + hr * 0.2, hr * 1.2, hr * 0.5, '#2e0b14'); px(x, hd[0] + hr * 1.2, hd[1] + hr * 0.2, '#f4f7fa'); px(x, hd[0] + hr * 1.5, hd[1] + hr * 0.2, '#f4f7fa'); }
-      else if (i % 3 === 0) { rc(x, hd[0] + hr * 1.6, hd[1] + hr * 0.2, hr * 0.6, 1, '#c4323a'); px(x, hd[0] + hr * 2.2, hd[1], '#c4323a'); px(x, hd[0] + hr * 2.2, hd[1] + hr * 0.4, '#c4323a'); }
+      body(pts, rf);
+      if (/파이톤/.test(nm)) for (k = 2; k < pts.length - 4; k += 3) { var bp = pts[k], br = rf(k / (pts.length - 1)); rc(x, bp[0] - u * (k % 2 ? 1 : 1.5), bp[1] - br * 0.7, (k % 2 ? 3 : 4) * u, 1.6 * u, DK.b); px(x, bp[0], bp[1] - br * 0.6, DK.dk); } // saddle blotches
+      shead(x, hd2, -0.05 - up * 0.25 + hit * 0.18 - recoil * 0.35 + (walk ? 0 : Math.sin(t) * 0.05), H * 0.15, hit > 0.2 ? hit : up > 0.6 ? 0.3 : recoil > 0.3 ? 0.5 : 0, M, P, i, /라미아/.test(nm));
+      if (a > 1) speed(x, hd2[0] - H * 0.08, hd2[1], H * 0.3, H * 0.07);
     },
     slime: function (x, P, W, H, anim, i, n) {
       var u = H / 20, gy = H + 1, t = i / n * 6.283, s = Math.sin(t), M = ramp(P.col), a = atkK(anim, i);
@@ -1008,7 +1197,7 @@ O.creature = (function () {
   };
 
   // ---------------- public ----------------
-  var SIZE = { chest: [2, 1.6], beast: [2.4, 1.35], dragon: [2.8, 1.4], serpent: [2.8, 1.25], bird: [2.4, 1.2], bug: [2.6, 1.2], fish: [2.4, 1.1], plant: [1.8, 1.2], kraken: [1.9, 1.3], core: [2, 1.2], ghost: [1.8, 1.2], golem: [2, 1.3], brute: [2, 1.3], slime: [2, 1.45] };
+  var SIZE = { chest: [2, 1.6], beast: [2.4, 1.35], dragon: [3.2, 1.65], serpent: [2.8, 1.25], bird: [2.4, 1.2], bug: [2.6, 1.2], fish: [2.4, 1.1], plant: [1.8, 1.2], kraken: [1.9, 1.3], core: [2, 1.2], ghost: [1.8, 1.2], golem: [2, 1.3], brute: [2, 1.3], slime: [2, 1.45] };
   function sprite(cls, hpx, anim, idx, grade, night) {
     var P = spec(cls); P.name = cls.name;
     if (P.body === 'rig') return rigSprite(P, hpx, anim, idx, grade, night);
