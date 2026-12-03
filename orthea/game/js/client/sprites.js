@@ -616,47 +616,86 @@ O.sprites = (function () {
       var c = canvas(LW, LH), g = c.getContext('2d'), L = [];
       g.fillStyle = '#fff'; g.strokeStyle = '#fff';
       var rim = DRAW[fam](g, i, r, L, theme) || 1;
-      edges(c, rim);
-      return { mask: c, lights: L, par: [0.05, 0.12, 0.24, 0.42][i], v: [0.12, 0.22, 0.36, 0.55][i], t: [0.3, 0.5, 0.7, 0.88][i], k: '' };
+      return { cls: edges(c, rim), lights: L, par: [0.05, 0.12, 0.24, 0.42][i], v: [0.12, 0.22, 0.36, 0.55][i], t: [0.3, 0.5, 0.7, 0.88][i], k: '' };
     });
     pxCur = { theme: theme, layers: layers };
     return layers;
   }
-  // hard alpha (canvas paths are anti-aliased) and the rim flag on the top `rim` pixels of every edge
+  // per-pixel classes of a finished layer: canvas shapes are white (hard alpha, a rim on their top `rim` px, a lit band under
+  // it) or grey (in shadow: a castle against a sunlit range); pixels range() painted stay black and keep the class it stored
+  var BODY = 1, RIM = 2, BAND = 3, SH = 4, SH2 = 5, LT = 6, LT2 = 7, SNL = 8, SNS = 9, CREST = 10, SNC = 11, LAVA = 12;
   function edges(c, rim) {
-    var g = c.getContext('2d'), d = g.getImageData(0, 0, LW, LH), p = d.data, row = LW * 4;
-    for (var i = 3; i < p.length; i += 4) p[i] = p[i] > 110 ? 255 : 0;
-    for (var y = LH - 1; y >= 1; y--) for (var x = 0; x < LW; x++) {
-      var j = y * row + x * 4 + 3; if (p[j] !== 255) continue;
-      for (var k = 1; k <= rim && y - k >= 0; k++) if (!p[j - k * row]) { p[j] = 254; break; }
+    var p = c.getContext('2d').getImageData(0, 0, LW, LH).data, m = c.cls || new Uint8Array(LW * LH), i, x, y, k, run;
+    for (i = 0; i < m.length; i++) m[i] = p[i * 4 + 3] <= 110 ? 0 : p[i * 4] >= 160 ? BODY : p[i * 4] >= 64 ? SH : m[i] || BODY;
+    for (x = 0; x < LW; x++) for (run = 0, y = 0; y < LH; y++) {
+      i = y * LW + x; if (m[i] !== BODY) { run = 0; continue; }
+      for (k = 1; k <= rim && k <= y; k++) if (!m[i - k * LW]) { m[i] = RIM; run = 0; break; }
+      if (m[i] === BODY && ++run <= 2) m[i] = BAND;
     }
-    g.putImageData(d, 0, 0);
+    return m;
   }
-  // the layer in its two colours (body, lit edge); re-made only when the colours change (time of day moves slowly)
+  // the layer coloured from its body (already hazed for its depth) and its lit-edge colour (sun or moon tinted); re-made only
+  // when those change (time of day moves slowly). Rock contrast grows with nearness (L.t).
   function tintLayer(L, body, rim) {
     var key = body + rim; if (L.k === key) return L.tc;
-    var c = L.tc || (L.tc = canvas(LW, LH)), d = L.mask.getContext('2d').getImageData(0, 0, LW, LH), p = d.data, B = rgb(body), Rm = rgb(rim), i;
-    if (!L.tex) L.tex = layerTexture(p);
-    var lit = [B, mixRGB(B, Rm, 0.45), mixRGB(B, Rm, 0.12), [B[0] * 0.88, B[1] * 0.88, B[2] * 0.9]];
-    for (i = 0; i < p.length; i += 4) { if (!p[i + 3]) continue; var q = p[i + 3] === 254 ? Rm : lit[L.tex[i >> 2]]; p[i] = q[0]; p[i + 1] = q[1]; p[i + 2] = q[2]; p[i + 3] = 255; }
-    c.getContext('2d').putImageData(d, 0, 0); L.k = key;
+    var c = L.tc || (L.tc = canvas(LW, LH)), g = c.getContext('2d'), d = g.createImageData(LW, LH), p = d.data, m = L.cls, B = rgb(body), R = rgb(rim);
+    var sh = mixRGB(B, [B[0] * 0.66, B[1] * 0.7, B[2] * 0.84], 0.45 + 0.6 * L.t), sn = mixRGB(mixRGB(B, [236, 240, 248], 0.74), R, 0.25), sns = mixRGB(B, [150, 168, 205], 0.45);
+    var pal = [null, B, R, mixRGB(B, R, 0.45), sh, mixRGB(sh, B, 0.5), mixRGB(B, R, 0.62), mixRGB(B, R, 0.3), sn, sns, mixRGB(R, [255, 250, 235], 0.5), mixRGB(sn, [255, 255, 255], 0.6), [255, 128, 48]];
+    for (var i = 0, j = 0; i < m.length; i++, j += 4) if (m[i]) { var q = pal[m[i]]; p[j] = q[0]; p[j + 1] = q[1]; p[j + 2] = q[2]; p[j + 3] = 255; }
+    g.putImageData(d, 0, 0); L.k = key;
     return c;
   }
   function mixRGB(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
-  // inside a silhouette: a lit band just under its top edge, then soft clusters (foliage / rock masses), computed once per layer
-  function layerTexture(p) {
-    var t = new Uint8Array(LW * LH), x, y, run;
-    function h(a, b) { var n = (Math.imul(a, 374761393) + Math.imul(b, 668265263)) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }
-    function vn(fx, fy) { var xi = Math.floor(fx), yi = Math.floor(fy), xf = fx - xi, yf = fy - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), a = h(xi, yi), b2 = h(xi + 1, yi), c2 = h(xi, yi + 1), d2 = h(xi + 1, yi + 1); return a + (b2 - a) * u + (c2 - a) * v + (a - b2 - c2 + d2) * u * v; }
-    for (x = 0; x < LW; x++) for (run = 0, y = 0; y < LH; y++) {
-      var i = y * LW + x, al = p[i * 4 + 3];
-      if (!al) { run = 0; continue; }
-      if (al === 254) { run = 0; continue; }
-      run++;
-      if (run <= 2) t[i] = 1;
-      else { var n = vn(x / 7, y / 5); t[i] = n > 0.7 ? 2 : n < 0.22 ? 3 : 0; } // shortcut: the noise is not periodic at the layer seam (low contrast hides it); make it periodic if a seam shows
+  function hs(i) { var n = Math.imul(i | 0, 374761393) ^ 0x5bd1e995; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }
+  function n1(x) { var i = Math.floor(x), f = x - i, a = hs(i); f = f * f * (3 - 2 * f); return a + (hs(i + 1) - a) * f; } // smooth 1D value noise
+  // one flank of a peak: px below the summit at 0..512 px out, a fall (straight, or steep-then-flaring for pw < 1) plus midpoint
+  // displacement (fractal shoulders and notches); never above a gentle line from the summit, so the summit stays the top
+  function flank(s, rough, r, pw) {
+    var a = new Float32Array(513), w, i, m;
+    for (w = 512; w > 1; w >>= 1) for (i = 0; i < 512; i += w) { m = i + w / 2; a[m] = (a[i] + a[i + w]) / 2 + (r() - 0.5) * w * rough * (w > 32 ? 1 : 0.6); }
+    for (m = 1; m <= 512; m++) a[m] = Math.max(m * 0.3, a[m] + 512 * s * Math.pow(m / 512, pw));
+    return a;
+  }
+  // a mountain range painted per pixel (black on the mask, classes in c.cls): n big peaks with lower foothills in the cols,
+  // the lower ones in front, each with a sunlit face (the sun and moon sit right of centre) and a shadow face. The face comes from
+  // the peak's own skyline slope, sampled along a skewed arete with a window that widens with depth, so crest bumps cast small
+  // wedges near the top and only the big masses carry down. Gullies fan out from the summit; a snow cap (o.snow: share of amp)
+  // has a ragged, dithered edge that varies per peak and runs down the gullies; o.lava sends thin glowing rivulets down some
+  // peaks; o.crater flattens the big peaks' tops into crater rims (px below the summit). Returns the skyline per column.
+  function range(g, base, amp, n, r, o) {
+    o = o || {};
+    var c = g.canvas, cls = c.cls || (c.cls = new Uint8Array(LW * LH)), d = g.getImageData(0, 0, LW, LH), p = d.data, top = new Float32Array(LW).fill(LH);
+    var pk = [], H = new Float32Array(LW), snowY = base - amp * (1 - (o.snow || 0)), k, x, y;
+    for (k = 0; k < n * 2; k++) {
+      var major = k < n, s0 = major ? 0.55 : 0.45, s1 = major ? 0.5 : 0.3, cone = o.crater && major; // a volcano: concave flanks, fine radial ravines
+      pk.push({ x: Math.round((major ? k + 0.2 + 0.6 * r() : k - n + 1 + (r() - 0.5) * 0.5) / n * LW), m: major, h: amp * (cone ? 0.9 + 0.1 * r() : major ? 0.62 + 0.38 * r() : 0.28 + 0.22 * r()), gf: cone ? 16 : 8,
+        fl: [flank(s0 + s1 * r(), 0.34, r, cone ? 0.72 : 1), flank(s0 + s1 * r(), 0.34, r, cone ? 0.72 : 1)], sk: (r() - 0.5) * 0.7, so: (r() - 0.5) * amp * 0.16, lv: r() < 0.6 ? (r() - 0.5) * 0.9 : null, seed: Math.floor(r() * 9999) });
     }
-    return t;
+    pk.sort(function (a, b) { return a.h - b.h; }); // nearest (lowest) first: a pixel belongs to the first peak that covers it
+    var wob = new Float32Array(LH), lvx = new Float32Array(LH), own = new Uint8Array(LW * LH);
+    pk.forEach(function (P) {
+      var sy = base - P.h;
+      for (x = 0; x < LW; x++) { var dx = x - P.x; dx -= Math.round(dx / LW) * LW; H[x] = sy + (dx < 0 ? P.fl[0][-dx] : P.fl[1][dx]); if (o.crater && P.m) H[x] = Math.max(H[x], sy + o.crater); if (H[x] < top[x]) top[x] = H[x]; }
+      for (y = 0; y < LH; y++) { wob[y] = 0.5 * n1((y - sy) / 9 + P.seed) + 0.8 * n1((y - sy) / 31 + P.seed) + P.seed; lvx[y] = P.lv * (y - sy) + 6 * (n1((y - sy) / 13 + P.seed) - 0.5); }
+      for (x = 0; x < LW; x++) {
+        var sc = snowY + P.so + (n1(x / 37 + P.seed) - 0.5) * amp * 0.12 + (n1(x * 0.17 + P.seed) - 0.5) * 5; // this column's snow line: per peak, ragged
+        for (y = Math.max(0, Math.ceil(H[x])); y < LH; y++) {
+          var i = y * LW + x; if (own[i]) continue; own[i] = 1;
+          var e = y - H[x], dy = y - sy, xs = x - P.sk * e, w = 1 + e * 0.45, q;
+          var lit = H[((Math.round(xs + w) % LW) + LW) % LW] > H[((Math.round(xs - w) % LW) + LW) % LW];
+          var du = x - P.x - P.sk * dy; du -= Math.round(du / LW) * LW;
+          var u = du / (dy + 10), gu = 0.62 * n1(u * P.gf + wob[y]) + 0.38 * n1(u * P.gf * 2.6 + wob[y] * 1.3); // gullies: wavy rays from the summit, two sizes
+          if (e < 1) { lit = H[(x + 1) % LW] > H[(x + LW - 1) % LW]; q = lit ? CREST : SH; }
+          else q = lit ? (gu > 0.6 ? LT2 : LT) : (gu > 0.64 ? SH2 : SH);
+          if (o.lava && P.lv !== null && e > 2 && Math.abs(du - lvx[y]) < 0.8 + dy * 0.008) q = LAVA;
+          var sl = sc + (gu > 0.5 ? (gu - 0.5) * amp * 0.5 : 0); // the snow reaches lower in the gullies
+          if (o.snow && (y < sl - 1 || (y < sl + 1 && (x + y) & 1))) q = q === CREST ? SNC : lit && gu <= 0.68 ? SNL : SNS;
+          cls[i] = q; p[i * 4] = p[i * 4 + 1] = p[i * 4 + 2] = 0; p[i * 4 + 3] = 255;
+        }
+      }
+    });
+    g.putImageData(d, 0, 0);
+    return top;
   }
   // shape kit (white on the mask); wrap() repeats a shape across the tiling seam
   function wrap(x, w, f) { f(x); if (x - w < 0) f(x + LW); if (x + w > LW) f(x - LW); }
@@ -666,11 +705,6 @@ O.sprites = (function () {
     var a = r() * 6.28, b = r() * 6.28, at = function (x) { var t = x / LW * 6.2832; return base - amp * (0.55 + 0.3 * Math.sin(t * k1 + a) + 0.15 * Math.sin(t * k2 + b)); };
     g.beginPath(); g.moveTo(0, LH); for (var x = 0; x <= LW; x += 3) g.lineTo(x, at(x) - (jag && x && x < LW ? r() * jag : 0)); g.lineTo(LW, LH); g.closePath(); g.fill();
     return at;
-  }
-  function peaks(g, base, amp, n, r) { // jagged range, seamless
-    var hs = [], pts = [0, LH]; for (var k = 0; k < n; k++) hs.push(r());
-    for (k = 0; k <= n; k++) { var x = k / n * LW; pts.push(x, base - amp * (0.4 + 0.6 * hs[k % n])); if (k < n) pts.push(x + LW / n * (0.35 + r() * 0.3), base - amp * (0.1 + 0.35 * r())); }
-    pts.push(LW, LH); poly(g, pts);
   }
   function pine(g, x, y, h) { wrap(x, h * 0.35, function (X) { g.fillRect(Math.round(X - h * 0.03), y - h * 0.22, Math.max(1, Math.round(h * 0.06)), h * 0.22); for (var t = 0; t < 3; t++) { var w = h * (0.3 - t * 0.07), ty = y - h * (0.18 + t * 0.24); poly(g, [X - w, ty, X + w, ty, X, ty - h * 0.4]); } }); }
   function oak(g, x, y, h) { wrap(x, h * 0.5, function (X) { g.fillRect(Math.round(X - h * 0.04), y - h * 0.5, Math.max(2, Math.round(h * 0.08)), h * 0.5); [[0, 0.62, 0.3], [-0.24, 0.5, 0.21], [0.25, 0.5, 0.21], [0.05, 0.8, 0.2]].forEach(function (b) { ell(g, X + b[0] * h, y - b[1] * h, b[2] * h, b[2] * h * 0.82); }); }); }
@@ -690,7 +724,7 @@ O.sprites = (function () {
   function cloudBank(g, base, size, n, r) { for (var k = 0; k < n; k++) { var x = k / n * LW + r() * 20, s = size * (0.6 + r() * 0.6); wrap(x, s * 1.6, function (X) { ell(g, X, base, s * 1.5, s * 0.7); ell(g, X - s * 0.6, base - s * 0.35, s * 0.8, s * 0.6); ell(g, X + s * 0.5, base - s * 0.45, s * 0.7, s * 0.65); }); } g.fillRect(0, base, LW, LH - base); }
   var DRAW = {
     hills: function (g, i, r, L) {
-      if (i === 0) { peaks(g, LH * 0.58, 120, 7, r); var cx0 = r() * LW, at0 = LH * 0.58 - 60; [[-14, 12, 46, 'cone'], [0, 16, 64, 'cone'], [14, 12, 40, 'flat'], [26, 10, 30, 'cone']].forEach(function (t) { tower(g, cx0 + t[0], at0 + 30, t[1], t[2], t[3], r, L); }); return 1; }
+      if (i === 0) { var sky = range(g, LH * 0.6, 120, 4, r, { snow: 0.3 }), cx0 = 30 + Math.floor(r() * (LW - 80)), at0 = Math.max.apply(null, Array.prototype.slice.call(sky, cx0 - 22, cx0 + 34)) + 3; g.fillStyle = '#606060'; [[-14, 12, 46, 'cone'], [0, 16, 64, 'cone'], [14, 12, 40, 'flat'], [26, 10, 30, 'cone']].forEach(function (t) { tower(g, cx0 + t[0], at0, t[1], t[2], t[3], r, L); }); return 1; }
       var at = ridge(g, LH * [0, 0.72, 0.82, 0.94][i], [0, 52, 34, 18][i], r, i + 1, i * 2 + 3, 0), n = [0, 16, 9, 5][i];
       for (var k = 0; k < n; k++) { var x = r() * LW; oak(g, x, at(x) + 2, [0, 22, 38, 78][i] * (0.7 + r() * 0.6)); }
       if (i === 2) { var hx = r() * LW, hy = at(hx); tower(g, hx, hy + 2, 18, 14, 'cone', r, L); L.push({ x: hx - 3, y: hy - 6, c: '#ffc070', s: 2, g: 9 }); }
@@ -707,14 +741,14 @@ O.sprites = (function () {
       return 1;
     },
     peaks: function (g, i, r, L, theme) {
-      if (i < 2) { peaks(g, LH * [0.6, 0.72][i], [170, 110][i], [6, 9][i], r); if (theme === 'mountain' && i === 1) for (var k = 0; k < 5; k++) { var sx = r() * LW, sh = 50 + r() * 60; wrap(sx, 10, function (X) { poly(g, [X - 9, LH * 0.72, X + 9, LH * 0.72, X + 2, LH * 0.72 - sh]); }); } return theme === 'snow' ? 4 : 2; }
+      if (i < 2) { range(g, LH * [0.6, 0.74][i], [175, 115][i], [4, 6][i], r, { snow: theme === 'snow' ? [0.8, 0.6][i] : [0.45, 0.2][i] }); return 1; }
       var at = ridge(g, LH * [0, 0, 0.82, 0.94][i], [0, 0, 40, 20][i], r, i, i * 2 + 1, 0);
-      for (k = 0; k < (i === 2 ? 22 : 6); k++) { var x = r() * LW; pine(g, x, at(x) + 2, (i === 2 ? 30 : 70) * (0.7 + r() * 0.6)); }
+      for (var k = 0; k < (i === 2 ? 22 : 6); k++) { var x = r() * LW; pine(g, x, at(x) + 2, (i === 2 ? 30 : 70) * (0.7 + r() * 0.6)); }
       if (i === 2) for (k = 0; k < 3; k++) L.push({ x: r() * LW, y: LH * 0.8, c: '#ff9a40', s: 1, g: 8, f: 1 });
       return theme === 'snow' ? 2 : 1;
     },
     dunes: function (g, i, r, L) {
-      if (i === 0) { for (var k = 0; k < 6; k++) { var mx = r() * LW, mw = 60 + r() * 90, mh = 40 + r() * 60; wrap(mx, mw, function (X) { poly(g, [X - mw / 2 - 14, LH * 0.72, X + mw / 2 + 14, LH * 0.72, X + mw / 2, LH * 0.72 - mh, X - mw / 2, LH * 0.72 - mh]); }); } g.fillRect(0, LH * 0.72, LW, LH); return 1; }
+      if (i === 0) { range(g, LH * 0.76, 110, 5, r, { crater: 36 }); g.fillRect(0, LH * 0.72, LW, LH); return 1; } // flat-topped buttes on a plain
       var at = ridge(g, LH * [0, 0.76, 0.86, 0.95][i], [0, 30, 22, 14][i], r, i + 1, i + 3, 0);
       if (i === 1) { var tx = r() * LW, ty = at(tx); for (var c = 0; c < 6; c++) g.fillRect(Math.round(tx + c * 12), Math.round(ty - 40), 5, 42); g.fillRect(Math.round(tx - 4), Math.round(ty - 46), 76, 6); poly(g, [tx - 4, ty - 46, tx + 72, ty - 46, tx + 34, ty - 62]); for (c = 0; c < 2; c++) { var ox = r() * LW; wrap(ox, 6, function (X) { poly(g, [X - 5, at(ox) + 2, X + 5, at(ox) + 2, X, at(ox) - 50]); }); } L.push({ x: tx + 34, y: ty - 30, c: '#ffb050', s: 2, g: 10, f: 1 }); }
       if (i === 2) for (k = 0; k < 6; k++) { var px = r() * LW, ph = 14 + r() * 30; g.fillRect(Math.round(px), Math.round(at(px) - ph), 6, Math.round(ph + 4)); }
@@ -724,11 +758,11 @@ O.sprites = (function () {
     fire: function (g, i, r, L, theme) {
       var lava = theme === 'inferno' ? '#ff6a20' : '#ff7a30';
       if (i === 0) {
-        if (theme === 'volcano') { var vx = r() * LW; wrap(vx, 200, function (X) { poly(g, [X - 220, LH, X + 220, LH, X + 34, LH * 0.3, X - 30, LH * 0.3]); }); for (var k = 0; k < 6; k++) L.push({ x: vx - 24 + r() * 50, y: LH * 0.31, c: '#ffb040', s: 2, g: 14, f: 1 }); for (k = 0; k < 10; k++) L.push({ x: vx - 20 - k * 9 + r() * 6, y: LH * 0.34 + k * 15, c: lava, s: 1, g: 6, f: 1 }); }
-        else { peaks(g, LH * 0.62, 150, 6, r); for (k = 0; k < 4; k++) { var fx = r() * LW; for (var y = 0; y < LH * 0.6; y += 6) L.push({ x: fx + Math.sin(y * 0.1) * 2, y: y, c: lava, s: 2, g: 6, f: 1 }); } }
+        if (theme === 'volcano') { var sky = range(g, LH, 230, 1, r, { crater: 26, lava: 1 }), top = Math.min.apply(null, sky), vx = 0, nv = 0; for (var x = 0; x < LW; x++) if (sky[x] < top + 1) { vx += x; nv++; } vx /= nv; for (var k = 0; k < 6; k++) L.push({ x: vx - 24 + r() * 50, y: top + 1, c: '#ffb040', s: 2, g: 14, f: 1 }); for (k = 0; k < 10; k++) L.push({ x: vx - 20 - k * 9 + r() * 6, y: top + 4 + k * 15, c: lava, s: 1, g: 6, f: 1 }); }
+        else { range(g, LH * 0.62, 150, 4, r, { lava: 1 }); for (k = 0; k < 4; k++) { var fx = r() * LW; for (var y = 0; y < LH * 0.6; y += 6) L.push({ x: fx + Math.sin(y * 0.1) * 2, y: y, c: lava, s: 2, g: 6, f: 1 }); } }
         g.fillRect(0, LH * 0.85, LW, LH * 0.15); return 1;
       }
-      if (i === 1) { peaks(g, LH * 0.8, 80, 10, r); for (k = 0; k < 8; k++) L.push({ x: r() * LW, y: LH * 0.79, c: lava, s: 2, g: 9, f: 1 }); return 1; }
+      if (i === 1) { range(g, LH * 0.8, 80, 6, r, { lava: 1 }); for (k = 0; k < 8; k++) L.push({ x: r() * LW, y: LH * 0.79, c: lava, s: 2, g: 9, f: 1 }); return 1; }
       var at = ridge(g, LH * [0, 0, 0.88, 0.96][i], [0, 0, 24, 14][i], r, i, i + 3, 3);
       for (k = 0; k < (i === 2 ? 10 : 4); k++) { var sx = r() * LW, sh = (i === 2 ? 50 : 90) * (0.6 + r() * 0.6), sw = sh * 0.18; wrap(sx, sw, function (X) { poly(g, [X - sw, at(sx) + 2, X + sw, at(sx) + 2, X + sw * 0.2, at(sx) - sh]); }); }
       return 1;
