@@ -102,7 +102,7 @@ O.game = (function () {
   function enterMap(m) {
     G.sub = m.sub; G.map = O.mapgen.build(m.sub); R.setMap(G.map);
     G.me = { x: m.x, y: m.y, w: T.frames.hurtbox[0], h: T.frames.hurtbox[1], vx: 0, vy: 0, facing: 1, onGround: false, kbTime: 0, dashTime: 0, stunUntil: 0, fallStartY: null };
-    G.inst = G.net.instance(m.sub); G.mirror = m.snap; G.nodes = (m.snap && m.snap.nodes) || []; G.envAt = 0; G.envLocal = null; G.avState = {}; G.avAnim = {};
+    G.inst = G.net.instance(m.sub); G.mirror = m.snap; G.nodes = (m.snap && m.snap.nodes) || []; G.envAt = 0; G.envLocal = null; G.avState = {}; G.avAnim = {}; G.met = {};
     if (m.clock) G.clock = m.clock;
     if (G.cardSub !== G.map.sub.id) { G.cardSub = G.map.sub.id; areaCard(G.map.sub.name, O.DATA.world.regions.find(function (r) { return r.id === G.map.sub.region; }).name); }
   }
@@ -121,7 +121,8 @@ O.game = (function () {
     switch (e.t) {
       case 'dmg': R.text(e.x + (Math.random() - 0.5) * 0.6, e.y, U.fmt(e.v), e.dot ? '#c080ff' : e.crit ? '#ffd040' : e.by === meId ? '#ffffff' : '#c8c8c8', e.crit ? 13 : 10);
         R.hit(e.id, e.crit);
-        if (e.by === meId) { G.lastTarget = e.id; G.hitstop = Math.max(G.hitstop, e.hitstop || 0); O.audio.play(e.crit ? 'crit' : 'hit'); if (e.crit) { R.shake(1.5, 0.12); R.punch(0.025, 0.4, 0.08); } } break;
+        if (e.by === meId) { G.lastTarget = e.id; G.hitstop = Math.max(G.hitstop, e.hitstop || 0); O.audio.play(e.crit ? 'crit' : 'hit'); if (e.crit) { R.shake(1.5, 0.12); R.punch(0.025, 0.4, 0.08); }
+          if (G.riposteHit && !e.dot) { G.riposteHit = false; R.ink(); } } break; // timing is rewarded: the riposte lands on an impact frame
       case 'heal': R.text(e.x, e.y, '+' + U.fmt(e.v), '#70ff90', 10); break;
       case 'hurt':
         if (e.id === meId && G.me) {
@@ -132,7 +133,7 @@ O.game = (function () {
           if (!e.guard) G.hitstop = Math.max(G.hitstop, e.kb ? 0.07 : 0.04); // the blow you take lands harder than the ones you deal
           G.poses.react = e.just ? { anim: 'guard_parry', t0: G.t, dur: 0.3 } : e.guard ? { anim: 'guard_hit', t0: G.t, dur: T.frames.guard.stun }
             : e.kb ? { anim: front ? 'knockback' : 'hurt_back', t0: G.t, dur: (G.me.kbTime || 0) + T.frames.kbExtra } : { anim: front ? 'hurt' : 'hurt_back', t0: G.t, dur: T.frames.hitstun };
-          if (e.just) R.burst(e.x + G.me.facing * 0.5, e.y + 0.6, '#bfe8ff', 10, 5, 0);
+          if (e.just) { R.burst(e.x + G.me.facing * 0.5, e.y + 0.6, '#bfe8ff', 10, 5, 0); R.ink(); }
           G.me.stunUntil = Math.max(G.me.stunUntil, G.t + (e.stun || 0));
           G.me.flashUntil = G.t + 0.4;
           R.shake(e.just ? 1 : e.guard ? 1.5 : 2.5, 0.18);
@@ -140,8 +141,8 @@ O.game = (function () {
         } else { R.text(e.x, e.y, '-' + U.fmt(e.v), '#ff8080', 9); var sj = G.avState[e.id]; if (e.just && sj) sj.counterUntil = G.t + 0.6;
           var rd = e.just ? 0.3 : e.guard ? T.frames.guard.stun : e.kb ? 0.35 : T.frames.hitstun; G.avAnim[e.id] = { anim: e.just ? 'guard_parry' : e.guard ? 'guard_hit' : e.kb ? 'knockback' : 'hurt', t0: G.t, until: G.t + rd, dur: rd }; }
         break;
-      case 'kill': { var km = findMon(e.id); R.kill(e.id); R.burst(e.x, e.y - 0.6, '#ffe0a0', 8, 5); if (km && (km.boss || km.b)) { R.shake(4, 0.35); R.punch(0.05, 0.8, 0.25); G.hitstop = Math.max(G.hitstop, 0.25); } O.audio.play('kill'); break; }
-      case 'combo': R.text(e.x, e.y - 0.6, e.name + '! ' + e.eng.toUpperCase() + ' ' + U.fmt(e.dmg), e.color, 16, 1.6); R.ring(e.x, e.y + 0.4, 4, e.color); G.hitstop = Math.max(G.hitstop, e.hitstop || 0.075); R.shake(3, 0.25); R.punch(0.04, 0.7, 0.15); O.audio.play('combo'); break;
+      case 'kill': { var km = findMon(e.id); R.kill(e.id); R.burst(e.x, e.y - 0.6, '#ffe0a0', 8, 5); if (km && (km.boss || km.b)) { R.shake(4, 0.35); R.punch(0.05, 0.8, 0.25); R.ink(); G.hitstop = Math.max(G.hitstop, 0.25); } O.audio.play('kill'); break; }
+      case 'combo': R.text(e.x, e.y - 0.6, e.name + '! ' + e.eng.toUpperCase() + ' ' + U.fmt(e.dmg), e.color, 16, 1.6); R.ring(e.x, e.y + 0.4, 4, e.color); G.hitstop = Math.max(G.hitstop, e.hitstop || 0.075); R.shake(3, 0.25); R.punch(0.04, 0.7, 0.15); if (e.by === meId) R.ink(); O.audio.play('combo'); break;
       case 'primer': var mon = findMon(e.id); if (mon) R.text(mon.x, mon.y - mon.h - 0.4, '◎ ' + e.k, R.PRIMER_COL[e.k] || '#fff', 9, 1); G.primers[e.id] = { k: e.k, t0: G.t, win: e.win || 6 }; break;
       case 'rhythm': if (e.ids.indexOf(meId) >= 0) { G.rhythm = { t0: G.t, period: e.period, until: G.t + e.dur }; UI.toast('리듬 신호: 링이 닫히는 순간 기폭하면 공명!', 'good'); } break;
       case 'fx':
@@ -153,7 +154,7 @@ O.game = (function () {
         else if (e.k === 'resist') R.text(e.x, e.y, 'RESIST', '#c0c0c0', 9);
         else if (e.k === 'miss') R.text(e.x, e.y, 'MISS', '#e0e0e0', 9);
         else if (e.k === 'dodge') { if (e.id === meId) { R.text(e.x, e.y, '회피!', '#ffffff', 10); O.audio.play('dodge'); } }
-        else if (e.k === 'groggy') R.text(e.x, e.y, 'GROGGY!', '#ffb030', 13, 1.4);
+        else if (e.k === 'groggy') { R.text(e.x, e.y, 'GROGGY!', '#ffb030', 13, 1.4); R.ink(); }
         else if (e.k === 'splat') { R.text(e.x, e.y, '벽 충돌!', '#ffd0a0', 11); R.burst(e.x, e.y, '#e0c0a0', 10, 4); }
         else if (e.k === 'power') { R.ring(e.x, e.y, 10, '#ffe080'); R.ring(e.x, e.y, 6, '#ffffff'); }
         else if (e.txt) R.text(e.x, e.y, e.txt, e.k === 'mark' ? '#ffe9a0' : '#ffd040', e.k === 'hwatu' ? 13 : 10, 1.6);
@@ -168,7 +169,7 @@ O.game = (function () {
       case 'dodge': if (e.id !== meId) G.avAnim[e.id] = { anim: O.rig.dodgeAnim(famOf(e.id)), t0: G.t, until: G.t + 0.4, dur: 0.4 }; break;
       case 'swing': { // the whole weapon period: windup 25 %, strike 20 %, recovery 55 % (v2.64)
         var sd = Math.max(0.2, e.dur || 0.5);
-        if (e.id === meId) { G.poses.attack = G.t + sd; G.poses.attackAt = G.t; G.atkN = (G.atkN || 0) + 1; G.cancelOkAt = G.t + sd * (0.45 + 0.55 * (e.cf || 0.5)); G.atkCounter = G.t < (G.counterUntil || 0); G.counterUntil = 0; }
+        if (e.id === meId) { G.poses.attack = G.t + sd; G.poses.attackAt = G.t; G.atkN = (G.atkN || 0) + 1; G.cancelOkAt = G.t + sd * (0.45 + 0.55 * (e.cf || 0.5)); G.atkCounter = G.riposteHit = G.t < (G.counterUntil || 0); G.counterUntil = 0; }
         else { var so = G.avState[e.id] || (G.avState[e.id] = { px: 0, py: 0, walkT: 0, deadAt: 0, seed: (U.hash(e.id) % 100) / 37 }), oj = jobOf(e.id); so.n = (so.n || 0) + 1;
           G.avAnim[e.id] = { anim: O.rig.attackAnim(e.w, oj.family, so.n, oj.tier, G.t < (so.counterUntil || 0)), t0: G.t, until: G.t + sd, dur: sd }; so.counterUntil = 0; }
         break;
@@ -362,6 +363,10 @@ O.game = (function () {
       fs.avatars = (mm.avs || []).filter(function (a) { return a.id !== G.char.id; }).map(function (a) { return animate(Object.assign({}, a, { facing: a.f, dead: a.d, weaponId: a.w }), dt); });
     }
     if (G.map.water) fs.lights.push({ x: me.x, y: me.y - 1, r: 4 });
+    var bm = (fs.monsters || []).find(function (m) { return (m.boss || m.b) && !(m.dead || m.d) && !G.met[m.name || m.n] && Math.abs(m.x - me.x) < 10; });
+    if (bm) { // first sight of each boss kind on this visit: comic-panel cut-in (a mid-boss map holds 3-4 of one kind); it replaces the area card
+      G.met[bm.name || bm.n] = 1; R.cutin(bm); var ac = document.getElementById('areacard'); if (ac) ac.classList.remove('show');
+    }
     R.draw(fs, dt);
     var avStats = av || (G.meStats ? { hp: G.meStats.hp, mp: G.meStats.mp, end: G.meStats.end } : { hp: sheet.maxHP, mp: sheet.maxMP, end: sheet.maxEND });
     UI.hud(G.char, avStats, clock, G.map.sub, env);

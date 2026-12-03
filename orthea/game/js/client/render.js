@@ -13,7 +13,7 @@ O.render = (function () {
   var tileLayer = null, mapRef = null, light = null, lx = null, emitters = [], fgProps = [], fogTex = null;
   var bgCv = null, bgx = null, mask = null, mk = null; // backdrop pass + world coverage mask
   var particles = [], texts = [], weather = [], motes = [], npcLooks = {}, meTrail = [], mfx = {}, ghosts = [], cloth = {}, rt = 0, rimC = '#ffe6b8';
-  var shk = { tr: 0, on: true }, fxs = { flash: 0, ca: 0, zoom: 0 }, perf = { n: 0, acc: 0, done: false };
+  var shk = { tr: 0, on: true }, fxs = { flash: 0, ca: 0, zoom: 0, ink: 0 }, inkAt = 0, perf = { n: 0, acc: 0, done: false };
   var PRIMER_COL = { '빙결': '#7fe9ff', '혹한': '#7fe9ff', '화상': '#ff9a3c', '침수': '#4aa8ff', '습기': '#4aa8ff', '감전': '#ffe95a', '부식': '#b6ff4a', '산성': '#b6ff4a',
     '출혈': '#8a2be2', '맹독': '#8a2be2', '에어본': '#d0a070', '속박': '#ff5a5a', '골절': '#ff5a5a', '기절': '#ffd0d0', '수면': '#8080ff', '공포': '#5a3d8a',
     '시야 차단': '#c0c0ff', '실명': '#c0c0ff', '저주': '#fff1a8', '역병': '#fff1a8', '암흑': '#fff1a8', '불안정 룬 각인': '#7f9cff', '약점 스캔': '#7f9cff', '공허 잠식': '#ff3cf0', '시간 정지': '#ff3cf0' };
@@ -196,7 +196,7 @@ O.render = (function () {
     else O.post.frame(cv, grading(st));
     drawText(st, dt);
     cam.x -= shx; cam.y -= shy;
-    fxs.flash = Math.max(0, fxs.flash - dt * 4); fxs.ca = Math.max(0, fxs.ca - dt * 3); fxs.zoom = Math.max(0, fxs.zoom - dt * 0.25);
+    fxs.flash = Math.max(0, fxs.flash - dt * 4); fxs.ca = Math.max(0, fxs.ca - dt * 3); fxs.zoom = Math.max(0, fxs.zoom - dt * 0.25); fxs.ink = Math.max(0, fxs.ink - dt);
   }
   // sky + cinematic parallax (+ light shafts) on the current context; returns the layers for backdropLights
   function backdrop(st, sub, hor) {
@@ -374,7 +374,7 @@ O.render = (function () {
       if (ph === 'dusk') set({ lift: [0.05, 0.0, 0.06], gain: [1.07, 0.9, 0.96], sat: 1.14 });
       if (ph === 'night') set({ lift: [0.0, 0.012, 0.05], gain: [0.86, 0.93, 1.1], sat: 0.85, con: 1.2, bloom: 1.0, th: 0.64 }); // lit pale fur / armour keeps its detail, emissives still bloom
     }
-    G.flash = fxs.flash; G.ca = fxs.ca; G.zoom = 1 + fxs.zoom; G.zc = [(sx(st.me.x)) / VW, 1 - (sy(st.me.y) - 20) / VH]; G.time = st.time;
+    G.flash = fxs.flash; G.ink = fxs.ink > 0 ? 1 : 0; G.ca = fxs.ca; G.zoom = 1 + fxs.zoom; G.zc = [(sx(st.me.x)) / VW, 1 - (sy(st.me.y) - 20) / VH]; G.time = st.time;
     return G;
   }
 
@@ -625,6 +625,8 @@ O.render = (function () {
     delete mfx[id];
   }
   function shake(mag, dur) { if (!shk.on) return; shk.tr = Math.min(1, (shk.tr || 0) + mag * 0.12 + dur * 0.4); }
+  // comic impact frame: ~70 ms of stark two-tone (WebGL only). Off with the shake setting and at most ~2 a second, for photosensitive players
+  function ink() { var n = Date.now(); if (!shk.on || n - inkAt < 450) return; inkAt = n; fxs.ink = 0.07; }
   function punch(zoom, ca, flash) { if (!shk.on) return; fxs.zoom = Math.max(fxs.zoom, zoom || 0); fxs.ca = Math.max(fxs.ca, ca || 0); fxs.flash = Math.max(fxs.flash, flash || 0); }
   function dust(x, y, n, col) {
     var c0 = col || S.shade((S.THEME[mapRef ? mapRef.sub.theme : 'plains'] || S.THEME.plains).top, 0.35);
@@ -655,6 +657,50 @@ O.render = (function () {
       tx.fillStyle = t.c; tx.fillText(t.s, sx(t.x) * k, sy(t.y) * k);
     });
     tx.globalAlpha = 1;
+    drawCutin(st, k);
+  }
+  // boss cut-in: a slanted comic panel slams in (ink, halftone, focus lines), the boss large in its wind-up with a white
+  // outline and a caption box with its title and name; ~1.7 s on the text layer so it stays crisp
+  var cut = null;
+  function cutin(m) { cut = { m: m, t0: -1, still: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) }; ink(); }
+  function cutBand(k, y0, h, sl, acc, bx, by) { // the panel art, drawn once per cut-in at the text layer's scale
+    var c = document.createElement('canvas'), g = c.getContext('2d'), i, x, y;
+    c.width = Math.ceil(VW * k); c.height = Math.ceil((h + sl + 8) * k); g.scale(k, k); g.translate(0, 4 - y0);
+    function band() { g.beginPath(); g.moveTo(0, y0 + sl); g.lineTo(VW, y0); g.lineTo(VW, y0 + h); g.lineTo(0, y0 + h + sl); g.closePath(); }
+    band(); g.fillStyle = '#0c0a10'; g.fill(); g.save(); g.clip();
+    g.fillStyle = acc; // halftone dots that grow toward the boss
+    for (y = y0 - 4, i = 0; y < y0 + h + sl + 4; y += 7, i++) for (x = (i % 2) * 3.5; x < VW + 4; x += 7) { var r = 2.7 * x * x / (VW * VW); if (r > 0.4) { g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); } }
+    g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 1.2; // focus lines on the boss
+    for (i = 0; i < 48; i++) { var a = i * 2.39996, ra = 70 + i * 37 % 60, rb = ra + 160 + i * 53 % 140; g.beginPath(); g.moveTo(bx + Math.cos(a) * ra, by + Math.sin(a) * ra * 0.55); g.lineTo(bx + Math.cos(a) * rb, by + Math.sin(a) * rb * 0.55); g.stroke(); }
+    g.restore(); band(); g.lineWidth = 3; g.strokeStyle = '#f4efe6'; g.stroke();
+    return c;
+  }
+  function drawCutin(st, k) {
+    if (!cut) return;
+    if (cut.t0 < 0) cut.t0 = st.time;
+    var T = st.time - cut.t0, m = cut.m; if (T > 1.7) { cut = null; return; }
+    var io = T < 0.14 ? 1 - Math.pow(1 - T / 0.14, 3) : T > 1.4 ? 1 - (T - 1.4) / 0.3 : 1, y0 = 78, h = 132, sl = 24, g = m.grade || m.g || 3, acc = g >= 4 ? '#e8283c' : '#f0a020';
+    var bx = VW * 0.72, by = y0 + h * 0.5, ink0 = '#0c0a10', paper = '#f4efe6', font = function (z) { return z + 'px "DungGeunMo","Galmuri11",monospace,sans-serif'; };
+    if (!cut.spr) {
+      var s = O.creature.sprite(m.cls || O.monsters.classify(m.name || m.n), m.h * PX, 'atk', 3, g, m.night || m.ng), w = document.createElement('canvas'), wx = w.getContext('2d');
+      w.width = s.width; w.height = s.height; wx.drawImage(s, 0, 0); wx.globalCompositeOperation = 'source-in'; wx.fillStyle = '#fff'; wx.fillRect(0, 0, w.width, w.height);
+      cut.spr = s; cut.sil = w; cut.band = cutBand(k, y0, h, sl, acc, bx, by);
+    }
+    tx.save(); tx.setTransform(k, 0, 0, k, 0, 0); tx.imageSmoothingEnabled = false; tx.globalAlpha = Math.min(1, io * 1.5);
+    if (cut.still) io = 1; // reduced motion: fade only, no slides
+    tx.drawImage(cut.band, (io - 1) * VW, y0 - 4, VW, h + sl + 8);
+    var sc = Math.max(1, Math.round(170 / cut.spr.height)), dw = cut.spr.width * sc, dh = cut.spr.height * sc; // the boss slides in from the right, its feet breaking the panel edge
+    tx.save(); tx.translate(bx + dw / 2 + (1 - io) * 200, y0 + h + sl * 0.5 - dh); tx.scale(-1, 1); // faces the caption
+    [[-2, 0], [2, 0], [0, -2], [0, 2]].forEach(function (o) { tx.drawImage(cut.sil, o[0], o[1], dw, dh); });
+    tx.drawImage(cut.spr, 0, 0, dw, dh); tx.restore();
+    var ti = m.title || (O.monsters.byId[m.species || m.sp] || {}).title, title = (ti ? ti + '  ·  ' : '') + 'G' + g, name = m.name || m.n || '', bh = 52, cx0 = 40 + (io - 1) * 260, cy0 = y0 + h * 0.36; // caption box (online snapshots carry no title, so it comes from the species table)
+    tx.font = font(11); var tw = tx.measureText(title).width; tx.font = font(22); var bw = Math.max(tw, tx.measureText(name).width) + 28;
+    tx.fillStyle = paper; tx.fillRect(cx0, cy0, bw, bh); tx.lineWidth = 2; tx.strokeStyle = ink0; tx.strokeRect(cx0, cy0, bw, bh);
+    tx.fillStyle = acc; tx.fillRect(cx0 - 6, cy0 + 6, 6, bh - 12);
+    tx.textAlign = 'left'; tx.textBaseline = 'top'; tx.fillStyle = ink0;
+    tx.font = font(11); tx.fillText(title, cx0 + 14, cy0 + 7);
+    tx.font = font(22); tx.fillText(name, cx0 + 14, cy0 + 22);
+    tx.restore();
   }
   var STATION_NAME = { inn: '여관', shop: '잡화점', bank: '은행', board: '공공 의뢰 게시판', altar: '전향 의식 제단', workbench: '작업대', forge: '대장간', auction: '경매장', house: '하우징', campfire: '야영 모닥불' };
   function label(s, x, y, c, z) {
@@ -695,7 +741,7 @@ O.render = (function () {
   function toScreen(x, y) { return { x: sx(x), y: sy(y) }; }
   function toWorld(px, py) { return { x: (px + cam.x) / PX, y: (py + cam.y) / PX }; }
   var api = { init: init, resize: resize, setMap: setMap, draw: draw, title: title, burst: burst, slash: slash, ring: ring, text: text, impact: impact, toScreen: toScreen, toWorld: toWorld,
-    hit: hit, kill: kill, shake: shake, punch: punch, dust: dust, shk: shk, cam: cam, setQuality: setQuality, quality: function () { return quality; },
+    hit: hit, kill: kill, shake: shake, punch: punch, ink: ink, cutin: cutin, dust: dust, shk: shk, cam: cam, setQuality: setQuality, quality: function () { return quality; },
     PRIMER_COL: PRIMER_COL, EL_COL: EL_COL, VW: VW, VH: VH, PX: PX, fxAlpha: 1 };
   return api;
 })();

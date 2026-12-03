@@ -1,6 +1,6 @@
 // WebGL post-processing for the pixel scene: crisp nearest-neighbour upscale of the pixel art, soft two-level bloom on
 // bright light, cinematic grading (lift / gamma / gain, saturation, contrast), vignette, film grain, and transient hit
-// effects (flash, chromatic aberration, zoom punch). Returns false from init() when WebGL is unavailable so the renderer
+// effects (flash, chromatic aberration, zoom punch, comic impact frame). Returns false from init() when WebGL is unavailable so the renderer
 // falls back to a plain canvas.
 var O = globalThis.O || (globalThis.O = {});
 
@@ -14,7 +14,7 @@ O.post = (function () {
     ' c += (texture2D(t, v + d * 3.231).rgb + texture2D(t, v - d * 3.231).rgb) * 0.070; gl_FragColor = vec4(c, 1.0); }';
   var FINAL = [
     'precision mediump float; varying vec2 v; uniform sampler2D s, b1, b2; uniform vec2 res, zc;',
-    'uniform float time, bloom, sat, con, vig, grain, ca, flash, zoom; uniform vec3 lift, gain, gam, tint;',
+    'uniform float time, bloom, sat, con, vig, grain, ca, flash, zoom, ink; uniform vec3 lift, gain, gam, tint;',
     'vec3 grade(vec3 c){ c = pow(max(c, 0.0), gam); c = c * gain + lift * (1.0 - c); float l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(l), c, sat); return (c - 0.5) * con + 0.5; }',
     'vec3 px(vec2 uv){ return texture2D(s, (floor(uv * res) + 0.5) / res).rgb; }', // snap to texel centres: crisp pixels at any scale
     'void main(){',
@@ -24,6 +24,8 @@ O.post = (function () {
     '  c += (texture2D(b1, uv).rgb * 0.55 + texture2D(b2, uv).rgb * 0.9) * bloom;',
     '  c = grade(c) * tint;',
     '  vec2 q = v - 0.5; c *= 1.0 - vig * dot(q, q) * 1.7;',
+    '  if (ink > 0.5) { float l = dot(c, vec3(0.299, 0.587, 0.114));', // comic impact frame: paper and ink, only true reds (not wood or skin) kept as the spot colour
+    '    c = c.r - max(c.g, c.b) > 0.4 ? vec3(0.86, 0.07, 0.11) : vec3(0.98, 0.95, 0.88) * step(0.36, l); }',
     '  c += (fract(sin(dot(gl_FragCoord.xy + time * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * grain;',
     '  gl_FragColor = vec4(mix(c, vec3(1.0), flash), 1.0);',
     '}'].join('\n');
@@ -81,7 +83,7 @@ O.post = (function () {
     run(P.blur, fb[2], { t: fb[3].t }, { d: [1.6 / fb[3].w, 0] });
     run(P.blur, fb[3], { t: fb[2].t }, { d: [0, 1.6 / fb[2].h] });
     run(P.final, null, { s: sceneTex, b1: fb[0].t, b2: fb[3].t }, { res: [sw, sh], zc: g.zc || [0.5, 0.5], time: g.time % 100, bloom: g.bloom, sat: g.sat, con: g.con,
-      vig: g.vig, grain: g.grain, ca: g.ca || 0, flash: g.flash || 0, zoom: g.zoom || 1, lift: g.lift, gain: g.gain, gam: g.gam, tint: g.tint });
+      vig: g.vig, grain: g.grain, ca: g.ca || 0, flash: g.flash || 0, zoom: g.zoom || 1, ink: g.ink || 0, lift: g.lift, gain: g.gain, gam: g.gam, tint: g.tint });
   }
   return { init: init, frame: frame, ok: function () { return !!gl; } };
 })();

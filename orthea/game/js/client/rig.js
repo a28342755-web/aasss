@@ -24,7 +24,7 @@ O.rig = (function () {
       var t = i / (n - 1), j = 0;
       while (j < ks.length - 2 && t > ks[j + 1][0]) j++;
       var a = ks[j], b = ks[j + 1], lt = Math.max(0, Math.min(1, (t - a[0]) / Math.max(1e-6, b[0] - a[0])));
-      var p = lerp(P(a[1]), P(b[1]), b[2] ? lt : ease(lt));
+      var p = lerp(P(a[1]), P(b[1]), b[2] === 'lin' ? lt : b[2] ? 1 - Math.pow(1 - lt, 3) : ease(lt)); // strikes snap like a drawn smear frame, then the contact pose holds
       p.smear = null;
       if (b[2] === 'arc' && lt > 0.05 && a[1].w != null) p.smear = [a[1].w, p.w];
       else if (b[2] && b[2] !== 'arc' && b[2] !== 'lin' && lt > 0.3) p.smear = b[2]; // 'lin': linear segment, no smear
