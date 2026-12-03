@@ -251,7 +251,8 @@ O.creature = (function () {
     [/그리폰/, 'beast', { col: '#9a6c52', wings: 'feather', beak: 1, ear: 'none', tail: 'tuft', ll: 0.4 }],
     [/트레저 미믹|미믹/, 'chest', {}],
     [/록 페이커/, 'golem', { boulder: 1 }],
-    [/베히모스|마그마 로드|제단|디멘션 왜퍼/, 'beast', { heavy: 1, plate: 1, horn: 'bull', bl: 1.4, bh: 0.55, ll: 0.34 }],
+    [/인페르노 베히모스|마그마 로드/, 'beast', { heavy: 1, plate: 1, hoof: 1, horn: 'bull', bl: 1.4, bh: 0.5, ll: 0.36, snout: 0.75, col: '#352322' }], // basalt hide, magma in the cracks
+    [/베히모스|마그마 로드|제단|디멘션 왜퍼/, 'beast', { heavy: 1, plate: 1, hoof: 1, horn: 'bull', bl: 1.4, bh: 0.5, ll: 0.36, snout: 0.75 }],
     [/레서 드래곤/, 'dragon', { col: '#3f804c', acc: '#c2662f' }],
     [/디멘션 드래곤/, 'dragon', { col: '#2b2140', acc: '#7c41a8', eye: '#ff6fc8', breath: 'dark' }],
     [/천상룡/, 'dragon', { col: '#e8e2d4', acc: '#ffd36b', eye: '#6fe4dc', breath: 'holy' }],
@@ -1231,15 +1232,15 @@ O.creature = (function () {
     // jaw that drops open, fur locks that break the silhouette, then the species' markings and weapons
     beast: function (x, P, W, H, anim, i, n) {
       var gy = H + 1, u = H / 24, f = i / n, t = f * 6.283, s = Math.sin(t), walk = anim === 'walk', a = atkK(anim, i), hvy = P.heavy ? 1.2 : 1, furry = !P.scale && !P.stone && !P.plate;
-      var M = ramp(P.col), MB = ramp(S().shade(P.col, -0.3)), DK = ramp(S().shade(P.col, -0.5)), bel = S().shade(P.col, P.cat || P.low ? 0.12 : 0.3), mass = matId(M);
+      var M = ramp(P.col), MB = ramp(S().shade(P.col, -0.3)), DK = ramp(S().shade(P.col, -0.5)), bel = P.plate ? (P.lava ? '#561424' : S().shade(P.col, 0.15)) : S().shade(P.col, P.cat || P.low ? 0.12 : 0.3), mass = matId(M);
       var LL = H * (P.ll || 0.38) * (P.low ? 0.72 : 1) * 1.08, BH = H * (P.bh || 0.42) * (P.low ? 0.8 : 1) * 1.12, BL = H * (P.bl || 1.3) * 0.8;
       var crouch = anim === 'atk' && a < 0 ? -a : 0, leap = a > 0 ? a : 0, recoil = anim === 'hurt' ? -a : 0;
       var bx = W * 0.46 + leap * BL * 0.16 - recoil * 3 * u, by = gy - LL - BH * 0.5 + crouch * LL * 0.28 - (leap > 0.5 ? (leap - 0.5) * LL * 0.7 : 0) - (walk ? Math.abs(Math.cos(t)) * u * 0.7 : 0);
       var pitch = crouch * 0.07 - Math.min(1, leap) * 0.09 - recoil * 0.1, pc = Math.cos(pitch), ps = Math.sin(pitch);
       function rot(dx, dy) { return [bx + dx * pc - dy * ps, by + dx * ps + dy * pc]; }
-      var SJ = rot(BL * 0.3, -BH * 0.05), HJ = rot(-BL * 0.31, -BH * 0.1), stride = walk ? BL * 0.34 : 0, lift = LL * 0.32, w = H * 0.15 * hvy;
+      var SJ = rot(BL * 0.3, -BH * 0.05), HJ = rot(-BL * 0.31, -BH * 0.1), stride = walk ? BL * 0.34 : 0, lift = LL * 0.32, w = H * 0.15 * (P.heavy ? 1.5 : 1); // a behemoth stands on pillars
       function foot(ft, far, MM) {
-        if (P.hoof) { poly(x, [ft[0] - 2.1 * u, ft[1] - 2.4 * u, ft[0] + 1.5 * u, ft[1] - 2.4 * u, ft[0] + 2.3 * u, ft[1] + 0.5, ft[0] - 2.3 * u, ft[1] + 0.5], far ? '#0d1018' : '#263042'); return; }
+        if (P.hoof) { var hs = P.heavy ? 1.3 : 1; poly(x, [ft[0] - 2.1 * u * hs, ft[1] - 2.4 * u * hs, ft[0] + 1.5 * u * hs, ft[1] - 2.4 * u * hs, ft[0] + 2.3 * u * hs, ft[1] + 0.5, ft[0] - 2.3 * u * hs, ft[1] + 0.5], far ? '#0d1018' : '#263042'); return; }
         blob(x, ft[0] + u * 1.1, ft[1] - u * 0.8, u * 2.6, u * 1.4, MM);
         if (!far && (P.claw || P.cat && leap > 0.3)) { px(x, ft[0] + 2.8 * u, ft[1], '#d6dee7'); px(x, ft[0] + 1.6 * u, ft[1] + 0.4, '#b0bccb'); }
       }
@@ -1279,21 +1280,36 @@ O.creature = (function () {
       blob(x, bk[0], bk[1], BL * (P.tusk ? 0.18 : 0.22) * hvy, BH * (P.tusk ? 0.44 : 0.5), M, null, tx); // haunch (a boar is a wedge: small rear, big shoulders)
       blob(x, rb[0], rb[1] - (P.heavy || P.tusk ? 0 : BH * 0.04), BL * 0.33, BH * (P.cat ? 0.37 : P.heavy || P.tusk ? 0.47 : 0.41), M, bel, tx); // ribs, belly tucked behind the chest
       blob(x, ch[0], ch[1], BL * 0.24, BH * 0.6, M, bel, tx); // deep chest
-      blob(x, wt[0], wt[1] - (P.bristle ? BH * 0.06 : 0), BL * (P.bristle ? 0.21 : 0.16), BH * (P.bristle ? 0.34 : 0.24), M, null, tx); // withers (a boar's hump)
+      var hump = P.bristle || P.heavy; blob(x, wt[0], wt[1] - (hump ? BH * 0.06 : 0), BL * (hump ? 0.21 : 0.16), BH * (hump ? 0.34 : 0.24), M, null, tx); // withers (a boar's or a behemoth's hump)
       if (P.stripe) for (var k = 0; k < 7; k++) { // tiger bands from the back line, slanting back and thinning
         var sx = bx - BL * 0.4 + k * BL * 0.13, top = topAt(sx, mass); if (top === null) continue;
         for (var d = 0; d < BH * 0.55; d++) { var xx = sx - d * 0.35, yy = top + 1 + d; if (onMass(xx, yy, mass)) { px(x, xx, yy, '#141a26'); if (d < BH * 0.3) px(x, xx + 1, yy, '#141a26'); } }
       }
       if (P.spot) for (var q = 0; q < 14; q++) { var qx = bx - BL * 0.42 + ((q * 37) % 100) / 100 * BL * 0.85, qy = by - BH * 0.35 + ((q * 53) % 100) / 100 * BH * 0.5; if (onMass(qx, qy, mass)) { px(x, qx, qy, '#263042'); px(x, qx + 1, qy, '#263042'); px(x, qx, qy + 1, '#425068'); } }
-      if (P.bristle || P.plate || P.frost) for (var b2 = 0, nb2 = P.bristle ? 13 : 8; b2 < nb2; b2++) { // a crest along the spine: bristles, armour plates or ice
+      if (P.plate) { // a ridge of hewn armour along the spine, tallest over the shoulders, leaning back: obsidian with magma in
+        // the seams on the fire-born, violet crystal on the dimension warper, the hide's own stone on the rest
+        var PM = P.lava ? lined(ramp('#1c2433'), '#ff8a3d') : /디멘션/.test(P.name || '') ? lined(ramp('#36195a'), '#b067d4') : ramp(S().shade(P.col, -0.38)), SZ = [0.5, 0.66, 0.82, 0.95, 1, 0.9, 0.7];
+        G.tex[matId(PM)] = 3; SEP = true;
+        for (var pq = 0; pq < SZ.length; pq++) { var pqx = bx - BL * 0.3 + pq * BL * 0.09, pqt = topAt(pqx, mass); if (pqt === null) continue; var psz = SZ[pq] * H * 0.075; box(x, [pqx, pqt - psz * 0.5], psz * 0.62, psz, -0.3 + pitch, PM, 0); }
+        SEP = false;
+      }
+      if (P.bristle || P.frost) for (var b2 = 0, nb2 = P.bristle ? 13 : 8; b2 < nb2; b2++) { // a crest along the spine: bristles or ice
         var cx2 = bx - BL * 0.3 + b2 * BL * (P.bristle ? 0.05 : 0.085), ct = topAt(cx2, mass); if (ct === null) continue;
-        if (P.plate) poly(x, [cx2 - 3 * u, ct + 2 * u, cx2 + 3 * u, ct + 2 * u, cx2 + 1.5 * u, ct - 2.5 * u, cx2 - 2 * u, ct - 2 * u], b2 % 2 ? '#8d9bb0' : '#b0bccb');
-        else if (P.frost) poly(x, [cx2 - 1.6 * u, ct + 1, cx2 + 1.6 * u, ct + 1, cx2 - 0.4 * u, ct - (3 + b2 % 3) * u], '#bff8ff');
+        if (P.frost) poly(x, [cx2 - 1.6 * u, ct + 1, cx2 + 1.6 * u, ct + 1, cx2 - 0.4 * u, ct - (3 + b2 % 3) * u], '#bff8ff');
         else tuft(x, cx2, ct + 1.5 * u, (1.8 + (b2 * 5) % 3 * 0.45) * u, -2.25 - b2 * 0.03, 1.3 * u, DK);
       }
       if (P.lava) for (var lv = 0; lv < 5; lv++) { var lx2 = bx - BL * 0.3 + lv * BL * 0.15, ly2 = by - BH * 0.1 + ((lv * 5) % 3 - 1) * 2 * u; for (var e = 0; e < 3; e++) if (onMass(lx2 + e, ly2 + (e % 2), mass)) px(x, lx2 + e, ly2 + (e % 2), (i + lv) % 3 ? '#ff8a3d' : '#ffd36b'); }
       if (P.rune) { var rx = bx - BL * 0.05, ry = by - BH * 0.05; rc(x, rx - 2 * u, ry, 4 * u, 1, '#6fe4dc'); rc(x, rx, ry - 2 * u, 1, 4 * u, '#6fe4dc'); px(x, rx - 2 * u, ry - 2 * u, '#bff8ff'); }
       legH(0, false); legF(0.25, false);
+      if (P.lava && P.plate) for (var ck = 0; ck < 5; ck++) { // magma glowing through cracks in a basalt hide and its legs, each forking once
+        var ckx = bx - BL * 0.34 + ck * BL * 0.15, cky = by - BH * (0.28 - (ck % 2) * 0.14), cka = 1.25 + (ck % 3) * 0.3, cn = Math.round(BH * 0.5), fk = null;
+        for (var cd = 0; cd < cn; cd++) {
+          if (cd % 3 === 0) cka += ((cd * 7 + ck * 3) % 5 - 2) * 0.3;
+          ckx += Math.cos(cka); cky += Math.sin(cka); if (cd === Math.round(cn * 0.4)) fk = [ckx, cky];
+          if (onMass(ckx, cky, mass)) { px(x, ckx, cky, (cd + i * 2 + ck) % 7 ? '#ff8a3d' : '#ffd36b'); if (H > 60) px(x, ckx + 1, cky, '#c4323a'); }
+        }
+        if (fk) for (cd = 1; cd < cn * 0.35; cd++) if (onMass(fk[0] - cd * 0.8, fk[1] + cd * 0.6, mass)) px(x, fk[0] - cd * 0.8, fk[1] + cd * 0.6, '#c2662f');
+      }
       if (furry && P.mane && H > 20) for (var fl = 0; fl < 3; fl++) { var fp = rot(BL * (0.42 - fl * 0.07), BH * (0.4 + fl * 0.05)); tuft(x, fp[0], fp[1], H * 0.07, 2.1 + fl * 0.2, H * 0.06, M); } // chest ruff
       if (a > 1) dust(x, HJ[0] - LL * 0.6, gy - 1, 5, u, M.sd); // kicked up at take-off
       if (P.wings) wing(x, rot(BL * 0.02, -BH * 0.45), H * 1.0, Math.sin(t + 0.5), false, P);
