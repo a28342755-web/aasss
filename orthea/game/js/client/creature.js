@@ -139,6 +139,16 @@ O.creature = (function () {
       }
       return d2 - d1 === 0 ? 2 : d2 - d1 === 1 && b <= 2 ? -1 : 0;
     }
+    if (c === 6) { // bark: grooves running along the limb, broken here and there, a lit ridge beside each
+      var g6 = ((v % 3) + 3) % 3; hs = (Math.floor(u / 4) * 73856093 ^ Math.floor(v / 3) * 19349663) >>> 0;
+      return g6 === 0 ? (hs % 5 ? 1 : 0) : g6 === 1 && b <= 2 ? -1 : 0;
+    }
+    if (c === 7) { // leaves: little lit tips over dark notches, packed in clusters
+      var lu = Math.floor(u / 3), lv = Math.floor(v / 3); hs = (lu * 2654435761 ^ lv * 40503) >>> 0;
+      if (hs % 5 === 0) return 0;
+      var ou7 = lu * 3 + hs % 2, ov7 = lv * 3 + (hs >>> 3) % 2;
+      return u === ou7 && v === ov7 ? -1 : u === ou7 + 1 && v === ov7 + 1 ? 1 : 0;
+    }
     if (c === 5) { var m5 = ((u % 4) + 4) % 4; return m5 === 0 ? 2 : m5 === 1 && b <= 2 ? -1 : 0; } // body rings: a groove with a lit lip
     if (c === 4) { // warts and suckers: a lit bump over a dark underside
       var wu = Math.floor(u / 4), wv = Math.floor(v / 4); hs = (wu * 2654435761 ^ wv * 40503) >>> 0;
@@ -605,6 +615,245 @@ O.creature = (function () {
     dwing(x, [cx - H * 0.02, hy - H * 0.12], H * 0.45, Math.sin(t * 3) * 0.8, ramp('#5a1a18'), ramp('#8a2a1a'), [cx - H * 0.04, hy + H * 0.04]); // near wing
     eye(x, cx + H * 0.1, hy - H * 0.17, '#ffd36b', true); eye(x, cx + H * 0.02, hy - H * 0.17, '#ffd36b', true);
   }
+  // ---------------- plants ----------------
+  // a leaf as a pointed lens from b along ang, with a darker midrib
+  function leafP(x, b, ang, len, w, col, rib) {
+    var c = Math.cos(ang), s = Math.sin(ang), Q = [b], F = [[0.22, 0.75], [0.5, 1], [0.8, 0.6]], q;
+    function at(l, o) { return [b[0] + c * len * l - s * w * o, b[1] + s * len * l + c * w * o]; }
+    for (q = 0; q < 3; q++) Q.push(at(F[q][0], F[q][1]));
+    Q.push(at(1, 0));
+    for (q = 2; q >= 0; q--) Q.push(at(F[q][0], -F[q][1]));
+    poly(x, fl(Q), col);
+    if (rib) for (q = 1; q < 7; q++) px(x, b[0] + c * len * q / 8, b[1] + s * len * q / 8, rib);
+  }
+  // a flat wavy blade along pts (kelp, seaweed), widest in the middle
+  function ribbon(x, pts, w, col) {
+    var L = [], R = [], m = pts.length - 1, q;
+    for (q = 0; q <= m; q++) {
+      var p0 = pts[Math.max(0, q - 1)], p1 = pts[Math.min(m, q + 1)], dx = p1[0] - p0[0], dy = p1[1] - p0[1], l = Math.sqrt(dx * dx + dy * dy) || 1, ww = w * Math.sin(Math.PI * (q + 0.6) / (m + 1.2)) * (1 + 0.25 * Math.sin(q * 2.1));
+      L.push([pts[q][0] - dy / l * ww, pts[q][1] + dx / l * ww]); R.push([pts[q][0] + dy / l * ww, pts[q][1] - dx / l * ww]);
+    }
+    poly(x, fl(L.concat(R.reverse())), col);
+  }
+  function stalk(x, b, tp, c1, c2, w0, w1, M, m) { var pts = bez(b, c1, c2, tp, m); for (var q = 0; q < m; q++) tube(x, pts[q], pts[q + 1], w0 + (w1 - w0) * q / m, w0 + (w1 - w0) * (q + 1) / m, M); return pts; }
+  function curl(x, p, a0, r0, M) { var q = p, an = a0; for (var s = 0; s < 8; s++) { var nx = [q[0] + Math.cos(an) * r0 * (1 - s / 10), q[1] + Math.sin(an) * r0 * (1 - s / 10)]; tube(x, q, nx, 1.5, 1, M); q = nx; an += 0.75; } } // a tendril winding into a spiral
+  // walking tree: root legs that step, a bark trunk with a carved face (heavy brow, eyes glowing deep in their hollows, a
+  // crack of a mouth that gapes when it roars), long branch arms with twig fingers and a crown of leaf clusters trailing
+  // moss; it swings both arms up behind its head, then clubs them down on the ground in front
+  function tree(x, P, W, H, anim, i, n) {
+    var gy = H + 1, u = H / 24, f = i / n, t = f * 6.283, a = atkK(anim, i), walk = anim === 'walk', nm = P.name || '', k;
+    var up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? Math.min(1, -a) : 0;
+    var cloud = /클라우드/.test(nm), giant = /트리거/.test(nm), TW = giant ? 1.15 : 1, bc = cloud ? '#8d9bb0' : giant ? '#4a302a' : '#7d5442', EC = cloud ? '#bff8ff' : giant ? '#ff6fc8' : '#ffd36b';
+    var BK = ramp(bc), BF = ramp(S().shade(bc, -0.3));
+    G.tex[matId(BK)] = 6; G.tex[matId(BF)] = 6;
+    var LC = cloud ? ['#d6dee7', '#f4f7fa', '#b0bccb'] : giant ? ['#17787e', '#2aa8a8', '#6fe4dc'] : ['#2c6440', '#3f804c', '#5c9e56'];
+    function lm(c2, sh) { var M2 = ramp(sh ? S().shade(c2, sh) : c2); if (!cloud) G.tex[matId(M2)] = 7; return M2; }
+    var LM = LC.map(function (c2) { return lm(c2, 0); }), LD = LC.map(function (c2) { return lm(c2, -0.28); });
+    var lean = 0.05 + hit * 0.22 - up * 0.16 - recoil * 0.14 + Math.sin(t) * 0.015, bob = walk ? Math.abs(Math.sin(t)) * u * 1.2 : 0;
+    var c = Math.cos(lean), sn = Math.sin(lean), bx = W * 0.36 + (walk ? Math.sin(t) * u * 0.5 : 0) - recoil * u * 2, hip = [bx, gy - H * 0.25 - bob];
+    function T(dx, dy) { return [hip[0] + dx * c - dy * sn, hip[1] + dx * sn + dy * c]; } // trunk frame, dy up the trunk is negative
+    var sway = Math.sin(t - 0.7) * u * 1.2 - up * u * 2 + hit * u * 3, cc = T(sway, -H * 0.68); // the crown lags behind the trunk
+    function crown(L, D) { for (var q = 0; q < L.length; q++) { var b = L[q]; blob(x, cc[0] + b[0] * H * TW, cc[1] + b[1] * H, b[2] * H * TW, b[3] * H, D ? LD[q % 3] : LM[q % 3], null, 0); } }
+    function arm(far) {
+      var M = far ? BF : BK, sh = T(far ? -H * 0.05 : H * 0.07, -H * 0.3), sw = walk ? Math.sin(t + (far ? 0 : Math.PI)) : 0;
+      var idle = [sh[0] + (far ? -0.06 : 0.16) * H + sw * H * 0.1, sh[1] + H * 0.36 + Math.sin(t + (far ? 1 : 0)) * u], hd = idle;
+      if (up > 0) hd = mix(idle, [sh[0] - H * (far ? 0.16 : 0.08), sh[1] - H * 0.4], up);
+      if (hit > 0) hd = mix(idle, [sh[0] + H * (far ? 0.44 : 0.54), gy - H * (far ? 0.07 : 0.03)], hit);
+      if (recoil > 0) hd = mix(idle, [sh[0] - H * 0.12, sh[1] + H * 0.14], recoil);
+      var el = ik(sh, hd, H * 0.28, H * 0.28, hit > 0.1 ? -1 : 1), ang = Math.atan2(hd[1] - el[1], hd[0] - el[0]);
+      tube(x, sh, el, H * 0.11 * TW, H * 0.085 * TW, M); tube(x, el, hd, H * 0.085 * TW, H * 0.06 * TW, M);
+      for (var q = -1; q <= 1; q++) { var fa = ang + q * (hit > 0.5 ? 0.8 : 0.55), fln = H * (q ? 0.1 : 0.13); tube(x, hd, [hd[0] + Math.cos(fa) * fln, hd[1] + Math.sin(fa) * fln], H * 0.045, 1, M); } // twig fingers
+      if (!far) { var lt = mix(sh, el, 0.6); blob(x, lt[0], lt[1] - H * 0.04, H * 0.06 * TW, H * 0.045, LM[1], null, 0); } // a sprig on the arm
+      return hd;
+    }
+    function leg(k2, M) {
+      var side = k2 ? 1 : -1, root = T(side * H * 0.07, -H * 0.02);
+      var ft = walk ? step(f + k2 * 0.5, bx + side * H * 0.08, H * 0.2, H * 0.07, gy) : [bx + side * H * 0.14 + (k2 ? hit * H * 0.08 : 0), gy, 0], fp = [ft[0], ft[1] - H * 0.04];
+      var kn = ik(root, fp, H * 0.13, H * 0.13, side > 0 ? -1 : 1);
+      tube(x, root, kn, H * 0.14 * TW, H * 0.11 * TW, M); tube(x, kn, fp, H * 0.11 * TW, H * 0.09 * TW, M);
+      for (var r = -1; r <= 1; r++) tube(x, [ft[0] + r * H * 0.03, fp[1]], [ft[0] + r * H * 0.1 + side * H * 0.02, ft[1] - (r ? 0 : H * 0.005)], H * 0.06, 1.5, M); // root toes splay over the ground
+    }
+    crown([[-0.27, 0.03, 0.17, 0.12], [0.26, 0.04, 0.16, 0.11], [0.02, -0.1, 0.22, 0.13], [-0.12, -0.14, 0.14, 0.1]], true);
+    arm(true); leg(0, BF);
+    tube(x, T(0, H * 0.02), T(0, -H * 0.3), H * 0.34 * TW, H * 0.27 * TW, BK); tube(x, T(0, -H * 0.3), T(sway * 0.3, -H * 0.56), H * 0.27 * TW, H * 0.18 * TW, BK); // trunk
+    tube(x, T(sway * 0.3, -H * 0.5), T(-H * 0.16 + sway * 0.6, -H * 0.7), H * 0.08, H * 0.04, BK); tube(x, T(sway * 0.3, -H * 0.52), T(H * 0.18 + sway * 0.6, -H * 0.72), H * 0.08, H * 0.04, BK); // boughs into the crown
+    leg(1, BK);
+    crown([[-0.17, 0.07, 0.16, 0.11], [0.15, 0.07, 0.17, 0.11], [-0.04, -0.03, 0.19, 0.12], [0.31, -0.03, 0.11, 0.09], [-0.33, -0.05, 0.11, 0.09], [0.12, -0.12, 0.13, 0.09], [-0.1, -0.18, 0.12, 0.08]], false);
+    if (giant) for (k = 0; k < 9; k++) { var bl = [cc[0] + ((k * 29) % 13 - 6) * H * 0.05 * TW, cc[1] + ((k * 17) % 7 - 4) * H * 0.04]; rc(x, bl[0], bl[1], 2, 2, k % 2 ? '#ff6fc8' : '#ffd36b'); px(x, bl[0], bl[1], '#fff0a8'); } // blossoms
+    for (k = 0; k < 3; k++) { // moss (crystal prisms on the rainbow tree, wisps on the cloud tree) hanging from the crown
+      var mb = [cc[0] + (k - 1) * H * 0.22 * TW, cc[1] + H * 0.14], ml = H * (0.1 + (k % 2) * 0.06);
+      if (giant) shard(x, mb, ml * 0.8, Math.PI / 2 + Math.sin(t + k) * 0.1, '#bff8ff', '#6fe4dc');
+      else tube(x, mb, [mb[0] + Math.sin(t + k * 2) * u * 1.5 - sway * 0.3, mb[1] + ml], cloud ? 2 : 1.6, 1, cloud ? LM[0] : LD[2]);
+    }
+    var big = H > 46, e1 = T(H * 0.02, -H * 0.4), e2 = T(H * 0.105, -H * 0.395);
+    Z(1); tube(x, T(-H * 0.03, -H * 0.45), T(H * 0.145, -H * 0.425 + up * H * 0.01), H * 0.065, H * 0.05, BK); Z(0); // heavy brow ridge
+    [e1, e2].forEach(function (e) { rc(x, e[0] - (big ? 2 : 1), e[1] - 1, big ? 4 : 3, big ? 3 : 2, '#160f12'); if (!BLINK && recoil < 0.5) { rc(x, e[0] - (big ? 1 : 0), e[1] - (big ? 1 : 0), 2, 1, EC); px(x, e[0], e[1] - (big ? 1 : 0), '#fff0a8'); } }); // eyes glowing deep in their hollows
+    var m0 = T(0, -H * 0.3), m1 = T(H * 0.12, -H * 0.29);
+    if (up > 0.4 || hit > 0) { rc(x, m0[0], m0[1] - u, m1[0] - m0[0] + 1, 2.5 * u, '#160f12'); for (k = 0; k < 3; k++) { px(x, m0[0] + 1 + k * 2 * u, m0[1] - u, '#d8ae88'); px(x, m0[0] + 2 + k * 2 * u, m0[1] + 1.4 * u, '#d8ae88'); } } // roaring, splintered teeth
+    else for (k = 0; k <= 5; k++) { var mp = mix(m0, m1, k / 5); px(x, mp[0], mp[1] + (k % 2), '#160f12'); } // a jagged crack of a mouth
+    var kh = T(-H * 0.07, -H * 0.12); rc(x, kh[0] - 1, kh[1] - 1, 2, 3, '#160f12'); px(x, kh[0] + 1, kh[1] - 1, BK.hi); // knot hole
+    if (!cloud) for (k = 0; k < 6; k++) { var ms = T(-H * (0.13 - (k % 3) * 0.02), -H * (0.16 + k * 0.025)); px(x, ms[0], ms[1], k % 2 ? '#5c9e56' : '#86bf68'); } // moss up the shaded side
+    Z(1); var hand = arm(false); Z(0);
+    if (hit > 0.9 && a > 1) { dust(x, hand[0], gy - u, 7, u, bc); for (k = 0; k < 4; k++) rc(x, hand[0] - H * 0.15 + k * H * 0.1, gy, H * 0.06, 1, '#160f12'); } // the ground cracks under the blow
+    if (recoil > 0 || a > 0.5 || up > 0.8) for (k = 0; k < 6; k++) { var lf = [cc[0] + ((k * 37) % 13 - 6) * H * 0.05, cc[1] + H * 0.12 + ((k * 11 + i * 5) % 9) * u * 1.5]; px(x, lf[0], lf[1], LC[k % 3]); px(x, lf[0] + 1, lf[1] + 1, LC[(k + 1) % 3]); } // leaves shaken loose
+    if (cloud && (walk || a)) speed(x, cc[0] - H * 0.3, cc[1] - H * 0.05, H * 0.2, 2 * u);
+  }
+  // trembling bush: a round shrub of leaf clusters on twig legs, beady eyes peering out of a gap in the leaves and red
+  // berries; it shivers, scurries on its twigs, bristles up as it crouches, then bursts forward shedding leaves
+  function bush(x, P, W, H, anim, i, n) {
+    var gy = H + 1, u = H / 24, f = i / n, t = f * 6.283, a = atkK(anim, i), walk = anim === 'walk', k;
+    var up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? Math.min(1, -a) : 0;
+    var TG = ramp('#624034'), TF = ramp('#352322'), L0 = ramp('#1e4a32'), L1 = ramp('#3f804c'), L2 = ramp('#5c9e56');
+    G.tex[matId(TG)] = 6; G.tex[matId(L0)] = 7; G.tex[matId(L1)] = 7; G.tex[matId(L2)] = 7;
+    var shiver = (anim === 'idle' && i % 4 < 2 ? (i % 2 ? 0.7 : -0.7) : 0) + (up > 0 ? (i % 2 ? 1 : -1) * up * u : 0); // it trembles, hardest as it winds up
+    var hop = walk ? Math.abs(Math.sin(t * 2)) * u * 1.5 : 0, rx = H * 0.36 * (1 + up * 0.12), ry = H * 0.3 * (1 - up * 0.15 + hit * 0.05), legL = H * 0.14 * (1 - up * 0.45);
+    var bc = [W * 0.42 + hit * H * 0.3 - recoil * H * 0.08 + shiver, gy - legL - ry * 0.8 - hop];
+    for (k = 0; k < 4; k++) { // four twig legs, the pairs stepping out of phase; they trail as it pounces
+      var side = k % 2 ? 1 : -1, far = k < 2, root = [bc[0] + side * rx * 0.4 + (far ? -u : u), bc[1] + ry * 0.7];
+      var ft = walk ? step(f + (k === 0 || k === 3 ? 0 : 0.5), bc[0] + side * rx * 0.5, H * 0.14, H * 0.06, gy) : [bc[0] + side * rx * (0.55 + up * 0.2) - hit * H * 0.14, gy, 0];
+      var kn = ik(root, ft, legL * 0.65 + 1, legL * 0.65 + 1, side > 0 ? -1 : 1);
+      tube(x, root, kn, H * 0.045, H * 0.035, far ? TF : TG); tube(x, kn, ft, H * 0.035, 1.5, far ? TF : TG);
+    }
+    var B = [[-0.5, 0.15, 0.55, 0.6, L0], [0.45, 0.15, 0.55, 0.6, L0], [0, -0.35, 0.6, 0.55, L0], [-0.3, 0.1, 0.55, 0.55, L1], [0.32, 0.12, 0.5, 0.55, L1], [0.02, -0.15, 0.6, 0.55, L1], [0.05, 0.32, 0.55, 0.4, L1], [-0.2, -0.38, 0.4, 0.35, L2], [0.28, -0.4, 0.36, 0.32, L2]];
+    for (k = 0; k < B.length; k++) { var b = B[k]; blob(x, bc[0] + b[0] * rx, bc[1] + b[1] * ry, b[2] * rx, b[3] * ry, b[4], null, 0); }
+    for (k = 0; k < 9; k++) { var ba = -3.0 + k * 0.48, bb = [bc[0] + Math.cos(ba) * rx * 0.92, bc[1] + Math.sin(ba) * ry * 0.92]; blob(x, bb[0], bb[1], H * 0.06, H * 0.05, k % 3 ? L1 : L2, null, 0); } // leaf clumps on the rim
+    var br = 0.12 + up * 0.88 + hit * 0.5;
+    for (k = 0; k < 6; k++) { var an = -2.9 + k * 0.62, r0 = [bc[0] + Math.cos(an) * rx * 0.85, bc[1] + Math.sin(an) * ry * 0.85]; tube(x, r0, [r0[0] + Math.cos(an) * H * 0.09 * br, r0[1] + Math.sin(an) * H * 0.09 * br], 1.5, 1, TG); } // twigs bristle out
+    var eg = [bc[0] + rx * 0.32, bc[1] - ry * 0.05]; rc(x, eg[0] - 2.2 * u, eg[1] - 1.2 * u, 5.5 * u, 2.8 * u, '#0b1f1a'); // a dark gap in the leaves
+    eye(x, eg[0] - 1.2 * u, eg[1] - 0.5 * u, '#ffd36b', true); eye(x, eg[0] + 1.4 * u, eg[1] - 0.5 * u, '#ffd36b', true);
+    var BR = [[-0.45, 0.25], [0.1, 0.42], [-0.12, -0.5], [0.6, -0.15], [-0.62, -0.18], [0.42, 0.38]];
+    for (k = 0; k < BR.length; k++) { var bp = [bc[0] + BR[k][0] * rx, bc[1] + BR[k][1] * ry]; rc(x, bp[0], bp[1], 2, 2, '#c4323a'); px(x, bp[0], bp[1], '#ef5a45'); } // berries
+    if (hit > 0.5 || recoil > 0) for (k = 0; k < 7; k++) { var lp = [bc[0] - rx * (0.7 + (k % 3) * 0.3) * (hit > 0 ? 1 : -0.4), bc[1] - ry * 0.8 + ((k * 13 + i * 3) % 11) * u * 1.4]; px(x, lp[0], lp[1], k % 2 ? '#5c9e56' : '#86bf68'); px(x, lp[0] + 1, lp[1] - 1, '#3f804c'); } // shed leaves
+    if (hit > 0.9) speed(x, bc[0] - rx * 1.1, bc[1], H * 0.25, 2 * u);
+  }
+  // toxic mushroom: a squat stem with a glowing-eyed face under a spotted dome cap, gills beneath the rim, a bulbous foot;
+  // spores drift up from the gills; it squats, trembling, then springs up and blasts a cloud of spores forward
+  function shroom(x, P, W, H, anim, i, n) {
+    var gy = H + 1, u = H / 24, f = i / n, t = f * 6.283, a = atkK(anim, i), walk = anim === 'walk', k;
+    var up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? Math.min(1, -a) : 0;
+    var ST = ramp('#d6dee7'), CAP = ramp('#7c41a8'), GL = ramp('#36195a');
+    var hp = walk ? Math.abs(Math.sin(t * 2)) : 0, land = walk ? Math.max(0, 1 - hp * 3) : 0;
+    var sq = 1 - up * 0.26 + hit * 0.14 - land * 0.12 + (anim === 'idle' ? Math.sin(t) * 0.03 : 0) - recoil * 0.1, wd = 1 / Math.sqrt(sq);
+    var cx = W * 0.45 + hit * H * 0.04 - recoil * H * 0.06 + (up > 0.3 ? (i % 2 ? 1 : -1) * u * 0.6 : 0), base = gy - hp * u * 3, tilt = (hit * 0.06 - recoil * 0.08 - up * 0.03) * H + (walk ? Math.sin(t * 2) * u * 0.5 : 0);
+    blob(x, cx - H * 0.1 * wd, base - H * 0.04, H * 0.08 * wd, H * 0.05, ramp(ST.sd), null, 0); // far foot
+    tube(x, [cx, base - H * 0.08], [cx + tilt, base - H * 0.42 * sq], H * 0.3 * wd, H * 0.22 * wd, ST); // stem
+    blob(x, cx, base - H * 0.1, H * 0.18 * wd, H * 0.11 * sq, ST, null, 0); blob(x, cx + H * 0.1 * wd, base - H * 0.04, H * 0.08 * wd, H * 0.05, ST, null, 0); // bulbous foot, near foot
+    var cp = [cx + tilt * 1.2, base - H * 0.56 * sq], crx = H * 0.44 * wd, cry = H * 0.24 * sq;
+    blob(x, cp[0], cp[1], crx, cry, CAP, null, 0); // cap
+    blob(x, cp[0], cp[1] + cry * 0.75, crx * 0.92, cry * 0.3, GL, null, 0); // its underside
+    for (k = -5; k <= 5; k++) rc(x, cp[0] + k * crx * 0.15, cp[1] + cry * 0.62, 1, cry * 0.32, '#552a80'); // gills
+    var SP = [[-0.62, -0.1, 2], [-0.3, -0.55, 3], [0.15, -0.68, 2], [0.48, -0.35, 3], [0.05, -0.2, 3], [-0.25, 0.12, 2], [0.7, 0.05, 2]];
+    for (k = 0; k < SP.length; k++) { var s0 = [cp[0] + SP[k][0] * crx, cp[1] + SP[k][1] * cry], sz = SP[k][2] * u * 0.7 + 0.5; rc(x, s0[0], s0[1], sz + 0.5, sz, '#bfe08e'); px(x, s0[0], s0[1] + sz, '#86bf68'); } // glowing spots
+    var fy = cp[1] + cry * 1.3;
+    eye(x, cp[0] + H * 0.01, fy, '#bfe08e', true); eye(x, cp[0] + H * 0.11, fy, '#bfe08e', true);
+    if (up > 0.3 || hit > 0) rc(x, cp[0] + H * 0.05, fy + 2.5 * u, 2 * u, (hit > 0 ? 2 : 1.5) * u, '#2e0b14'); else rc(x, cp[0] + H * 0.045, fy + 2.5 * u, 2.5 * u, 1, '#2e0b14');
+    for (k = 0; k < 6; k++) { var sy = ((i * 2 + k * 5) % 14) / 14; px(x, cp[0] + (k - 2.5) * crx * 0.32 + Math.sin(t + k) * u, cp[1] + cry - sy * H * 0.62, k % 2 ? '#b067d4' : '#bfe08e'); } // drifting spores
+    if (up > 0.5) for (k = 0; k < 4; k++) px(x, cp[0] + (k - 1.5) * crx * 0.4, cp[1] - cry - u * (1 + k % 2), '#bfe08e');
+    if (hit > 0) { var sx0 = cp[0] + crx * 0.6; glow(x, [['e', sx0 + H * 0.16 * hit, cp[1] + cry * 0.3, H * (0.08 + 0.08 * hit), H * (0.07 + 0.05 * hit)], ['e', sx0 + H * 0.4 * hit, cp[1] - cry * 0.1, H * 0.1 * hit + 1, H * 0.08 * hit + 1], ['e', sx0 + H * 0.3 * hit, cp[1] + cry * 0.95, H * 0.07 * hit + 1, H * 0.06 * hit + 1]], ['#bfe08e', '#86bf68', '#7c41a8', '#552a80'], i, true); } // the spore blast
+  }
+  // carnivorous bloom: broad leaves splayed on the ground, a thick curving stem and a big flower whose two rows of petals
+  // ring a toothed throat; it coils back with its petals shut, then lunges and snaps, petals flared, pollen trailing
+  function bloom(x, P, W, H, anim, i, n) {
+    var gy = H + 1, u = H / 24, f = i / n, t = f * 6.283, a = atkK(anim, i), walk = anim === 'walk', k, q;
+    var up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? Math.min(1, -a) : 0;
+    var STM = ramp('#3f804c'), bx = W * 0.3 + (walk ? Math.sin(t * 2) * u : 0), ws = walk ? Math.sin(t * 2) * 0.15 : 0;
+    var hd = [bx + H * (0.22 - up * 0.2 + hit * 0.66) - recoil * H * 0.12 + Math.sin(t) * u, gy - H * (0.66 + up * 0.06 - hit * 0.2 - recoil * 0.06) + Math.cos(t) * u * 0.6];
+    leafP(x, [bx - H * 0.04, gy - H * 0.03], Math.PI + 0.35 + ws, H * 0.32, H * 0.07, '#1e4a32', '#143226'); leafP(x, [bx + H * 0.03, gy - H * 0.04], -0.5 - ws, H * 0.28, H * 0.065, '#1e4a32', '#143226'); // leaves behind
+    var c1 = mix([bx - H * 0.14, gy - H * 0.32], mix([bx, gy], hd, 0.33), hit), c2 = mix([hd[0] - H * (0.3 - up * 0.15), hd[1] + H * 0.22], mix([bx, gy], hd, 0.7), hit);
+    var SP = stalk(x, [bx, gy - H * 0.04], [hd[0] - H * 0.06, hd[1] + H * 0.04], c1, c2, H * 0.12, H * 0.07, STM, 9);
+    leafP(x, SP[3], -2.2 + Math.sin(t) * 0.1, H * 0.16, H * 0.045, '#3f804c', '#1e4a32'); leafP(x, SP[5], -0.3 + Math.sin(t + 1) * 0.1, H * 0.14, H * 0.04, '#3f804c', '#1e4a32');
+    leafP(x, [bx - H * 0.02, gy - H * 0.02], Math.PI - 0.15 - ws, H * 0.26, H * 0.07, '#3f804c', '#1e4a32'); leafP(x, [bx + H * 0.02, gy - H * 0.02], 0.1 + ws, H * 0.3, H * 0.07, '#3f804c', '#1e4a32'); // leaves in front
+    var op = hit > 0 ? 1 : up > 0 ? 0.25 : recoil > 0 ? 0.15 : 0.5 + Math.sin(t * 2) * 0.08, fo = hit > 0 ? 1.2 : up > 0 ? 0.75 : recoil > 0 ? 0.7 : 1;
+    var RX = H * 0.15 * fo, RY = H * 0.27 * fo, NP = 7, spin = 0.3;
+    function petal(k2, col, sc) {
+      var th = k2 / NP * 6.283 + spin, d = 0.3, pts = [], R2 = [[0.3, -d], [0.75, -d * 1.25], [1.05, -d * 0.4], [1.08, 0], [1.05, d * 0.4], [0.75, d * 1.25], [0.3, d]];
+      for (var r = 0; r < R2.length; r++) { var rr = R2[r][0] * sc, an = th + R2[r][1]; pts.push(hd[0] + Math.cos(an) * rr * RX, hd[1] + Math.sin(an) * rr * RY); }
+      poly(x, pts, col);
+    }
+    for (k = 0; k < NP; k++) petal(k + 0.5, '#7c41a8', 0.92); // back row between the front petals
+    for (k = 0; k < NP; k++) petal(k, '#ff6fc8', 1);
+    for (k = 0; k < NP; k++) { var th = k / NP * 6.283 + spin; for (q = 0; q < 4; q++) px(x, hd[0] + Math.cos(th) * (0.4 + q * 0.15) * RX, hd[1] + Math.sin(th) * (0.4 + q * 0.15) * RY, '#b067d4'); px(x, hd[0] + Math.cos(th + 0.15) * 0.72 * RX, hd[1] + Math.sin(th + 0.15) * 0.72 * RY, '#bfe08e'); } // veins and toxic spots
+    var tr = [hd[0] + RX * 0.05, hd[1]], trx = RX * (0.3 + op * 0.25), tyr = RY * (0.22 + op * 0.2), TP = [];
+    for (k = 0; k < 12; k++) TP.push(tr[0] + Math.cos(k / 12 * 6.283) * trx, tr[1] + Math.sin(k / 12 * 6.283) * tyr);
+    fpoly(x, TP, ['#561424', '#2e0b14', '#160f12']); // the throat
+    if (op > 0.35) for (k = 0; k < 10; k++) { var an3 = k / 10 * 6.283, tq = [tr[0] + Math.cos(an3) * trx * 0.8, tr[1] + Math.sin(an3) * tyr * 0.8]; px(x, tq[0], tq[1], '#f4f7fa'); if (H > 46) px(x, tq[0] - Math.cos(an3), tq[1] - Math.sin(an3), '#d6dee7'); } // a ring of teeth
+    else for (k = 0; k < 4; k++) px(x, tr[0] + (k - 1.5) * 1.2, tr[1] - (k % 2), '#ffd36b'); // stamens peek out
+    for (k = 0; k < 5; k++) { var py = ((i * 2 + k * 7) % 15) / 15; px(x, hd[0] + (k - 2) * RX * 0.6 + Math.sin(t + k) * u * 1.5, hd[1] - RY * 0.8 - py * H * 0.35, k % 2 ? '#fff0a8' : '#bfe08e'); } // pollen
+    if (hit > 0.9) speed(x, hd[0] - RX * 1.3, hd[1], H * 0.3, 2.5 * u);
+  }
+  // poison sea anemone: a striped column on a rock, a crown of stinging tentacles swaying in the current round a mouth
+  // disc; it pulls its crown in tight, then lashes the front tentacles out at full length, stings sparking at the tips
+  function anemone(x, P, W, H, anim, i, n) {
+    var gy = H + 1, u = H / 24, f = i / n, t = f * 6.283, a = atkK(anim, i), walk = anim === 'walk', k, q;
+    var up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? Math.min(1, -a) : 0, pull = Math.max(up, recoil);
+    var ROCK = ramp('#425068'), COL = ramp('#552a80'), DISC = ramp('#b067d4'), NT = 11;
+    G.tex[matId(ROCK)] = 3;
+    var cx = W * 0.4 + (walk ? Math.sin(t) * u : 0), sq = 1 - up * 0.18 + hit * 0.1 - recoil * 0.1, sway = Math.sin(t) * u * 1.2 + hit * H * 0.05;
+    var base = [cx, gy - H * 0.12], top = [cx + sway, gy - H * 0.46 * sq];
+    function tent(k2, back) {
+      var ph = k2 / NT * 6.283, side = Math.cos(ph), pts = [[top[0] + side * H * 0.16, top[1] + Math.sin(ph) * H * 0.045]], seg = H * (0.34 + ((k2 * 7) % 5) * 0.03) / 5;
+      var ang = -Math.PI / 2 + side * 0.75, cu = Math.sin(t + k2 * 0.8) * 0.3 + side * 0.22, ls = 1; // swaying, the tips drooping outward
+      if (pull > 0) { ang = -Math.PI / 2 + side * (0.9 - pull * 0.6); cu = -side * 0.45 * pull; ls = 1 - pull * 0.35; } // curled in
+      if (hit > 0 && side > -0.3) { ang = mix([-Math.PI / 2 + side * 0.9, 0], [-0.15 + ((k2 % 3) - 1) * 0.18, 0], hit)[0]; cu = 0.03; ls = 1 + hit * 0.9; } // lashed out at the target
+      for (var s = 1; s <= 5; s++) { var th = ang + cu * s, p0 = pts[s - 1]; pts.push([p0[0] + Math.cos(th) * seg * ls, p0[1] + Math.sin(th) * seg * ls]); }
+      var M = ramp(back ? '#7c41a8' : k2 % 2 ? '#ff6fc8' : '#b067d4');
+      for (s = 0; s < 5; s++) tube(x, pts[s], pts[s + 1], Math.max(1, H * (0.07 - s * 0.011)), Math.max(1, H * (0.07 - (s + 1) * 0.011)), M);
+      px(x, pts[5][0], pts[5][1], '#bfe08e');
+      return pts[5];
+    }
+    blob(x, cx - H * 0.2, gy - H * 0.05, H * 0.16, H * 0.07, ROCK, null, 0); blob(x, cx + H * 0.06, gy - H * 0.08, H * 0.26, H * 0.1, ROCK, null, 0); // rocks
+    for (k = 0; k < NT; k++) if (Math.sin(k / NT * 6.283) < 0) tent(k, true);
+    tube(x, base, top, H * 0.26, H * 0.36, COL); // column, flaring to the crown
+    for (k = 0; k < 4; k++) for (q = 1; q < 9; q++) { var sp = mix(base, top, q / 9); px(x, sp[0] + (k - 1.5) * H * 0.065, sp[1], '#7c41a8'); } // stripes
+    blob(x, top[0], top[1] - H * 0.01, H * 0.22, H * 0.065, DISC, null, 0); // mouth disc
+    rc(x, top[0] - H * 0.05, top[1] - H * 0.015, H * 0.1, hit > 0 || up > 0.5 ? 2 : 1, '#2e0b14');
+    var tips = []; for (k = 0; k < NT; k++) if (Math.sin(k / NT * 6.283) >= 0) tips.push(tent(k, false));
+    if (hit > 0) for (k = 0; k < tips.length; k++) if (tips[k][0] > top[0] + H * 0.1) { px(x, tips[k][0] + 1, tips[k][1], '#fff0a8'); px(x, tips[k][0] + 2, tips[k][1] - 1, '#bfe08e'); px(x, tips[k][0] + 2, tips[k][1] + 1, '#bfe08e'); } // stings
+    for (k = 0; k < 4; k++) { var by = ((i * 2 + k * 6) % 16) / 16; px(x, top[0] + (k - 1.5) * H * 0.12 + Math.sin(t + k) * u, top[1] - H * 0.1 - by * H * 0.5, '#bff8ff'); } // bubbles
+  }
+  // vines: a knot of roots and stalks that sway, curl into tendrils and sprout leaves; the main stalk ends in a head that
+  // splits into a toothed maw (a seed pod on the tangled vine, a blood-red bud on the thorn vine, a spotted bladder among
+  // kelp blades on the seaweed); it rears back, then whips the head out at full length
+  function vine(x, P, W, H, anim, i, n) {
+    var gy = H + 1, u = H / 24, f = i / n, t = f * 6.283, a = atkK(anim, i), walk = anim === 'walk', nm = P.name || '', k, q;
+    var up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? Math.min(1, -a) : 0;
+    var thorn = /가시/.test(nm), sea = /해초/.test(nm), VM = ramp(sea ? '#5c9e56' : thorn ? '#1e4a32' : '#3f804c'), VB = ramp(sea || !thorn ? '#2c6440' : '#143226');
+    var bx = W * 0.3 + (walk ? Math.sin(t * 2) * u * 0.6 : 0);
+    var hd = [bx + H * (0.24 - up * 0.3 + hit * 0.82) - recoil * H * 0.1 + Math.sin(t) * u * 1.5, gy - H * (0.74 + up * 0.12 - hit * 0.3 - recoil * 0.1) + Math.cos(t * 0.5) * u];
+    if (sea) for (k = 0; k < 3; k++) { // kelp blades behind, waving in the current, air bladders along them
+      var fb = [bx + (k - 1) * H * 0.13, gy - H * 0.02], FP = [];
+      for (q = 0; q <= 7; q++) FP.push([fb[0] + Math.sin(t - q * 0.8 + k * 2) * H * 0.05 * q / 7 + (k - 1) * H * 0.05 * q / 7, fb[1] - H * (0.5 + (k % 2) * 0.12) * q / 7]);
+      ribbon(x, FP, H * 0.05, k === 1 ? '#3f804c' : '#2c6440');
+      for (q = 2; q < 7; q += 3) blob(x, FP[q][0], FP[q][1], H * 0.03 + 0.5, H * 0.03 + 0.5, ramp('#bfe08e'), null, 0);
+    } else { // two lesser stalks behind, curling into tendrils
+      var s1 = [bx - H * 0.22 + Math.sin(t + 1) * u * 1.5, gy - H * (0.5 + up * 0.05)], s2 = [bx + H * 0.08 + Math.sin(t + 2) * u * 1.5, gy - H * (0.42 + up * 0.05)];
+      var B1 = stalk(x, [bx - H * 0.05, gy - H * 0.03], s1, [bx - H * 0.1, gy - H * 0.2], [s1[0] + H * 0.1, s1[1] + H * 0.15], H * 0.07, H * 0.035, VB, 6); curl(x, s1, -2.4 + Math.sin(t) * 0.2, H * 0.05, VB);
+      var B2 = stalk(x, [bx + H * 0.02, gy - H * 0.03], s2, [bx + H * 0.12, gy - H * 0.16], [s2[0] - H * 0.05, s2[1] + H * 0.14], H * 0.065, H * 0.03, VB, 6); curl(x, s2, -1 + Math.sin(t + 1) * 0.2, H * 0.045, VB);
+      if (!thorn) { leafP(x, B1[3], Math.PI + 0.6, H * 0.12, H * 0.035, '#1e4a32', null); leafP(x, B2[3], -0.4, H * 0.11, H * 0.035, '#1e4a32', null); }
+    }
+    for (k = 0; k < 4; k++) tube(x, [bx + (k - 1.5) * H * 0.07, gy - H * 0.04], [bx + (k - 1.5) * H * 0.16 + (walk ? Math.sin(t * 2 + k) * u : 0), gy], H * 0.06, 1.5, k % 2 ? VB : VM); // roots
+    blob(x, bx, gy - H * 0.05, H * 0.12, H * 0.06, VM, null, 0); // the knot the stalks grow from
+    var c1 = mix([bx - H * 0.12, gy - H * 0.36], mix([bx, gy], hd, 0.33), hit), c2 = mix([hd[0] - H * 0.3 * (1 - up * 0.5), hd[1] + H * 0.26], mix([bx, gy], hd, 0.72), hit);
+    var MP = stalk(x, [bx, gy - H * 0.04], hd, c1, c2, H * 0.11, H * 0.06, VM, 10);
+    if (thorn) { spikes(x, MP, function (k2) { return H * (0.055 - k2 * 0.003); }, function () { return H * 0.08; }, '#d8ae88', 1, 9, 2); spikes(x, MP.slice().reverse(), function (k2) { return H * (0.03 + k2 * 0.003); }, function () { return H * 0.07; }, '#d8ae88', 2, 9, 2); for (k = 1; k < 5; k += 2) spikes(x, B1, function () { return H * 0.03; }, function () { return H * 0.05; }, '#b98a68', k, k + 1, 1); } // thorns
+    else if (sea) for (q = 3; q < 9; q += 3) blob(x, MP[q][0], MP[q][1] - H * 0.02, H * 0.035 + 0.5, H * 0.035 + 0.5, ramp('#bfe08e'), null, 0);
+    else { leafP(x, MP[3], Math.PI + 0.9, H * 0.14, H * 0.04, '#3f804c', '#1e4a32'); leafP(x, MP[6], -0.9, H * 0.13, H * 0.04, '#3f804c', '#1e4a32'); }
+    var d = Math.atan2(MP[10][1] - MP[8][1], MP[10][0] - MP[8][0]), cd = Math.cos(d), sd = Math.sin(d), s = H * 0.13;
+    function R(dx, dy) { return [hd[0] + dx * cd - dy * sd, hd[1] + dx * sd + dy * cd]; }
+    var op = hit > 0 ? 0.9 + 0.1 * Math.sin(i) : up > 0.5 ? 0.45 : recoil > 0 ? 0.3 : 0.08 + Math.max(0, Math.sin(t * 2)) * 0.12;
+    if (thorn) for (k = -1; k <= 1; k++) leafP(x, R(-s * 0.4, 0), d + Math.PI + k * 0.7, s * 1.2, s * 0.28, '#1e4a32', null); // sepals
+    else if (sea) for (k = -1; k <= 1; k++) { var FQ = [], fq0 = R(-s * 0.5, 0); for (q = 0; q <= 4; q++) FQ.push([fq0[0] + Math.cos(d + Math.PI + k * 0.6) * s * 0.45 * q + Math.sin(t - q + k) * u, fq0[1] + Math.sin(d + Math.PI + k * 0.6) * s * 0.45 * q]); ribbon(x, FQ, s * 0.3, '#3f804c'); } // a crown of blades
+    else for (k = -1; k <= 1; k += 2) leafP(x, R(-s * 0.3, 0), d + Math.PI + k * 0.9, s * 1.1, s * 0.3, '#2c6440', '#1e4a32');
+    var MQ = []; for (k = 0; k < 12; k++) { var mq = R(s * 0.2 + Math.cos(k / 12 * 6.283) * s * 0.8, Math.sin(k / 12 * 6.283) * s * (0.15 + op * 0.55)); MQ.push(mq[0], mq[1]); }
+    fpoly(x, MQ, ['#561424', '#2e0b14', '#160f12']); // the maw, showing between the jaws
+    var HC = thorn ? '#8a1f2e' : '#86bf68', HL = thorn ? '#561424' : sea ? '#3f804c' : '#5c9e56', lj = R(s * 0.1, s * (0.3 + op * 0.45)), uj = R(s * 0.05, -s * (0.3 + op * 0.45));
+    blob(x, lj[0], lj[1], s * 0.85, s * 0.48, ramp(HL), null, 0); blob(x, uj[0], uj[1], s, s * 0.6, ramp(HC), null, 0); // lower and upper jaw
+    if (op > 0.25) for (k = 0; k < 4; k++) { var tt = R(-s * 0.2 + k * s * 0.3, -s * (0.3 + op * 0.45) + s * 0.55), bt = R(-s * 0.1 + k * s * 0.3, s * (0.3 + op * 0.45) - s * 0.42); px(x, tt[0], tt[1], '#f4f7fa'); px(x, bt[0], bt[1], '#f4f7fa'); } // teeth
+    if (thorn) for (k = 0; k < 3; k++) { var pe = R(-s * 0.5 + k * s * 0.45, -s * (0.55 + op * 0.45)); px(x, pe[0], pe[1], '#c4323a'); } // petal edges
+    else for (k = 0; k < 3; k++) { var sp2 = R(-s * 0.4 + k * s * 0.4, -s * (0.45 + op * 0.45) - (k % 2)); px(x, sp2[0], sp2[1], sea ? '#7c41a8' : '#bfe08e'); } // spots
+    if (sea && hit > 0) for (k = 0; k < 5; k++) { var bb = R(s * (1.1 + k * 0.35), ((k * 5) % 7 - 3) * u); px(x, bb[0], bb[1], k % 2 ? '#bfe08e' : '#86bf68'); } // toxic bubbles
+    if (hit > 0.9) speed(x, hd[0] - s * 1.4, hd[1], H * 0.3, 2.5 * u);
+  }
   var DRAW = {
     // quadruped on a skeleton: shoulder and hip joints, legs solved by two-bone reach (elbow back, stifle forward, hock
     // behind the foot), a lateral-sequence gait, clay masses for chest, ribs, haunch and withers, a skull with muzzle and a
@@ -956,43 +1205,11 @@ O.creature = (function () {
       if (P.frost) for (var f = 0; f < 4; f++) poly(x, [cx - L * 0.3 + f * L * 0.15, cy - Ht * 0.45, cx - L * 0.25 + f * L * 0.15, cy - Ht * 0.45, cx - L * 0.28 + f * L * 0.15, cy - Ht * 0.9], '#bff8ff');
     },
     plant: function (x, P, W, H, anim, i, n) {
-      var u = H / 24, gy = H + 1, t = i / n * 6.283, s = Math.sin(t), a = atkK(anim, i), M = ramp(P.col), LF = ramp(P.moss || P.el === 'poison' ? '#3f804c' : '#2c6440');
-      if (P.tree) {
-        var tx = W / 2, sway = s * u + a * 2 * u, TR = ramp('#624034');
-        [[-1, 0.3], [1, 0.3]].forEach(function (r, k) { tube(x, [tx + r[0] * 3 * u, gy - H * 0.25], [tx + r[0] * 6 * u + (anim === 'walk' ? Math.sin(t + k * 3) * 3 * u : 0), gy], 5 * u, 3 * u, k ? TR : ramp(TR.sd)); });
-        tube(x, [tx, gy - H * 0.2], [tx + sway * 0.5, gy - H * 0.72], H * 0.3, H * 0.24, TR);
-        for (var bk = 0; bk < 5; bk++) rc(x, tx - H * 0.08 + bk * 2 * u, gy - H * (0.3 + (bk % 3) * 0.12), 1, H * 0.1, TR.dk);
-        tube(x, [tx - H * 0.1, gy - H * 0.55], [tx - H * 0.4 + sway, gy - H * 0.75 - a * 3 * u], 4 * u, 2 * u, TR); tube(x, [tx + H * 0.1, gy - H * 0.58], [tx + H * 0.42 + sway + a * 4 * u, gy - H * 0.7], 4 * u, 2 * u, TR);
-        for (var cn = 0; cn < 5; cn++) blob(x, tx - H * 0.25 + cn * H * 0.13 + sway, gy - H * (0.82 + (cn % 2) * 0.08), H * 0.17, H * 0.13, /클라우드/.test(P.name || '') ? ramp('#d6dee7') : LF);
-        eye(x, tx + H * 0.02 + sway * 0.5, gy - H * 0.55, P.eye || '#ffd36b', true); eye(x, tx + H * 0.1 + sway * 0.5, gy - H * 0.55, P.eye || '#ffd36b', true); rc(x, tx, gy - H * 0.45, H * 0.12, 1, TR.dk);
-        return;
-      }
-      if (P.shroom) {
-        var mx = W / 2; tube(x, [mx, gy], [mx + s * u, gy - H * 0.45], H * 0.22, H * 0.18, ramp('#d6dee7'));
-        blob(x, mx + s * u, gy - H * 0.55, H * 0.42, H * 0.25, M, null); for (var dp = 0; dp < 5; dp++) rc(x, mx - H * 0.25 + dp * H * 0.12 + s * u, gy - H * 0.65 + (dp % 2) * 2 * u, 2 * u, 2 * u, '#f4f7fa');
-        for (var sp = 0; sp < 4; sp++) px(x, mx - H * 0.3 + sp * H * 0.2, gy - H * 0.7 - ((i * 3 + sp * 5) % 12) * u, P.acc || '#b067d4');
-        if (a > 0.5) for (var sb = 0; sb < 12; sb++) { var sa = sb / 12 * 6.283; rc(x, mx + Math.cos(sa) * H * (0.3 + a * 0.15), gy - H * 0.55 + Math.sin(sa) * H * 0.25 * a, 2 * u, 2 * u, sb % 2 ? P.acc || '#b067d4' : '#e0c6ff'); } // spore burst
-        eye(x, mx + H * 0.08, gy - H * 0.35, '#141a26'); eye(x, mx + H * 0.18, gy - H * 0.35, '#141a26');
-        return;
-      }
-      if (P.bush) {
-        var bx = W / 2, hop = anim === 'walk' ? Math.abs(s) * 2 * u : 0;
-        for (var r2 = 0; r2 < 2; r2++) tube(x, [bx - 3 * u + r2 * 6 * u, gy - H * 0.2 - hop], [bx - 4 * u + r2 * 8 * u + (anim === 'walk' ? Math.sin(t + r2 * 3) * 2 * u : 0), gy], 2 * u, 1.5 * u, ramp('#624034'));
-        [[-0.25, -0.45, 0.3], [0.2, -0.5, 0.3], [0, -0.7, 0.28], [-0.05, -0.35, 0.35]].forEach(function (b) { blob(x, bx + b[0] * H + a * 2 * u, gy + b[1] * H - hop, b[2] * H, b[2] * H * 0.8, LF, null, 5); });
-        for (var th = 0; th < 6; th++) px(x, bx - H * 0.35 + th * H * 0.14, gy - H * (0.5 + (th % 3) * 0.15) - hop, '#d8ae88');
-        eye(x, bx + H * 0.08 + a * 2 * u, gy - H * 0.55 - hop, P.eye, true); eye(x, bx + H * 0.2 + a * 2 * u, gy - H * 0.55 - hop, P.eye, true);
-        return;
-      }
-      // vine / flower: stalks rising from roots, a snapping head or a big flower
-      var stalk = P.flower ? 1 : 3;
-      for (var k = 0; k < stalk; k++) {
-        var base = [W / 2 - 4 * u + k * 4 * u, gy], top = [W / 2 + (k - 1) * 6 * u + s * 2 * u + (k === 1 || P.flower ? a * 6 * u : 0), gy - H * (P.flower ? 0.6 : 0.5 + (k === 1 ? 0.25 : 0))];
-        tube(x, base, [base[0] + s * u, (base[1] + top[1]) / 2], 4 * u, 3 * u, LF); tube(x, [base[0] + s * u, (base[1] + top[1]) / 2], top, 3 * u, 2.5 * u, LF);
-        for (var tn2 = 0; tn2 < 3; tn2++) px(x, base[0] + 2 * u, base[1] - H * (0.15 + tn2 * 0.12), '#d8ae88');
-        if (P.flower) { for (var pt = 0; pt < 8; pt++) { var pa = pt / 8 * 6.283 + t * 0.2; blob(x, top[0] + Math.cos(pa) * H * 0.16, top[1] + Math.sin(pa) * H * 0.14, H * 0.1, H * 0.08, M); } blob(x, top[0], top[1], H * 0.1, H * 0.1, ramp('#ffd36b')); for (var sp2 = 0; sp2 < 4; sp2++) px(x, top[0] - H * 0.2 + sp2 * H * 0.13, top[1] - H * 0.2 - ((i * 2 + sp2 * 3) % 10) * u, '#bfe08e'); continue; }
-        if (k === 1) { var op = anim === 'atk' && a < -0.5; blob(x, top[0] + 2 * u, top[1] - (op ? 3 : 1) * u, H * 0.14, H * 0.08, M); blob(x, top[0] + 2 * u, top[1] + (op ? 3 : 1) * u, H * 0.14, H * 0.08, M); for (var tt = 0; tt < 4; tt++) { px(x, top[0] - H * 0.05 + tt * 2 * u, top[1] - (op ? 1 : 0), '#f4f7fa'); } eye(x, top[0], top[1] - 4 * u, P.eye); }
-        else blob(x, top[0], top[1], H * 0.08, H * 0.06, LF);
-      }
+      if (P.tree) return tree(x, P, W, H, anim, i, n);
+      if (P.shroom) return shroom(x, P, W, H, anim, i, n);
+      if (P.bush) return bush(x, P, W, H, anim, i, n);
+      if (P.flower) return /아네모네/.test(P.name || '') ? anemone(x, P, W, H, anim, i, n) : bloom(x, P, W, H, anim, i, n);
+      return vine(x, P, W, H, anim, i, n);
     },
     kraken: function (x, P, W, H, anim, i, n) {
       var u = H / 30, t = i / n * 6.283, a = atkK(anim, i), M = ramp(P.col), cx = W / 2, cy = H * 0.35 + Math.sin(t) * u, squid = /스퀴드/.test(P.name || '');
