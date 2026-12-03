@@ -65,27 +65,21 @@ O.render = (function () {
       var vx = (pl[0] + 0.3 + r() * (pl[1] - pl[0] + 0.4)) * PX, vy = (pl[2] + 0.45) * PX, len = 4 + Math.floor(r() * 6), pts = [];
       for (var k = 0; k <= len; k++) pts.push([vx, vy + k * 4, vx, vy + k * 4]);
       vines.push({ p: pts, c: vc, front: vines.length % 3 === 0, ph: r() * 6.283 }); } });
-    tileLayer = document.createElement('canvas'); tileLayer.width = map.w * PX; tileLayer.height = map.h * PX;
-    var t = tileLayer.getContext('2d'), P = S.THEME[theme] || S.THEME.plains;
+    var P = S.THEME[theme] || S.THEME.plains;
+    tileLayer = O.terrain.paint(map, P, theme); // the ground at full resolution with organic edges (client/terrain.js)
+    var t = tileLayer.getContext('2d'), surf = tileLayer.surf;
+    O.terrain.planks(t, map, P, theme);
     function solid(x, y) { return map.get(x, y) === MG.SOLID; }
     emitters = [];
     for (var y = 0; y < map.h; y++) for (var x = 0; x < map.w; x++) {
       var v = map.get(x, y), px = x * PX, py = y * PX, vr = (x * 7 + y * 13) % 3;
       if (v === MG.SOLID) {
-        var top = !solid(x, y - 1), d = 0;
-        t.drawImage(S.tile(theme, top ? 'top' : 'fill', vr), px, py);
-        while (d < 7 && solid(x, y - d - 1)) d++;
-        if (d) { t.fillStyle = 'rgba(8,4,16,' + Math.min(0.62, d * 0.095).toFixed(3) + ')'; t.fillRect(px, py, PX, PX); }
-        if (!solid(x - 1, y)) { t.fillStyle = 'rgba(255,255,255,0.13)'; t.fillRect(px, py, 2, PX); t.fillStyle = 'rgba(255,255,255,0.06)'; t.fillRect(px + 2, py, 1, PX); }
-        if (!solid(x + 1, y)) { t.fillStyle = 'rgba(0,0,0,0.28)'; t.fillRect(px + PX - 3, py, 3, PX); }
-        if (y + 1 < map.h && !solid(x, y + 1)) { t.fillStyle = 'rgba(0,0,0,0.32)'; t.fillRect(px, py + PX - 4, PX, 4); if (/forest|swamp|cave|seaforest|crystal/.test(theme) && r() < 0.35) { t.fillStyle = /crystal/.test(theme) ? P.acc : '#3f7a3a'; var vl = 4 + Math.floor(r() * 10); for (var vv = 0; vv < vl; vv++) t.fillRect(px + 6 + Math.round(Math.sin(vv * 0.7) * 1.5), py + PX + vv, 2, 1); } } // overhang + hanging vines
-        if (top && map.get(x, y - 1) === MG.AIR && r() < 0.5) {
+        if (!solid(x, y - 1) && map.get(x, y - 1) === MG.AIR && r() < 0.5) {
           var kind = dec[Math.floor(r() * dec.length)];
-          t.drawImage(S.decor(theme, kind, Math.floor(r() * 5)), px, py - PX + 1);
+          t.drawImage(S.decor(theme, kind, Math.floor(r() * 5)), px, py + surf[px + 12] - PX + 1);
           if (EMIT[kind]) emitters.push({ x: x + 0.5, y: y - 0.4, c: kind === 'crystal' ? P.acc : kind === 'ember' ? '#ff7020' : '#ffd070', r: kind === 'crystal' ? 1.6 : 2 });
         }
-      } else if (v === MG.PLAT) { t.drawImage(S.tile(theme, 'plat', vr), px, py); t.fillStyle = 'rgba(0,0,0,0.12)'; t.fillRect(px, py + 12, PX, 3); }
-      else if (v === MG.LADDER) t.drawImage(S.tile(theme, 'ladder', 0), px, py);
+      } else if (v === MG.LADDER) t.drawImage(S.tile(theme, 'ladder', 0), px, py);
       else if (v === MG.HAZARD) t.drawImage(S.tile(theme, 'hazard', vr), px, py);
     }
     fgProps = [];

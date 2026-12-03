@@ -503,37 +503,12 @@ O.sprites = (function () {
   };
   function mix(a, b, t) { var A = rgb(a), B = rgb(b); return hex(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t); }
   function rgba(c, a) { var p = rgb(c); return 'rgba(' + p[0] + ',' + p[1] + ',' + p[2] + ',' + a + ')'; }
-  // 24 px terrain tiles, three variants each: speckled soil with strata, pebbles, cracks and roots; turf with hanging
-  // blades; theme inclusions (crystal shards, embers, coral bits, ice); planks with grain; lava with crust
+  // 24 px ladder and lava tiles (the ground itself is painted per pixel by client/terrain.js)
   function tile(theme, kind, v) {
     v = v || 0;
     var key = 'tile:' + theme + kind + v; if (cache[key]) return cache[key];
     var P = THEME[theme] || THEME.plains, T2 = PX, c = canvas(T2, T2), x = c.getContext('2d'), r = O.util.rng(O.util.hash(key)), i;
-    var dark = shade(P.fill, -0.22), lite = shade(P.fill, 0.14);
-    if (kind === 'fill' || kind === 'top') {
-      R(x, 0, 0, T2, T2, P.fill);
-      for (i = 0; i < 4; i++) { var sy0 = 3 + Math.floor(r() * 20); for (var sx0 = 0; sx0 < T2; sx0++) if (r() < 0.75) R(x, sx0, sy0 + Math.round(Math.sin(sx0 * 0.4 + v) * 0.8), 1, 1, i % 2 ? dark : shade(P.fill, -0.1)); } // strata
-      for (i = 0; i < 26; i++) R(x, Math.floor(r() * T2), Math.floor(r() * T2), 1 + Math.floor(r() * 2), 1, r() < 0.5 ? dark : lite);
-      for (i = 0; i < 3; i++) { var px = Math.floor(r() * 19), py = 7 + Math.floor(r() * 14), pw = 3 + Math.floor(r() * 3); R(x, px, py, pw, 3, shade(P.fill, 0.2)); R(x, px + 1, py - 1, pw - 2, 1, shade(P.fill, 0.2)); R(x, px, py + 2, pw, 1, shade(P.fill, -0.32)); R(x, px + 1, py, 1, 1, shade(P.fill, 0.42)); }
-      if (r() < 0.5) { var cx0 = Math.floor(r() * 18), cy0 = 9 + Math.floor(r() * 10); for (i = 0; i < 5; i++) R(x, cx0 + i, cy0 + Math.floor(i * 0.6), 1, 1, shade(P.fill, -0.42)); } // crack
-      if (/crystal|void|abyss|deep/.test(theme) && r() < 0.7) { var gx = 3 + Math.floor(r() * 16), gy = 10 + Math.floor(r() * 10); R(x, gx, gy, 2, 4, P.acc); R(x, gx + 2, gy + 1, 2, 3, shade(P.acc, -0.3)); R(x, gx, gy, 1, 2, '#ffffff'); }
-      if (/volcano|inferno/.test(theme) && r() < 0.6) { R(x, Math.floor(r() * 22), 8 + Math.floor(r() * 14), 2, 1, '#ff8030'); }
-      if (/coral|seacity|seaforest|seamount/.test(theme) && r() < 0.6) { R(x, Math.floor(r() * 20), 9 + Math.floor(r() * 12), 3, 2, '#e08a8a'); }
-      if (kind === 'top') {
-        if (/plains|forest|swamp|mountain|coast|wind/.test(theme)) for (i = 0; i < 3; i++) { var rx0 = Math.floor(r() * 22); for (var ry = 7; ry < 7 + 4 + Math.floor(r() * 6); ry++) R(x, rx0 + Math.round(Math.sin(ry) * 0.7), ry, 1, 1, '#5a3a22'); } // roots
-        var turf = /snow/.test(theme) ? 5 : 6;
-        R(x, 0, 0, T2, turf, P.top); R(x, 0, 0, T2, 1, shade(P.top, 0.4)); R(x, 0, 1, T2, 1, shade(P.top, 0.18)); R(x, 0, turf - 1, T2, 1, shade(P.top, -0.12));
-        for (var j = 0; j < T2; j++) { var dp = Math.floor(r() * 4); if (dp) R(x, j, turf, 1, dp, j % 3 === 0 ? shade(P.top, -0.25) : P.top); if (r() < 0.25) R(x, j, 2 + Math.floor(r() * 2), 1, 1, shade(P.top, 0.3)); } // ragged hanging edge + tufts
-        R(x, 0, turf + 3, T2, 1, shade(P.fill, -0.18));
-        if (theme === 'snow') { for (i = 0; i < T2; i += 4) R(x, i + Math.floor(r() * 2), turf, 2, 1, '#c8dcf0'); }
-      }
-    } else if (kind === 'plat') {
-      var stone = /sky|cloud|city|seacity/.test(theme);
-      R(x, 0, 0, T2, 7, P.plat); R(x, 0, 0, T2, 1, shade(P.plat, 0.42)); R(x, 0, 6, T2, 1, shade(P.plat, -0.5)); R(x, 0, 3, T2, 1, shade(P.plat, -0.14));
-      if (stone) { R(x, 11, 0, 1, 6, shade(P.plat, -0.3)); R(x, 1, 1, 3, 1, '#ffffff'); }
-      else { for (i = 0; i < 4; i++) R(x, Math.floor(r() * 20), 1 + Math.floor(r() * 4), 3 + Math.floor(r() * 3), 1, shade(P.plat, -0.22)); R(x, 11, 0, 1, 6, shade(P.plat, -0.35)); R(x, 3, 2, 1, 1, '#e8e0d0'); R(x, 19, 4, 1, 1, '#e8e0d0'); }
-      R(x, 4, 7, 3, 4, shade(P.plat, -0.45)); R(x, 17, 7, 3, 4, shade(P.plat, -0.45)); R(x, 4, 7, 1, 4, shade(P.plat, -0.2)); R(x, 17, 7, 1, 4, shade(P.plat, -0.2));
-    } else if (kind === 'ladder') {
+    if (kind === 'ladder') {
       R(x, 7, 0, 3, T2, '#9a7038'); R(x, 14, 0, 3, T2, '#9a7038'); R(x, 7, 0, 1, T2, '#d0a868'); R(x, 14, 0, 1, T2, '#d0a868'); R(x, 9, 0, 1, T2, '#6a4a20'); R(x, 16, 0, 1, T2, '#6a4a20');
       for (var k = 0; k < 4; k++) { R(x, 7, k * 6 + 2, 10, 2, '#8a6a3a'); R(x, 7, k * 6 + 2, 10, 1, '#b08a50'); R(x, 7, k * 6 + 4, 10, 1, '#4a3018'); }
     } else if (kind === 'hazard') {
@@ -544,39 +519,88 @@ O.sprites = (function () {
     }
     return (cache[key] = snap(c));
   }
-  // small props standing on top surfaces (bottom-aligned 16x16)
-  var DECOR = { plains: ['grass', 'grass', 'flower', 'flower', 'rock'], forest: ['grass', 'fern', 'mushroom', 'flower', 'rock'], snow: ['snowtuft', 'rock', 'snowtuft'],
-    desert: ['cactus', 'rock', 'bone', 'drygrass'], swamp: ['reed', 'reed', 'mushroom', 'grass'], volcano: ['rock', 'ember', 'rock'], coast: ['shell', 'grass', 'rock'],
-    mountain: ['rock', 'grass', 'flower'], cave: ['rock', 'mushroom', 'stalag'], crystal: ['crystal', 'crystal', 'rock'], dwarf: ['rock', 'lantern', 'stalag'],
+  // small props standing on top surfaces
+  var DECOR = { plains: ['grass', 'tallgrass', 'flower', 'flower', 'rock', 'bush'], forest: ['grass', 'fern', 'mushroom', 'flower', 'rock', 'bush', 'tallgrass'], snow: ['snowtuft', 'rock', 'snowtuft'],
+    desert: ['cactus', 'rock', 'bone', 'drygrass'], swamp: ['reed', 'reed', 'mushroom', 'tallgrass', 'bush'], volcano: ['rock', 'ember', 'rock'], coast: ['shell', 'tallgrass', 'rock', 'bush'],
+    mountain: ['rock', 'grass', 'flower', 'tallgrass'], cave: ['rock', 'mushroom', 'stalag'], crystal: ['crystal', 'crystal', 'rock'], dwarf: ['rock', 'lantern', 'stalag'],
     necro: ['bone', 'rock', 'tomb'], abyss: ['crystal', 'rock'], inferno: ['ember', 'rock'], void: ['crystal', 'rock'], sky: ['cloudtuft', 'flower'], cloud: ['cloudtuft', 'flower'],
     wind: ['grass', 'rock'], city: ['flower', 'lamp'], storm: ['rock'], coral: ['coral', 'kelp', 'shell'], seacity: ['coral', 'shell'], seaforest: ['kelp', 'kelp', 'coral'],
     seamount: ['rock', 'coral'], deep: ['kelp', 'crystal'] };
   var FLOWER = ['#ff6a8a', '#ffd84a', '#ffffff', '#8ac8ff', '#c88aff'];
+  // props standing on top surfaces, drawn at full resolution on a 24x24 canvas, bottom-aligned (baseline y = 23)
   function decor(theme, kind, v) {
     var key = 'dec:' + theme + kind + v; if (cache[key]) return cache[key];
-    var P = THEME[theme] || THEME.plains, c = canvas(16 * SC, 16 * SC), x = sctx(c.getContext('2d'), SC), r = O.util.rng(O.util.hash(key)), b = 15;
+    var P = THEME[theme] || THEME.plains, c = canvas(24, 24), x = c.getContext('2d'), r = O.util.rng(O.util.hash(key)), b = 23, i, k, y;
+    var T1 = shade(P.top, -0.16), T2 = P.top, T3 = shade(P.top, 0.2), T4 = shade(P.top, 0.4), RK = [shade(P.fill, -0.4), shade(P.fill, 0.06), shade(P.fill, 0.26), shade(P.fill, 0.46)];
+    function blob(cx, cy, rx, ry, cols) { for (y = -ry; y <= ry; y++) { var w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (y * y) / (ry * ry + 0.25)))); R(x, cx - w, cy + y, w * 2 + 1, 1, y < -ry * 0.35 ? cols[2] : y < ry * 0.4 ? cols[1] : cols[0]); } R(x, cx - Math.round(rx * 0.5), cy - ry + 1, Math.max(1, Math.round(rx * 0.5)), 1, cols[3] || cols[2]); }
+    var thin = /grass|fern|flower|reed|kelp/.test(kind);
     switch (kind) {
-      case 'grass': case 'drygrass': case 'fern': for (var i = 0; i < 4; i++) { var gx = 3 + i * 3 + Math.floor(r() * 2), gh = 2 + Math.floor(r() * 4); R(x, gx, b - gh + 1, 1, gh, kind === 'drygrass' ? '#c8a860' : i % 2 ? shade(P.top, 0.25) : shade(P.top, -0.1)); if (kind === 'fern') R(x, gx - 1, b - gh + 2, 3, 1, shade(P.top, 0.15)); } break;
-      case 'flower': { var fc = FLOWER[v % FLOWER.length]; R(x, 7, b - 3, 1, 4, shade(P.top, -0.2)); R(x, 6, b - 5, 3, 2, fc); R(x, 7, b - 5, 1, 1, '#fff6c0'); R(x, 9, b - 1, 2, 1, shade(P.top, 0.2)); break; }
-      case 'rock': E(x, 8, b - 1, 3 + v % 2, 2, shade(P.fill, 0.15)); R(x, 6, b - 3, 2, 1, shade(P.fill, 0.45)); R(x, 5, b, 7, 1, shade(P.fill, -0.35)); break;
-      case 'mushroom': R(x, 7, b - 2, 2, 3, '#e8e0d0'); E(x, 8, b - 3, 3, 1, v % 2 ? '#d84a3a' : '#c8a060'); R(x, 7, b - 4, 1, 1, '#ffffff'); break;
-      case 'snowtuft': E(x, 8, b, 5, 2, '#ffffff'); R(x, 5, b - 1, 3, 1, '#e8f4ff'); break;
-      case 'cactus': R(x, 7, b - 7, 3, 8, '#4a9a4a'); R(x, 4, b - 5, 2, 3, '#4a9a4a'); R(x, 4, b - 5, 3, 1, '#4a9a4a'); R(x, 11, b - 6, 2, 3, '#4a9a4a'); R(x, 8, b - 7, 1, 7, '#6ac06a'); break;
-      case 'bone': R(x, 5, b - 1, 6, 1, '#e8e0d0'); R(x, 4, b - 2, 2, 2, '#e8e0d0'); R(x, 10, b - 2, 2, 2, '#e8e0d0'); break;
-      case 'reed': for (var q = 0; q < 3; q++) { R(x, 5 + q * 3, b - 8 + q, 1, 9 - q, '#6a8a3a'); R(x, 5 + q * 3, b - 10 + q, 1, 3, '#8a5a2a'); } break;
-      case 'ember': E(x, 8, b - 1, 3, 2, '#3a2a26'); R(x, 7, b - 2, 1, 1, '#ffb040'); R(x, 9, b - 1, 1, 1, '#ff6020'); break;
-      case 'shell': E(x, 8, b - 1, 2, 2, '#f0c8c0'); R(x, 7, b - 2, 1, 2, '#ffffff'); break;
-      case 'stalag': x.fillStyle = shade(P.fill, 0.2); x.beginPath(); x.moveTo(5, b + 1); x.lineTo(8, b - 6); x.lineTo(11, b + 1); x.fill(); R(x, 7, b - 3, 1, 3, shade(P.fill, 0.4)); break;
-      case 'crystal': x.fillStyle = P.acc; x.beginPath(); x.moveTo(6, b + 1); x.lineTo(7, b - 6 - v % 3); x.lineTo(9, b + 1); x.fill(); x.fillStyle = shade(P.acc, -0.3); x.beginPath(); x.moveTo(9, b + 1); x.lineTo(11, b - 3); x.lineTo(12, b + 1); x.fill(); R(x, 7, b - 4, 1, 3, '#ffffff'); break;
-      case 'lantern': R(x, 7, b - 8, 1, 9, '#5a4a3a'); R(x, 6, b - 10, 3, 3, '#ffd060'); R(x, 6, b - 11, 3, 1, '#3a2a1a'); break;
-      case 'tomb': R(x, 5, b - 6, 6, 7, '#8a8a90'); R(x, 6, b - 7, 4, 1, '#8a8a90'); R(x, 7, b - 5, 2, 1, '#5a5a60'); R(x, 6, b - 6, 1, 6, '#a8a8b0'); break;
-      case 'cloudtuft': E(x, 8, b, 5, 2, '#ffffff'); E(x, 6, b - 1, 3, 2, '#ffffff'); break;
-      case 'lamp': R(x, 7, b - 11, 1, 12, '#6a6a7a'); R(x, 6, b - 13, 3, 3, '#fff0a0'); break;
-      case 'coral': R(x, 7, b - 6, 2, 7, '#ff7a8a'); R(x, 5, b - 4, 2, 3, '#ff9a8a'); R(x, 10, b - 5, 2, 4, '#ff8a9a'); R(x, 7, b - 6, 1, 2, '#ffd0d0'); break;
-      case 'kelp': for (var y2 = 0; y2 < 12; y2++) R(x, 7 + Math.round(Math.sin(y2 * 0.6 + v) * 1.5), b - y2, 2, 1, y2 % 3 ? '#3a8a4a' : '#5aaa5a'); break;
+      case 'grass': case 'drygrass': case 'tallgrass': { // blades of three tones leaning at the tips
+        var gc = kind === 'drygrass' ? ['#8a6a38', '#b08a50', '#dcbc78'] : [T1, T2, T3], n = kind === 'tallgrass' ? 9 : 6, hm = kind === 'tallgrass' ? 14 : 8;
+        for (i = 0; i < n; i++) { var gx = 3 + Math.floor(i * 18 / n + r() * 2), gh = 3 + Math.floor(r() * (hm - 2)), ln = r() < 0.5 ? -1 : 1;
+          for (k = 0; k < gh; k++) R(x, gx + (k > gh * 0.6 ? ln : 0), b - k, 1, 1, gc[k > gh - 2 ? 2 : k > gh / 2 ? 1 : 0]); }
+        if (kind === 'tallgrass' && v % 2) { R(x, 12, b - 15, 1, 3, '#e8d890'); R(x, 7, b - 12, 1, 2, '#e8d890'); } // seed heads
+        break; }
+      case 'fern': for (i = 0; i < 2; i++) { var fx = 8 + i * 7, fh = 9 + Math.floor(r() * 4);
+        for (k = 0; k < fh; k++) { var sx = fx + Math.round(Math.sin(k * 0.25) * 1); R(x, sx, b - k, 1, 1, T1);
+          if (k > 1 && k % 2 === 0) { var fl = Math.max(1, Math.round((fh - k) * 0.5)); R(x, sx - fl, b - k - 1, fl, 1, k % 4 ? T2 : T3); R(x, sx + 1, b - k, fl, 1, k % 4 ? T3 : T2); } } }
+        break;
+      case 'flower': { var fc = FLOWER[v % FLOWER.length], fd = shade(fc, -0.28);
+        R(x, 11, b - 7, 1, 8, T1); R(x, 9, b - 3, 2, 1, T2); R(x, 12, b - 5, 2, 1, T3);
+        R(x, 10, b - 10, 3, 3, fc); R(x, 11, b - 11, 1, 5, fc); R(x, 9, b - 9, 5, 1, fc); R(x, 10, b - 8, 1, 1, fd); R(x, 12, b - 8, 1, 1, fd); R(x, 11, b - 9, 1, 1, '#fff2a0');
+        if (v % 2) { R(x, 15, b - 5, 1, 6, T1); R(x, 14, b - 7, 3, 2, fc); R(x, 15, b - 8, 1, 1, fc); R(x, 15, b - 7, 1, 1, '#fff2a0'); }
+        if (v % 3 === 0) { R(x, 6, b - 4, 1, 5, T1); R(x, 5, b - 6, 3, 2, FLOWER[(v + 2) % FLOWER.length]); }
+        break; }
+      case 'bush': blob(12, b - 5, 9, 5, [shade(P.top, -0.32), T1, T2, T3]); blob(8, b - 8, 5, 3, [T1, T2, T3, T4]); blob(15, b - 9, 5, 3, [T1, T2, T3, T4]);
+        for (i = 0; i < 9; i++) R(x, 5 + Math.floor(r() * 14), b - 11 + Math.floor(r() * 9), 1, 1, r() < 0.5 ? T4 : shade(P.top, -0.3));
+        if (v % 2 && /plains|forest|coast/.test(theme)) for (i = 0; i < 4; i++) R(x, 6 + Math.floor(r() * 12), b - 10 + Math.floor(r() * 7), 1, 1, v % 4 === 1 ? '#e84a5a' : '#f0e0ff');
+        break;
+      case 'rock': { var rw = 6 + (v % 3), rh = 4 + (v % 2);
+        for (y = 0; y <= rh; y++) { var ww = Math.round(rw * Math.sqrt(1 - Math.pow((rh - y) / (rh + 1), 2))); R(x, 12 - ww, b - y, ww * 2, 1, y < 2 ? RK[0] : RK[1]); }
+        R(x, 13 - rw + 1, b - rh + 1, rw, 1, RK[3]); R(x, 12 - rw + 1, b - rh + 2, rw - 1, 1, RK[2]); R(x, 13, b - rh + 2, 1, 2, RK[0]); R(x, 14, b - rh + 4, 1, 1, RK[0]);
+        if (v % 2) { R(x, 18, b - 1, 3, 2, RK[1]); R(x, 18, b - 2, 2, 1, RK[2]); }
+        if (/forest|swamp|plains|seaforest/.test(theme)) { R(x, 9, b - rh, 4, 1, T2); R(x, 10, b - rh - 1, 2, 1, T3); }
+        break; }
+      case 'mushroom': { var cap = v % 2 ? ['#9a2a26', '#d84a3a', '#f06a54'] : ['#8a6a3a', '#c8a060', '#e8c888'];
+        R(x, 11, b - 5, 3, 6, '#e8e0d0'); R(x, 11, b - 5, 1, 6, '#ffffff'); R(x, 13, b - 5, 1, 6, '#b8b0a0'); R(x, 10, b - 3, 5, 1, '#d0c8b8');
+        blob(12, b - 7, 6, 3, [cap[0], cap[1], cap[2]]); R(x, 7, b - 5, 11, 1, '#5a4030');
+        R(x, 9, b - 9, 2, 1, '#ffffff'); R(x, 14, b - 8, 1, 1, '#ffffff'); R(x, 12, b - 10, 1, 1, '#ffffff');
+        if (v % 3 === 0) { R(x, 17, b - 2, 2, 3, '#e8e0d0'); R(x, 16, b - 4, 4, 2, cap[1]); R(x, 16, b - 4, 1, 1, cap[2]); }
+        break; }
+      case 'snowtuft': blob(12, b - 3, 8, 3, ['#9fbcd8', '#d8e8f6', '#ffffff', '#ffffff']); R(x, 6, b - 8, 1, 4, '#5a4a3a'); R(x, 16, b - 7, 1, 3, '#5a4a3a'); R(x, 5, b - 9, 3, 1, '#ffffff'); R(x, 15, b - 8, 3, 1, '#ffffff'); break;
+      case 'cactus': { var C0 = '#2f6a34', C1 = '#4a9a4a', C2 = '#6ac06a';
+        R(x, 10, b - 15, 5, 16, C1); R(x, 10, b - 15, 1, 16, C2); R(x, 14, b - 15, 1, 16, C0); R(x, 12, b - 15, 1, 16, C0); R(x, 11, b - 16, 3, 1, C1);
+        R(x, 5, b - 10, 3, 5, C1); R(x, 5, b - 6, 5, 2, C1); R(x, 5, b - 10, 1, 4, C2); R(x, 17, b - 12, 3, 6, C1); R(x, 15, b - 7, 5, 2, C1); R(x, 19, b - 12, 1, 6, C0);
+        for (i = 0; i < 8; i++) R(x, 9 + (i % 2) * 7, b - 14 + i * 2, 1, 1, '#e8e8c0');
+        if (v % 2) { R(x, 11, b - 18, 3, 2, '#ff7aa8'); R(x, 12, b - 19, 1, 1, '#ffd0e0'); }
+        break; }
+      case 'bone': R(x, 6, b - 1, 11, 2, '#e8e0d0'); R(x, 4, b - 2, 3, 3, '#e8e0d0'); R(x, 16, b - 2, 3, 3, '#e8e0d0'); R(x, 6, b - 1, 11, 1, '#b8b0a0');
+        if (v % 2) { R(x, 9, b - 7, 6, 5, '#e8e0d0'); R(x, 10, b - 3, 4, 1, '#e8e0d0'); R(x, 10, b - 6, 1, 2, '#2a2420'); R(x, 13, b - 6, 1, 2, '#2a2420'); R(x, 11, b - 3, 2, 1, '#b8b0a0'); } break;
+      case 'reed': for (k = 0; k < 4; k++) { var rx = 6 + k * 4, rh2 = 11 + Math.floor(r() * 5); R(x, rx, b - rh2, 1, rh2 + 1, k % 2 ? '#6a8a3a' : '#7a9a4a'); R(x, rx, b - rh2 - 3, 1, 4, '#7a4a24'); R(x, rx, b - rh2 - 3, 1, 1, '#a06a3a'); R(x, rx + 1, b - rh2 + 3, 2, 1, '#8aaa4a'); } break;
+      case 'ember': blob(12, b - 2, 6, 3, ['#241814', '#3a2a26', '#4a3a34', '#5a4a40']); R(x, 9, b - 3, 2, 1, '#ffb040'); R(x, 13, b - 2, 3, 1, '#ff6020'); R(x, 11, b - 4, 1, 1, '#ffd890'); break;
+      case 'shell': for (k = 0; k < 4; k++) R(x, 9 + k, b - 3 + (k % 2), 1, 3 - (k % 2), k % 2 ? '#e8b0a8' : '#f8d8d0'); R(x, 8, b, 6, 1, '#c88880'); R(x, 13, b - 2, 2, 2, '#ffe8e0'); break;
+      case 'stalag': { var SG = [shade(P.fill, -0.2), shade(P.fill, 0.15), shade(P.fill, 0.35)];
+        for (y = 0; y < 12; y++) { var hw = Math.max(0, Math.round((12 - y) * 0.4)); R(x, 11 - hw, b - y, hw * 2 + 2, 1, SG[1]); R(x, 11 - hw, b - y, 1, 1, SG[2]); R(x, 12 + hw, b - y, 1, 1, SG[0]); if (y % 4 === 1) R(x, 11 - hw, b - y, hw * 2 + 2, 1, SG[0]); }
+        if (v % 2) for (y = 0; y < 6; y++) R(x, 17, b - y, 2, 1, y > 3 ? SG[2] : SG[1]);
+        break; }
+      case 'crystal': { var A1 = P.acc, A0 = shade(P.acc, -0.32), A2 = shade(P.acc, 0.35);
+        [[11, 12 + v % 3], [7, 7], [15, 9]].forEach(function (s, j) { for (y = 0; y < s[1]; y++) { var cw = Math.max(1, Math.round(2.5 * (1 - y / (s[1] + 1)))); R(x, s[0] - cw, b - y, cw, 1, j ? A0 : A1); R(x, s[0], b - y, cw, 1, j ? shade(A0, -0.2) : A0); } R(x, s[0] - 1, b - s[1] + 1, 1, 2, A2); });
+        R(x, 10, b - 9 - v % 3, 1, 1, '#ffffff'); break; }
+      case 'lantern': R(x, 11, b - 16, 2, 17, '#4a3a2a'); R(x, 11, b - 16, 1, 17, '#6a5a4a'); R(x, 8, b - 17, 8, 2, '#3a2a1a'); R(x, 9, b - 15, 6, 6, '#ffd060'); R(x, 9, b - 15, 6, 1, '#2a1a10'); R(x, 9, b - 10, 6, 1, '#2a1a10'); R(x, 10, b - 14, 2, 3, '#fff6c0'); R(x, 9, b - 15, 1, 6, '#2a1a10'); R(x, 14, b - 15, 1, 6, '#2a1a10'); break;
+      case 'tomb': { var G0 = '#5a5a62', G1 = '#8a8a92', G2 = '#a8a8b2';
+        R(x, 7, b - 10, 10, 11, G1); R(x, 8, b - 12, 8, 2, G1); R(x, 9, b - 13, 6, 1, G1); R(x, 7, b - 10, 1, 11, G2); R(x, 16, b - 10, 1, 11, G0); R(x, 8, b - 12, 1, 2, G2);
+        R(x, 11, b - 10, 2, 6, G0); R(x, 9, b - 8, 6, 2, G0); R(x, 14, b - 3, 1, 3, G0); R(x, 15, b - 1, 1, 1, G0);
+        if (/necro|swamp/.test(theme)) { R(x, 7, b - 2, 3, 2, '#4a6a3a'); R(x, 14, b - 11, 2, 1, '#4a6a3a'); } break; }
+      case 'cloudtuft': blob(12, b - 3, 8, 3, ['#c8d4e6', '#e8eef6', '#ffffff', '#ffffff']); blob(8, b - 5, 4, 3, ['#d8e0ee', '#f0f4fa', '#ffffff', '#ffffff']); blob(15, b - 6, 4, 3, ['#d8e0ee', '#f0f4fa', '#ffffff', '#ffffff']); break;
+      case 'lamp': R(x, 11, b - 19, 2, 20, '#4a4a5a'); R(x, 11, b - 19, 1, 20, '#6a6a7a'); R(x, 9, b, 6, 1, '#3a3a4a'); R(x, 8, b - 21, 8, 1, '#3a3a4a'); R(x, 9, b - 23, 6, 2, '#fff0a0'); R(x, 10, b - 23, 2, 1, '#ffffff'); R(x, 9, b - 20, 6, 1, '#5a5a6a'); break;
+      case 'coral': { var CO = ['#c84a5a', '#ff7a8a', '#ffb0b0'];
+        R(x, 11, b - 9, 2, 10, CO[1]); R(x, 7, b - 6, 2, 5, CO[1]); R(x, 8, b - 2, 4, 2, CO[1]); R(x, 15, b - 8, 2, 6, CO[1]); R(x, 12, b - 3, 4, 2, CO[1]);
+        R(x, 11, b - 9, 1, 3, CO[2]); R(x, 7, b - 6, 1, 2, CO[2]); R(x, 15, b - 8, 1, 2, CO[2]); R(x, 12, b - 8, 1, 8, CO[0]); R(x, 16, b - 7, 1, 5, CO[0]); break; }
+      case 'kelp': for (k = 0; k < 2; k++) for (y = 0; y < 15 - k * 4; y++) { var kx = 9 + k * 6 + Math.round(Math.sin(y * 0.5 + v + k) * 1.5); R(x, kx, b - y, 2, 1, y % 3 ? '#3a8a4a' : '#5aaa5a'); if (y % 4 === 2) R(x, kx + 2, b - y, 2, 1, '#4a9a50'); } break;
     }
-    return (cache[key] = snap(outline(c, rgba(shade(P.fill, -0.6), 0.9))));
+    return (cache[key] = snap(thin ? c : outline(c, rgba(shade(P.fill, -0.6), 0.9))));
   }
+
   // ---- cinematic parallax: per realm four silhouette layers (far -> near) as hard-edged masks. The renderer tints each
   // between the sky haze and the realm's dark tone (atmospheric perspective); mask alpha 254 marks a lit top edge (rim
   // light). Emissive lights (windows, lanterns, crystals, lava, spirit lights) are listed per layer and drawn additive
@@ -611,10 +635,28 @@ O.sprites = (function () {
   // the layer in its two colours (body, lit edge); re-made only when the colours change (time of day moves slowly)
   function tintLayer(L, body, rim) {
     var key = body + rim; if (L.k === key) return L.tc;
-    var c = L.tc || (L.tc = canvas(LW, LH)), d = L.mask.getContext('2d').getImageData(0, 0, LW, LH), p = d.data, B = rgb(body), Rm = rgb(rim);
-    for (var i = 0; i < p.length; i += 4) { if (!p[i + 3]) continue; var q = p[i + 3] === 254 ? Rm : B; p[i] = q[0]; p[i + 1] = q[1]; p[i + 2] = q[2]; p[i + 3] = 255; }
+    var c = L.tc || (L.tc = canvas(LW, LH)), d = L.mask.getContext('2d').getImageData(0, 0, LW, LH), p = d.data, B = rgb(body), Rm = rgb(rim), i;
+    if (!L.tex) L.tex = layerTexture(p);
+    var lit = [B, mixRGB(B, Rm, 0.45), mixRGB(B, Rm, 0.12), [B[0] * 0.88, B[1] * 0.88, B[2] * 0.9]];
+    for (i = 0; i < p.length; i += 4) { if (!p[i + 3]) continue; var q = p[i + 3] === 254 ? Rm : lit[L.tex[i >> 2]]; p[i] = q[0]; p[i + 1] = q[1]; p[i + 2] = q[2]; p[i + 3] = 255; }
     c.getContext('2d').putImageData(d, 0, 0); L.k = key;
     return c;
+  }
+  function mixRGB(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+  // inside a silhouette: a lit band just under its top edge, then soft clusters (foliage / rock masses), computed once per layer
+  function layerTexture(p) {
+    var t = new Uint8Array(LW * LH), x, y, run;
+    function h(a, b) { var n = (Math.imul(a, 374761393) + Math.imul(b, 668265263)) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }
+    function vn(fx, fy) { var xi = Math.floor(fx), yi = Math.floor(fy), xf = fx - xi, yf = fy - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), a = h(xi, yi), b2 = h(xi + 1, yi), c2 = h(xi, yi + 1), d2 = h(xi + 1, yi + 1); return a + (b2 - a) * u + (c2 - a) * v + (a - b2 - c2 + d2) * u * v; }
+    for (x = 0; x < LW; x++) for (run = 0, y = 0; y < LH; y++) {
+      var i = y * LW + x, al = p[i * 4 + 3];
+      if (!al) { run = 0; continue; }
+      if (al === 254) { run = 0; continue; }
+      run++;
+      if (run <= 2) t[i] = 1;
+      else { var n = vn(x / 7, y / 5); t[i] = n > 0.7 ? 2 : n < 0.22 ? 3 : 0; } // shortcut: the noise is not periodic at the layer seam (low contrast hides it); make it periodic if a seam shows
+    }
+    return t;
   }
   // shape kit (white on the mask); wrap() repeats a shape across the tiling seam
   function wrap(x, w, f) { f(x); if (x - w < 0) f(x + LW); if (x + w > LW) f(x - LW); }
