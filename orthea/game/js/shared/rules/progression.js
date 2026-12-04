@@ -20,9 +20,9 @@ O.prog = (function () {
     return ups;
   }
   function allocStat(ch, stat, n) {
-    n = Math.max(0, Math.min(n || 1, ch.points));
-    var room = Math.round((T.statCap - ch.stats[stat]) / T.statPerPoint);
-    n = Math.min(n, room);
+    // n comes straight from the client: only whole points count (NaN used to poison points/stats, 0.5 point bought +0.1)
+    n = Math.floor(Math.min(Number(n), ch.points, Math.round((T.statCap - ch.stats[stat]) / T.statPerPoint)));
+    if (!(n >= 1)) return 0; // also rejects NaN and a stat already at the cap
     ch.stats[stat] = Math.round((ch.stats[stat] + n * T.statPerPoint) * 10) / 10;
     ch.points -= n;
     ch.statSpent = ch.statSpent || {};
