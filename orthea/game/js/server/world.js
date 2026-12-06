@@ -262,9 +262,15 @@ O.World = (function () {
     this.pushChar(ch);
   };
   P.addProf = function (ch, key, base, grade, mult) {
-    var st = O.derive.sheet(ch);
+    var st = O.derive.sheet(ch), cents = T.stats.map(function (s) { return Math.floor(ch.stats[s] * 100); });
     var up = O.prog.addProf(ch, key, base, grade, (mult || 1) * (1 + (st.life.prof || 0) / 100));
     if (up) { this.toast(ch.id, profName(key) + ' 숙련도 ' + up + 'Lv', 'prof'); if (up % 5 === 0) this.checkDiscovery(ch); }
+    // 단련: a new 0.1 rebuilds the combat sheet and is announced; a new 0.01 only updates the stat panel (pushes are throttled)
+    var grew = T.stats.filter(function (s, i) { return Math.floor(ch.stats[s] * 10) > Math.floor(cents[i] / 10); });
+    if (grew.length) {
+      this.toast(ch.id, '단련: ' + grew.map(function (s) { return T.statNames[s] + ' ' + ch.stats[s].toFixed(1); }).join(' · '), 'prof');
+      this.refresh(ch); this.checkDiscovery(ch);
+    } else if (T.stats.some(function (s, i) { return Math.floor(ch.stats[s] * 100) > cents[i]; })) this.pushChar(ch);
     return up;
   };
   // EXP_life wrapper (v2.63 XVI) + profession proficiency

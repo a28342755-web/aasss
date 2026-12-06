@@ -11,7 +11,7 @@ O.companions = (function () {
   function sheetFor(cp) {
     var stats = {}; T.stats.forEach(function (s) { stats[s] = 1; });
     var pts = (cp.level - 1) * T.pointsPerLevel, fs = T.familyStats[cp.family];
-    stats[fs[0]] = Math.min(100, 1 + pts * 0.6 * 0.1); stats[fs[1]] = Math.min(100, 1 + pts * 0.25 * 0.1); stats.VIT = Math.min(100, 1 + pts * 0.15 * 0.1);
+    stats[fs[0]] = Math.min(100, 1 + pts * 0.6 * T.statPerPoint); stats[fs[1]] = Math.min(100, 1 + pts * 0.25 * T.statPerPoint); stats.VIT = Math.min(100, 1 + pts * 0.15 * T.statPerPoint);
     var w = FAM_WEAPON[cp.family];
     var g = Math.max(1, Math.min(5, Math.ceil(cp.level / 200)));
     var profs = {}; profs[w || 'unarmed'] = O.prog.cum(Math.min(100, Math.floor(cp.level / 8)));

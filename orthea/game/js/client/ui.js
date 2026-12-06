@@ -91,12 +91,12 @@ O.ui = (function () {
     $('panel').innerHTML = '<div class="phead">' + tabs + B('close', '✕', undefined, 'x') + '</div><div class="pbody">' + body + '</div>';
   }
   function tabChar(ch) {
-    var sh = ch.sheet, h = '<div class="cols"><div><h3>기본 능력치 <small>(시작 1.0 · 상한 100.0 · 포인트당 +0.1 · 남은 포인트 ' + ch.points + ')</small></h3><table class="stats">';
+    var sh = ch.sheet, h = '<div class="cols"><div><h3>기본 능력치 <small>(시작 ' + T.statStart.toFixed(1) + ' · 상한 ' + T.statCap.toFixed(1) + ' · 포인트당 +' + T.statPerPoint.toFixed(1) + ' · 남은 포인트 ' + ch.points + ')</small></h3><table class="stats">';
     T.stats.forEach(function (s) {
-      h += '<tr><td><b>' + T.statNames[s] + '</b> <small>' + s + '</small><br><small class="dim">' + T.statRoles[s] + '</small></td><td>' + ch.stats[s].toFixed(1) + '</td><td class="dim">유효 ' + sh.E[s].toFixed(1) + '</td><td>' +
+      h += '<tr><td><b>' + T.statNames[s] + '</b> <small>' + s + '</small><br><small class="dim">' + T.statRoles[s] + '</small></td><td>' + ch.stats[s].toFixed(2) + (ch.statTrained && ch.statTrained[s] >= 0.005 ? '<br><small class="dim">단련 +' + ch.statTrained[s].toFixed(2) + '</small>' : '') + '</td><td class="dim">유효 ' + sh.E[s].toFixed(1) + '</td><td>' +
         (ch.points ? B('alloc', '+1', { stat: s, n: 1 }) + B('alloc', '+10', { stat: s, n: 10 }) : '') + '</td></tr>';
     });
-    h += '</table><p class="dim small">구간별 수확체감: 1~20 100% · ~40 85% · ~60 70% · ~80 55% · ~100 40% (유효 최대 70.0)</p></div><div><h3>전투 수치</h3><table class="kv">';
+    h += '</table><p class="dim small">구간별 수확체감: 1~20 100% · ~40 85% · ~60 70% · ~80 55% · ~100 40% (유효 최대 70.0)<br>전투·생활로 숙련도가 오르면 관련 능력치도 단련으로 조금씩 오른다 (능력치마다 레벨×' + T.statTrain.perLevel + '까지)</p></div><div><h3>전투 수치</h3><table class="kv">';
     [['최종 공격력 (A)', fmt(sh.A)], ['방어력 (R)', fmt(sh.R) + ' (경감 ' + pct(O.stats.reduction(sh.R)) + ')'], ['최대 HP', fmt(sh.maxHP)], ['최대 MP', fmt(sh.maxMP)], ['최대 END', fmt(sh.maxEND)],
       ['치명타 확률', pct(sh.crit)], ['치명타 피해', pct(sh.critDmg)], ['회피율', pct(sh.evade)], ['명중 보정', pct(sh.acc)], ['공격 속도', '+' + pct(sh.atkSpd)], ['이동 속도', pct(sh.moveSpd)],
       ['상태이상 저항', pct(sh.statusRes)], ['무기', (T.weapons[sh.wtype] || { name: '맨손' }).name + ' (사거리 ' + sh.range + 'm)'], ['경험치', fmt(ch.exp) + ' / ' + fmt(O.stats.expToNext(ch.level))]

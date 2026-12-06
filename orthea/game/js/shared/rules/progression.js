@@ -20,10 +20,11 @@ O.prog = (function () {
     return ups;
   }
   function allocStat(ch, stat, n) {
-    // n comes straight from the client: only whole points count (NaN used to poison points/stats, 0.5 point bought +0.1)
+    // n comes straight from the client: only whole points count (NaN used to poison points/stats, a fraction bought a full step)
+    // round, not floor: a trained (fractional) stat may spend a last point that only fills up to the cap, never wasting over half
     n = Math.floor(Math.min(Number(n), ch.points, Math.round((T.statCap - ch.stats[stat]) / T.statPerPoint)));
     if (!(n >= 1)) return 0; // also rejects NaN and a stat already at the cap
-    ch.stats[stat] = Math.round((ch.stats[stat] + n * T.statPerPoint) * 10) / 10;
+    ch.stats[stat] = Math.min(T.statCap, ch.stats[stat] + n * T.statPerPoint); // no rounding: it would erase trained fractions
     ch.points -= n;
     ch.statSpent = ch.statSpent || {};
     ch.statSpent[stat] = (ch.statSpent[stat] || 0) + n;
@@ -49,8 +50,25 @@ O.prog = (function () {
     var gap = before > T.profGapCap[grade] ? T.profGapMult : 1;
     var d = base * T.profGrade[grade] * gap * (mult || 1);
     ch.profs[key] = Math.min(cum(T.profMax), (ch.profs[key] || 0) + d);
+    train(ch, key, d);
     var after = profLevel(ch, key);
     return after > before ? after : 0;
+  }
+  // stat training (단련): the same gain d also nudges the stats this skill leans on, at most level × perLevel per stat
+  function trainWeights(key) {
+    if (T.weapons[key]) return T.weapons[key].main;
+    var j = key.indexOf('job:') === 0 && jobById[key.slice(4)], fs = j && T.familyStats[j.family];
+    if (fs) { var w = {}; w[fs[0]] = 0.6; w[fs[1]] = 0.4; return w; }
+    return T.statTrain.map[key]; // special-job families have no entry: their work trains through its life proficiency
+  }
+  function train(ch, key, d) {
+    var w = trainWeights(key); if (!w || !ch.stats) return;
+    var lim = ch.level * T.statTrain.perLevel;
+    ch.statTrained = ch.statTrained || {};
+    for (var s in w) {
+      var add = Math.min(d * T.statTrain.rate * w[s], T.statCap - ch.stats[s], lim - (ch.statTrained[s] || 0));
+      if (add > 0) { ch.stats[s] += add; ch.statTrained[s] = (ch.statTrained[s] || 0) + add; }
+    }
   }
   function addSkillProf(ch, skillId, mult) {
     ch.skillProf = ch.skillProf || {};
@@ -194,7 +212,7 @@ O.prog = (function () {
     var keepProf = opt.keepProf || {};
     ch.level = 1; ch.exp = 0; ch.points = 0;
     T.stats.forEach(function (s) { ch.stats[s] = T.statStart; });
-    ch.statSpent = {};
+    ch.statSpent = {}; ch.statTrained = {};
     if (!opt.keepCash) ch.or = 0;
     if (!opt.keepItems) { ch.inv = []; ch.equip = {}; }
     // every proficiency loses round(10% of its level) (Nomad Archive: exempt; Sage passive: academic exempt)

@@ -7,7 +7,7 @@ O.DATA.T = {
   statNames: { STR: '근력', AGI: '민첩성', DEX: '손재주', VIT: '체력', END: '지구력', INT: '지능', WIL: '정신력', SEN: '감각', LUK: '행운' },
   statRoles: { STR: '물리 화력·경직', AGI: '회피·이속·공속', DEX: '명중·차징·연계', VIT: 'HP·물리 방어', END: '자원·피로 저항',
     INT: '마법 화력·MP', WIL: '저항·치유·MP', SEN: '시야·탐지·약점', LUK: '치명확률·드랍' },
-  statStart: 1.0, statCap: 100.0, statPerPoint: 0.1, pointsPerLevel: 4, maxLevel: 999,
+  statStart: 1.0, statCap: 100.0, statPerPoint: 1.0, pointsPerLevel: 4, maxLevel: 999,
   // effective-stat brackets: [upper bound, efficiency]
   diminish: [[20, 1.0], [40, 0.85], [60, 0.70], [80, 0.55], [100, 0.40]],
   mpGrowth: { physical: 5, life: 7, magic: 10, summon: 12, none: 5 },
@@ -143,6 +143,16 @@ O.DATA.T = {
   profGrade: [0, 1.0, 2.5, 5.0, 9.0, 15.0],
   profGapCap: [0, 25, 50, 75, 90, 101], profGapMult: 0.2,
   skillProfPerUse: 0.2, inheritMin: 70, inheritMax: 2, deathSkillProfKeep: 0.9,
+  // stat training (단련): every proficiency gain d adds d × rate × weight to the stats that skill leans on, at most level × perLevel per stat
+  // (weapons use their main/sub weights, combat jobs their family stats; a G1 sword hit = +0.0006 STR, a G1 craft = +0.008)
+  statTrain: { rate: 0.0002, perLevel: 0.3, map: {
+    unarmed: { STR: 0.6, AGI: 0.4 }, magic: { INT: 0.7, WIL: 0.3 }, defense: { VIT: 0.5, AGI: 0.25, WIL: 0.25 },
+    harvest: { END: 0.6, SEN: 0.4 }, farming: { END: 0.6, VIT: 0.4 }, herbalism: { SEN: 0.6, DEX: 0.4 }, mining: { STR: 0.6, END: 0.4 },
+    logging: { STR: 0.6, END: 0.4 }, fishing: { SEN: 0.5, WIL: 0.3, LUK: 0.2 }, skinning: { DEX: 0.6, STR: 0.4 }, smithing: { STR: 0.5, DEX: 0.5 },
+    alchemy: { INT: 0.6, DEX: 0.4 }, jewelcraft: { DEX: 0.6, SEN: 0.4 }, tanning: { DEX: 0.5, END: 0.5 }, woodwork: { DEX: 0.6, STR: 0.4 },
+    cooking: { DEX: 0.5, SEN: 0.5 }, tinkering: { DEX: 0.5, INT: 0.5 }, architecture: { STR: 0.5, INT: 0.5 }, tailoring: { DEX: 0.7, SEN: 0.3 },
+    research: { INT: 0.6, SEN: 0.2, LUK: 0.2 }, performance: { DEX: 0.5, WIL: 0.5 }, art: { SEN: 0.5, DEX: 0.5 }, firstaid: { WIL: 0.6, INT: 0.4 },
+    husbandry: { WIL: 0.5, VIT: 0.5 } } },
   // life EXP (v2.63 XVI)
   lifeTier: [0, 1.0, 4.5, 20.0, 90.0, 400.0],
   lifeRisk: { safe: 1.0, g1: 1.2, g2: 1.6, harsh: 2.5, deepest: 4.0 },
