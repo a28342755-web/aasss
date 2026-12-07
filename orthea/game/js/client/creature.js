@@ -299,6 +299,9 @@ O.creature = (function () {
     [/레비아탄/, 'serpent', { fin: 1, kind: 'calf', col: '#18357a' }],
     [/크라켄|옥토퍼스|스퀴드/, 'kraken', {}],
     [/젤리피시/, 'slime', { jelly: 1 }],
+    [/루키 슬라임/, 'slime', { col: '#52b85a' }],
+    [/슬러지 몬스터/, 'slime', { col: '#8a3aa8', eye: '#bfe08e' }],
+    [/스톤 슬라임/, 'slime', { col: '#c8925a' }],
     [/슬라임|슬러지/, 'slime', {}],
     [/레프리콘 쉘/, 'bug', { crab: 1, kind: 'hermit', col: '#5aa04a', shell: '#e8c860', band: '#3f8a4a', claw: '#e06a3a' }],
     [/코코넛 크랩/, 'bug', { crab: 1, kind: 'coco', col: '#4b4f8c', claw: '#d0743a' }],
@@ -418,7 +421,7 @@ O.creature = (function () {
     if (sp.body === 'humanoid' || sp.body === 'undead') { sp.body = 'rig'; sp.look = { skin: cls.palette[1], cloth: cls.palette[2], hood: cls.palette[2], weapon: 'dagger', glowEye: sp.eye }; }
     if (sp.body === 'titan') sp.body = 'brute';
     if (el === 'none' && sp.body === 'ghost') { if (!rcol) sp.col = '#8d9bb0'; if (!reye) sp.eye = '#6fe4dc'; }
-    if (el === 'none' && sp.body === 'slime') sp.col = /스톤|록/.test(n) ? '#6f7e96' : /플랜트/.test(n) ? '#3f804c' : /타임/.test(n) ? '#3f80e0' : '#5c9e56';
+    if (el === 'none' && sp.body === 'slime' && !rcol) sp.col = /스톤|록/.test(n) ? '#6f7e96' : /플랜트/.test(n) ? '#3f804c' : /타임/.test(n) ? '#3f80e0' : '#5c9e56';
     if (el !== 'none' && !RULES.some(function (r) { return r[0].test(n) && r[2].col; })) sp.col = cls.palette[0];
     if (/아이스|프로스트|스노우|블리자드|빙결|글레이셜/.test(n)) sp.frost = 1;
     if (/라바|마그마|파이어|볼케이노|인페르노|썬 파이어|스미스|포지/.test(n)) sp.lava = 1;
@@ -2112,52 +2115,126 @@ O.creature = (function () {
     if (sea && hit > 0) for (k = 0; k < 5; k++) { var bb = R(s * (1.1 + k * 0.35), ((k * 5) % 7 - 3) * u); px(x, bb[0], bb[1], k % 2 ? '#bfe08e' : '#86bf68'); } // toxic bubbles
     if (hit > 0.9) speed(x, hd[0] - s * 1.4, hd[1], H * 0.3, 2.5 * u);
   }
-  // slimes: a dome of jelly that spreads where it sits, a wobbling peak, a sheen on top and light pooling low inside,
-  // bubbles drifting up, a face; it hops with squash and stretch, crouches trembling, then launches itself mouth first and
-  // splats. Variants wear their element: ice spikes, a cooling crust over molten seams, stone plates, a sprout, a clock
-  // ticking in its belly, sludge lumps and swallowed junk.
+  // slimes: each species its own body. The rookie is a classic teardrop with a curled tip, a nucleus showing through and
+  // big shiny eyes; the frost slime slumps low under a faceted ice crust with icicles, on the puddle it freezes; the
+  // sludge monster is a tall dripping heap of muck with junk stuck in it, odd eyes, one on a stalk, and an arm of goo; the
+  // lava slime is a little volcano, crust over molten seams and a crater spitting lava; the stone slime hides under a
+  // boulder it wears as a shell, pebbles stuck in its jelly; the time slime is an hourglass of jelly in a gold frame,
+  // sand running from its head into its belly; the plant slime is a mound of leaves with a flower on top and vines
+  // trailing. All hop with squash and stretch, crouch trembling, then launch themselves mouth first and splat.
   function slime(x, P, W, H, anim, i, n) {
-    var gy = H + 1, u = H / 20, f = i / n, t = f * 6.283, a = atkK(anim, i), walk = anim === 'walk', nm = P.name || '', k;
+    var gy = H + 1, u = H / 20, f = i / n, t = f * 6.283, a = atkK(anim, i), walk = anim === 'walk', nm = P.name || '', k, j, xx, yy;
     var up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? Math.min(1, -a) : 0;
-    var frost = /프로스트/.test(nm), lava = /라바/.test(nm), stone = /스톤/.test(nm), time = /타임/.test(nm), plant = /플랜트/.test(nm), sludge = /슬러지/.test(nm);
-    var M = lava ? lined(ramp('#ff8a3d'), '#ffd36b') : ramp(P.col);
+    var kind = /프로스트/.test(nm) ? 'frost' : /라바/.test(nm) ? 'lava' : /스톤/.test(nm) ? 'stone' : /타임/.test(nm) ? 'time' : /플랜트/.test(nm) ? 'plant' : /슬러지/.test(nm) ? 'sludge' : 'rookie';
+    var M = kind === 'lava' ? lined(ramp('#ff8a3d'), '#ffd36b') : ramp(P.col);
+    if (kind === 'plant') G.tex[matId(M)] = 7; // leaves all over
     var lift = 0, sq = 1 + Math.sin(t * 2) * 0.05, lean = 0, jx = 0, fly = a > 1; // the first strike frame is the leap itself
     if (walk) { var p = (f * 2) % 1; if (p < 0.2) sq = 1 - p / 0.2 * 0.22; else if (p < 0.75) { var q = (p - 0.2) / 0.55; lift = Math.sin(q * Math.PI) * H * 0.22; sq = 1 + 0.16 * Math.abs(Math.cos(q * Math.PI)); lean = (0.5 - q) * 0.3; } else sq = 0.78 + (p - 0.75) / 0.25 * 0.22; }
     if (up > 0) { sq = 1 - up * 0.3; jx = (i % 2 ? 1 : -1) * up * u * 0.8; }
     if (hit > 0) { if (fly) { lift = H * 0.14; sq = 0.85; } else sq = 0.72 + (1 - hit) * 0.28; }
     if (recoil > 0) { sq = 1 - recoil * 0.25; jx = -recoil * u * 2; }
-    var rx = H * 0.5 / Math.sqrt(sq) * (fly ? 1.2 : 1), ry = H * 0.42 * sq, cx = W * 0.5 + hit * H * 0.32 + jx, cy = gy - ry - lift;
+    var KX = { rookie: 0.84, frost: 1.12, sludge: 0.8, lava: 1.04, stone: 1, time: 0.72, plant: 1 }[kind], KY = { rookie: 0.86, frost: 0.72, sludge: 1.15, lava: 0.88, stone: 0.92, time: 1, plant: 0.95 }[kind];
+    var rx = H * 0.5 / Math.sqrt(sq) * (fly ? 1.2 : 1) * KX, ry = H * 0.42 * sq * KY, cx = W * 0.5 + hit * H * 0.32 + jx, cy = gy - ry - lift;
     var nub = [cx - Math.sin(t * 2 - 0.8) * u * 1.2 - lean * H * 0.3 - (fly ? H * 0.12 : 0), cy - ry * 0.82];
-    if (lift < u) blob(x, cx, gy - H * 0.08, rx * 0.86, H * 0.09, M, null, 0); // a flat foot where it sits
-    blob(x, cx, cy, rx, ry, M, null, 0); blob(x, nub[0], nub[1], rx * 0.3, ry * 0.32, M, null, 0); // body and a wobbling peak
-    if (sludge) for (k = 0; k < 4; k++) { var la = -2.7 + k * 1.15; blob(x, cx + Math.cos(la) * rx * 0.82, cy + Math.sin(la) * ry * 0.8, rx * 0.22, ry * 0.2, M, null, 0); } // lumps
-    for (var X2 = Math.round(cx - rx * 0.48); X2 <= cx + rx * 0.55; X2++) { var dxn = (X2 - cx - rx * 0.03) / (rx * 0.62); px(x, X2, cy + ry * 0.76 * Math.sqrt(Math.max(0, 1 - dxn * dxn)), M.li); } // light pooling low inside the jelly
-    for (k = 0; k < 3; k++) { var bq = ((i + k * 4) % 10) / 10; px(x, cx - rx * 0.4 + k * rx * 0.28, cy + ry * 0.5 - bq * ry * 1.1, M.li); } // bubbles
-    if (time) { // a clock ticking in its belly
-      var tc = [cx - rx * 0.22, cy + ry * 0.12], cr = Math.min(rx, ry) * 0.42, h1 = t * 0.5, h2 = t * 3;
-      var nr = Math.max(12, Math.round(cr * 6.283)), tk = Math.max(1, Math.round(nr / 12)); for (k = 0; k < nr; k++) px(x, tc[0] + Math.cos(k / nr * 6.283) * cr, tc[1] + Math.sin(k / nr * 6.283) * cr, k % tk ? '#ffd36b' : '#fff0a8'); // a gold dial
-      for (k = 1; k < 4; k++) { px(x, tc[0] + Math.cos(h2) * cr * k / 4, tc[1] + Math.sin(h2) * cr * k / 4, '#f4f7fa'); if (k < 3) px(x, tc[0] + Math.cos(h1) * cr * k / 4, tc[1] + Math.sin(h1) * cr * k / 4, '#ffd36b'); }
+    var ey = cy - ry * 0.08, sheen = [cx + rx * 0.22, cy - ry * 0.64], foot = lift < u, st1 = null;
+    if (kind === 'rookie') {
+      if (foot) blob(x, cx, gy - H * 0.07, rx * 0.86, H * 0.08, M, null, 0); // a flat foot where it sits
+      blob(x, cx, cy, rx, ry, M, null, 0);
+      var tq = [nub[0] - rx * 0.05, cy - ry * 1.3], tc = [tq[0] - rx * 0.3 + Math.sin(t * 2) * u * 0.6, tq[1] + ry * 0.12];
+      tube(x, [cx - lean * H * 0.2, cy - ry * 0.4], tq, rx * 0.95, rx * 0.22, M); tube(x, tq, tc, rx * 0.22, 1.2, M); // the teardrop's tip, curling back
+      var nc = [cx - rx * 0.3, cy + ry * 0.3], nr = Math.max(2, rx * 0.2);
+      for (yy = -nr; yy <= nr; yy++) for (xx = -nr; xx <= nr; xx++) if (xx * xx + yy * yy <= nr * nr && ((Math.round(nc[0] + xx) + Math.round(nc[1] + yy)) & 1)) px(x, nc[0] + xx, nc[1] + yy, M.sd); // a nucleus showing through the jelly
+      px(x, nc[0] - nr * 0.35, nc[1] - nr * 0.35, M.hi);
+    } else if (kind === 'frost') {
+      if (foot) { fpoly(x, [cx - rx * 1.3, gy + 0.5, cx - rx * 0.95, gy - u * 1.1, cx + rx * 0.15, gy - u * 1.5, cx + rx * 1.05, gy - u, cx + rx * 1.35, gy + 0.5], ['#7ab8ff', '#bfe8ff', '#e8fbff']); blob(x, cx, gy - H * 0.06, rx * 0.95, H * 0.07, M, null, 0); } // the puddle it freezes where it sits
+      blob(x, cx, cy, rx, ry, M, null, 0);
+      SEP = true; var IC = ramp('#c4ecfb');
+      for (k = 0; k < 4; k++) { var ia = -2.7 + k * 0.6; hewn(x, [cx + Math.cos(ia) * rx * 0.6, cy + Math.sin(ia) * ry * 0.7], rx * (k === 1 || k === 2 ? 0.3 : 0.25), ry * 0.3, ia + 1.571, IC, 21 + k, CUT.ice); } // a crust of ice over its back, in facets
+      SEP = false;
+      for (k = 0; k < 4; k++) { var sa = -Math.PI / 2 + (k - 1.4) * 0.45; shard(x, [cx - rx * 0.1 + Math.cos(sa) * rx * 0.45, cy + Math.sin(sa) * ry * 0.85], H * (k === 1 ? 0.3 : k === 2 ? 0.22 : 0.15), sa + (k - 1.4) * 0.15, '#f4f7fa', '#7ab8ff'); } // ice crystals jutting from the crust
+    } else if (kind === 'sludge') {
+      if (foot) fpoly(x, [cx - rx * 1.55, gy + 0.5, cx - rx * 1.25, gy - u * 1.4, cx - rx * 0.3, gy - u * 2.1, cx + rx * 0.9, gy - u * 1.7, cx + rx * 1.5, gy - u * 0.3, cx + rx * 1.6, gy + 0.5], ['#2a1e30', '#3e2c48', '#5a4266']); // a spreading pool of muck
+      if (foot) blob(x, cx, gy - H * 0.09, rx * 1.15, H * 0.1, M, null, 0); // the heap slumps wide at the bottom
+      blob(x, cx, cy, rx, ry, M, null, 0);
+      blob(x, cx - rx * 0.35, cy - ry * 0.68, rx * 0.52, ry * 0.4, M, null, 0); blob(x, cx + rx * 0.32, cy - ry * 0.82, rx * 0.4, ry * 0.32, M, null, 0); // a lumpy top
+      var aw = up * 0.9 - hit * 0.7 + Math.sin(t) * 0.15, A0 = [cx + rx * 0.72, cy + ry * 0.05], A1 = [A0[0] + rx * 0.45, A0[1] + ry * (0.2 - aw * 0.5)], A2 = [A1[0] + rx * 0.3, A1[1] + ry * (0.28 - aw * 0.8)];
+      tube(x, A0, A1, rx * 0.4, rx * 0.28, M); tube(x, A1, A2, rx * 0.28, rx * 0.22, M); // an arm of goo, reaching
+      for (k = 0; k < 3; k++) rc(x, A2[0] + (k - 1) * u * 1.5, A2[1] + rx * 0.1, 1, u * (1 + ((i + k * 2) % 4)), M.sd); // dripping off it
+      var bo = [cx - rx * 0.95, cy - ry * 0.1], BN = ramp('#e8dcc8'); tube(x, bo, [bo[0] - rx * 0.45, bo[1] - ry * 0.35], u * 1.6, u * 1.6, BN); blob(x, bo[0] - rx * 0.48, bo[1] - ry * 0.4, u * 1.4, u * 1.4, BN, null, 0); // a bone sticking out
+      box(x, [cx - rx * 0.5, cy + ry * 0.62], rx * 0.18, ry * 0.12, -0.4, ramp('#8a6a5a'), 0); // a rusty can half sunk in it
+      for (k = 0; k < 5; k++) { var dx2 = cx + (k - 2) * rx * 0.38, d0 = cy + ry * (0.05 + (k % 2) * 0.15), dl = ry * (0.25 + ((i + k * 3) % 6) * 0.06); rc(x, dx2, d0, 1, dl, M.dk); rc(x, dx2, d0 + dl, 2, 2, M.sd); } // streaks running down the heap
+      for (k = 0; k < 3; k++) { var bq = ((i + k * 3) % 8) / 8, bp = [cx - rx * 0.4 + k * rx * 0.4, cy - ry * (0.95 + (k % 2) * 0.1)]; if (bq < 0.6) ring(x, bp[0], bp[1] - bq * u * 2, Math.max(1, u * (0.6 + bq)), '#bfe08e'); else px(x, bp[0], bp[1] - u * 2, '#e8f8c8'); } // toxic bubbles swelling and popping
+      var st0 = [cx + rx * 0.1, cy - ry * 0.95]; st1 = [st0[0] + rx * 0.15 + Math.sin(t + 1) * u, st0[1] - ry * 0.45]; tube(x, st0, st1, u * 1.6, u * 1.2, M); blob(x, st1[0], st1[1], u * 1.8, u * 1.8, ramp('#e8e0c8'), null, 0); // an eye on a stalk
+      ey = cy - ry * 0.2;
+    } else if (kind === 'lava') {
+      if (foot) { fpoly(x, [cx - rx * 1.35, gy + 0.5, cx - rx * 1.02, gy - u * 1.2, cx + rx * 1.05, gy - u * 1.3, cx + rx * 1.4, gy + 0.5], ['#352322', '#ff6a2b', '#ffd36b']); blob(x, cx, gy - H * 0.07, rx * 0.9, H * 0.08, M, null, 0); } // a molten pool, cooling dark at its edge
+      blob(x, cx, cy, rx, ry, M, null, 0);
+      var cr = [cx - rx * 0.05 - lean * H * 0.25, cy - ry * 1.12]; tube(x, [cx, cy - ry * 0.35], cr, rx * 1.15, rx * 0.6, M); // its top rises into a cone
+      SEP = true; var CR = lined(ramp('#352322'), '#ffb24a'); G.tex[matId(CR)] = 3;
+      for (k = 0; k < 5; k++) { var ca = 0.25 + k * 0.66; hewn(x, [cx + Math.cos(ca) * rx * 0.7, cy + Math.sin(ca) * ry * 0.62], rx * 0.34, ry * 0.26, ca + 1.571, CR, 61 + k, CUT.sharp); } // a crust cooling from the bottom up, molten seams between its plates
+      SEP = false;
+      fpoly(x, [cr[0] - rx * 0.32, cr[1], cr[0] - rx * 0.16, cr[1] - u * 1.6, cr[0] + rx * 0.16, cr[1] - u * 1.6, cr[0] + rx * 0.32, cr[1], cr[0] + rx * 0.16, cr[1] + u * 1.4, cr[0] - rx * 0.16, cr[1] + u * 1.4], ['#352322', '#ffb24a', '#fff0a8']); for (k = 0; k < 2; k++) rc(x, cr[0] + (k ? 0.1 : -0.14) * rx, cr[1] + u, 1, ry * (0.3 + ((i + k * 3) % 5) * 0.06), '#ffd36b'); // the crater's glowing mouth, lava running down
+      var sp = (f * 2) % 1; if (sp < 0.7) { var s7 = sp / 0.7, lb = [cr[0] + s7 * rx * 0.7, cr[1] - Math.sin(s7 * Math.PI) * H * 0.3]; rc(x, lb[0] - u, lb[1] - u, 2 * u, 2 * u, '#ffb24a'); px(x, lb[0], lb[1] - u, '#fff0a8'); px(x, lb[0] - u * 1.5, lb[1] + u * 1.2, '#ff6a2b'); } // a gob of lava spat up
+    } else if (kind === 'stone') {
+      if (foot) blob(x, cx, gy - H * 0.07, rx * 0.95, H * 0.08, M, null, 0);
+      blob(x, cx, cy + ry * 0.08, rx, ry * 0.92, M, null, 0); // the jelly, bulging out under its shell
+      SEP = true; var PB = ramp('#5f616c'); G.tex[matId(PB)] = 3;
+      [[-0.55, 0.42, 0.13], [-0.1, 0.66, 0.1], [0.62, 0.52, 0.09]].forEach(function (o, m) { hewn(x, [cx + o[0] * rx, cy + o[1] * ry], rx * o[2], rx * o[2] * 0.8, m, PB, 51 + m, CUT.sharp); }); // pebbles stuck in the jelly
+      var SR = ramp('#7a7c88'); G.tex[matId(SR)] = 3; var tl = hit * 0.3 - recoil * 0.25 - up * 0.1 + Math.sin(t * 2) * 0.03;
+      hewn(x, [cx - rx * 0.12, cy - ry * 0.4], rx * 1.02, ry * 0.72, tl, SR, 33, CUT.rough); hewn(x, [cx - rx * 0.6, cy - ry * 0.95], rx * 0.36, ry * 0.3, tl - 0.4, SR, 41, CUT.rough); // a boulder it wears as a shell
+      SEP = false;
+      var MS = ramp('#6a9a3a'); G.tex[matId(MS)] = 7; blob(x, cx - rx * 0.2, cy - ry * 1.02, rx * 0.32, ry * 0.12, MS, null, 0); tuft(x, cx - rx * 0.1, cy - ry * 1.1, H * 0.08, -1.3, 1.5, ramp('#86bf68')); // moss and a blade of grass on top
+      ey = cy + ry * 0.38;
+    } else if (kind === 'time') {
+      var by = gy - lift, lc = [cx, by - H * 0.27 * sq], lr = [rx, H * 0.23 * sq], uc = [cx - lean * H * 0.15, by - H * 0.72 * sq], ur = [rx * 0.8, H * 0.18 * sq], GD = ramp('#d8a040');
+      tube(x, [cx - rx * 1.2, by - H * 0.04], [cx - rx * 1.15, by - H * 0.95 * sq], H * 0.045, H * 0.045, GD); // the frame's back post
+      blob(x, lc[0], lc[1], lr[0], lr[1], M, null, 0); blob(x, uc[0], uc[1], ur[0], ur[1], M, null, 0); tube(x, [lc[0], lc[1] - lr[1] * 0.6], [uc[0], uc[1] + ur[1] * 0.6], rx * 0.5, rx * 0.4, M); // two bulbs of jelly and a pinched waist
+      for (yy = Math.round(uc[1] + ur[1] * 0.95); yy < lc[1] + lr[1] * 0.5; yy += 2) px(x, cx + ((yy + i) % 4 < 2 ? 0 : 1), yy + (i % 2), '#fff0a8'); // a thread of sand running through the waist
+      var mh = lr[1] * (0.2 + f * 0.35); for (yy = 0; yy < mh; yy++) { var w2 = (mh - yy) / mh * lr[0] * 0.8; rc(x, lc[0] - w2, lc[1] + lr[1] * 0.85 - yy, w2 * 2, 1, yy % 2 ? '#ffd36b' : '#f0c050'); } // the heap growing in its belly
+      rc(x, uc[0] - ur[0] * 0.5, uc[1] + ur[1] * 0.78, ur[0], 1, '#f0c050'); // the last of the sand in its head
+      box(x, [cx, by - H * 0.03], rx * 1.32, H * 0.035, 0, GD, 0); box(x, [cx, by - H * 0.97 * sq], rx * 1.28, H * 0.035, 0, GD, 0); // gold caps
+      tube(x, [cx + rx * 1.2, by - H * 0.04], [cx + rx * 1.15, by - H * 0.95 * sq], H * 0.045, H * 0.045, GD); // the front post
+      for (k = 0; k < 2; k++) { var oa = t * (k ? -1 : 1) + k * 3; px(x, uc[0] + Math.cos(oa) * rx * 1.5, uc[1] + Math.sin(oa) * ur[1] * 1.6, '#fff0a8'); } // ticks of light circling it
+      ey = uc[1] + ur[1] * 0.02; sheen = [uc[0] + ur[0] * 0.1, uc[1] - ur[1] * 0.62];
+    } else { // plant
+      if (foot) blob(x, cx, gy - H * 0.07, rx * 0.9, H * 0.08, M, null, 0);
+      var vs = [cx - rx * 0.6, cy - ry * 0.2], vp = bez(vs, [vs[0] - rx * 0.6, vs[1] - ry * 0.2], [vs[0] - rx * 0.9, gy - H * 0.05], [vs[0] - rx * 0.55 + Math.sin(t) * u * 0.5, gy - u], 5); for (j = 0; j < 5; j++) tube(x, vp[j], vp[j + 1], 2, 1.5, ramp('#2c6440')); leafP(x, vp[2], 3.4, H * 0.1, H * 0.045, '#5c9e56', '#2c6440'); leafP(x, vp[4], 2.6, H * 0.08, H * 0.035, '#86bf68', '#2c6440'); // a vine trailing behind
+      blob(x, cx, cy, rx, ry, M, null, 0); // a mound of leaves
+      var fb = [nub[0], cy - ry * 0.95], fh = [fb[0] + u + Math.sin(t) * u * 0.5, fb[1] - H * 0.16 - up * H * 0.04]; tube(x, fb, fh, 2, 1.5, ramp('#2c6440')); var sw7 = Math.sin(t) * 0.12 + up * 0.5; leafP(x, [fb[0], fb[1] + u], -2.55 + sw7, H * 0.24, H * 0.1, '#86bf68', '#3f804c'); leafP(x, [fb[0] + u, fb[1] + u], -0.55 - sw7, H * 0.21, H * 0.09, '#5c9e56', '#2c6440'); // the flower's stem between two broad seed leaves
+      var op = up ? 1 - up * 0.7 : hit ? 1.25 : 1, pr = H * 0.1 * op;
+      for (k = 0; k < 5; k++) { var pa = k / 5 * 6.283 + t * 0.1; poly(x, [fh[0], fh[1], fh[0] + Math.cos(pa - 0.45) * pr, fh[1] + Math.sin(pa - 0.45) * pr * 0.8, fh[0] + Math.cos(pa) * pr * 1.25, fh[1] + Math.sin(pa) * pr, fh[0] + Math.cos(pa + 0.45) * pr, fh[1] + Math.sin(pa + 0.45) * pr * 0.8], k % 2 ? '#ff6fc8' : '#e04a9a'); }
+      rc(x, fh[0] - u, fh[1] - u, 2 * u, 2 * u, '#ffd36b'); px(x, fh[0] - u * 0.5, fh[1] - u * 0.5, '#fff0a8'); // petals round a golden heart
+      if (hit > 0.5) for (k = 0; k < 6; k++) px(x, fh[0] + Math.cos(k) * H * (0.1 + hit * 0.06), fh[1] + Math.sin(k) * H * 0.08, k % 2 ? '#ffd36b' : '#fff0a8'); // a puff of pollen
     }
-    if (sludge) { var jb = [cx - rx * 0.42, cy + ry * 0.3]; rc(x, jb[0], jb[1], rx * 0.3, 1, '#d6dee7'); [[-1, -1], [-1, 1], [0, -1], [0, 1]].forEach(function (o) { px(x, jb[0] + (o[0] ? -1 : rx * 0.3), jb[1] + o[1], '#d6dee7'); }); for (k = 0; k < 3; k++) rc(x, cx + (k - 1) * rx * 0.7, cy + ry * 0.35, 1, ry * 0.25 + ((i + k * 3) % 6) * u * 0.5, M.sd); } // a swallowed bone, drips
-    if (stone) { SEP = true; var SR = ramp('#6f7e96'); G.tex[matId(SR)] = 3; box(x, [cx - rx * 0.45, cy - ry * 0.55], rx * 0.3, ry * 0.25, -0.4, SR, 0); box(x, [cx + rx * 0.05, cy - ry * 0.85], rx * 0.32, ry * 0.2, 0.1, SR, 0); box(x, [cx - rx * 0.78, cy - ry * 0.05], rx * 0.2, ry * 0.28, -0.9, SR, 0); SEP = false; } // stone plates on its back
-    if (lava) { SEP = true; var CR = lined(ramp('#352322'), '#ffb24a'); G.tex[matId(CR)] = 3; for (k = 0; k < 4; k++) { var ca = -2.5 + k * 0.55; box(x, [cx + Math.cos(ca) * rx * 0.62, cy + Math.sin(ca) * ry * 0.66], rx * 0.24, ry * 0.17, ca + Math.PI / 2, CR, 0); } SEP = false; } // a cooling crust
-    if (frost) for (k = 0; k < 3; k++) { var fa = -Math.PI / 2 + (k - 1) * 0.6; shard(x, [cx + Math.cos(fa) * rx * 0.62, cy + Math.sin(fa) * ry * 0.82], H * (k === 1 ? 0.26 : 0.17), fa + (k - 1) * 0.2, '#f4f7fa', '#7ab8ff'); } // ice spikes
-    if (plant) { var sb = [nub[0], nub[1] - ry * 0.22]; tube(x, sb, [sb[0] + u, sb[1] - H * 0.12], 1.5, 1, ramp('#2c6440')); leafP(x, [sb[0] + u, sb[1] - H * 0.1], -0.5 + Math.sin(t) * 0.15, H * 0.17, H * 0.055, '#86bf68', '#3f804c'); leafP(x, [sb[0] + u, sb[1] - H * 0.08], Math.PI + 0.6 + Math.sin(t + 1) * 0.15, H * 0.14, H * 0.05, '#5c9e56', '#2c6440'); rc(x, sb[0], sb[1] - H * 0.15, 2, 2, '#ff6fc8'); } // a sprout
-    rc(x, cx + rx * 0.22, cy - ry * 0.64, rx * 0.3, Math.max(1, ry * 0.11), '#f4f7fa'); px(x, cx + rx * 0.62, cy - ry * 0.38, '#f4f7fa'); // sheen
-    var big = H > 40, ey = cy - ry * 0.08, e1 = [cx + rx * 0.08, ey], e2 = [cx + rx * 0.5, ey + 1];
-    if (recoil > 0.3) [e1, e2].forEach(function (e, j) { var s2 = j ? -1 : 1; px(x, e[0] - s2, e[1] - 1, '#141a26'); px(x, e[0], e[1], '#141a26'); px(x, e[0] - s2, e[1] + 1, '#141a26'); }); // squeezed shut
-    else if (BLINK) { rc(x, e1[0] - 1, e1[1] + 1, 3, 1, '#141a26'); rc(x, e2[0] - 1, e2[1] + 1, 3, 1, '#141a26'); }
-    else [e1, e2].forEach(function (e) { rc(x, e[0] - 1, e[1] - 1, big ? 3 : 2, big ? 4 : 3, '#141a26'); px(x, e[0] - (big ? 0 : 1), e[1] - 1, '#f4f7fa'); });
-    if (up > 0.3 || hit > 0) { rc(x, e1[0] - 2, e1[1] - 3, 3, 1, '#141a26'); rc(x, e2[0] - 1, e2[1] - 3, 3, 1, '#141a26'); } // angry brows
-    var mo = [(e1[0] + e2[0]) / 2, ey + ry * 0.3];
-    if (fly || up > 0.6 || hit > 0.5) { rc(x, mo[0] - rx * 0.12, mo[1] - 1, rx * 0.26, ry * 0.22 + 1, '#2e0b14'); rc(x, mo[0] - rx * 0.05, mo[1] + ry * 0.12, rx * 0.12, 1, '#c4323a'); px(x, mo[0] - rx * 0.1, mo[1] - 1, '#f4f7fa'); px(x, mo[0] + rx * 0.08, mo[1] - 1, '#f4f7fa'); } // agape, tongue, little fangs
-    else { px(x, mo[0] - 1, mo[1], '#141a26'); px(x, mo[0], mo[1] + 1, '#141a26'); px(x, mo[0] + 1, mo[1], '#141a26'); }
-    if (lava) for (k = 0; k < 4; k++) px(x, cx + (k - 1.5) * rx * 0.4, cy - ry - ((i * 2 + k * 5) % 10) * u, k % 2 ? '#ffb24a' : '#fff0a8'); // embers
-    if (frost) for (k = 0; k < 3; k++) px(x, cx + (k - 1) * rx * 0.9, cy - ry * 0.4 + ((i + k * 3) % 7) * u, '#f4f7fa');
+    if (kind === 'rookie' || kind === 'frost' || kind === 'sludge' || kind === 'time') { rc(x, sheen[0], sheen[1], rx * 0.3, Math.max(1, ry * 0.11), '#f4f7fa'); px(x, sheen[0] + rx * 0.4, sheen[1] + ry * 0.26, '#f4f7fa'); } // sheen
+    var e1 = [cx + rx * (kind === 'time' ? 0 : 0.08), ey], e2 = [cx + rx * (kind === 'time' ? 0.4 : 0.5), ey + 1], big = H > 40, shut = recoil > 0.3, angry = up > 0.3 || hit > 0, agape = fly || up > 0.6 || hit > 0.5, mo;
+    if (kind === 'sludge') {
+      if (shut || BLINK) { rc(x, e1[0] - 2, e1[1], 4, 1, '#141a26'); rc(x, e2[0] - 1, e2[1], 2, 1, '#141a26'); }
+      else { rc(x, e1[0] - 2, e1[1] - 2, 4, 4, '#e8e0c8'); rc(x, e1[0] - 1, e1[1] - 1, 2, 2, '#141a26'); rc(x, e2[0] - 1, e2[1] - 1, 2, 2, '#e8e0c8'); px(x, e2[0], e2[1], '#141a26'); } // one big eye, one small
+      if (st1) rc(x, st1[0], st1[1] - 1, 2, 2, BLINK ? '#e8e0c8' : '#141a26'); // the stalk eye's pupil
+      mo = [cx + rx * 0.25, ey + ry * 0.42]; var mw = rx * 0.62, mhh = agape ? ry * 0.3 : ry * 0.12;
+      rc(x, mo[0] - mw / 2, mo[1], mw, mhh, '#1a1e0e'); for (k = 0; k < 4; k++) px(x, mo[0] - mw / 2 + 1 + k * mw / 4, mo[1] + (k % 2), '#d6cfa8'); // a wide crooked mouth, broken teeth
+      rc(x, mo[0] + mw * 0.2, mo[1] + mhh, 1, u * (2 + (i % 4)), M.li); // drool
+    } else {
+      var BE = kind === 'rookie', sm = kind === 'stone', EW = BE ? (big ? 4 : 3) : big ? 3 : 2, EH = BE ? (big ? 5 : 4) : sm ? (big ? 3 : 2) : big ? 4 : 3;
+      if (shut) [e1, e2].forEach(function (e, m) { var s2 = m ? -1 : 1; px(x, e[0] - s2, e[1] - 1, '#141a26'); px(x, e[0], e[1], '#141a26'); px(x, e[0] - s2, e[1] + 1, '#141a26'); }); // squeezed shut
+      else if (BLINK) [e1, e2].forEach(function (e) { rc(x, e[0] - 1, e[1] + 1, EW, 1, '#141a26'); });
+      else [e1, e2].forEach(function (e) { rc(x, e[0] - 1, e[1] - 1, EW, EH, '#141a26'); px(x, e[0] - (big ? 0 : 1) + (BE ? 1 : 0), e[1] - 1, '#f4f7fa'); if (BE) px(x, e[0] - 1, e[1] + EH - 3, '#bfe8ff'); if (kind === 'frost') rc(x, e[0] - 1, e[1] - 1, EW, Math.ceil(EH / 2), M.dk); }); // eyes: the rookie's big and shiny, the frost slime's heavy-lidded
+      if (BE && !shut) { rc(x, e1[0] - 3, e1[1] + EH - 1, 2, 1, '#ff8fa8'); rc(x, e2[0] + EW - 1, e2[1] + EH - 1, 2, 1, '#ff8fa8'); } // blushing cheeks
+      if (angry) { rc(x, e1[0] - 2, e1[1] - 3, 3, 1, '#141a26'); rc(x, e2[0] - 1, e2[1] - 3, 3, 1, '#141a26'); } // angry brows
+      else if (sm) rc(x, e1[0] - 2, e1[1] - 3, e2[0] - e1[0] + 5, 1, '#3a3c44'); // the boulder's shadow over its wary eyes
+      mo = [(e1[0] + e2[0]) / 2, ey + ry * (kind === 'time' ? 0.24 : sm ? 0.22 : 0.3)];
+      if (agape) { rc(x, mo[0] - rx * 0.12, mo[1] - 1, rx * 0.26, ry * 0.22 + 1, '#2e0b14'); rc(x, mo[0] - rx * 0.05, mo[1] + ry * 0.12, rx * 0.12, 1, '#c4323a'); px(x, mo[0] - rx * 0.1, mo[1] - 1, '#f4f7fa'); px(x, mo[0] + rx * 0.08, mo[1] - 1, '#f4f7fa'); } // agape, tongue, little fangs
+      else { px(x, mo[0] - 1, mo[1], '#141a26'); px(x, mo[0], mo[1] + 1, '#141a26'); px(x, mo[0] + 1, mo[1], '#141a26'); }
+      if (kind === 'frost' && !agape && i % 5 < 2) for (k = 0; k < 3; k++) px(x, mo[0] + rx * (0.45 + k * 0.15), mo[1] - k * u, '#e8fbff'); // frosty breath
+    }
+    if (kind === 'lava') for (k = 0; k < 4; k++) px(x, cx + (k - 1.5) * rx * 0.4, cy - ry * 1.1 - ((i * 2 + k * 5) % 10) * u, k % 2 ? '#ffb24a' : '#fff0a8'); // embers
+    if (kind === 'frost') for (k = 0; k < 4; k++) px(x, cx + (k - 1.5) * rx * 0.8, cy - ry * 1.2 + ((i + k * 3) % 9) * u * 1.5, '#f4f7fa'); // snow drifting round it
     if ((hit > 0.9 && !fly) || (walk && lift < 1 && sq < 0.85)) for (k = 0; k < 6; k++) rc(x, cx + (k < 3 ? -1 : 1) * (rx + u * (1 + (k % 3) * 2)), gy - u * (1 + ((k * 5) % 3) * 1.5), u * 1.5, u * 1.5, k % 2 ? M.li : M.b); // splat
     if (recoil > 0.5) for (k = 0; k < 4; k++) px(x, cx - rx * (0.6 + k * 0.2), cy - ry * (0.8 - k * 0.3), M.li); // flung droplets
     if (fly) speed(x, cx - rx * 1.05, cy, H * 0.3, 2 * u);
   }
+
   // luminous jellyfish: a pulsing glassy bell with a glowing clover of organs and a rim of lights, frilled oral arms and
   // long trailing tentacles beaded with light; it rises as the bell squeezes, then whips its tentacles out in a sparking sting
   function jelly(x, P, W, H, anim, i, n) {
