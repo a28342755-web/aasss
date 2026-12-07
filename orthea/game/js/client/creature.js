@@ -71,13 +71,13 @@ O.creature = (function () {
   }
   // tapered capsule of clay from a to b (widths w0, w1); limbs inherit their material's texture; the optional belly band
   // runs along the right-hand side of travel, the underside of a body drawn tail to head
-  function tube(x, a, b, w0, w1, M, belly) {
+  function tube(x, a, b, w0, w1, M, belly, l0, l1) {
     G.seq++;
     var mat = matId(M), mass = massOf(mat), bm = belly ? matId(ramp(belly)) : mat, T = G.tex[mat] || 0, dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-6, L = Math.sqrt(L2), r0 = Math.max(0.5, w0 / 2), r1 = Math.max(0.5, w1 / 2), E = Math.max(r0, r1) + 1, sd = (G.seq * 3) & 7;
     for (var Y = Math.floor(Math.min(a[1], b[1]) - E); Y <= Math.ceil(Math.max(a[1], b[1]) + E); Y++) for (var X = Math.floor(Math.min(a[0], b[0]) - E); X <= Math.ceil(Math.max(a[0], b[0]) + E); X++) {
       var t = ((X - a[0]) * dx + (Y - a[1]) * dy) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
       var ex = X - a[0] - dx * t, ey = Y - a[1] - dy * t, d2 = ex * ex + ey * ey, r = r0 + (r1 - r0) * t;
-      if (d2 <= r * r + 0.2) { var sv = (ex * dy - ey * dx) / L, ib = sv < -r * 0.3; shape(X, Y, Math.sqrt(Math.max(r * r * 0.05, r * r - d2)) * 0.95, ib ? bm : mat, mass, ib && G.tex[bm] !== undefined ? G.tex[bm] : T, Math.round(t * L) + sd, Math.round(sv) + sd); }
+      if (d2 <= r * r + 0.2) { var sv = (ex * dy - ey * dx) / L, ib = sv < -r * 0.3; shape(X, Y, Math.sqrt(Math.max(r * r * 0.05, r * r - d2)) * 0.95 + (l0 || 0) + ((l1 || 0) - (l0 || 0)) * t, ib ? bm : mat, mass, ib && G.tex[bm] !== undefined ? G.tex[bm] : T, Math.round(t * L) + sd, Math.round(sv) + sd); }
     }
     return mass;
   }
@@ -193,7 +193,9 @@ O.creature = (function () {
       if (line) { C[i] = T[5]; continue; }
       var l = x > 0 && ok(i, i - 1, k, z), r = x < w - 1 && ok(i, i + 1, k, z), u = y > 0 && ok(i, i - w, k, z), d = y < h - 1 && ok(i, i + w, k, z);
       var gx = ((r ? Zb[i + 1] : z) - (l ? Zb[i - 1] : z)) / (r && l ? 2 : 1), gy = ((d ? Zb[i + w] : z) - (u ? Zb[i - w] : z)) / (d && u ? 2 : 1);
-      var dl = (-gx * LX - gy * LY + LZ) / Math.sqrt(gx * gx + gy * gy + 1), b = dl > 0.9 ? 0 : dl > 0.66 ? 1 : dl > 0.36 ? 2 : dl > 0.06 ? 3 : 4;
+      var dl = (-gx * LX - gy * LY + LZ) / Math.sqrt(gx * gx + gy * gy + 1);
+      if (G.t[i] === 8) { var fu = G.u[i] >> 1, fv = G.v[i], fs = (((fu + (fv >> 2) + qhash(fu >> 1, fv >> 2) % 2) % 3) + 3) % 3; dl += (fs - 1) * 0.05; }
+      var b = dl > 0.9 ? 0 : dl > 0.66 ? 1 : dl > 0.36 ? 2 : dl > 0.06 ? 3 : 4;
       for (var s = 1; s <= 8; s++) { // cast shadow: the clay form shading itself, and a short contact shadow under shapes drawn in front
         var sx = Math.round(x + s * SX), sy = Math.round(y + s * SY); if (sx < 0 || sy < 0 || sx >= w || sy >= h) break;
         j = sy * w + sx; if (K[j] < 0) continue;
@@ -234,25 +236,39 @@ O.creature = (function () {
 
   // ---------------- species features from the plan's names ----------------
   var RULES = [
-    [/보어/, 'beast', { col: '#624034', tusk: 1, bristle: 1, hoof: 1, bh: 0.52, bl: 1.3, ll: 0.3, snout: 0.75, ear: 'flop' }],
-    [/울프|늑대|하운드/, 'beast', { col: '#56657e', ear: 'point', tail: 'bush', snout: 1, mane: 1, ll: 0.42 }],
-    [/혼드 불|불$/, 'beast', { col: '#4a302a', horn: 'bull', hoof: 1, bh: 0.52, bl: 1.4, ll: 0.34, snout: 0.7, ear: 'flop' }],
-    [/판테르/, 'beast', { col: '#141a26', cat: 1, tail: 'long', ear: 'point', bl: 1.45 }],
-    [/타이거/, 'beast', { col: '#c2662f', cat: 1, tail: 'long', ear: 'point', stripe: 1, bl: 1.45 }],
-    [/레오파드/, 'beast', { col: '#b0bccb', cat: 1, tail: 'long', ear: 'point', spot: 1, bl: 1.45 }],
-    [/고트/, 'beast', { col: '#b98a68', horn: 'curl', hoof: 1, beard: 1, ear: 'flop' }],
-    [/랫|(?<!박)쥐/, 'beast', { col: '#56657e', ear: 'round', tail: 'thin', snout: 1, bl: 1.2, ll: 0.3 }],
-    [/몰러/, 'beast', { col: '#352322', ear: 'none', tail: 'thin', snout: 1.1, claw: 1, ll: 0.26, bh: 0.5 }],
+    [/보어/, 'beast', { kind: 'suid', col: '#624034', bel: '#7d5442', bristle: 1 }],
+    [/프로스트 울프/, 'beast', { kind: 'canid', col: '#b0bccb', sad: '#6f7e96', bel: '#f4f7fa', tip: '#f4f7fa', mane: 1, crest: 1 }],
+    [/파이어 하운드/, 'beast', { kind: 'canid', col: '#352322', sad: '#24181a', bel: '#624034', tip: '#ff8a3d', mane: 1, flameMane: 1 }],
+    [/아이스 스카이 늑대/, 'beast', { kind: 'canid', col: '#d6dee7', bel: '#f4f7fa', tip: '#bff8ff', mane: 1, crest: 1 }],
+    [/스카이 울프|스카이 늑대/, 'beast', { kind: 'canid', col: '#8d9bb0', bel: '#f4f7fa', tip: '#f4f7fa', mane: 1 }],
+    [/하수인/, 'beast', { kind: 'canid', col: '#d6dee7', sad: '#8d9bb0', bel: '#f4f7fa', tip: '#bff8ff', mane: 1, crest: 1 }],
+    [/울프|늑대|하운드/, 'beast', { kind: 'canid', col: '#6f7e96', sad: '#425068', bel: '#b0bccb', tip: '#d6dee7', mane: 1 }],
+    [/혼드 불|불$/, 'beast', { kind: 'bovid', col: '#4a302a', bel: '#624034' }],
+    [/판테르/, 'beast', { kind: 'felid', col: '#1c2433', bel: '#263042' }],
+    [/타이거/, 'beast', { kind: 'felid', col: '#c2662f', bel: '#f2cfa8', stripe: 1, mark: '#141a26' }],
+    [/레오파드/, 'beast', { kind: 'felid', col: '#b0bccb', bel: '#f4f7fa', spot: 1, mark: '#323e53' }],
+    [/고트/, 'beast', { kind: 'caprid', col: '#d6dee7', bel: '#f4f7fa', hcol: '#4a302a' }],
+    [/부두 랫/, 'beast', { kind: 'murid', col: '#425068', bel: '#6f7e96', eyeN: '#bfe08e' }],
+    [/랫|(?<!박)쥐/, 'beast', { kind: 'murid', col: '#7d5442', bel: '#b98a68' }],
+    [/몰러/, 'beast', { kind: 'talpid', col: '#352322', bel: '#4a302a' }],
     [/호크|레이븐/, 'bird', {}],
-    [/살라만다|(?<!블)리자드/, 'beast', { col: '#c4323a', low: 1, tail: 'long', ear: 'none', scale: 1, ll: 0.26, bl: 1.5 }],
-    [/수호수|수호 짐승/, 'beast', { col: '#8d9bb0', mane: 1, ear: 'round', tail: 'bush', rune: 1, stone: 1 }],
-    [/스카이 늑대|하수인/, 'beast', { col: '#b0bccb', ear: 'point', tail: 'bush', mane: 1 }],
-    [/페가수스/, 'beast', { col: '#d6dee7', hoof: 1, wings: 'feather', horse: 1, mane: 1, snout: 1.3, ear: 'point', ll: 0.52, bl: 1.35, tail: 'bush' }],
-    [/그리폰/, 'beast', { col: '#9a6c52', wings: 'feather', beak: 1, ear: 'none', tail: 'tuft', ll: 0.4 }],
+    [/화산 살라만다/, 'beast', { kind: 'saurian', col: '#24181a', bel: '#352322', blotch: 1, mark: '#ff8a3d', crest: '#c4323a', spit: 1, scale: 1 }],
+    [/살라만다/, 'beast', { kind: 'saurian', col: '#1c2433', bel: '#263042', blotch: 1, mark: '#ffb24a', spit: 1, scale: 1 }],
+    [/(?<!블)리자드/, 'beast', { kind: 'saurian', col: '#b98a68', bel: '#f2cfa8', bands: 1, mark: '#7d5442', frill: '#17787e', eyeN: '#6fe4dc', scale: 1 }],
+    [/유적 수호수/, 'beast', { kind: 'guardian', col: '#b98a68', mane: '#7d5442', rune: 1, runec: '#ffd36b', stone: 1, mossy: 1 }],
+    [/수호수|수호 짐승/, 'beast', { kind: 'guardian', col: '#8d9bb0', mane: '#6f7e96', rune: 1, stone: 1 }],
+    [/알비노 페가수스/, 'beast', { kind: 'equid', col: '#f4f7fa', mane: '#f4f7fa', bel: '#f4f7fa', wings: 'feather', wcol: '#f4f7fa', eyeN: '#ef5a45', pink: 1, hcol: '#b77a5c' }],
+    [/페가수스/, 'beast', { kind: 'equid', col: '#b0bccb', mane: '#323e53', bel: '#d6dee7', wings: 'feather', wcol: '#d6dee7', eyeN: '#ef5a45', hcol: '#1c2433' }],
+    [/그리폰 로열 가드/, 'beast', { kind: 'griffin', col: '#b98a68', fcol: '#f4f7fa', wings: 'feather', wcol: '#9a6c52', crown: '#ffd36b' }],
+    [/선가드 그리폰/, 'beast', { kind: 'griffin', col: '#d8ae88', fcol: '#f4f7fa', wings: 'feather', wcol: '#d8ae88', beakc: '#ffd36b' }],
+    [/그리폰/, 'beast', { kind: 'griffin', col: '#9a6c52', fcol: '#d6dee7', wings: 'feather', wcol: '#7d5442' }],
+    [/머드 록키/, 'beast', { kind: 'badger', col: '#7d5442', bel: '#9a6c52', rocks: '#8d9bb0' }],
     [/트레저 미믹|미믹/, 'chest', {}],
     [/록 페이커/, 'golem', { boulder: 1 }],
-    [/인페르노 베히모스|마그마 로드/, 'beast', { heavy: 1, plate: 1, hoof: 1, horn: 'bull', bl: 1.4, bh: 0.5, ll: 0.36, snout: 0.75, col: '#352322' }], // basalt hide, magma in the cracks
-    [/베히모스|마그마 로드|제단|디멘션 왜퍼/, 'beast', { heavy: 1, plate: 1, hoof: 1, horn: 'bull', bl: 1.4, bh: 0.5, ll: 0.36, snout: 0.75 }],
+    [/마그마 로드/, 'beast', { kind: 'behemoth', col: '#24181a', plate: 1, platec: '#352322', hornc: '#ff8a3d', maw: '#ffd36b', eyeN: '#ffd36b' }],
+    [/인페르노 베히모스/, 'beast', { kind: 'behemoth', col: '#352322', plate: 1, platec: '#1c2433', hornc: '#4a302a', maw: '#ff8a3d', eyeN: '#ffd36b' }], // basalt hide, magma in the cracks
+    [/디멘션 왜퍼/, 'beast', { kind: 'behemoth', col: '#36195a', plate: 1, platec: '#7c41a8', hornc: '#b067d4', eyeN: '#ff6fc8' }],
+    [/베히모스|제단/, 'beast', { kind: 'behemoth', col: '#7d5442', plate: 1, platec: '#6f7e96', hornc: '#d8ae88', mossy: 1 }],
     [/레서 드래곤/, 'dragon', { col: '#3f804c', acc: '#c2662f' }],
     [/디멘션 드래곤/, 'dragon', { col: '#2b2140', acc: '#7c41a8', eye: '#ff6fc8', breath: 'dark' }],
     [/천상룡/, 'dragon', { col: '#e8e2d4', acc: '#ffd36b', eye: '#6fe4dc', breath: 'holy' }],
@@ -1226,127 +1242,444 @@ O.creature = (function () {
       for (k = 0; k < 5; k++) { var la2 = (k - 2) * 0.2, lr = Rs * (1.1 + (a > 1 ? 0 : (1 - hit) * 1.2)); shard(x, [cx + Math.cos(la2) * lr, cy + Math.sin(la2) * lr], H * (0.22 + (k % 2) * 0.08) * (a > 1 ? 1 : 0.6 + hit * 0.4), la2, '#7c41a8', '#1e1030'); }
     }
   }
-  var DRAW = {
-    // quadruped on a skeleton: shoulder and hip joints, legs solved by two-bone reach (elbow back, stifle forward, hock
-    // behind the foot), a lateral-sequence gait, clay masses for chest, ribs, haunch and withers, a skull with muzzle and a
-    // jaw that drops open, fur locks that break the silhouette, then the species' markings and weapons
-    beast: function (x, P, W, H, anim, i, n) {
-      var gy = H + 1, u = H / 24, f = i / n, t = f * 6.283, s = Math.sin(t), walk = anim === 'walk', a = atkK(anim, i), hvy = P.heavy ? 1.2 : 1, furry = !P.scale && !P.stone && !P.plate;
-      var M = ramp(P.col), MB = ramp(S().shade(P.col, -0.3)), DK = ramp(S().shade(P.col, -0.5)), bel = P.plate ? (P.lava ? '#561424' : S().shade(P.col, 0.15)) : S().shade(P.col, P.cat || P.low ? 0.12 : 0.3), mass = matId(M);
-      var LL = H * (P.ll || 0.38) * (P.low ? 0.72 : 1) * 1.08, BH = H * (P.bh || 0.42) * (P.low ? 0.8 : 1) * 1.12, BL = H * (P.bl || 1.3) * 0.8;
-      var crouch = anim === 'atk' && a < 0 ? -a : 0, leap = a > 0 ? a : 0, recoil = anim === 'hurt' ? -a : 0;
-      var bx = W * 0.46 + leap * BL * 0.16 - recoil * 3 * u, by = gy - LL - BH * 0.5 + crouch * LL * 0.28 - (leap > 0.5 ? (leap - 0.5) * LL * 0.7 : 0) - (walk ? Math.abs(Math.cos(t)) * u * 0.7 : 0);
-      var pitch = crouch * 0.07 - Math.min(1, leap) * 0.09 - recoil * 0.1, pc = Math.cos(pitch), ps = Math.sin(pitch);
-      function rot(dx, dy) { return [bx + dx * pc - dy * ps, by + dx * ps + dy * pc]; }
-      var SJ = rot(BL * 0.3, -BH * 0.05), HJ = rot(-BL * 0.31, -BH * 0.1), stride = walk ? BL * 0.34 : 0, lift = LL * 0.32, w = H * 0.15 * (P.heavy ? 1.5 : 1); // a behemoth stands on pillars
-      function foot(ft, far, MM) {
-        if (P.hoof) { var hs = P.heavy ? 1.3 : 1; poly(x, [ft[0] - 2.1 * u * hs, ft[1] - 2.4 * u * hs, ft[0] + 1.5 * u * hs, ft[1] - 2.4 * u * hs, ft[0] + 2.3 * u * hs, ft[1] + 0.5, ft[0] - 2.3 * u * hs, ft[1] + 0.5], far ? '#0d1018' : '#263042'); return; }
-        blob(x, ft[0] + u * 1.1, ft[1] - u * 0.8, u * 2.6, u * 1.4, MM);
-        if (!far && (P.claw || P.cat && leap > 0.3)) { px(x, ft[0] + 2.8 * u, ft[1], '#d6dee7'); px(x, ft[0] + 1.6 * u, ft[1] + 0.4, '#b0bccb'); }
-      }
-      function legF(ph, far) { // shoulder -> elbow (behind) -> wrist -> paw; the pastern folds back on the swing
-        var root = far ? [SJ[0] - 2.5 * u, SJ[1]] : SJ, MM = far ? MB : M, ft;
-        if (leap > 0.3) ft = [root[0] + LL * (0.5 + 0.45 * Math.min(1, leap)) - (far ? 2 * u : 0), root[1] + LL * (0.78 - 0.15 * Math.min(1, leap)), 0.7];
-        else if (walk) ft = step(f + ph, root[0] + LL * 0.1, stride, lift, gy);
-        else ft = [root[0] + LL * (P.low ? 0.4 : far ? -0.12 : 0.16) - crouch * LL * 0.12, gy, 0];
-        var th = 0.25 - ft[2] * 1.3, pl = LL * 0.22, wr = [ft[0] - Math.sin(th) * pl, ft[1] - Math.cos(th) * pl], el = ik(root, wr, LL * 0.52, LL * 0.5, 1);
-        tube(x, root, el, w * 1.3, w * 0.78, MM); tube(x, el, wr, w * 0.64, w * 0.5, MM); tube(x, wr, ft, w * 0.46, w * 0.42, MM); foot(ft, far, MM);
-        if (!far && furry && H > 22) tuft(x, el[0] - w * 0.2, el[1] - w * 0.1, w * 0.9, 2.5, w * 0.55, M); // elbow lock
-      }
-      function legH(ph, far) { // hip -> stifle (forward) -> hock (behind the foot) -> foot
-        var root = far ? [HJ[0] - 2.5 * u, HJ[1]] : HJ, MM = far ? MB : M, ft;
-        if (leap > 0.3) ft = [root[0] - LL * (0.35 + 0.55 * Math.min(1, leap)), root[1] + LL * 1.02, 0];
-        else if (walk) ft = step(f + ph, root[0] + LL * 0.02, stride, lift, gy);
-        else ft = [root[0] - LL * (P.low ? 0.4 : far ? -0.04 : 0.22) + crouch * LL * 0.3, gy, 0];
-        var ml = LL * (P.hoof ? 0.34 : 0.4), ma = (P.hoof ? 0.3 : 0.55) - ft[2] * 0.35 + crouch * 0.55, hk = [ft[0] - Math.sin(ma) * ml, ft[1] - Math.cos(ma) * ml], kn = ik(root, hk, LL * 0.6, LL * 0.5, -1);
-        tube(x, root, kn, w * 1.75, w * 0.92, MM); tube(x, kn, hk, w * 0.76, w * 0.52, MM); tube(x, hk, ft, w * 0.5, w * 0.42, MM); foot(ft, far, MM);
-      }
-      function tail() {
-        var type = P.tail || (P.hoof ? 'short' : 'short'); if (type === 'none') return;
-        var len = H * (type === 'long' ? 0.85 : type === 'thin' ? 0.75 : type === 'bush' ? 0.62 : type === 'tuft' ? 0.6 : 0.26), segs = type === 'short' ? 2 : 5, p0 = rot(-BL * 0.5, -BH * 0.3);
-        var ang = (type === 'long' ? 3.0 : type === 'thin' ? 3.05 : type === 'bush' ? 2.75 : type === 'tuft' ? 3.1 : 3.9) + crouch * 0.4 - Math.min(1, leap) * 0.25 + recoil * 0.3, w0 = type === 'bush' ? H * 0.2 : type === 'short' ? H * 0.1 : H * 0.075;
-        for (var k = 0; k < segs; k++) {
-          var tt = (k + 1) / segs, an = ang + (type === 'long' ? tt * 0.7 - (tt > 0.6 ? (tt - 0.6) * 3.5 : 0) : type === 'thin' ? tt * 0.6 : type === 'bush' ? tt * 0.45 : type === 'tuft' ? tt * 0.5 : 0) + Math.sin(t + k * 0.8) * 0.13 * tt;
-          var p1 = [p0[0] + Math.cos(an) * len / segs, p0[1] + Math.sin(an) * len / segs], wa = w0 * (1 - k / segs * 0.75), wb = Math.max(1, w0 * (1 - tt * (type === 'bush' ? 0.6 : 0.9)));
-          tube(x, p0, p1, wa, wb, M); if (type === 'bush' && k > 1) tuft(x, p1[0], p1[1], H * 0.09, an + 0.7, wb * 0.8, M);
-          p0 = p1;
-        }
-        if (type === 'tuft' || type === 'bush') tuft(x, p0[0], p0[1], H * 0.08, ang + 0.4, H * 0.07, type === 'bush' ? M : DK);
-        if (P.lava) blob(x, p0[0], p0[1], H * 0.05, H * 0.05, ramp('#ffb24a'));
-      }
-      if (P.wings) wing(x, rot(-BL * 0.02, -BH * 0.42), H * 0.95, s, true, P);
-      legH(0.5, true); legF(0.75, true); tail();
-      var tx = P.scale ? 5 : P.stone ? 7 : 9, bk = rot(-BL * 0.28, P.tusk ? BH * 0.06 : -BH * 0.02), rb = rot(-BL * 0.02, P.cat ? -BH * 0.06 : 0), ch = rot(BL * 0.24, BH * 0.04), wt = rot(BL * 0.18, -BH * 0.33);
-      blob(x, bk[0], bk[1], BL * (P.tusk ? 0.18 : 0.22) * hvy, BH * (P.tusk ? 0.44 : 0.5), M, null, tx); // haunch (a boar is a wedge: small rear, big shoulders)
-      blob(x, rb[0], rb[1] - (P.heavy || P.tusk ? 0 : BH * 0.04), BL * 0.33, BH * (P.cat ? 0.37 : P.heavy || P.tusk ? 0.47 : 0.41), M, bel, tx); // ribs, belly tucked behind the chest
-      blob(x, ch[0], ch[1], BL * 0.24, BH * 0.6, M, bel, tx); // deep chest
-      var hump = P.bristle || P.heavy; blob(x, wt[0], wt[1] - (hump ? BH * 0.06 : 0), BL * (hump ? 0.21 : 0.16), BH * (hump ? 0.34 : 0.24), M, null, tx); // withers (a boar's or a behemoth's hump)
-      if (P.stripe) for (var k = 0; k < 7; k++) { // tiger bands from the back line, slanting back and thinning
-        var sx = bx - BL * 0.4 + k * BL * 0.13, top = topAt(sx, mass); if (top === null) continue;
-        for (var d = 0; d < BH * 0.55; d++) { var xx = sx - d * 0.35, yy = top + 1 + d; if (onMass(xx, yy, mass)) { px(x, xx, yy, '#141a26'); if (d < BH * 0.3) px(x, xx + 1, yy, '#141a26'); } }
-      }
-      if (P.spot) for (var q = 0; q < 14; q++) { var qx = bx - BL * 0.42 + ((q * 37) % 100) / 100 * BL * 0.85, qy = by - BH * 0.35 + ((q * 53) % 100) / 100 * BH * 0.5; if (onMass(qx, qy, mass)) { px(x, qx, qy, '#263042'); px(x, qx + 1, qy, '#263042'); px(x, qx, qy + 1, '#425068'); } }
-      if (P.plate) { // a ridge of hewn armour along the spine, tallest over the shoulders, leaning back: obsidian with magma in
-        // the seams on the fire-born, violet crystal on the dimension warper, the hide's own stone on the rest
-        var PM = P.lava ? lined(ramp('#1c2433'), '#ff8a3d') : /디멘션/.test(P.name || '') ? lined(ramp('#36195a'), '#b067d4') : ramp(S().shade(P.col, -0.38)), SZ = [0.5, 0.66, 0.82, 0.95, 1, 0.9, 0.7];
-        G.tex[matId(PM)] = 3; SEP = true;
-        for (var pq = 0; pq < SZ.length; pq++) { var pqx = bx - BL * 0.3 + pq * BL * 0.09, pqt = topAt(pqx, mass); if (pqt === null) continue; var psz = SZ[pq] * H * 0.075; box(x, [pqx, pqt - psz * 0.5], psz * 0.62, psz, -0.3 + pitch, PM, 0); }
-        SEP = false;
-      }
-      if (P.bristle || P.frost) for (var b2 = 0, nb2 = P.bristle ? 13 : 8; b2 < nb2; b2++) { // a crest along the spine: bristles or ice
-        var cx2 = bx - BL * 0.3 + b2 * BL * (P.bristle ? 0.05 : 0.085), ct = topAt(cx2, mass); if (ct === null) continue;
-        if (P.frost) poly(x, [cx2 - 1.6 * u, ct + 1, cx2 + 1.6 * u, ct + 1, cx2 - 0.4 * u, ct - (3 + b2 % 3) * u], '#bff8ff');
-        else tuft(x, cx2, ct + 1.5 * u, (1.8 + (b2 * 5) % 3 * 0.45) * u, -2.25 - b2 * 0.03, 1.3 * u, DK);
-      }
-      if (P.lava) for (var lv = 0; lv < 5; lv++) { var lx2 = bx - BL * 0.3 + lv * BL * 0.15, ly2 = by - BH * 0.1 + ((lv * 5) % 3 - 1) * 2 * u; for (var e = 0; e < 3; e++) if (onMass(lx2 + e, ly2 + (e % 2), mass)) px(x, lx2 + e, ly2 + (e % 2), (i + lv) % 3 ? '#ff8a3d' : '#ffd36b'); }
-      if (P.rune) { var rx = bx - BL * 0.05, ry = by - BH * 0.05; rc(x, rx - 2 * u, ry, 4 * u, 1, '#6fe4dc'); rc(x, rx, ry - 2 * u, 1, 4 * u, '#6fe4dc'); px(x, rx - 2 * u, ry - 2 * u, '#bff8ff'); }
-      legH(0, false); legF(0.25, false);
-      if (P.lava && P.plate) for (var ck = 0; ck < 5; ck++) { // magma glowing through cracks in a basalt hide and its legs, each forking once
-        var ckx = bx - BL * 0.34 + ck * BL * 0.15, cky = by - BH * (0.28 - (ck % 2) * 0.14), cka = 1.25 + (ck % 3) * 0.3, cn = Math.round(BH * 0.5), fk = null;
-        for (var cd = 0; cd < cn; cd++) {
-          if (cd % 3 === 0) cka += ((cd * 7 + ck * 3) % 5 - 2) * 0.3;
-          ckx += Math.cos(cka); cky += Math.sin(cka); if (cd === Math.round(cn * 0.4)) fk = [ckx, cky];
-          if (onMass(ckx, cky, mass)) { px(x, ckx, cky, (cd + i * 2 + ck) % 7 ? '#ff8a3d' : '#ffd36b'); if (H > 60) px(x, ckx + 1, cky, '#c4323a'); }
-        }
-        if (fk) for (cd = 1; cd < cn * 0.35; cd++) if (onMass(fk[0] - cd * 0.8, fk[1] + cd * 0.6, mass)) px(x, fk[0] - cd * 0.8, fk[1] + cd * 0.6, '#c2662f');
-      }
-      if (furry && P.mane && H > 20) for (var fl = 0; fl < 3; fl++) { var fp = rot(BL * (0.42 - fl * 0.07), BH * (0.4 + fl * 0.05)); tuft(x, fp[0], fp[1], H * 0.07, 2.1 + fl * 0.2, H * 0.06, M); } // chest ruff
-      if (a > 1) dust(x, HJ[0] - LL * 0.6, gy - 1, 5, u, M.sd); // kicked up at take-off
-      if (P.wings) wing(x, rot(BL * 0.02, -BH * 0.45), H * 1.0, Math.sin(t + 0.5), false, P);
-      // neck and head
-      var hh = H * 0.21 * hvy, NB = rot(BL * 0.36, -BH * 0.24), up = P.horse ? 2.0 : P.low ? -0.15 : P.hoof || P.tusk ? 0.2 : P.cat ? 0.55 : 0.8;
-      var HD = [NB[0] + hh * (P.horse ? 0.9 : 1.15) + Math.min(1, leap) * hh * 0.45, NB[1] - hh * up + crouch * hh * 0.6 - recoil * hh * 0.3 + (walk ? Math.sin(t * 2) * u * 0.4 : 0)];
-      tube(x, NB, [HD[0] - hh * 0.35, HD[1] + hh * 0.1], BH * 0.62, hh * 1.25, M); // neck
-      if (P.mane) for (var mn = 0; mn < 6; mn++) { var mt = mn / 5, mp = [NB[0] + (HD[0] - hh * 0.5 - NB[0]) * mt, NB[1] - BH * 0.2 + (HD[1] - hh * 0.6 - NB[1] + BH * 0.2) * mt]; tuft(x, mp[0], mp[1], hh * (0.9 - mt * 0.3), P.horse ? -2.3 : 2.6 - mt * 0.5, hh * 0.6, P.horse ? DK : M); }
-      if (P.mane && !P.horse) for (var ru = 0; ru < 4; ru++) tuft(x, HD[0] - hh * 0.5, HD[1] + hh * (0.1 + ru * 0.25), hh * 0.8, 2.2 + ru * 0.2, hh * 0.6, M); // ruff
-      var sn = hh * (P.cat ? 0.6 : P.snout || 0.9), open = leap > 0.5 ? Math.min(1, leap) : crouch > 0.5 ? 0.3 : recoil > 0.5 ? 0.35 : 0, drop = P.horse ? hh * 0.45 : 0;
-      var mz0 = [HD[0] + hh * 0.3, HD[1] + hh * 0.1], mz1 = [HD[0] + hh * 0.38 + sn, HD[1] + hh * (P.tusk ? 0.36 : 0.28) + drop], j0 = [HD[0] + hh * 0.05, HD[1] + hh * 0.48], j1 = [mz1[0] - hh * 0.12, mz1[1] + hh * 0.28 + open * hh * 0.75];
-      if (P.horn === 'bull') tube(x, [HD[0] - hh * 0.45, HD[1] - hh * 0.5], [HD[0] - hh * 1.0, HD[1] - hh * 1.25], hh * 0.42, 1, ramp('#9a6c52')); // far horn
-      if (P.beak) {
-        blob(x, HD[0], HD[1], hh * 0.95, hh * 0.85, M);
-        poly(x, [HD[0] + hh * 0.55, HD[1] - hh * 0.35, HD[0] + hh * 0.75 + sn * 1.1, HD[1] - hh * 0.05, HD[0] + hh * 0.7 + sn * 1.05, HD[1] + hh * 0.35, HD[0] + hh * 0.55, HD[1] + hh * 0.3], '#ffb24a');
-        if (open) poly(x, [HD[0] + hh * 0.55, HD[1] + hh * 0.3, HD[0] + hh * 0.6 + sn * 0.8, HD[1] + hh * 0.35 + open * hh * 0.5, HD[0] + hh * 0.5, HD[1] + hh * 0.5], '#c2662f');
-      } else {
-        if (open > 0.2) poly(x, [j0[0] + hh * 0.2, j0[1] - hh * 0.2, mz1[0], mz1[1] + hh * 0.1, j1[0], j1[1]], '#2e0b14'); // mouth, behind muzzle and jaw
-        tube(x, j0, j1, hh * 0.6, hh * 0.36, M); // jaw
-        blob(x, HD[0], HD[1], hh * 0.95, hh * 0.82, M); // skull
-        tube(x, mz0, mz1, hh * 1.08, hh * (P.tusk ? 0.92 : 0.6), M); // muzzle
-        if (open > 0.2) for (var tt = 0; tt < 3; tt++) { px(x, mz1[0] - hh * 0.15 - tt * hh * 0.3, mz1[1] + hh * 0.3, '#f4f7fa'); px(x, j1[0] - hh * 0.1 - tt * hh * 0.3, j1[1] - hh * 0.2, '#d6dee7'); }
-        else rc(x, mz1[0] - sn * 0.9, mz1[1] + hh * 0.28, sn * 0.8, 1, DK.dk); // closed mouth line
-        if (P.tusk) { poly(x, [mz1[0] - hh * 0.05, mz1[1] - hh * 0.3, mz1[0] + hh * 0.35, mz1[1] - hh * 0.2, mz1[0] + hh * 0.35, mz1[1] + hh * 0.25, mz1[0] - hh * 0.05, mz1[1] + hh * 0.3], '#b77a5c'); px(x, mz1[0] + hh * 0.2, mz1[1] - hh * 0.05, '#2e0b14'); px(x, mz1[0] + hh * 0.2, mz1[1] + hh * 0.1, '#2e0b14'); // snout disc
-          tube(x, [j1[0] - hh * 0.2, j1[1] - hh * 0.1], [j1[0] - hh * 0.05, mz1[1] - hh * 0.45], hh * 0.36, 1, ramp('#f4f7fa')); }
-        else rc(x, mz1[0] - u * 0.4, mz1[1] - hh * 0.36, Math.max(2, 1.8 * u), Math.max(2, 1.4 * u), '#0d1018'); // nose
-        if (P.beard) tuft(x, j1[0] - hh * 0.35, j1[1] + hh * 0.15, hh * 0.9, 1.75, hh * 0.5, ramp(M.li));
-        if (furry && H > 20) tuft(x, HD[0] - hh * 0.2, HD[1] + hh * 0.55, hh * 0.65, 2.3, hh * 0.45, M); // cheek lock
-      }
-      if (P.ear === 'point') { poly(x, [HD[0] - hh * 0.5, HD[1] - hh * 0.4, HD[0] + hh * 0.08, HD[1] - hh * 0.62, HD[0] - hh * 0.36, HD[1] - hh * 1.5], M.b); px(x, HD[0] - hh * 0.28, HD[1] - hh * 0.75, DK.b); px(x, HD[0] - hh * 0.3, HD[1] - hh * 0.95, DK.b); }
-      if (P.ear === 'round') { blob(x, HD[0] - hh * 0.35, HD[1] - hh * 0.72, hh * 0.38, hh * 0.34, M); px(x, HD[0] - hh * 0.35, HD[1] - hh * 0.72, '#b77a5c'); }
-      if (P.ear === 'flop') poly(x, [HD[0] - hh * 0.55, HD[1] - hh * 0.45, HD[0] - hh * 0.05, HD[1] - hh * 0.65, HD[0] - hh * 0.95, HD[1] + hh * 0.2], M.sd);
-      if (P.horn === 'bull') { tube(x, [HD[0] - hh * 0.1, HD[1] - hh * 0.55], [HD[0] + hh * 0.35, HD[1] - hh * 1.15], hh * 0.5, hh * 0.3, ramp('#d8ae88')); tube(x, [HD[0] + hh * 0.35, HD[1] - hh * 1.15], [HD[0] + hh * 0.8, HD[1] - hh * 1.3], hh * 0.3, 1, ramp('#f2cfa8')); }
-      if (P.horn === 'curl') { var hc = ramp('#b98a68'); tube(x, [HD[0] - hh * 0.15, HD[1] - hh * 0.6], [HD[0] - hh * 0.85, HD[1] - hh * 0.95], hh * 0.55, hh * 0.45, hc); tube(x, [HD[0] - hh * 0.85, HD[1] - hh * 0.95], [HD[0] - hh * 1.15, HD[1] - hh * 0.2], hh * 0.45, hh * 0.35, hc); tube(x, [HD[0] - hh * 1.15, HD[1] - hh * 0.2], [HD[0] - hh * 0.8, HD[1] + hh * 0.25], hh * 0.35, 1, hc); }
-      var ex = HD[0] + hh * 0.3, ey = HD[1] - hh * 0.18; eye(x, ex, ey, P.eye, H > 30);
-      if (!BLINK) { px(x, ex - u, ey - 1.6 * u, DK.dk); px(x, ex, ey - 1.3 * u, DK.dk); px(x, ex + u, ey - u, DK.dk); } // brow
+  // ---------------- quadrupeds ----------------
+  // Every four-legged species is one skeleton posed per archetype (QK): the body is swept from a side profile so it
+  // lights as one smooth form (soft swells for shoulder and haunch, a saddle over the back, a pale belly, coat markings
+  // painted on the same clay), the legs reach on two bones with paws (elbow behind, stifle forward, hock behind the
+  // foot), hooves (long cannons, a fetlock, a keratin wedge), a lizard's sprawl or a mole's spades, and each archetype
+  // brings its own neck, head, tail and attack: pounce, charge, rear or lunge.
+  function qcrs(a, b, c, d, t) { var t2 = t * t; return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t2 * t); }
+  function qprof(rows, X, col) { // a profile column at X, Catmull-Rom between rows [x, top, bottom]
+    var n = rows.length, k = 0; while (k < n - 2 && rows[k + 1][0] < X) k++;
+    var b = rows[k], c = rows[k + 1], tt = Math.max(0, Math.min(1, (X - b[0]) / ((c[0] - b[0]) || 1)));
+    return qcrs(rows[Math.max(0, k - 1)][col], b[col], c[col], rows[Math.min(n - 1, k + 2)][col], tt);
+  }
+  // a rotated frame: local (dx, dy) turned by ang about the local pivot (px, py), placed at (ox, oy); inv maps back
+  function qframe(ox, oy, ang, px0, py0) {
+    var px1 = px0 || 0, py1 = py0 || 0, c = Math.cos(ang), s = Math.sin(ang);
+    var F = function (dx, dy) { dx -= px1; dy -= py1; return [ox + px1 + dx * c - dy * s, oy + py1 + dx * s + dy * c]; };
+    F.inv = function (X, Y) { var dx = X - ox - px1, dy = Y - oy - py1; return [px1 + dx * c + dy * s, py1 - dx * s + dy * c]; };
+    F.a = ang; return F;
+  }
+  // body swept from its side profile (rows [x, top, bottom] in frame F, rear to front): round in section (o.k depth to
+  // height), swells o.sw [x, y, rx, ry, h] raised on it as muscle; o.mk(x, y, q) may give another material (belly,
+  // saddle, stripes) for a pixel at section height q (-1 back .. 1 belly), still the same mass, so it lights as one form
+  function qsweep(F, rows, M, o) {
+    G.seq++;
+    var mat = matId(M), mass = massOf(mat), T = o.tex || 0, sw = o.sw || [], k = o.k || 0.8, x0 = rows[0][0], x1 = rows[rows.length - 1][0], N = Math.ceil(x1 - x0) + 1, TP = [], BT = [], y0 = 1e9, y1 = -1e9, j, X, Y;
+    for (j = 0; j < N; j++) { TP[j] = qprof(rows, x0 + j, 1); BT[j] = qprof(rows, x0 + j, 2); y0 = Math.min(y0, TP[j]); y1 = Math.max(y1, BT[j]); }
+    var X0 = 1e9, X1 = -1e9, Y0 = 1e9, Y1 = -1e9;
+    [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].forEach(function (q) { var w = F(q[0], q[1]); X0 = Math.min(X0, w[0]); X1 = Math.max(X1, w[0]); Y0 = Math.min(Y0, w[1]); Y1 = Math.max(Y1, w[1]); });
+    for (Y = Math.floor(Y0) - 1; Y <= Math.ceil(Y1) + 1; Y++) for (X = Math.floor(X0) - 1; X <= Math.ceil(X1) + 1; X++) {
+      var L = F.inv(X, Y); j = Math.round(L[0] - x0); if (j < 0 || j >= N || L[1] < TP[j] - 0.5 || L[1] > BT[j] + 0.5) continue;
+      var r = Math.max(0.5, (BT[j] - TP[j]) / 2), q = Math.max(-1, Math.min(1, (L[1] - TP[j] - r) / r)), xe = (L[0] - (x0 + x1) / 2) / ((x1 - x0) / 2), z = r * k * Math.sqrt(Math.max(0.04, 1 - q * q)) * Math.sqrt(Math.max(0.05, 1 - xe * xe * xe * xe));
+      for (var e = 0; e < sw.length; e++) { var ex = (L[0] - sw[e][0]) / sw[e][2], ey = (L[1] - sw[e][1]) / sw[e][3], d = ex * ex + ey * ey; if (d < 1) z += sw[e][4] * (1 - d) * (1 - d); }
+      var mm = o.mk ? o.mk(L[0], L[1], q) : -1; if (mm < 0) mm = mat;
+      if (G.tex[mm] === undefined) G.tex[mm] = T;
+      shape(X, Y, z, mm, mass, G.tex[mm], Math.round(L[0]), Math.round(L[1]));
+    }
+    return mass;
+  }
+  // a leg as a chain of bones through the joints J with a width at each; lift raises it off the body toward the foot,
+  // so a near thigh grows out of the hip but shows its fold over the flank
+  function qlimb(x, J, Wd, M, lift) { for (var k = 0; k < J.length - 1; k++) tube(x, J[k], J[k + 1], Wd[k], Wd[k + 1], M, null, k ? lift : 0, lift); }
+  function qpoly(x, R, s, a, col) { var o = []; for (var k = 0; k < a.length; k += 2) { var q = R(a[k] * s, a[k + 1] * s); o.push(q[0], q[1]); } poly(x, o, col); }
+  function qhash(a, b) { return ((a * 73856093) ^ (b * 19349663)) >>> 0; }
+  // an almond eye under a lid line: iris, pupil toward the front (a slit for cats and lizards), a catch light; shut on blinks
+  function qeye(x, q, s, col, slit) {
+    var X = Math.round(q[0]), Y = Math.round(q[1]), w = Math.max(2, Math.round(s * 0.3)), h = Math.max(1, Math.round(s * 0.17));
+    if (BLINK) { rc(x, X - 1, Y + h - 1, w + 1, 1, '#141a26'); return; }
+    rc(x, X - 1, Y - 1, w + 1, 1, '#141a26'); rc(x, X, Y, w, h, col);
+    if (w >= 3) { var pw = slit ? 1 : Math.max(1, Math.round(w * 0.4)); rc(x, X + w - pw - (slit ? 1 : 0), Y, pw, h, '#06070d'); if (h >= 2) px(x, X + 1, Y, '#fff0a8'); }
+  }
+  function qpaw(x, ft, s, M, near, claws) { // toes forward, heel up, a flat sole
+    blob(x, ft[0] + s * 0.3, ft[1] - s * 0.32, s * 0.72, s * 0.4, M, null, 0, 0.75);
+    if (near && claws && s > 2.5) for (var c = 0; c < 2; c++) px(x, ft[0] + s * (0.95 - c * 0.38), ft[1] - (c ? 0 : 1), '#d6dee7');
+  }
+  function qhoof(x, ft, s, col, near) { // a keratin wedge: sloped front, flat sole
+    poly(x, [ft[0] - s * 0.5, ft[1] - s * 0.85, ft[0] + s * 0.22, ft[1] - s * 0.85, ft[0] + s * 0.7, ft[1] + 0.5, ft[0] - s * 0.55, ft[1] + 0.5], near ? col : S().shade(col, -0.35));
+  }
+  // archetypes: wh withers height, bd chest depth, bl body length (of H); prof the side profile in (bl, bd) units, rear to
+  // front, 0 the withers line; sj shoulder, hj hip, nb neck base on the body; hd head centre from the neck base (of H), hs
+  // head unit, ha head pitch; fw / hw leg widths (of bd) at each joint; fl / hl bone lengths (of the joint's height)
+  var QK = {
+    canid: { wh: 0.58, bd: 0.32, bl: 0.72, sj: [0.32, 0.52], hj: [-0.32, 0.4], nb: [0.36, 0.24], hd: [0.21, -0.1], hs: 0.175, ha: 0.1, nw: 0.62,
+      prof: [[-0.5, 0.28, 0.6], [-0.46, 0.08, 0.8], [-0.38, 0.02, 0.84], [-0.26, 0.06, 0.66], [-0.12, 0.08, 0.62], [0.02, 0.06, 0.74], [0.14, 0.02, 0.92], [0.26, 0, 1], [0.38, 0.06, 0.97], [0.47, 0.2, 0.8], [0.52, 0.42, 0.62]],
+      sw: [[0.27, 0.42, 0.2, 0.42, 0.16], [-0.33, 0.4, 0.18, 0.45, 0.2]], fw: [0.55, 0.3, 0.17, 0.15], hw: [0.7, 0.34, 0.17, 0.15], fl: [0.45, 0.4, 0.2], hl: [0.42, 0.4, 0.3], ma: 0.3, pa: 0.22,
+      foot: 'paw', ps: 0.2, tail: 'bush', head: 'canid', atk: 'pounce', eye: '#ffb24a', cs: 0.34, bq: 0.5 },
+    felid: { wh: 0.5, bd: 0.3, bl: 0.84, sj: [0.32, 0.5], hj: [-0.33, 0.34], nb: [0.4, 0.3], hd: [0.17, -0.04], hs: 0.16, ha: 0.06, nw: 0.66,
+      prof: [[-0.5, 0.22, 0.6], [-0.45, 0.04, 0.82], [-0.34, -0.02, 0.86], [-0.2, 0.06, 0.7], [-0.04, 0.08, 0.74], [0.12, 0.03, 0.9], [0.26, -0.04, 1], [0.38, 0, 0.98], [0.47, 0.16, 0.84], [0.52, 0.4, 0.64]],
+      sw: [[0.24, 0.38, 0.2, 0.45, 0.16], [-0.33, 0.36, 0.17, 0.45, 0.17]], fw: [0.62, 0.34, 0.22, 0.2], hw: [0.75, 0.34, 0.18, 0.16], fl: [0.46, 0.42, 0.2], hl: [0.44, 0.42, 0.32], ma: 0.36, pa: 0.2,
+      foot: 'paw', ps: 0.24, tail: 'rope', head: 'felid', atk: 'pounce', eye: '#bfe08e', cs: 0.3, claws: 1 },
+    suid: { wh: 0.56, bd: 0.38, bl: 0.8, sj: [0.3, 0.56], hj: [-0.3, 0.4], nb: [0.4, 0.34], hd: [0.15, 0.1], hs: 0.19, ha: 0.42, nw: 0.95,
+      prof: [[-0.5, 0.32, 0.64], [-0.45, 0.14, 0.8], [-0.33, 0.08, 0.86], [-0.15, 0.04, 0.92], [0.05, -0.05, 0.98], [0.2, -0.15, 1], [0.32, -0.16, 0.99], [0.43, -0.04, 0.92], [0.5, 0.2, 0.76]],
+      sw: [[0.22, 0.3, 0.22, 0.45, 0.14], [-0.3, 0.38, 0.17, 0.42, 0.1]], fw: [0.52, 0.24, 0.12, 0.11], hw: [0.62, 0.26, 0.12, 0.11], fl: [0.44, 0.4, 0.22], hl: [0.42, 0.4, 0.3], ma: 0.18, pa: 0.3,
+      foot: 'hoof', ps: 0.16, hcol: '#24181a', tail: 'stub', head: 'suid', atk: 'charge', eye: '#ef5a45', cs: 0.18 },
+    bovid: { wh: 0.58, bd: 0.4, bl: 0.86, sj: [0.3, 0.56], hj: [-0.33, 0.34], nb: [0.4, 0.3], hd: [0.15, 0.12], hs: 0.2, ha: 0.55, nw: 1.0,
+      prof: [[-0.5, 0.16, 0.6], [-0.46, 0.02, 0.8], [-0.36, -0.02, 0.86], [-0.2, 0.03, 0.9], [0, 0.02, 0.96], [0.16, -0.08, 1], [0.28, -0.16, 1.02], [0.4, -0.08, 0.98], [0.49, 0.18, 0.8]],
+      sw: [[0.22, 0.34, 0.22, 0.45, 0.14], [-0.33, 0.34, 0.17, 0.45, 0.12]], fw: [0.5, 0.22, 0.12, 0.13], hw: [0.62, 0.26, 0.12, 0.13], fl: [0.44, 0.4, 0.24], hl: [0.42, 0.42, 0.32], ma: 0.12, pa: 0.25,
+      foot: 'hoof', ps: 0.24, hcol: '#24181a', tail: 'tuft', head: 'bovid', atk: 'charge', eye: '#ef5a45', cs: 0.2 },
+    caprid: { wh: 0.54, bd: 0.36, bl: 0.7, sj: [0.32, 0.52], hj: [-0.32, 0.34], nb: [0.4, 0.26], hd: [0.15, -0.12], hs: 0.16, ha: 0.3, nw: 0.8,
+      prof: [[-0.5, 0.2, 0.6], [-0.44, 0.03, 0.82], [-0.32, 0, 0.88], [-0.15, 0.04, 0.9], [0.05, 0.02, 0.95], [0.22, -0.06, 1], [0.36, -0.06, 0.98], [0.46, 0.1, 0.86], [0.51, 0.36, 0.66]],
+      sw: [[0.24, 0.36, 0.2, 0.42, 0.12], [-0.32, 0.36, 0.17, 0.42, 0.12]], fw: [0.46, 0.24, 0.13, 0.13], hw: [0.56, 0.26, 0.13, 0.13], fl: [0.44, 0.42, 0.24], hl: [0.42, 0.42, 0.32], ma: 0.14, pa: 0.25,
+      foot: 'hoof', ps: 0.2, hcol: '#352322', tail: 'flag', head: 'caprid', atk: 'rear', eye: '#ffd36b', cs: 0.3 },
+    murid: { wh: 0.42, bd: 0.3, bl: 0.8, sj: [0.3, 0.6], hj: [-0.3, 0.45], nb: [0.42, 0.45], hd: [0.15, 0.02], hs: 0.17, ha: 0.16, nw: 0.75,
+      prof: [[-0.5, 0.28, 0.78], [-0.44, 0, 0.94], [-0.32, -0.14, 1], [-0.14, -0.12, 0.98], [0.04, 0, 0.96], [0.2, 0.14, 0.92], [0.36, 0.26, 0.88], [0.46, 0.38, 0.8], [0.51, 0.5, 0.72]],
+      sw: [[-0.3, 0.45, 0.18, 0.45, 0.14]], fw: [0.34, 0.18, 0.12, 0.11], hw: [0.75, 0.32, 0.14, 0.12], fl: [0.46, 0.42, 0.2], hl: [0.44, 0.4, 0.36], ma: 0.5, pa: 0.3,
+      foot: 'paw', ps: 0.26, pcol: '#d8ae88', tail: 'whip', head: 'murid', atk: 'pounce', eye: '#141a26', cs: 0.25 },
+    talpid: { wh: 0.46, bd: 0.44, bl: 0.95, sj: [0.36, 0.62], hj: [-0.3, 0.55], nb: [0.44, 0.48], hd: [0.07, 0.03], hs: 0.13, ha: 0.12, nw: 0.95,
+      prof: [[-0.5, 0.36, 0.76], [-0.42, 0.1, 0.95], [-0.25, 0, 1], [0, -0.02, 1], [0.25, 0.04, 0.98], [0.42, 0.14, 0.92], [0.5, 0.32, 0.78]],
+      sw: [], fw: [0.4, 0.3, 0.24, 0.2], hw: [0.36, 0.22, 0.16, 0.14], fl: [0.4, 0.4, 0.3], hl: [0.4, 0.4, 0.3], ma: 0.4, pa: 0.4,
+      foot: 'paw', ffoot: 'spade', pcol: '#e0a982', ps: 0.3, tail: 'stub', head: 'talpid', atk: 'lunge', eye: '#141a26', cs: 0.1 },
+    saurian: { wh: 0.36, bd: 0.22, bl: 0.9, sj: [0.34, 0.5], hj: [-0.34, 0.45], nb: [0.44, 0.3], hd: [0.14, -0.04], hs: 0.15, ha: 0.04, nw: 0.8,
+      prof: [[-0.5, 0.25, 0.75], [-0.42, 0.06, 0.92], [-0.3, 0.02, 0.96], [-0.1, 0.05, 1], [0.1, 0.04, 1], [0.3, 0.02, 0.96], [0.44, 0.12, 0.86], [0.5, 0.3, 0.72]],
+      sw: [[0.3, 0.5, 0.15, 0.5, 0.12], [-0.34, 0.45, 0.15, 0.5, 0.14]], fw: [0.62, 0.46, 0.34, 0.28], hw: [0.75, 0.5, 0.34, 0.28], fl: [0.6, 0.62, 0.14], hl: [0.62, 0.62, 0.16], ma: 0.6, pa: 0.4,
+      foot: 'claw', ps: 0.4, tail: 'drag', head: 'saurian', atk: 'lunge', eye: '#ffd36b', cs: 0.35, sprawl: 1 },
+    equid: { wh: 0.55, bd: 0.27, bl: 0.74, sj: [0.33, 0.48], hj: [-0.33, 0.3], nb: [0.4, 0.14], hd: [0.2, -0.28], hs: 0.14, ha: 0.95, nw: 0.66,
+      prof: [[-0.5, 0.25, 0.6], [-0.45, 0.04, 0.8], [-0.36, -0.02, 0.86], [-0.2, 0.04, 0.88], [0, 0.06, 0.96], [0.2, 0, 1], [0.34, -0.04, 0.98], [0.45, 0.12, 0.84], [0.51, 0.36, 0.65]],
+      sw: [[0.26, 0.36, 0.2, 0.42, 0.12], [-0.33, 0.32, 0.18, 0.42, 0.14]], fw: [0.36, 0.17, 0.09, 0.12], hw: [0.5, 0.2, 0.09, 0.12], fl: [0.44, 0.4, 0.24], hl: [0.42, 0.42, 0.32], ma: 0.1, pa: 0.25,
+      foot: 'hoof', ps: 0.24, hcol: '#352322', tail: 'hair', head: 'equid', atk: 'rear', eye: '#24181a', cs: 0.12 },
+    griffin: { wh: 0.56, bd: 0.32, bl: 0.8, sj: [0.33, 0.5], hj: [-0.33, 0.32], nb: [0.4, 0.2], hd: [0.17, -0.17], hs: 0.16, ha: 0.1, nw: 0.74,
+      prof: [[-0.5, 0.28, 0.62], [-0.45, 0.08, 0.82], [-0.35, 0.03, 0.84], [-0.2, 0.08, 0.68], [-0.04, 0.06, 0.78], [0.14, 0, 0.95], [0.28, -0.04, 1.02], [0.4, 0.04, 1], [0.48, 0.22, 0.86], [0.52, 0.45, 0.7]],
+      sw: [[-0.33, 0.36, 0.17, 0.45, 0.16]], fw: [0.3, 0.15, 0.1, 0.1], hw: [0.55, 0.24, 0.13, 0.12], fl: [0.46, 0.42, 0.2], hl: [0.44, 0.42, 0.32], ma: 0.34, pa: 0.15,
+      foot: 'paw', ffoot: 'talon', ps: 0.22, tail: 'tuft', head: 'griffin', atk: 'rear', eye: '#ffb24a', cs: 0.25 },
+    behemoth: { wh: 0.62, bd: 0.42, bl: 0.88, sj: [0.3, 0.55], hj: [-0.32, 0.38], nb: [0.42, 0.32], hd: [0.12, 0.1], hs: 0.18, ha: 0.32, nw: 0.95,
+      prof: [[-0.5, 0.28, 0.64], [-0.45, 0.08, 0.84], [-0.34, 0.03, 0.92], [-0.15, 0.03, 0.98], [0.05, -0.06, 1], [0.2, -0.16, 1], [0.32, -0.18, 0.98], [0.44, -0.02, 0.9], [0.51, 0.26, 0.72]],
+      sw: [[0.22, 0.38, 0.22, 0.45, 0.12], [-0.32, 0.38, 0.18, 0.45, 0.12]], fw: [0.46, 0.32, 0.27, 0.3], hw: [0.56, 0.34, 0.27, 0.3], fl: [0.44, 0.4, 0.22], hl: [0.42, 0.42, 0.26], ma: 0.05, pa: 0.08,
+      foot: 'pad', ps: 0.32, tail: 'stub', head: 'behemoth', atk: 'rear', cs: 0.16 },
+    guardian: { wh: 0.56, bd: 0.36, bl: 0.74, sj: [0.32, 0.5], hj: [-0.33, 0.34], nb: [0.38, 0.24], hd: [0.16, -0.12], hs: 0.19, ha: 0.06, nw: 0.85,
+      prof: [[-0.5, 0.3, 0.65], [-0.44, 0.08, 0.86], [-0.34, 0.04, 0.88], [-0.2, 0.08, 0.76], [0, 0.04, 0.86], [0.2, -0.02, 1], [0.36, 0.02, 1], [0.46, 0.16, 0.85], [0.52, 0.4, 0.65]],
+      sw: [[0.26, 0.4, 0.2, 0.42, 0.16], [-0.33, 0.38, 0.17, 0.42, 0.18]], fw: [0.46, 0.25, 0.17, 0.15], hw: [0.58, 0.26, 0.15, 0.14], fl: [0.46, 0.42, 0.2], hl: [0.44, 0.42, 0.32], ma: 0.3, pa: 0.18,
+      foot: 'paw', ps: 0.26, tail: 'curl', head: 'guardian', atk: 'pounce', eye: '#6fe4dc', cs: 0.12, claws: 1 },
+    badger: { wh: 0.44, bd: 0.4, bl: 0.68, sj: [0.32, 0.56], hj: [-0.3, 0.42], nb: [0.42, 0.34], hd: [0.15, 0.02], hs: 0.17, ha: 0.14, nw: 0.85,
+      prof: [[-0.5, 0.36, 0.62], [-0.45, 0.1, 0.86], [-0.32, 0, 0.98], [-0.1, -0.04, 1], [0.1, 0, 1], [0.3, 0.08, 0.96], [0.44, 0.22, 0.86], [0.5, 0.4, 0.7]],
+      sw: [[0.28, 0.45, 0.18, 0.45, 0.12], [-0.3, 0.42, 0.18, 0.45, 0.12]], fw: [0.46, 0.28, 0.2, 0.16], hw: [0.5, 0.26, 0.17, 0.14], fl: [0.44, 0.4, 0.24], hl: [0.42, 0.4, 0.3], ma: 0.4, pa: 0.3,
+      foot: 'claw', ps: 0.3, tail: 'stub', head: 'badger', atk: 'lunge', eye: '#141a26', cs: 0.2 }
+  };
+  // a head swept from its side profile, rows [x, top, bottom, upper lip] in head units (rear to front): one clean form
+  // like the body; with the mouth open the bottom rises to the lip and the lower jaw swings down from its hinge over a
+  // dark mouth. jaw: [hinge x, hinge y, length, thickness, swing]
+  function qhead(x, R, s, rows, jaw, op, C, mkf) {
+    var belM = matId(C.BEL), open = op > 0.12, k;
+    if (open && jaw) {
+      var hq = R(jaw[0] * s, jaw[1] * s), JR = qframe(hq[0], hq[1], R.a + op * jaw[4]), mo = [];
+      rows.forEach(function (r) { if (r[0] >= jaw[0]) { var q = R(r[0] * s, r[3] * s); mo.push(q[0], q[1]); } });
+      for (k = 4; k >= 0; k--) { var q2 = JR(jaw[2] * s * k / 4, -jaw[3] * s * 0.2); mo.push(q2[0], q2[1]); }
+      poly(x, mo, '#2e0b14');
+      qsweep(JR, [[-jaw[3] * s * 0.5, -jaw[3] * s * 0.4, jaw[3] * s * 0.6], [jaw[2] * s * 0.5, -jaw[3] * s * 0.45, jaw[3] * s * 0.55], [jaw[2] * s, -jaw[3] * s * 0.2, jaw[3] * s * 0.3]], C.M, { k: 0.8, mk: function (lx, ly, q) { return q > 0.15 ? belM : -1; } });
+    }
+    qsweep(R, rows.map(function (r) { return [r[0] * s, r[1] * s, (open && jaw ? r[3] : r[2]) * s]; }), C.M, { k: 0.85, mk: mkf || function (lx, ly, q) { return q > 0.55 ? belM : -1; } });
+  }
+  // heads, drawn in the head frame R (origin the skull centre, facing +x) at unit s, mouth open by op
+  var QH = {
+    canid: function (x, R, s, op, C, P) {
+      var e = function (dx, dy) { return R(dx * s, dy * s); }, M = C.M, k;
+      qpoly(x, R, s, [-0.6, -0.26, -0.24, -0.42, -0.56, -1.0], C.MB.li); // far ear, peeking behind
+      qhead(x, R, s, [[-0.62, -0.08, 0.22, 0.22], [-0.5, -0.34, 0.42, 0.42], [-0.28, -0.48, 0.52, 0.52], [-0.02, -0.5, 0.5, 0.5], [0.2, -0.4, 0.44, 0.3], [0.38, -0.24, 0.4, 0.24], [0.62, -0.17, 0.36, 0.2], [0.86, -0.13, 0.32, 0.17], [1.06, -0.09, 0.27, 0.15], [1.16, 0, 0.18, 0.12]], [-0.02, 0.32, 1.08, 0.24, 0.62], op, C);
+      if (op > 0.25) for (k = 0; k < 2; k++) { var tq = e(1.02 - k * 0.5, 0.16); rc(x, tq[0], tq[1], 1, Math.max(1, s * 0.14), '#f4f7fa'); }
+      else for (k = 0; k < 9; k++) { var mq = e(1.04 - k * 0.07, 0.19 + k * 0.012); px(x, mq[0], mq[1], C.MB.sd); } // lip line
+      var nq = e(1.12, -0.02); rc(x, nq[0] - 1, nq[1] - 1, Math.max(2, s * 0.2), Math.max(2, s * 0.18), '#0d1018'); // nose
+      qpoly(x, R, s, [-0.46, -0.36, 0.04, -0.46, -0.28, -1.1], M.b); if (s > 7) qpoly(x, R, s, [-0.34, -0.42, -0.06, -0.47, -0.27, -0.88], C.MB.b); // near ear, darker inside
+      qeye(x, e(0.22, -0.2), s, C.eye, 0);
     },
+    felid: function (x, R, s, op, C, P) {
+      var e = function (dx, dy) { return R(dx * s, dy * s); }, M = C.M, k, belM = matId(C.BEL), MKc = P.mark || '#141a26';
+      qpoly(x, R, s, [-0.58, -0.28, -0.28, -0.44, -0.52, -0.74], C.MB.li); // far ear
+      qhead(x, R, s, [[-0.62, -0.05, 0.3, 0.3], [-0.48, -0.36, 0.5, 0.5], [-0.25, -0.5, 0.58, 0.58], [0, -0.52, 0.56, 0.5], [0.25, -0.44, 0.5, 0.36], [0.45, -0.3, 0.46, 0.3], [0.62, -0.18, 0.42, 0.26], [0.76, -0.1, 0.36, 0.22], [0.84, 0, 0.26, 0.18]], [-0.05, 0.3, 0.86, 0.28, 0.75], op, C,
+        function (lx, ly, q) { return q > 0.25 && lx > 0.1 * s || q > 0.6 ? belM : -1; }); // pale whisker pads and chin
+      if (op > 0.25) { var f1 = e(0.7, 0.22), f2 = e(0.5, 0.24); rc(x, f1[0], f1[1], 1, Math.max(2, s * 0.2), '#f4f7fa'); rc(x, f2[0], f2[1], 1, Math.max(1, s * 0.14), '#f4f7fa'); } // fangs
+      else { var m0 = e(0.78, 0.1); px(x, m0[0], m0[1] + 1, C.DK.b); for (k = 0; k < 4; k++) { var mq = e(0.74 - k * 0.08, 0.2 + k * 0.01); px(x, mq[0], mq[1], C.MB.sd); } } // mouth
+      var nq = e(0.8, -0.02); rc(x, nq[0] - 1, nq[1], Math.max(2, s * 0.18), Math.max(1, s * 0.12), '#561424'); // nose
+      if (P.stripe) for (k = 0; k < 3; k++) qpoly(x, R, s, [-0.36 + k * 0.17, -0.5, -0.3 + k * 0.17, -0.5, -0.26 + k * 0.15, -0.28 + (k % 2) * 0.06], MKc); // forehead bars
+      if (P.stripe) for (k = 0; k < 2; k++) qpoly(x, R, s, [-0.5 + k * 0.12, 0.0 + k * 0.1, -0.12 + k * 0.08, 0.06 + k * 0.08, -0.14 + k * 0.08, 0.12 + k * 0.08], MKc); // cheek stripes
+      if (P.spot && s > 6) for (k = 0; k < 4; k++) { var sq = e(-0.4 + k * 0.16, -0.34 + (k % 2) * 0.12); px(x, sq[0], sq[1], MKc); }
+      qpoly(x, R, s, [-0.44, -0.4, -0.06, -0.5, -0.34, -0.82], M.b); if (s > 7) qpoly(x, R, s, [-0.36, -0.44, -0.12, -0.5, -0.32, -0.7], C.MB.b); // near ear, rounded and small
+      qeye(x, e(0.28, -0.2), s * 1.05, C.eye, 1);
+    },
+    suid: function (x, R, s, op, C, P) {
+      var e = function (dx, dy) { return R(dx * s, dy * s); }, M = C.M, k, TK = ramp('#e8dcc8');
+      qpoly(x, R, s, [-0.58, -0.3, -0.3, -0.42, -0.62, -0.84], C.MB.li); // far ear
+      qhead(x, R, s, [[-0.62, -0.18, 0.34, 0.34], [-0.42, -0.44, 0.58, 0.58], [-0.12, -0.5, 0.62, 0.56], [0.2, -0.42, 0.5, 0.36], [0.5, -0.32, 0.36, 0.26], [0.82, -0.25, 0.27, 0.2], [1.12, -0.21, 0.22, 0.17], [1.32, -0.2, 0.2, 0.15]], [-0.08, 0.36, 1.22, 0.3, 0.5], op, C);
+      var dq = e(1.36, 0.0); blob(x, dq[0], dq[1], 0.09 * s, 0.22 * s, ramp('#b77a5c')); px(x, dq[0], dq[1] + s * 0.04, '#2e0b14'); // snout disc, nostril
+      if (op <= 0.12) for (k = 0; k < 7; k++) { var mq = e(1.2 - k * 0.09, 0.15 + k * 0.025); px(x, mq[0], mq[1], C.MB.sd); } // mouth line
+      var t0 = e(0.86, 0.2 + op * 0.3), t1 = e(1.0, -0.06 + op * 0.25), t2 = e(0.86, -0.26 + op * 0.2); tube(x, t0, t1, 0.17 * s, 0.11 * s, TK); tube(x, t1, t2, 0.11 * s, 1, TK); // tusk curving up and back
+      qpoly(x, R, s, [-0.44, -0.4, -0.12, -0.5, -0.4, -0.92], M.b); if (s > 8) qpoly(x, R, s, [-0.36, -0.44, -0.18, -0.5, -0.36, -0.78], C.MB.b); // near ear, small and erect
+      qpoly(x, R, s, [-0.1, -0.5, 0.42, -0.36, 0.36, -0.28, -0.08, -0.4], C.MB.b); // brow ridge over the small eye
+      qeye(x, e(0.1, -0.3), s * 0.75, C.eye, 0);
+    },
+    bovid: function (x, R, s, op, C, P) {
+      var e = function (dx, dy) { return R(dx * s, dy * s); }, M = C.M, HN = ramp('#e8dcc8'), HF = ramp('#b98a68'), k, MZ = matId(ramp(S().shade(P.col, 0.3)));
+      tube(x, e(-0.3, -0.46), e(-0.05, -0.92), 0.3 * s, 0.2 * s, HF); tube(x, e(-0.05, -0.92), e(0.2, -1.06), 0.2 * s, 1, HF); // far horn
+      qpoly(x, R, s, [-0.42, -0.26, -0.24, -0.34, -0.86, -0.08], C.MB.sd); // far ear, out sideways
+      qhead(x, R, s, [[-0.56, -0.3, 0.3, 0.3], [-0.36, -0.5, 0.5, 0.5], [-0.05, -0.52, 0.55, 0.5], [0.3, -0.4, 0.5, 0.36], [0.65, -0.3, 0.46, 0.32], [0.95, -0.26, 0.44, 0.3], [1.15, -0.22, 0.4, 0.28], [1.26, -0.12, 0.3, 0.22]], [0.0, 0.42, 1.12, 0.3, 0.38], op, C,
+        function (lx, ly, q) { return lx > 0.92 * s ? MZ : -1; }); // pale wet muzzle
+      var nq = e(1.2, -0.04); rc(x, nq[0], nq[1], Math.max(1, s * 0.12), Math.max(1, s * 0.12), '#141a26'); // nostril
+      for (k = 0; k < 4; k++) { var cq = e(-0.3 + k * 0.1, -0.52); tuft(x, cq[0], cq[1], s * 0.26, R.a - 1.3 + k * 0.35, s * 0.18, C.MB); } // curly poll
+      qpoly(x, R, s, [-0.36, -0.3, -0.16, -0.38, -0.84, -0.04], M.b); // near ear
+      var hb = e(-0.2, -0.46), hm = e(0.12, -0.96), ht = e(0.5, -1.1); tube(x, hb, hm, 0.36 * s, 0.22 * s, HN); tube(x, hm, ht, 0.22 * s, 1, HN); var hd = e(0.44, -1.1); px(x, hd[0], hd[1], '#352322'); // near horn sweeping up and forward
+      qeye(x, e(0.16, -0.24), s * 0.8, C.eye, 0);
+    },
+    caprid: function (x, R, s, op, C, P) {
+      var e = function (dx, dy) { return R(dx * s, dy * s); }, M = C.M, HC = ramp(P.hcol || '#4a302a'), k;
+      qpoly(x, R, s, [-0.24, -0.06, 0.0, -0.14, -0.68, 0.12], C.MB.sd); // far ear
+      var hp0 = [e(-0.05, -0.38), e(-0.3, -0.86), e(-0.74, -0.98), e(-1.04, -0.66), e(-0.98, -0.3)], hw0 = [0.34, 0.3, 0.24, 0.15, 0.05];
+      for (k = 0; k < 4; k++) tube(x, hp0[k], hp0[k + 1], hw0[k] * s, hw0[k + 1] * s, HC); // horn sweeping back over the neck
+      if (s > 5) for (k = 1; k < 7; k++) { var hq = qbez(hp0, k / 7); px(x, hq[0], hq[1], HC.dk); } // growth ridges
+      qhead(x, R, s, [[-0.5, -0.2, 0.3, 0.3], [-0.3, -0.42, 0.46, 0.46], [0, -0.45, 0.44, 0.4], [0.3, -0.36, 0.36, 0.28], [0.6, -0.26, 0.3, 0.22], [0.9, -0.18, 0.24, 0.18], [1.02, -0.1, 0.18, 0.14]], [0.0, 0.3, 0.98, 0.22, 0.4], op, C);
+      var nq = e(0.98, -0.04); px(x, nq[0], nq[1], '#141a26');
+      tuft(x, e(0.62, 0.3)[0], e(0.62, 0.3)[1], s * (0.62 + op * 0.1), 1.75, s * 0.26, ramp(S().shade(P.col, 0.2))); // beard
+      qpoly(x, R, s, [-0.18, -0.06, 0.06, -0.14, -0.6, 0.14], M.b); // near ear
+      var ey = e(0.2, -0.08); if (BLINK) rc(x, ey[0] - 1, ey[1], 3, 1, '#141a26'); else { rc(x, ey[0] - 1, ey[1] - 1, 3, 1, '#141a26'); rc(x, ey[0], ey[1], Math.max(2, s * 0.26), 1, C.eye); if (s > 7) rc(x, ey[0], ey[1] + 1, Math.max(2, s * 0.26), 1, '#141a26'); } // a slot pupil
+    },
+    murid: function (x, R, s, op, C, P) {
+      var e = function (dx, dy) { return R(dx * s, dy * s); }, M = C.M, PK = ramp('#d8ae88'), k;
+      var fe = e(-0.42, -0.5); blob(x, fe[0], fe[1], 0.3 * s, 0.32 * s, C.MB); // far ear
+      qhead(x, R, s, [[-0.56, -0.2, 0.3, 0.3], [-0.35, -0.42, 0.44, 0.44], [-0.05, -0.44, 0.42, 0.38], [0.3, -0.32, 0.32, 0.24], [0.6, -0.2, 0.22, 0.16], [0.85, -0.1, 0.14, 0.1], [0.98, -0.02, 0.08, 0.06]], [-0.05, 0.28, 0.9, 0.18, 0.5], op, C);
+      var nq = e(0.98, -0.04); rc(x, nq[0] - 1, nq[1] - 1, 2, 2, '#e0a982'); // pink nose
+      var tq = e(0.84, 0.12); rc(x, tq[0], tq[1], 1, 1 + Math.round(op * s * 0.25), '#ffd36b'); // incisors
+      if (s > 6) for (k = 0; k < 3; k++) { var wq = e(0.82, 0.02); for (var w2 = 1; w2 < s * 0.55; w2++) px(x, wq[0] + w2, wq[1] + (k - 1) * w2 * 0.35, k === 1 ? '#8d9bb0' : '#6f7e96'); } // whiskers
+      var ne = e(-0.22, -0.56); blob(x, ne[0], ne[1], 0.34 * s, 0.36 * s, M); blob(x, ne[0] + s * 0.05, ne[1] + s * 0.03, 0.2 * s, 0.22 * s, PK); // near ear, pink inside
+      var ey = e(0.3, -0.16); if (BLINK) rc(x, ey[0], ey[1], 2, 1, '#141a26'); else { rc(x, ey[0], ey[1] - (s > 7 ? 1 : 0), 2, s > 7 ? 2 : 1, P.eyeN ? C.eye : '#141a26'); px(x, ey[0] + 1, ey[1] - (s > 7 ? 1 : 0), '#d6dee7'); } // beady eye
+    },
+    talpid: function (x, R, s, op, C, P) {
+      var e = function (dx, dy) { return R(dx * s, dy * s); }, M = C.M, k;
+      tube(x, e(-0.5, 0), e(1.05, 0.16), 1.2 * s, 0.36 * s, M, C.bel); // a cone of a head, no neck
+      var st = e(1.16, 0.16); for (k = 0; k < 7; k++) { var sa = k * 0.9; rc(x, st[0] + Math.cos(sa) * s * 0.14, st[1] + Math.sin(sa) * s * 0.14, Math.max(1, s * 0.12), Math.max(1, s * 0.12), k % 2 ? '#e0a982' : '#ff6fc8'); } // star nose
+      if (op > 0.2) { var mo = e(0.8, 0.34); rc(x, mo[0], mo[1], Math.max(2, s * 0.3), 1 + Math.round(op), '#2e0b14'); px(x, mo[0], mo[1], '#f4f7fa'); }
+      var ey = e(0.34, -0.14); if (!BLINK) px(x, ey[0], ey[1], '#06070d');
+    },
+    saurian: function (x, R, s, op, C, P) {
+      var e = function (dx, dy) { return R(dx * s, dy * s); }, M = C.M, k, fo = Math.max(op, P.frillOpen || 0);
+      if (P.frill && fo > 0.3) for (k = 0; k < 5; k++) { var fa = -1.9 + k * 0.48, fr = s * (0.9 + fo * 0.9); qpoly(x, R, 1, [-0.3 * s, 0, -0.3 * s + Math.cos(fa - 0.24) * fr, Math.sin(fa - 0.24) * fr, -0.3 * s + Math.cos(fa + 0.24) * fr, Math.sin(fa + 0.24) * fr], k % 2 ? P.frill : S().shade(P.frill, -0.25)); } // the frill fanned open
+      else if (P.frill) { qpoly(x, R, s, [-0.42, -0.36, -0.2, -0.3, -0.18, 0.36, -0.46, 0.42, -0.66, 0.04], S().shade(P.frill, -0.2)); } // folded back along the neck
+      qhead(x, R, s, [[-0.56, -0.2, 0.26, 0.26], [-0.3, -0.36, 0.38, 0.38], [0, -0.38, 0.36, 0.3], [0.35, -0.3, 0.3, 0.22], [0.7, -0.22, 0.24, 0.16], [1.0, -0.16, 0.18, 0.12], [1.12, -0.08, 0.11, 0.08]], [-0.2, 0.24, 1.26, 0.22, 0.75], op, C);
+      if (op > 0.25) for (k = 0; k < 4; k++) { var tq = e(0.95 - k * 0.24, 0.16); px(x, tq[0], tq[1], '#f4f7fa'); }
+      else for (k = 0; k < 12; k++) { var mq = e(1.06 - k * 0.1, 0.12 + k * 0.012); px(x, mq[0], mq[1], C.MB.sd); } // long mouth line
+      qpoly(x, R, s, [-0.14, -0.38, 0.4, -0.3, 0.34, -0.2, -0.08, -0.24], C.MB.b); // brow ridge
+      var nq = e(1.02, -0.08); px(x, nq[0], nq[1], '#141a26');
+      if (P.crest) for (k = 0; k < 3; k++) qpoly(x, R, s, [-0.5 + k * 0.22, -0.3, -0.36 + k * 0.22, -0.34, -0.56 + k * 0.22, -0.62 - (k % 2) * 0.12], P.crest); // head crest
+      qeye(x, e(0.12, -0.2), s, C.eye, 1);
+    },
+    equid: function (x, R, s, op, C, P) {
+      var e = function (dx, dy) { return R(dx * s, dy * s); }, M = C.M, MN = C.MN, k, MZ = matId(ramp(S().shade(P.col, P.pink ? -0.05 : -0.18)));
+      qpoly(x, R, s, [-0.46, -0.36, -0.24, -0.44, -0.44, -0.92], C.MB.li); // far ear
+      qhead(x, R, s, [[-0.52, -0.28, 0.4, 0.4], [-0.3, -0.44, 0.56, 0.56], [0, -0.42, 0.52, 0.46], [0.35, -0.34, 0.34, 0.28], [0.7, -0.28, 0.26, 0.22], [1.0, -0.26, 0.26, 0.2], [1.2, -0.22, 0.26, 0.2], [1.32, -0.1, 0.18, 0.14]], [0.0, 0.4, 1.2, 0.2, 0.3], op, C,
+        function (lx, ly, q) { return lx > 1.05 * s ? MZ : -1; }); // soft muzzle
+      var nq = e(1.24, -0.12); px(x, nq[0], nq[1], '#24181a'); if (s > 7) px(x, nq[0] - 1, nq[1], '#24181a'); // nostril
+      for (k = 0; k < 5; k++) { var mq = e(1.28 - k * 0.07, 0.12 + k * 0.01); px(x, mq[0], mq[1], C.MB.sd); } // lips
+      qpoly(x, R, s, [-0.38, -0.4, -0.14, -0.46, -0.3, -1.0], M.b); if (s > 7) qpoly(x, R, s, [-0.32, -0.43, -0.2, -0.46, -0.29, -0.84], C.MB.b); // near ear
+      for (k = 0; k < 3; k++) { var fq = e(-0.22 + k * 0.08, -0.42); tuft(x, fq[0], fq[1], s * (0.5 - k * 0.08), R.a + 0.35 + k * 0.25, s * 0.2, MN); } // forelock
+      qeye(x, e(0.14, -0.2), s, C.eye, 0);
+    },
+    griffin: function (x, R, s, op, C, P) {
+      var e = function (dx, dy) { return R(dx * s, dy * s); }, FM = C.FM, k, BK = P.beakc || '#ffb24a';
+      for (k = 0; k < 5; k++) { var rq = e(-0.42 + k * 0.05, -0.2 + k * 0.17); tuft(x, rq[0], rq[1], s * (0.62 - k * 0.04), R.a + 2.55 + k * 0.1, s * 0.3, FM); } // feather ruff
+      qhead(x, R, s, [[-0.56, -0.1, 0.3, 0.3], [-0.4, -0.4, 0.46, 0.46], [-0.1, -0.5, 0.48, 0.48], [0.2, -0.42, 0.4, 0.4], [0.38, -0.28, 0.28, 0.28]], null, 0, { M: FM, BEL: FM }); // head
+      if (op > 0.15) qpoly(x, R, s, [0.38, 0.12, 0.8, 0.16, 0.72, 0.3 + op * 0.4, 0.4, 0.34], '#2e0b14');
+      var JR = qframe(e(0.38, 0.18)[0], e(0.38, 0.18)[1], R.a + op * 0.5); qpoly(x, JR, s, [0, 0, 0.42, 0.04, 0.26, 0.18, 0, 0.16], S().shade(BK, -0.25)); // lower mandible
+      qpoly(x, R, s, [0.3, -0.28, 0.72, -0.2, 0.98, 0.06, 0.94, 0.36, 0.84, 0.22, 0.38, 0.16], BK); // hooked upper beak
+      qpoly(x, R, s, [0.86, 0.14, 0.98, 0.06, 0.94, 0.36], S().shade(BK, -0.45)); // dark hook tip
+      qpoly(x, R, s, [0.28, -0.3, 0.44, -0.3, 0.42, 0.14, 0.3, 0.12], '#ffd36b'); // cere
+      qpoly(x, R, s, [-0.1, -0.36, 0.44, -0.34, 0.36, -0.16, -0.04, -0.18], C.FB.b); // hard brow
+      qeye(x, e(0.16, -0.1), s, C.eye, 0);
+      if (P.crown) { var cq = e(-0.1, -0.5); qpoly(x, R, s, [-0.3, -0.42, 0.2, -0.46, 0.06, -0.86, -0.04, -0.6, -0.16, -0.9], P.crown); } // royal crest
+    },
+    behemoth: function (x, R, s, op, C, P) {
+      var e = function (dx, dy) { return R(dx * s, dy * s); }, M = C.M, HN = ramp(P.hornc || '#b98a68'), HF = ramp(S().shade(P.hornc || '#b98a68', -0.35)), k;
+      tube(x, e(-0.12, -0.46), e(-0.5, -0.9), 0.5 * s, 0.32 * s, HF); tube(x, e(-0.5, -0.9), e(-0.36, -1.24), 0.32 * s, 1, HF); // far horn
+      if (op > 0.15) qpoly(x, R, s, [0.25, 0.5, 0.92, 0.6, 0.86, 0.72 + op * 0.45, 0.3, 0.74], P.maw || '#2e0b14');
+      var jh = e(0.08, 0.48), JR = qframe(jh[0], jh[1], R.a + op * 0.4);
+      tube(x, JR(0, 0), JR(0.8 * s, 0.08 * s), 0.58 * s, 0.42 * s, M, C.bel); // heavy jaw
+      var tu = JR(0.7 * s, -0.1 * s); tube(x, tu, [tu[0] + s * 0.14, tu[1] - s * 0.42], 0.24 * s, 1, HN); // lower tusk
+      var q0 = e(0, 0); blob(x, q0[0], q0[1], 0.64 * s, 0.58 * s, M); // skull
+      tube(x, e(0.2, 0.04), e(0.86, 0.42), 0.96 * s, 0.76 * s, M); // massive face
+      var nq = e(1.02, 0.36); px(x, nq[0], nq[1], '#06070d'); px(x, nq[0], nq[1] + 2, '#06070d');
+      SEP = true; box(x, e(0.2, -0.36), 0.36 * s, 0.18 * s, R.a - 0.2, C.PL, 0); SEP = false; // brow plate
+      var hb = e(0.0, -0.5), hm = e(0.42, -1.0), ht = e(0.9, -1.12); tube(x, hb, hm, 0.56 * s, 0.34 * s, HN); tube(x, hm, ht, 0.34 * s, 1, HN); // near horn
+      if (s > 6) for (k = 1; k < 4; k++) { var rq = qbez([hb, hm, ht], k / 4); px(x, rq[0], rq[1], HN.sd); }
+      var ey = e(0.36, -0.12); if (BLINK) rc(x, ey[0] - 1, ey[1], 3, 1, '#141a26'); else { rc(x, ey[0] - 1, ey[1], Math.max(2, s * 0.28), Math.max(1, s * 0.12), C.eye); px(x, ey[0], ey[1], '#fff0a8'); }
+    },
+    guardian: function (x, R, s, op, C, P) {
+      var e = function (dx, dy) { return R(dx * s, dy * s); }, M = C.M, MN = C.MN, k;
+      op = Math.max(op, 0.22); // a guardian's maw is never shut
+      for (k = 0; k < 7; k++) { var a2 = 1.7 + k * 0.62, mq = e(-0.15 + Math.cos(a2) * 0.6, 0.05 + Math.sin(a2) * 0.58); blob(x, mq[0], mq[1], 0.3 * s, 0.28 * s, MN); } // curled mane round the face
+      if (op > 0.15) qpoly(x, R, s, [0.15, 0.3, 0.95, 0.32, 0.9, 0.42 + op * 0.55, 0.2, 0.55], '#2e0b14');
+      var jh = e(0.05, 0.36), JR = qframe(jh[0], jh[1], R.a + op * 0.55);
+      tube(x, JR(0, 0), JR(0.85 * s, 0.02 * s), 0.42 * s, 0.34 * s, M); // square jaw
+      var f1 = JR(0.75 * s, -0.2 * s); rc(x, f1[0], f1[1] - Math.max(1, s * 0.2), 1, Math.max(2, s * 0.22), '#f4f7fa'); // lower fang
+      var q0 = e(0, 0); blob(x, q0[0], q0[1], 0.6 * s, 0.54 * s, M); // skull
+      tube(x, e(0.3, 0.08), e(0.9, 0.16), 0.78 * s, 0.64 * s, M); // blunt muzzle
+      var nq = e(1.0, 0.04); rc(x, nq[0] - 2, nq[1] - 1, Math.max(3, s * 0.34), Math.max(2, s * 0.18), '#141a26'); // flat nose
+      var u1 = e(0.85, 0.36); rc(x, u1[0], u1[1], 1, Math.max(2, s * 0.24), '#f4f7fa'); // upper fang
+      qpoly(x, R, s, [-0.1, -0.42, 0.62, -0.34, 0.52, -0.14, 0.0, -0.2], C.MB.b); // heavy brow
+      var rq = e(-0.12, -0.32); rc(x, rq[0], rq[1], Math.max(2, s * 0.2), 1, P.runec || '#6fe4dc'); // rune on the brow
+      var ey = e(0.3, -0.1), es = Math.max(2, Math.round(s * 0.26)); if (BLINK) rc(x, ey[0] - 1, ey[1], es + 1, 1, '#141a26'); else { rc(x, ey[0] - 1, ey[1] - 1, es + 1, es, C.eye); px(x, ey[0], ey[1] - 1, '#ffffff'); }
+    },
+    badger: function (x, R, s, op, C, P) {
+      var e = function (dx, dy) { return R(dx * s, dy * s); }, M = C.M, k, WS = ramp(S().shade(P.col, 0.35));
+      var fe = e(-0.36, -0.42); blob(x, fe[0], fe[1], 0.22 * s, 0.2 * s, C.MB); // far ear
+      qhead(x, R, s, [[-0.56, -0.22, 0.32, 0.32], [-0.32, -0.44, 0.46, 0.46], [0, -0.46, 0.44, 0.38], [0.3, -0.34, 0.34, 0.24], [0.58, -0.2, 0.24, 0.16], [0.76, -0.06, 0.14, 0.1]], [0.0, 0.28, 0.74, 0.2, 0.55], op, C,
+        function (lx, ly, q) { return q > 0.2 && lx > 0.05 * s ? matId(WS) : -1; }); // pale cheeks and muzzle
+      var nq = e(0.78, -0.04); rc(x, nq[0] - 1, nq[1] - 1, 2, 2, '#0d1018');
+      if (op > 0.25) { var tq = e(0.82, 0.3); px(x, tq[0], tq[1], '#f4f7fa'); }
+      var ne = e(-0.3, -0.42); blob(x, ne[0], ne[1], 0.22 * s, 0.2 * s, M); // small round ear
+      var ey = e(0.3, -0.18); if (!BLINK) { rc(x, ey[0], ey[1], 2, 1, '#06070d'); px(x, ey[0] + 1, ey[1], P.eye2 || '#ffb24a'); }
+    }
+  };
+  function qbez(P4, q) { // a point along a polyline of control points (for ridges along horns)
+    var n = P4.length - 1, k = Math.min(n - 1, Math.floor(q * n)), tt = q * n - k; return mix(P4[k], P4[k + 1], tt);
+  }
+  // tails from the root TB, swaying by sw (-1..1) and raised by up: bush (canid: thick, fluffy, a pale tip), rope (cat:
+  // long, hangs then curls up, dark tip), whip (rat: naked and thin, along the ground), tuft (bull, griffon: a cord and a
+  // tassel), stub (boar, mole, badger), flag (goat: short and upright), drag (lizard: thick at the root, tapering low),
+  // hair (horse: falling strands), curl (guardian: stone flame-curls)
+  function qtail(x, K, P, C, TB, H, u, sw, up, gy) {
+    var ty = K.tail, k, pts, wf, MT = C.M;
+    var bz = function (c1, c2, p3, m) { return bez(TB, [TB[0] + c1[0] * H, TB[1] + c1[1] * H], [TB[0] + c2[0] * H, TB[1] + c2[1] * H], [TB[0] + p3[0] * H, Math.min(gy - 1, TB[1] + p3[1] * H)], m); };
+    if (ty === 'bush') { pts = bz([-0.12, 0.02 - up * 0.1], [-0.24, 0.14 - up * 0.18], [-0.3 + sw * 0.03, 0.4 - up * 0.38], 8); wf = function (q) { return H * 0.05 * (0.5 + 0.9 * Math.sin(q * 3.0)); }; }
+    else if (ty === 'rope') { pts = bz([-0.12, 0.26 - up * 0.12], [-0.46, 0.4 - up * 0.2], [-0.62, 0.08 - up * 0.2 + sw * 0.04], 10); wf = function (q) { return H * 0.05 * (1 - q * 0.25); }; }
+    else if (ty === 'whip') { MT = ramp(K.pcol || '#d8ae88'); pts = bz([-0.18, 0.2], [-0.5, 0.42], [-0.86, 0.36 + sw * 0.03], 10); wf = function (q) { return Math.max(1, H * 0.042 * (1 - q * 0.85)); }; }
+    else if (ty === 'tuft') { pts = bz([-0.08, 0.06 - up * 0.1], [-0.16, 0.26 - up * 0.2], [-0.13 + sw * 0.04, 0.44 - up * 0.3], 6); wf = function (q) { return Math.max(1, H * 0.03); }; }
+    else if (ty === 'stub') { pts = bz([-0.05, -0.02], [-0.09, 0.02], [-0.12, 0.07 + sw * 0.01], 3); wf = function (q) { return H * (K.head === 'badger' ? 0.07 : 0.045) * (1 - q * 0.5); }; }
+    else if (ty === 'flag') { pts = bz([-0.04, -0.04], [-0.08, -0.07], [-0.1, -0.08 + sw * 0.01], 3); wf = function (q) { return H * 0.05 * (1 - q * 0.6); }; }
+    else if (ty === 'drag') { pts = bz([-0.28, 0.08 - up * 0.08], [-0.58, 0.26 + sw * 0.04], [-0.98, 0.24 - sw * 0.03], 12); wf = function (q) { return Math.max(1, H * K.bd * 0.62 * Math.pow(1 - q, 1.25)); }; }
+    else if (ty === 'hair') { MT = C.MN; for (k = 0; k < 3; k++) { var s2 = bz([-0.1, -0.05 - up * 0.1], [-0.22 - k * 0.015, 0.06 + k * 0.03], [-0.2 - k * 0.025 + sw * 0.04, 0.44 + (k % 2) * 0.04 - up * 0.2], 7); for (var j = 0; j < 7; j++) { var hw2 = function (q) { return H * (0.075 - k * 0.012) * (0.55 + Math.sin(q * 2.6) * 0.6); }; tube(x, s2[j], s2[j + 1], hw2(j / 7), hw2((j + 1) / 7), k === 1 ? C.MNB : MT); } } return; }
+    else if (ty === 'curl') { MT = C.MN; pts = bz([-0.05, -0.1 - up * 0.04], [0.02, -0.2], [0.12 + sw * 0.02, -0.17], 6); wf = function (q) { return H * 0.06 * (1 - q * 0.2); }; }
+    else return;
+    for (k = 0; k < pts.length - 1; k++) { var q0 = k / (pts.length - 1), q1 = (k + 1) / (pts.length - 1), tip = ty === 'rope' && q0 > 0.88 || ty === 'bush' && q0 > 0.8; tube(x, pts[k], pts[k + 1], wf(q0) * 2, wf(q1) * 2, tip ? (ty === 'bush' ? C.TIP : C.DK) : MT); }
+    var e = pts[pts.length - 1];
+    if (ty === 'bush') for (k = 2; k < pts.length - 1; k += 2) tuft(x, pts[k][0], pts[k][1] + wf(k / 8) * 0.6, H * 0.06, 2.3 + k * 0.05, H * 0.035, MT); // ragged underside
+    if (ty === 'tuft') for (k = 0; k < 3; k++) tuft(x, e[0], e[1] - u, H * 0.08, 1.35 + k * 0.25, H * 0.035, C.DK); // tassel
+    if (ty === 'curl') for (k = 0; k < 3; k++) { var cq = [e[0] - H * (0.03 + k * 0.05), e[1] - H * (0.02 - k * 0.035)]; blob(x, cq[0], cq[1], H * (0.06 - k * 0.008), H * (0.055 - k * 0.008), k % 2 ? C.MNB : MT); } // stone curls on the rump
+    if (ty === 'whip' && H > 30) for (k = 2; k < pts.length - 1; k += 2) px(x, pts[k][0], pts[k][1], MT.sd); // rings
+    if (ty === 'rope' && P.stripe && H > 40) for (k = 3; k < pts.length - 2; k += 2) tube(x, mix(pts[k], pts[k + 1], 0.3), mix(pts[k], pts[k + 1], 0.55), wf(k / 10) * 2.05, wf(k / 10) * 2.05, ramp(P.mark || '#141a26')); // thin dark rings
+  }
+  function quad(x, P, W, H, anim, i, n) {
+    var K = QK[P.kind] || QK.canid, u = H / 24, gy = H + 1, f = i / n, t = f * 6.283, walk = anim === 'walk', a = atkK(anim, i), nm = P.name || '', k;
+    var wind = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, peak = a > 1, rec = anim === 'hurt' ? -a : 0, sty = K.atk;
+    var BL = H * K.bl * (P.blm || 1), BD = H * K.bd * (P.bdm || 1), WH = H * K.wh * (P.whm || 1), hs = H * K.hs * (P.hsm || 1);
+    // coats: base, far side in shade, deep (inner ears, lips), pale belly; mane and feathers when the species has them
+    var C = { M: ramp(P.col), MB: ramp(S().shade(P.col, -0.3)), DK: ramp(S().shade(P.col, -0.55)), bel: P.bel || S().shade(P.col, K.cs), eye: P.el !== 'none' && P.eye !== '#ef5a45' ? P.eye : P.eyeN || K.eye || P.eye };
+    C.BEL = ramp(C.bel); C.SAD = null; /* shortcut: saddle coats read as stripes on the swept body, off until it shades better */ C.TIP = ramp(P.tip || C.bel); var mc = typeof P.mane === 'string' ? P.mane : S().shade(P.col, -0.2); C.MN = ramp(mc); C.MNB = ramp(S().shade(mc, -0.3)); // mane: a colour, or a flag for the hackles
+    C.FM = ramp(P.fcol || P.col); C.FB = ramp(S().shade(P.fcol || P.col, -0.35)); C.PL = P.platec ? ramp(P.platec) : ramp(S().shade(P.col, -0.38)); C.MBN = ramp(S().shade(P.fcol || P.col, -0.3));
+    var furT = P.stone ? 3 : P.scale ? 2 : 8; [C.M, C.MB, C.BEL, C.MN, C.MNB, C.FM, C.TIP].forEach(function (m) { G.tex[matId(m)] = furT; }); // every part of the coat shares its texture
+    // pose: body shift (dx, dy), pitch, head pitch and reach, per attack style; hurt recoils; idle breathes
+    var dx = 0, dy = 0, pit = 0, hA = 0, hX = 0, hY = 0, op = 0, up = 0, rearUp = false;
+    if (sty === 'pounce') { dx = -wind * 0.06 * BL + hit * 0.26 * BL; dy = wind * 0.12 * WH - (peak ? 0.24 : 0) * WH; pit = wind * 0.1 - (peak ? 0.16 : hit * 0.05); hA = wind * 0.25 - hit * 0.2; op = peak ? 1 : hit > 0.6 ? 0.8 : wind > 0.5 ? 0.25 : 0; up = hit; }
+    else if (sty === 'charge') { dx = -wind * 0.08 * BL + hit * 0.22 * BL; dy = wind * 0.05 * WH; pit = wind * 0.06 - hit * 0.04; hA = wind * 0.5 + (hit ? (a > 0.8 ? 0.45 - (a - 0.8) * 2.6 : a * 0.3) : 0); hY = wind * 0.06 * H; op = peak ? 0.4 : 0; up = hit * 0.5; }
+    else if (sty === 'rear') { rearUp = wind > 0; pit = -wind * 0.62 + (hit ? 0.08 * hit : 0); dx = -wind * 0.05 * BL + hit * 0.14 * BL; hA = -wind * 0.25 + hit * 0.2; op = wind > 0.6 ? 0.6 : peak ? 0.8 : 0; up = wind; }
+    else { dx = -wind * 0.1 * BL + hit * 0.18 * BL; dy = wind * 0.04 * WH; hX = -wind * 0.06 * H + hit * 0.1 * H; hY = wind * 0.03 * H; hA = -wind * 0.15 + hit * 0.1; op = peak || hit > 0.6 ? 1 : wind > 0.6 ? 0.4 : 0; }
+    if (rec) { dx -= rec * 0.06 * BL; pit -= rec * 0.06; hA -= rec * 0.35; op = Math.max(op, rec > 0.5 ? 0.45 : 0); }
+    var bob = walk ? Math.abs(Math.cos(t)) * u * 0.7 : anim === 'idle' ? Math.sin(t) * u * 0.3 : 0;
+    var bx = W * (K.cx || 0.47) + dx, by = gy - WH + dy - bob, piv = sty === 'rear' && pit < 0 ? [K.hj[0] * BL, K.hj[1] * BD] : [0, BD * 0.5];
+    var F = qframe(bx, by, pit, piv[0], piv[1]);
+    function B(lx, ly) { return F(lx * BL, ly * BD); }
+    var SJ = B(K.sj[0], K.sj[1]), HJ = B(K.hj[0], K.hj[1]), NB = B(K.nb[0], K.nb[1]), TB = B(-0.46, 0.2);
+    // bones: lengths from the standing pose, so the legs never stretch
+    var sH = WH - K.sj[1] * BD, hH = WH - K.hj[1] * BD, f1 = sH * K.fl[0], f2 = sH * K.fl[1], f3 = sH * K.fl[2], h1 = hH * K.hl[0], h2 = hH * K.hl[1], h3 = hH * K.hl[2];
+    var stride = walk ? BL * (K.stride || 0.34) : 0, lift = sH * 0.3, ps = BD * K.ps, hoofs = K.foot === 'hoof';
+    function footF(ph, far, root) {
+      var base = root[0] + BL * (far ? -0.05 : 0.07);
+      if (walk) return step(f + ph, base, stride, lift, gy);
+      if (sty === 'pounce' && peak) return [root[0] + f1 * 0.6 + f2 * 0.9 - (far ? 2 * u : 0), root[1] + f2 * 0.55, 1];
+      if (sty === 'rear' && wind > 0.2) { var pw = Math.sin(i * 2.1 + (far ? 1.4 : 0)); return [root[0] + f1 * (0.55 + pw * 0.2), root[1] + f2 * (0.55 + pw * 0.15), 1]; }
+      if (sty === 'charge' && wind > 0.5 && !far) return [base + BL * 0.04, gy - lift * 0.55 * Math.abs(Math.sin(i * 1.7)), 0.5];
+      if (sty === 'lunge' && hit) return [base + BL * 0.08 * hit, gy, 0];
+      return [base + (K.sprawl ? BL * 0.06 : 0), gy, 0];
+    }
+    function footH(ph, far, root) {
+      var base = root[0] - BL * (far ? -0.02 : 0.08);
+      if (walk) return step(f + ph, base, stride, lift * 0.9, gy);
+      if (sty === 'pounce' && peak) return [root[0] - h1 * 0.5 - h2 * 0.8, root[1] + h2 * 0.9, 0];
+      if (sty === 'pounce' && wind) return [base + BL * 0.04 * wind, gy, 0];
+      return [base - (K.sprawl ? BL * 0.06 : 0), gy, 0];
+    }
+    function foot(ft, far, MM, fk, s) {
+      if (fk === 'hoof') return qhoof(x, ft, s, K.hcol || '#24181a', !far);
+      if (fk === 'pad') { blob(x, ft[0] + s * 0.1, ft[1] - s * 0.45, s * 0.62, s * 0.5, MM, null, 0, 0.8); if (!far) for (var c = 0; c < 3; c++) px(x, ft[0] + s * (0.6 - c * 0.3), ft[1] - 1, '#d8ae88'); return; } // a broad round foot, pale nails
+      if (fk === 'talon') { var TL = ramp('#e8b04a'); for (var c2 = 0; c2 < 3; c2++) { var ca = 0.05 + (c2 - 1) * 0.5, c1 = [ft[0] + Math.cos(ca) * s * 0.9, ft[1] - s * 0.15 + Math.sin(ca) * s * 0.3]; tube(x, [ft[0], ft[1] - s * 0.25], c1, s * 0.3, s * 0.18, far ? ramp('#a87a3a') : TL); px(x, c1[0] + 1, c1[1] + 1, '#141a26'); } return; }
+      if (fk === 'claw') { blob(x, ft[0] + s * 0.25, ft[1] - s * 0.25, s * 0.55, s * 0.28, MM, null, 0, 0.7); for (var c3 = 0; c3 < 3; c3++) { var tx2 = ft[0] + s * (0.4 + c3 * 0.28); tube(x, [tx2 - s * 0.2, ft[1] - s * 0.2], [tx2 + s * 0.12, ft[1]], Math.max(1, s * 0.16), 1, MM); if (!far) px(x, tx2 + s * 0.2, ft[1], '#d6dee7'); } return; }
+      if (fk === 'spade') { var SPk = far ? ramp('#b77a5c') : ramp('#e0a982'); blob(x, ft[0] + s * 0.5, ft[1] - s * 0.55, s * 0.85, s * 0.62, SPk); for (var c4 = 0; c4 < 5; c4++) tube(x, [ft[0] + s * (0.8 + c4 * 0.06), ft[1] - s * (1.0 - c4 * 0.2)], [ft[0] + s * (1.55 + c4 * 0.03), ft[1] - s * (0.85 - c4 * 0.2)], Math.max(1, s * 0.2), 1, far ? SPk : ramp('#f2cfa8')); return; } // a mole's digging hand turned out, pale claws
+      qpaw(x, ft, s, K.pcol ? ramp(K.pcol) : MM, !far, K.claws && (hit || wind > 0.5));
+    }
+    function legF(ph, far) { // shoulder -> elbow (behind) -> wrist -> paw, or -> knee -> fetlock -> hoof
+      var MM = far ? C.MB : C.M, root = far ? [SJ[0] - 2 * u, SJ[1] - u * 0.5] : SJ, ft = footF(ph, far, root), wd = K.fw, fk = K.ffoot || K.foot;
+      if (K.ffoot === 'talon') MM = far ? ramp('#a87a3a') : ramp('#e8b04a'); // an eagle's scaled forelegs
+      var tgt = hoofs ? [ft[0] - ps * 0.2, ft[1] - ps * 0.85] : ft, th = (K.pa || 0.22) - ft[2] * 1.3, wr = [tgt[0] - Math.sin(th) * f3, tgt[1] - Math.cos(th) * f3], el = ik(root, wr, f1, f2, 1), J = [root, el, wr, tgt];
+      if (hoofs) { var fe = [tgt[0] - ps * 0.32, tgt[1] - ps * 0.45]; J = [root, el, wr, fe, tgt]; qlimb(x, J, [wd[0] * BD, wd[1] * BD, wd[2] * BD, wd[2] * BD * 1.25, wd[3] * BD], MM, far ? 0 : BD * 0.22); }
+      else qlimb(x, J, [wd[0] * BD, wd[1] * BD, wd[2] * BD, wd[3] * BD], MM, far ? 0 : BD * 0.22);
+      if (K.ffoot === 'talon' && !far) tube(x, root, el, wd[0] * BD * 1.25, wd[1] * BD * 1.4, C.FM, null, BD * 0.05, BD * 0.12); // feathered upper leg
+      foot(ft, far, MM, fk, ps);
+    }
+    function legH(ph, far) { // hip -> stifle (forward) -> hock (behind the foot) -> paw, or -> fetlock -> hoof
+      var MM = far ? C.MB : C.M, root = far ? [HJ[0] + 2 * u, HJ[1] - u * 0.5] : HJ, ft = footH(ph, far, root), wd = K.hw;
+      var tgt = hoofs ? [ft[0] - ps * 0.2, ft[1] - ps * 0.85] : ft, ma = (K.ma || 0.3) - ft[2] * 0.3 + wind * (sty === 'pounce' ? 0.3 : 0), hk = [tgt[0] - Math.sin(ma) * h3, tgt[1] - Math.cos(ma) * h3], kn = ik(root, hk, h1, h2, -1), J = [root, kn, hk, tgt];
+      if (hoofs) { var fe = [tgt[0] - ps * 0.32, tgt[1] - ps * 0.45]; J = [root, kn, hk, fe, tgt]; qlimb(x, J, [wd[0] * BD, wd[1] * BD, wd[2] * BD, wd[2] * BD * 1.25, wd[3] * BD], MM, far ? 0 : BD * 0.3); }
+      else qlimb(x, J, [wd[0] * BD, wd[1] * BD, wd[2] * BD, wd[3] * BD], MM, far ? 0 : BD * 0.3);
+      if (!hoofs && !K.sprawl && H > 26) blob(x, hk[0] - wd[2] * BD * 0.35, hk[1], wd[2] * BD * 0.55, wd[2] * BD * 0.6, MM); // point of the hock
+      foot(ft, far, MM, K.foot, ps);
+    }
+    // coat on the body: pale belly below, a darker saddle over the back, stripes, rosettes, blotches, a feathered front
+    var BELm = matId(C.BEL), SADm = C.SAD ? matId(C.SAD) : -1, MKm = P.mark ? matId(ramp(P.mark)) : -1, FMm = matId(C.FM), bq = K.bq || 0.42;
+    function mk(lx, ly, q) {
+      var bx2 = lx / BL, by2 = ly / BD;
+      if (P.fcol && bx2 > 0.04 + ((Math.round(ly) * 7) % 5) * 0.012) return FMm; // feathered eagle front
+      if (P.stripe && bx2 < 0.44) { var sv = (lx + ly * 0.4) / (BL * 0.085), si = Math.floor(sv), hs2 = qhash(si, 7), qn = (q + 1) / 2, rch = 0.35 + (hs2 % 4) * 0.13, wd2 = 0.36 * (1 - qn / rch), fr = sv - si + Math.sin(ly * 0.5 + si * 1.7) * 0.12; if (qn < rch && Math.abs(fr - 0.5) < wd2 * 0.5) return MKm; }
+      if (P.spot && q < 0.55) { var cs = Math.max(4, BD * 0.24), cx = Math.floor(lx / cs), cy = Math.floor((ly + (cx % 2) * cs * 0.5) / cs), hh = qhash(cx, cy), ox = cx * cs + cs * 0.5 + (hh % 3) - 1, oy = cy * cs - (cx % 2) * cs * 0.5 + cs * 0.5 + ((hh >> 3) % 3) - 1, d = Math.sqrt((lx - ox) * (lx - ox) + (ly - oy) * (ly - oy)) / cs; if (hh % 4 && (d > 0.2 && d < 0.42 && (Math.atan2(ly - oy, lx - ox) * 2 + hh) % 3 > 0.7 || d < 0.16 && cs < 6)) return MKm; }
+      if (P.blotch && q < 0.7) { var cb = Math.max(4, BD * 0.32), bx3 = Math.floor(lx / cb), by3 = Math.floor(ly / cb), hb = qhash(bx3, by3); if (hb % 3 === 0) { var dd = Math.abs(lx - bx3 * cb - cb * 0.5) + Math.abs(ly - by3 * cb - cb * 0.5); if (dd < cb * (0.28 + (hb % 5) * 0.03)) return MKm; } }
+      if (P.bands && q < 0.6) { var bv = (lx / (BL * 0.16)) - Math.floor(lx / (BL * 0.16)); if (bv < 0.3) return MKm; }
+      if (q > bq) return BELm;
+      if (SADm >= 0 && q < (P.sadq || -0.35) + Math.sin(lx * 0.3) * 0.06) return SADm;
+      return -1;
+    }
+    var rows = K.prof.map(function (r) { return [r[0] * BL, r[1] * BD, r[2] * BD]; }), r0 = rows[0], rm = (r0[1] + r0[2]) / 2, rh = (r0[2] - r0[1]) * 0.2; rows.unshift([r0[0] - BL * 0.04, rm - rh, rm + rh]); var swl = (K.sw || []).map(function (s) { return [s[0] * BL, s[1] * BD, s[2] * BL, s[3] * BD, s[4] * BD]; });
+    var tsw = Math.sin(t + (walk ? 0 : 0.6)), tup = (sty === 'pounce' || sty === 'charge') ? hit * 0.8 + wind * 0.3 : 0;
+    // ---- far side ----
+    if (P.wings) wing(x, B(0.12, 0.08), H * (P.wspan || 0.9), Math.max(-1, Math.min(1, (up ? 0.6 + up * 0.4 : Math.sin(t) * 0.35 + 0.15) + 0.25)), true, P);
+    legH(0.5, true); legF(0.75, true);
+    qtail(x, K, P, C, TB, H, u, tsw, tup, gy);
+    // ---- body ----
+    var mass = qsweep(F, rows, C.M, { k: K.sk || 0.82, sw: swl, mk: mk, tex: furT });
+    if (P.bristle || P.crest === 1) for (k = 0; k < (P.bristle ? 12 : 7); k++) { // a crest along the spine: bristles or ice
+      var cx2 = bx + BL * (-0.32 + k * (P.bristle ? 0.06 : 0.1)), ct = topAt(cx2, mass); if (ct === null) continue;
+      if (!P.bristle) shard(x, [cx2, ct + 2], H * (0.07 + (k % 3) * 0.025), -1.75 - k * 0.04, '#f4f7fa', '#7ab8ff');
+      else tuft(x, cx2, ct + 1.2 * u, (1.4 + Math.sin(k / 11 * 3.1) * 1.6 + (k % 2) * 0.4) * u, -2.55 + k * 0.02, 1.1 * u, k % 2 ? C.MB : C.DK);
+    }
+    if (P.plate) { // hewn armour along the spine, tallest over the shoulders, raked back
+      var PM = C.PL, SZ = [0.5, 0.66, 0.82, 0.95, 1, 0.9, 0.7]; G.tex[matId(PM)] = P.platec ? 0 : 3; SEP = true;
+      for (k = 0; k < SZ.length; k++) { var pqx = bx - BL * 0.3 + k * BL * 0.09, pqt = topAt(pqx, mass); if (pqt === null) continue; var psz = SZ[k] * H * 0.07; box(x, [pqx, pqt - psz * 0.45], psz * 0.6, psz, -0.3 + pit, PM, 0); }
+      SEP = false;
+    }
+    if (P.rocks) for (k = 0; k < 4; k++) { var rx2 = bx + BL * (-0.3 + k * 0.17), rt = topAt(rx2, mass); if (rt === null) continue; SEP = true; box(x, [rx2, rt + 1], H * (0.05 + (k % 2) * 0.02), H * 0.04, 0.3 * k - 0.4, ramp(P.rocks), 3); SEP = false; } // stones caked in its back
+    if (P.lava) for (k = 0; k < 4; k++) { // magma glowing through fissures down the flank
+      var ckx = bx + BL * (-0.3 + k * 0.19), ckt = topAt(ckx, mass), cn = Math.round(BD * (0.5 + (k % 2) * 0.15)), cd;
+      if (ckt === null) continue;
+      for (cd = 0; cd < cn; cd++) { var zx = ckx + ((Math.floor(cd / 3) + k) % 2 ? 1 : -1) * (cd % 3 === 1 ? 0.5 : 1) - cd * 0.15, zy = ckt + BD * 0.18 + cd; if (onMass(zx, zy, mass)) px(x, zx, zy, (cd + i + k) % 5 ? '#ff8a3d' : '#ffd36b'); }
+    }
+    if (P.rune) { var rp = B(-0.02, 0.45), rn = Math.max(2, Math.round(2 * u)), rcol = P.runec || '#6fe4dc'; rc(x, rp[0], rp[1] - rn, 1, rn * 2, rcol); for (k = 1; k <= rn; k++) { px(x, rp[0] - k, rp[1] - k, rcol); px(x, rp[0] + k, rp[1] - k, rcol); } px(x, rp[0], rp[1] - rn, '#bff8ff'); }
+    if (P.mossy) for (k = 0; k < 6; k++) { var mx = bx + BL * (-0.3 + k * 0.11), mt = topAt(mx, mass); if (mt !== null) { rc(x, mx, mt, 2 * u, 1, k % 2 ? '#5c9e56' : '#3f804c'); if (k % 2) px(x, mx + u, mt - 1, '#86bf68'); } }
+    // ---- near side ----
+    legH(0, false);
+    // neck and head
+    var hp = [NB[0] + K.hd[0] * H + hX, NB[1] + K.hd[1] * H + hY + (walk ? Math.sin(t * 2) * u * 0.4 : anim === 'idle' ? Math.sin(t) * u * 0.35 : 0)], ha = K.ha + hA + pit;
+    if (sty === 'rear' && pit < 0) { var nr = qframe(0, 0, pit), d0 = [K.hd[0] * H + hX, K.hd[1] * H + hY], d1 = nr(d0[0], d0[1]); hp = [NB[0] + d1[0], NB[1] + d1[1]]; }
+    if (K.head !== 'talpid') {
+      var nm0 = [hp[0] - hs * 0.45 * Math.cos(ha), hp[1] - hs * 0.45 * Math.sin(ha) + hs * 0.15];
+      tube(x, NB, nm0, K.nw * BD, hs * 0.75, P.fcol ? C.FM : C.M, P.fcol ? null : C.bel); // neck
+      if (P.mane && K.head === 'equid') for (k = 0; k < 6; k++) { var mt2 = k / 5, mq = mix([NB[0] - BD * 0.1, NB[1] - BD * 0.28], [hp[0] - hs * 0.45, hp[1] - hs * 0.55], mt2); tuft(x, mq[0], mq[1], hs * (0.9 - mt2 * 0.3) + BD * 0.1, 2.5 - mt2 * 0.3 + tsw * 0.05, hs * 0.42, k % 2 ? C.MN : C.MNB); } // mane falling down the near side
+      if (K.head === 'canid' || K.head === 'guardian') for (k = 0; k < 3; k++) { var cr = mix(NB, nm0, 0.1 + k * 0.25); tuft(x, cr[0] + BD * 0.1, cr[1] + BD * 0.3, BD * (0.32 - k * 0.05), 1.9 - k * 0.15, BD * 0.16, C.M); } // chest ruff
+    }
+    if (K.head === 'bovid') { var dw0 = qframe(hp[0], hp[1], ha)(hs * 0.1, hs * 0.5); poly(x, [dw0[0], dw0[1], NB[0] + BD * 0.25, NB[1] + BD * 0.62, NB[0] - BD * 0.05, NB[1] + BD * 0.5, dw0[0] - hs * 0.4, dw0[1] - hs * 0.1], C.M.b); } // dewlap
+    Z(true); QH[K.head](x, qframe(hp[0], hp[1], ha), hs, op, C, P); Z(false);
+    if (P.flameMane) for (k = 0; k < 4; k++) { var fq = mix(NB, hp, 0.2 + k * 0.2); flame(x, [fq[0] - u, fq[1] - BD * 0.25], -1.9 - k * 0.1, H * (0.08 + ((i + k) % 3) * 0.02), H * 0.03, BREATH.fire, i + k); } // a mane of fire
+    legF(0.25, false);
+    if (P.wings) wing(x, B(0.16, 0.1), H * (P.wspan || 0.9), Math.max(-1, Math.min(1, up ? 0.6 + up * 0.4 : Math.sin(t + 0.5) * 0.35 + 0.15)), false, P);
+    if (P.spit && hit > 0.3) { var mo = qframe(hp[0], hp[1], ha)(hs * 1.1, hs * 0.2); flame(x, mo, ha + 0.1, H * (0.25 + 0.45 * hit), H * 0.08 * hit, BREATH[P.el] || BREATH.fire, i); } // a gout of fire
+    if (peak && (sty === 'rear' || sty === 'charge')) dust(x, SJ[0] + BL * 0.1, gy - 1, 5, u, C.M.sd); // the slam
+    if (peak && sty === 'pounce') dust(x, HJ[0] - BL * 0.2, gy - 1, 4, u, C.M.sd); // kicked up at take-off
+  }
+  var DRAW = {
+    beast: function (x, P, W, H, anim, i, n) { return quad(x, P, W, H, anim, i, n); },
     // dragons on a quadruped skeleton: deep chest, hips over clawed hind legs (knee forward, hock back), forelegs with
     // the elbow back, an S-necked horned head, a long tapering tail with a spade, dorsal spikes from crown to tail, and
     // membrane wings with finger spars. It rears back with wings raised and fire rising in its throat, then lunges with
