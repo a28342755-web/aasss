@@ -284,7 +284,7 @@ O.rig = (function () {
       [0.7, { rot: -55, lean: 10, aF: 120, aB: 100, hF: 10, hB: -10 }], [1, { rot: -90, lean: 0, aF: 160, aB: 150, hF: 5, hB: -5, eF: 10, eB: 10, lie: 1 }]]) }
   };
   var ATK = { sword: 'slash', dagger: 'stab', axe: 'smash', spear: 'thrust', bow: 'shoot', staff: 'bolt', book: 'tome', shield: 'shove',
-    ceres_scythe: 'slash', goliath_hammer: 'smash', solarium_sundial: 'bolt', wreck_anchor: 'smash', golden_abacus: 'tome', red_hwatu: 'stab',
+    ceres_scythe: 'slash', goliath_hammer: 'smash', scythe: 'slash', hammer: 'smash', solarium_sundial: 'bolt', wreck_anchor: 'smash', golden_abacus: 'tome', red_hwatu: 'stab',
     prism_fork: 'bolt', pixel_cutter: 'slash', aeolus_vane: 'thrust', iris_brush: 'bolt', metatron_quill: 'tome', seraphim_baton: 'bolt',
     siren_conch: 'tome', morpheus_net: 'thrust', abyss_gauge: 'punch', atlantis_key: 'smash' };
   var CHAIN = { slash: ['slash', 'slash2', 'slash3'], stab: ['stab', 'stabB', 'stab3'], smash: ['smash', 'heave', 'cleave'], thrust: ['thrust', 'twirl', 'vault'],
@@ -325,7 +325,7 @@ O.rig = (function () {
   var WK = K, OPEN = false, GLOWC = '#7ab8ff'; // weapon scale (K on characters, 1 for 14 px item icons); book open; energy colour of the frame
   function wpt(h, ang, a, b) { var u = dir(ang); a *= WK; b *= WK; return [h[0] + u[0] * a + u[1] * b, h[1] + u[1] * a - u[0] * b]; }
   var STEEL = '#e4eaf4', STEEL_M = '#b8c2d4', STEEL_D = '#7a849a', WOOD = '#8a5a30', WOOD_D = '#5a3a1e', GOLD = '#f0c860', BRASS = '#c89a40';
-  function weaponLen(w) { return ({ spear: 19, aeolus_vane: 19, morpheus_net: 18, staff: 15, solarium_sundial: 15, prism_fork: 13, iris_brush: 13, axe: 12, goliath_hammer: 12, wreck_anchor: 12, atlantis_key: 11, ceres_scythe: 15, dagger: 7, red_hwatu: 6 }[w] || 13) * K; }
+  function weaponLen(w) { return ({ spear: 19, aeolus_vane: 19, morpheus_net: 18, staff: 15, solarium_sundial: 15, prism_fork: 13, iris_brush: 13, axe: 12, goliath_hammer: 12, hammer: 12, wreck_anchor: 12, atlantis_key: 11, ceres_scythe: 15, scythe: 15, dagger: 7, red_hwatu: 6 }[w] || 13) * K; }
   function drawWeapon(x, w, h, ang, look, k) {
     WK = k || K;
     var Q = function (a, b) { return wpt(h, ang, a, b); };
@@ -341,7 +341,7 @@ O.rig = (function () {
       case 'red_hwatu': seg(x, Q(0, -1), Q(5, -1), 4, '#d02020'); seg(x, Q(1, 1), Q(5, 1), 3, '#f0e0c0'); dot(x, Q(3, 1), 2, 2, '#202020'); break;
       case 'axe': seg(x, Q(-2, 0), Q(11, 0), 3, WOOD); seg(x, Q(-2, -0.7), Q(11, -0.7), 1, WOOD_D);
         seg(x, Q(7.5, 1), Q(7.5, 5), 3, STEEL_D); seg(x, Q(9.5, 1), Q(9.5, 6.2), 3, STEEL_M); seg(x, Q(11, 1.5), Q(11, 6.5), 2, STEEL); seg(x, Q(8.5, 6.5), Q(11.5, 6.5), 1, '#ffffff'); break;
-      case 'goliath_hammer': case 'shield':
+      case 'goliath_hammer': case 'shield': case 'hammer':
         seg(x, Q(-2, 0), Q(9, 0), 3, WOOD); seg(x, Q(9.5, -3.4), Q(9.5, 3.4), 6, w === 'goliath_hammer' ? '#c8a050' : STEEL_D); seg(x, Q(8.4, -3.4), Q(8.4, 3.4), 1, '#fff0c0'); seg(x, Q(10.8, -3.4), Q(10.8, 3.4), 1, '#6a4a20'); break;
       case 'wreck_anchor': seg(x, Q(-2, 0), Q(10, 0), 3, '#5a6a7a'); seg(x, Q(2, -3), Q(2, 3), 2, '#5a6a7a'); seg(x, Q(10, -4), Q(10, 4), 3, '#7a8a9a'); dot(x, Q(9, -4.5), 3, 3, '#8a9aaa'); dot(x, Q(9, 4.5), 3, 3, '#8a9aaa'); break;
       case 'atlantis_key': disc(x, Q(-2, 0), 3, BRASS); disc(x, Q(-2, 0), 1, '#3a2a10'); seg(x, Q(0, 0), Q(10, 0), 3, BRASS); seg(x, Q(8, 1), Q(8, 4), 3, GOLD); seg(x, Q(10, 1), Q(10, 3), 2, GOLD); break;
@@ -350,7 +350,7 @@ O.rig = (function () {
         x.fillStyle = STEEL; var t0 = Q(15, -1.6), t1 = Q(19.5, 0), t2 = Q(15, 1.6); x.beginPath(); x.moveTo(t0[0], t0[1]); x.lineTo(t1[0], t1[1]); x.lineTo(t2[0], t2[1]); x.fill(); seg(x, Q(15.5, 0), Q(18.5, 0), 1, '#ffffff');
         if (w === 'morpheus_net') { seg(x, Q(12, -3), Q(17, -3), 1, '#c0b0ff'); seg(x, Q(12, -3), Q(15, 0), 1, '#c0b0ff'); }
         if (w === 'aeolus_vane') { seg(x, Q(11, 0), Q(13, -3), 1, '#ffffff'); seg(x, Q(11, 0), Q(13, 3), 1, '#ffffff'); } break;
-      case 'ceres_scythe': seg(x, Q(-4, 0), Q(14, 0), 2, WOOD); seg(x, Q(14, 0), Q(12.5, 5), 3, '#c8e0b0'); seg(x, Q(12.5, 5), Q(8, 6.2), 2, '#e0ffd0'); seg(x, Q(13, 0.5), Q(9, 5.5), 1, '#ffffff'); break;
+      case 'ceres_scythe': case 'scythe': seg(x, Q(-4, 0), Q(14, 0), 2, WOOD); seg(x, Q(14, 0), Q(12.5, 5), 3, w === 'scythe' ? STEEL_M : '#c8e0b0'); seg(x, Q(12.5, 5), Q(8, 6.2), 2, w === 'scythe' ? STEEL : '#e0ffd0'); seg(x, Q(13, 0.5), Q(9, 5.5), 1, '#ffffff'); break;
       case 'staff': case 'solarium_sundial': {
         seg(x, Q(-4, 0), Q(12, 0), 3, '#6a4422'); seg(x, Q(-4, 0.8), Q(12, 0.8), 1, '#8a6040');
         seg(x, Q(11, -2), Q(13.5, -2.4), 1, GOLD); seg(x, Q(11, 2), Q(13.5, 2.4), 1, GOLD);
@@ -431,9 +431,9 @@ O.rig = (function () {
     var dw = look.race === 'dwarf', mer = look.race === 'merfolk', torso = look.torso || (look.armor ? 'plate' : look.robe ? 'robe' : look.coat ? 'coat' : 'cloth');
     var CL = ramp(look.cloth), PA = ramp(look.cloth2 || sh(look.cloth, -0.42)), SK = ramp(look.skin), HR = ramp(look.hair), BT = ramp(look.boot || '#352322');
     var MT = ramp(look.metal || look.armor || '#8d9bb0'), TR = look.trim || '#ffb24a', bare = look.bare, plateArms = torso === 'plate' && !bare;
-    var ARM = bare ? SK : plateArms ? MT : CL, ARMB = bare ? ramp(SK.sd) : plateArms ? ramp(MT.sd) : ramp(CL.sd), hc = j.head;
+    var BW = look.bones ? 0.6 : 1, ARM = bare ? SK : plateArms ? MT : CL, ARMB = bare ? ramp(SK.sd) : plateArms ? ramp(MT.sd) : ramp(CL.sd), hc = j.head;
     // ---- behind the body: wings, back gear
-    if (look.race === 'skyfolk') for (var f = 0; f < 6; f++) tube(x, j.sho, [j.sho[0] - 5 - f * 2.6, j.sho[1] - 10 + f * 3.4 - p.wing * 4], 4, 2, ramp(f % 2 ? '#d6dee7' : '#f4f7fa'));
+    if (look.race === 'skyfolk') for (var f = 0; f < 6; f++) tube(x, j.sho, [j.sho[0] - 5 - f * 2.6, j.sho[1] - 10 + f * 3.4 - p.wing * 4], 4, 2, ramp(f % 2 ? (look.wing2 || '#d6dee7') : (look.wing || '#f4f7fa')));
     var back = [j.sho[0] - 3, j.sho[1] + 1], low = [j.hip[0] - 4, j.hip[1] - 2];
     if (look.quiver) { tube(x, [back[0] + 1, back[1] - 2], [low[0], low[1] + 2], 5, 4, ramp('#7d5442')); for (var q = 0; q < 3; q++) { rc(x, back[0] - 1 + q * 2, back[1] - 6 - (q % 2), 1, 4, '#b98a68'); rc(x, back[0] - 1 + q * 2, back[1] - 8 - (q % 2), 2, 2, q === 1 ? '#c4323a' : '#f4f7fa'); } }
     if (look.sheath) tube(x, [low[0] - 3, low[1] - 4], [low[0] + 9, low[1] + 6], 3, 2, ramp('#24181a'));
@@ -442,22 +442,27 @@ O.rig = (function () {
     if (look.banner) { rc(x, back[0] - 1, back[1] - 22, 1, 34, '#4a302a'); for (var bn = 0; bn < 9; bn++) rc(x, back[0], back[1] - 21 + bn, 9 - (bn > 6 ? (bn - 6) * 3 : 0), 1, bn < 2 ? sh(TR, 0.2) : TR); }
     if (look.tank) { tube(x, [back[0] - 1, back[1] - 1], [back[0] - 1, back[1] + 9], 5, 5, ramp('#425068')); rc(x, back[0] - 2, back[1] + 1, 2, 6, look.tank); }
     if (look.scroll) tube(x, [back[0] - 4, back[1] + 1], [back[0] + 2, back[1] + 9], 3, 3, ramp('#d8ae88'));
+    if (look.mantle && !p.lie) { var MN = ramp(look.mantle), mb = [j.hip[0] - 8, Math.max(j.anB[1], j.anF[1]) - 2]; tube(x, [j.sho[0] - 2, j.sho[1] - 1], mb, 7, 13, MN); tube(x, [j.sho[0] - 4, j.sho[1] + 4], [mb[0] - 2, mb[1]], 2, 3, ramp(MN.sd)); } // a stiff cape hung from the shoulders
     // ---- far arm and leg (darker: depth)
-    tube(x, j.sho, j.elB, 5.2, 4.4, ARMB); tube(x, j.elB, j.haB, 4.4, 3.6, ARMB);
+    tube(x, j.sho, j.elB, 5.2 * BW, 4.4 * BW, ARMB); tube(x, j.elB, j.haB, 4.4 * BW, 3.6 * BW, ARMB);
     rc(x, j.haB[0] - 1.5, j.haB[1] - 1.5, 3, 3, look.gauntlet ? sh(look.gauntlet, -0.3) : SK.sd);
+    function claw(a, col) { rc(x, a[0] - 3, a[1], 7, 2, col); rc(x, a[0] + 4, a[1] + 1, 2, 1, '#f4f7fa'); rc(x, a[0] - 4, a[1] + 1, 1, 1, '#f4f7fa'); } // splayed toes, pale claws
     if (mer) {
-      var sw = p.tail * K, TL = ramp('#2aa8a8');
-      tube(x, j.hip, [j.hip[0] - 3, j.hip[1] + 9], 7, 5, TL); tube(x, [j.hip[0] - 3, j.hip[1] + 9], [j.hip[0] + 1.5 + sw, j.hip[1] + 16], 5, 3, TL);
-      tube(x, [j.hip[0] + sw - 1, j.hip[1] + 17], [j.hip[0] + 7 + sw, j.hip[1] + 17], 3, 3, ramp('#6fe4dc'));
+      var sw = p.tail * K, TL = ramp(look.tail || '#2aa8a8'), FN = ramp(look.fin || '#6fe4dc'), t1 = [j.hip[0] - 3, j.hip[1] + 9], t2 = [j.hip[0] + 1.5 + sw, j.hip[1] + 15];
+      tube(x, j.hip, t1, 9, 6.5, TL); tube(x, t1, t2, 6.5, 3, TL);
+      for (var sc = 0; sc < 7; sc++) { var sq = sc < 4 ? along(j.hip, t1, 0.15 + sc * 0.24) : along(t1, t2, 0.15 + (sc - 4) * 0.3); rc(x, sq[0] - 1 + (sc % 2) * 2, sq[1], 1, 1, TL.li); } // scales
+      tube(x, t2, [t2[0] + 7, t2[1] + 2], 3.5, 1, FN); tube(x, t2, [t2[0] - 3, t2[1] + 2], 3, 1, FN); rc(x, t2[0] + 5, t2[1] + 1, 2, 1, FN.hi); // a forked fin
     } else {
       var PB = ramp(PA.sd), BB = ramp(BT.sd), LG = look.greave ? MT : PA, LGB = look.greave ? ramp(MT.sd) : PB;
-      tube(x, j.hip, j.knB, 6.6, 5.4, PB); tube(x, j.knB, j.anB, 5.4, 4.4, look.boots ? BB : LGB);
-      rc(x, j.anB[0] - 2, j.anB[1] - 1, 6, 3, BT.sd); rc(x, j.anB[0] - 2, j.anB[1] + 1, 6, 1, BT.dk);
-      tube(x, j.hip, j.knF, 6.6, 5.4, PA); tube(x, j.knF, j.anF, 5.4, 4.4, look.boots ? BT : LG);
+      tube(x, j.hip, j.knB, 6.6 * BW, 5.4 * BW, PB); var TW = look.talon ? 0.5 : BW; tube(x, j.knB, j.anB, 5.4 * TW, 4.4 * TW, look.boots || look.talon ? BB : LGB);
+      if (look.talon) claw(j.anB, BT.sd); else { rc(x, j.anB[0] - 2, j.anB[1] - 1, 6, 3, BT.sd); rc(x, j.anB[0] - 2, j.anB[1] + 1, 6, 1, BT.dk); }
+      tube(x, j.hip, j.knF, 6.6 * BW, 5.4 * BW, PA); tube(x, j.knF, j.anF, 5.4 * TW, 4.4 * TW, look.boots || look.talon ? BT : LG);
       if (look.greave || look.kneepad) { rc(x, j.knF[0] - 2, j.knF[1] - 2, 4, 4, MT.b); rc(x, j.knF[0] - 1, j.knF[1] - 2, 2, 1, MT.hi); }
-      var bootTop = along(j.knF, j.anF, look.boots ? 0.35 : 0.62); // boot with folded cuff, toe cap and sole
-      rc(x, bootTop[0] - 2.5, bootTop[1], 5, 2, BT.li);
-      rc(x, j.anF[0] - 2, j.anF[1] - 1.5, 7, 3, BT.b); rc(x, j.anF[0] + 3, j.anF[1] - 1.5, 2, 1, BT.hi); rc(x, j.anF[0] - 2, j.anF[1] + 1, 7, 1, BT.dk);
+      if (look.talon) claw(j.anF, BT.b); else {
+        var bootTop = along(j.knF, j.anF, look.boots ? 0.35 : 0.62); // boot with folded cuff, toe cap and sole
+        rc(x, bootTop[0] - 2.5, bootTop[1], 5, 2, BT.li);
+        rc(x, j.anF[0] - 2, j.anF[1] - 1.5, 7, 3, BT.b); rc(x, j.anF[0] + 3, j.anF[1] - 1.5, 2, 1, BT.hi); rc(x, j.anF[0] - 2, j.anF[1] + 1, 7, 1, BT.dk);
+      }
     }
     // ---- robe skirt / coat tails (back half)
     var skirt = torso === 'robe' || look.skirt, coatTail = torso === 'coat';
@@ -490,6 +495,7 @@ O.rig = (function () {
           if (torso === 'vest' && Math.abs(xx) < 2.2) col = ramp(look.shirt || '#d6dee7').b;
           if ((bare || torso === 'bare') && ((k2 === 5 && Math.abs(xx) < half - 1.5) || (tt > 0.45 && tt < 0.78 && Math.abs(xx) < 1 && k2 % 2))) col = SK.sd; // chest line, abs
           if (torso === 'leather' && Math.abs(xx) < 0.6 && k2 % 2) col = TM.dk; // stitching
+          if (look.bones && Math.abs(xx + 0.5) > 1) { if (tt > 0.6) continue; if (tt > 0.12 && k2 % 2 === 0) col = '#160f12'; } // ribs over an open belly; the spine stays
         }
         x.fillStyle = col; x.fillRect(Math.round(cxp + xx), Math.round(cyp), 1, 1);
       }
@@ -514,6 +520,7 @@ O.rig = (function () {
     rc(x, hc[0] + 1 * fwd - (fwd < 0 ? 4 : 0), hc[1] + 4, 4, 2, SK.b); rc(x, hc[0] + 1 * fwd - (fwd < 0 ? 4 : 0), hc[1] + 5, 4, 1, SK.sd); // jaw
     if (!p.lie) {
       var ex = hc[0] + 2.5 * fwd, ey = hc[1];
+      if (look.bones) { rc(x, ex - 1, ey - 1, 3, 3, '#160f12'); rc(x, ex - 3.5 * fwd - 0.5, ey - 1, 2, 3, '#160f12'); rc(x, hc[0] + 4 * fwd, hc[1] + 1.5, 1, 1, '#160f12'); } // sockets, nose hole
       if (p.wince) { rc(x, ex - 1, ey, 3, 1, '#160f12'); rc(x, ex - 1, ey + 1, 1, 1, '#160f12'); } // squeezed shut
       else if (look.glowEye) { rc(x, ex - 0.5, ey, 2, 1, look.glowEye); rc(x, ex - 3.5 * fwd, ey, 1, 1, sh(look.glowEye, -0.2)); }
       else if (p.blink) rc(x, ex - 0.5, ey + 1, 2, 1, '#24181a');
@@ -571,6 +578,7 @@ O.rig = (function () {
     if (look.crown) { var CR = look.crown; rc(x, hc[0] - 4, hc[1] - 7, 9, 2, CR); for (var cw = 0; cw < 3; cw++) rc(x, hc[0] - 4 + cw * 4, hc[1] - 10, 1, 3, CR); rc(x, hc[0], hc[1] - 7, 1, 1, '#c4323a'); }
     if (look.circlet) { rc(x, hc[0] - 4, hc[1] - 4, 9, 1, look.circlet); rc(x, hc[0] + 2, hc[1] - 5, 2, 2, look.gem || '#6fe4dc'); }
     if (look.band && !look.helm) { rc(x, hc[0] - 5, hc[1] - 4, 11, 2, look.band); rc(x, hc[0] - 6, hc[1] - 3, 2, 1, sh(look.band, -0.3)); if (look.bandTail) { tube(x, [hc[0] - 6, hc[1] - 3], [hc[0] - 11, hc[1] + 1], 2, 1, ramp(look.band)); } }
+    if (look.ears) tube(x, [hc[0] - 1.5 * fwd, hc[1] + 1], [hc[0] - 6 * fwd, hc[1] - 3], 2.4, 1, SK); // long pointed ears
     if (look.horns) { tube(x, [hc[0] - 2, hc[1] - 5], [hc[0] - 6, hc[1] - 10], 2, 1, ramp(look.horns)); tube(x, [hc[0] + 2, hc[1] - 5], [hc[0] + 4, hc[1] - 10], 2, 1, ramp(look.horns)); }
     if (look.goggles) { rc(x, hc[0] - 5, hc[1] - 4, 11, 1, '#352322'); rc(x, hc[0] + 0, hc[1] - 5, 3, 3, '#b98a68'); rc(x, hc[0] + 1, hc[1] - 4, 1, 1, '#bff8ff'); rc(x, hc[0] + 3, hc[1] - 5, 3, 3, '#b98a68'); rc(x, hc[0] + 4, hc[1] - 4, 1, 1, '#bff8ff'); }
     if (look.glasses) { rc(x, hc[0] + 1, hc[1] - 1, 3, 3, '#ffd36b'); rc(x, hc[0] + 2, hc[1], 1, 1, '#d6dee7'); rc(x, hc[0] - 1, hc[1], 2, 1, '#ffd36b'); }
@@ -584,7 +592,7 @@ O.rig = (function () {
       rc(x, spp[0] - 0.5, spp[1] - 6, 2, 10, look.emblem || '#ffd36b'); rc(x, spp[0] - 3, spp[1] - 3, 7, 2, look.emblem || '#ffd36b');
     }
     // ---- near arm (+ pauldron, bracer, gauntlet)
-    tube(x, j.sho, j.elF, 5.2, 4.4, ARM); tube(x, j.elF, j.haF, 4.4, 3.6, ARM);
+    tube(x, j.sho, j.elF, 5.2 * BW, 4.4 * BW, ARM); tube(x, j.elF, j.haF, 4.4 * BW, 3.6 * BW, ARM);
     if (look.bracer || look.wraps) { var b0 = along(j.elF, j.haF, 0.45), b1 = along(j.elF, j.haF, 0.9); tube(x, b0, b1, 4, 3.6, look.wraps ? ramp('#d6dee7') : ramp(look.bracer)); if (look.wraps) rc(x, b0[0], b0[1], 1, 1, '#8d9bb0'); }
     else rc(x, along(j.elF, j.haF, 0.78)[0] - 1.5, along(j.elF, j.haF, 0.78)[1] - 1, 3, 2, ARM.sd); // cuff
     if (look.pauld || torso === 'plate') { var PD = ramp(look.pauldCol || MT.b), big = look.pauld === 2; for (var pd = -3; pd <= 2; pd++) { var pw = (big ? 4.5 : 3.5) - Math.max(0, pd) * 0.7; rc(x, j.sho[0] - pw, j.sho[1] + pd, pw * 2 + 1, 1, pd === -3 ? PD.hi : pd < 0 ? PD.li : PD.b); } rc(x, j.sho[0] - 1, j.sho[1] - 2, 2, 1, '#f4f7fa'); }
