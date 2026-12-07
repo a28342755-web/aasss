@@ -390,7 +390,7 @@ kbd{font-family:var(--f-disp);font-weight:600;font-size:11px;display:inline-bloc
     return f0(input,init);};
 })();
 </script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.tsl.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.webgpu.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}</script>
 <script type="module">
 // three r186 with its WebGPU renderer, straight from the CDN by full URL; TSL is its node language. The import map points
 // 'three' at the same build, so the glTF loader (for the hypercar's body) shares this one THREE
@@ -1626,8 +1626,8 @@ const GPU_OK=await(async()=>{try{return !!(navigator.gpu&&await navigator.gpu.re
 const renderer=new THREE.WebGPURenderer({antialias:false,powerPreference:'high-performance',forceWebGL:!GPU_OK,reversedDepthBuffer:GPU_OK,logarithmicDepthBuffer:!GPU_OK});
 await renderer.init();
 const RENDER_API=renderer.backend&&renderer.backend.isWebGPUBackend?'WebGPU':'WebGL2';
-// screen-space global illumination (three's SSGINode, see PFX): WebGPU only - its GI buffer is an RG11B10 target
-const SSGI=RENDER_API==='WebGPU'&&renderer.hasFeature('rg11b10ufloat-renderable')?await import('three/addons/tsl/display/SSGINode.js').then(m=>m.ssgi,e=>{console.warn('SSGI',e);return null;}):null;
+// ray-traced global illumination (ThreeRT converted, see PFX): on WebGPU (the WebGL2 fallback goes without)
+const RTGI=RENDER_API==='WebGPU';
 // instance matrices go through instanced vertex attributes, which follow every setMatrixAt(); the uniform-buffer path
 // r186 picks for small instance counts does not see later updates (tiles refilled as the camera moves, moving parts)
 (()=>{try{renderer.backend.capabilities.getUniformBufferLimit=()=>0;}catch(_){}})();
@@ -7362,8 +7362,8 @@ const PFX=(()=>{
   // motion vectors for the temporal anti-aliasing, written beside the colour
   // (and, for the global illumination, each pixel's normal and albedo: blended by the surface's coverage - 1 for
   // anything opaque - so dust, glass, tyre tracks and the shadow blob leave what is behind them)
-  {const o={output:TSL.output,velocity:TSL.velocity};if(SSGI){o.normal=vec4(TSL.packNormalToRGB(TSL.normalView),TSL.diffuseColor.a);o.diffuseColor=TSL.diffuseColor;}
-   const M=TSL.mrt(o);if(SSGI)for(const k of['normal','diffuseColor'])M.setBlendMode(k,new THREE.BlendMode(THREE.NormalBlending));scenePass.setMRT(M);}
+  {const o={output:TSL.output,velocity:TSL.velocity};if(RTGI){o.normal=vec4(TSL.packNormalToRGB(TSL.normalView),TSL.diffuseColor.a);o.diffuseColor=TSL.diffuseColor;}
+   const M=TSL.mrt(o);if(RTGI)for(const k of['normal','diffuseColor'])M.setBlendMode(k,new THREE.BlendMode(THREE.NormalBlending));scenePass.setMRT(M);}
   // (two channels are all a motion vector needs: half the multisampled buffer's memory traffic of the four-channel one)
   scenePass.getTexture('velocity').format=THREE.RGFormat;
   const velTex=scenePass.getTextureNode('velocity');
@@ -7381,17 +7381,120 @@ const PFX=(()=>{
    // (a puff at or behind the camera plane, now or a frame ago, gets none: no Inf/NaN for the TAA to keep)
    pMat.mrtNode=TSL.mrt({velocity:select(c.w.greaterThan(1e-3).and(q.w.greaterThan(1e-3)),c.xy.div(c.w).sub(q.xy.div(q.w)),vec2(0))});}
   const colRaw=scenePass.getTextureNode('output'),dep=scenePass.getTextureNode('depth');
-  // ---- global illumination: light bounced off what is on screen (the grass's green on the car's flanks, the sunlit road
-  // under its sills, a red car on the asphalt beside it), from three's SSGINode at half resolution, one slice of 12 steps
-  // turned every frame: noisy alone, averaged out by the TAA it goes in before. Added to the lit frame as albedo x the
-  // gathered light, nowhere on the sky, at twice the node's own strength (at 1 it came to a few per cent of the lit
-  // frame, under 2 % over most of it: hardly seen for its cost). (Its own occlusion term is not used: the frame has its
-  // ambient occlusion.)
-  const uGI=uniform(2),giN=SSGI?(()=>{for(const k of['normal','diffuseColor'])scenePass.getTexture(k).type=THREE.UnsignedByteType;
-    const nT=scenePass.getTextureNode('normal'),g=SSGI(colRaw,dep,TSL.sample(c=>TSL.unpackRGBToNormal(nT.sample(c).rgb)),camera);
-    const ss=g.setSize.bind(g);g.setSize=(w,h)=>ss(Math.max(1,Math.round(w/2)),Math.max(1,Math.round(h/2)));
-    g.sliceCount.value=1;g.stepCount.value=12;P.gi={node:g,k:uGI};return g.getGINode();})():null;
-  const difT=SSGI?scenePass.getTextureNode('diffuseColor'):null;
+  // ---- ray-traced global illumination: ThreeRT's (three-realtime-rt, MIT, Goldwin Stewart) one-bounce GI with its
+  // temporal accumulation and a-trous denoiser, converted from WebGL/GLSL to this renderer's WebGPU/TSL. ThreeRT traces
+  // a BVH of every triangle in the scene, which a 6 km map of millions of triangles and some hundred thousand instances
+  // can't fit: here the world is traced as what it mostly is, a heightfield - the valley at 1 m and the whole map at
+  // 7 m, each texel its height, albedo and baked sunlight (the rivers and lakes their water, the winter's snow on
+  // gentle ground), filled in the background once the game is up (GI joins a few seconds in) - plus the car as its
+  // bounding box. Per pixel at half resolution, one cosine-weighted ray from the
+  // surface: marched over the field (32 growing steps out to ~125 m, then 4 halvings) and tested against the car's box.
+  // The frame's own ambient light is the sky's (a hemisphere light: the sky's colour from above, the ground's from
+  // below); where a ray is blocked, the sample swaps that direction's sky light for what the ray landed on - its albedo
+  // x the light on it (the sun as baked there, the sky's light) - so bounced light comes in and a blocked sky goes dark
+  // (under the car, at the foot of a cliff), as ThreeRT's traced lighting does; a ray that gets out changes nothing. Accumulated over frames by reprojection through the motion vectors, kept where the depth still agrees (up
+  // to 24 frames, a sample far above the history clipped toward it), then 3 a-trous passes (steps 1, 2, 4) that keep to
+  // the depth and the normals. Added to the lit frame as the pixel's albedo x that light (never below black), before
+  // the TAA; none in the garage (the world is hidden there)
+  const RTG=RTGI?(()=>{const {Fn,If,Loop,Break,float,vec2,vec3,vec4,uniform,uv,texture,dot,cross,normalize,abs,max,min,mix,clamp,select,sqrt,cos,sin,fract,exp,pow,step,sign,passTexture,context,getViewPosition,unpackRGBToNormal}=TSL;
+    for(const k of['normal','diffuseColor'])scenePass.getTexture(k).type=THREE.UnsignedByteType;
+    // the field: per texel its height (half float) and its albedo (square-rooted, for the 8 bits) with the sun's baked
+    // visibility in alpha. The rays' start: the coarse level can lie above the ground at the start (a dip finer than a
+    // texel), and that much is taken off along the ray
+    const lev=(N,X0,EXT)=>{const hd=new Uint16Array(N*N),ad=new Uint8Array(N*N*4);
+      const mk=(d,f,t)=>{const x=new THREE.DataTexture(d,N,N,f,t);x.minFilter=x.magFilter=THREE.LinearFilter;x.generateMipmaps=false;x.needsUpdate=true;return x;};
+      const tH=mk(hd,THREE.RedFormat,THREE.HalfFloatType),tA=mk(ad,THREE.RGBAFormat,THREE.UnsignedByteType);return{N,X0,EXT,S:EXT/N,hd,ad,tH,tA,H:texture(tH),A:texture(tA)};};
+    // (a row at a time, between frames: ~2 M texels from the nearest grid vertex each)
+    function* fill(Lv){const {N,X0,S,hd,ad}=Lv,toH=THREE.DataUtils.toHalfFloat,c=[0,0,0];
+      for(let j=0;j<N;j++){for(let i=0;i<N;i++){const x=X0+(i+0.5)*S,z=X0+(j+0.5)*S,o=i+j*N;
+        const inV=inValley(x,z),inM=!inV&&inMid(x,z),k=inV?vIdx(x,z):inM?oIdx(x,z):fIdx(x,z),CC=inV?COL:inM?OCOL:FCOL;let h=(inV?HT:inM?OHT:FHT)[k];
+        let sv=(inV?SUNV:inM?OSUNV:FSUNV)[k];c[0]=CC[k*3];c[1]=CC[k*3+1];c[2]=CC[k*3+2];
+        if(WINTER){const w=smooth(0.62,0.86,(inV?NRM:inM?ONRM:FNRM)[k*3+1]);c[0]+=(0.72-c[0])*w;c[1]+=(0.76-c[1])*w;c[2]+=(0.82-c[2])*w;}
+        if(!DESERT&&WET(x,z)&&h<WATER_Y){h=WATER_Y+(WINTER?0.05:0);sv=1;if(WINTER){c[0]=0.75;c[1]=0.8;c[2]=0.85;}else{c[0]=0.02;c[1]=0.035;c[2]=0.04;}}
+        hd[o]=toH(h);for(let q=0;q<3;q++)ad[o*4+q]=Math.sqrt(clamp(c[q],0,1))*255;ad[o*4+3]=clamp(sv,0,1)*255;}
+        yield;}
+      Lv.tH.needsUpdate=true;Lv.tA.needsUpdate=true;}
+    const LF=lev(1024,-HALF,WORLD),LC=lev(1024,FX0,-2*FX0);let ready=false;
+    {const job=(function*(){yield* fill(LF);yield* fill(LC);})();if(window.__vtRTsync){for(const _ of job);ready=true;}else bgRun(job,()=>{ready=true;});}   // (__vtRTsync: a test harness's, at once)
+    const inF=p=>step(max(abs(p.x),abs(p.y)),HALF-8),fuv=(p,L)=>p.sub(L.X0).div(L.EXT);
+    const Hs=p=>mix(LC.H.sample(fuv(p,LC)).level(0).x,LF.H.sample(fuv(p,LF)).level(0).x,inF(p));
+    const As=p=>mix(LC.A.sample(fuv(p,LC)).level(0),LF.A.sample(fuv(p,LF)).level(0),inF(p));
+    const rPI=uniform(new THREE.Matrix4()),rCW=uniform(new THREE.Matrix4()),rPV=uniform(new THREE.Matrix4()),rCI=uniform(new THREE.Matrix4()),rCM=uniform(new THREE.Matrix4());
+    const rLo=uniform(new V3()),rHi=uniform(new V3()),rCar=uniform(new THREE.Color()),rSun=uniform(new THREE.Color()),rHS=uniform(new THREE.Color()),rHG=uniform(new THREE.Color());
+    const rFr=uniform(0),rRs=uniform(1),rHalf=uniform(new THREE.Vector2(1,1)),rTx=uniform(new THREE.Vector2(1,1)),rK=uniform(1),rS=uniform(1);   // (rK: 0 in the garage; rS: the strength)
+    const L=vec3(sunDir.x,sunDir.y,sunDir.z),nTex=scenePass.getTextureNode('normal'),LUM=vec3(0.2126,0.7152,0.0722);
+    const skyD=d=>renderer.reversedDepthBuffer?d.lessThan(1e-6):d.greaterThan(0.999999);
+    const nW=n=>normalize(rCW.mul(vec4(unpackRGBToNormal(n.rgb),0)).xyz);
+    const mkRT=()=>{const r=new THREE.RenderTarget(1,1,{depthBuffer:false,type:THREE.HalfFloatType});r.texture.minFilter=r.texture.magFilter=THREE.LinearFilter;r.texture.generateMipmaps=false;return r;};
+    const RT={tr:mkRT(),acc:mkRT(),hist:mkRT(),zc:mkRT(),zp:mkRT(),a0:mkRT(),a1:mkRT()};
+    const tTr=texture(RT.tr.texture),tAcc=texture(RT.acc.texture),tHi=texture(RT.hist.texture),tZc=texture(RT.zc.texture),tZp=texture(RT.zp.texture),tA0=texture(RT.a0.texture),tA1=texture(RT.a1.texture);
+    // one ray per pixel: interleaved gradient noise, turned by the golden ratio each frame, picks the direction
+    const trace=Fn(()=>{const u=uv(),d=dep.sample(u).x,nr=nTex.sample(u),o=vec4(0).toVar();
+      const P=rCW.mul(vec4(getViewPosition(u,d,rPI),1)).xyz.toVar(),N=nW(nr).toVar();
+      If(skyD(d).not(),()=>{
+        const px=u.mul(rHalf),g1=fract(fract(dot(px,vec2(0.06711056,0.00583715))).mul(52.9829189)),g2=fract(fract(dot(px.add(vec2(37.1,11.3)),vec2(0.00583715,0.06711056))).mul(52.9829189));
+        const r1=fract(g1.add(rFr.mul(0.618034))),r2=fract(g2.add(rFr.mul(0.7548777)));
+        const T=normalize(select(abs(N.y).lessThan(0.99),cross(N,vec3(0,1,0)),cross(N,vec3(1,0,0)))).toVar(),Bt=cross(N,T);
+        const sr=sqrt(r1),ph=r2.mul(Math.PI*2),D=normalize(T.mul(sr.mul(cos(ph))).add(Bt.mul(sr.mul(sin(ph)))).add(N.mul(sqrt(float(1).sub(r1))))).toVar();
+        const O=P.add(N.mul(0.12)).toVar(),bias=clamp(Hs(O.xz).sub(O.y),0,1.2).toVar();
+        const t=float(0.5).toVar(),tp=float(0).toVar(),hit=float(0).toVar();
+        Loop(32,()=>{const q=O.add(D.mul(t));If(q.y.add(bias).lessThan(Hs(q.xz)),()=>{hit.assign(1);Break();});tp.assign(t);t.assign(t.mul(1.12).add(0.35));});
+        If(hit.greaterThan(0.5),()=>{const a=tp.toVar(),b=t.toVar();
+          Loop(4,()=>{const m=a.add(b).mul(0.5).toVar(),q=O.add(D.mul(m));If(q.y.add(bias).lessThan(Hs(q.xz)),()=>{b.assign(m);}).Else(()=>{a.assign(m);});});
+          t.assign(b);}).Else(()=>{t.assign(1e9);});
+        // the car's box in its own frame (a ray leaving the car itself skips it)
+        const oc=rCI.mul(vec4(O,1)).xyz.toVar(),dc=rCI.mul(vec4(D,0)).xyz.toVar(),iv=vec3(1).div(dc.add(sign(dc).mul(1e-6)).add(1e-9));
+        const t0=rLo.sub(oc).mul(iv),t1=rHi.sub(oc).mul(iv),tn3=min(t0,t1).toVar(),tf3=max(t0,t1),tn=max(max(tn3.x,tn3.y),tn3.z).toVar(),tf=min(min(tf3.x,tf3.y),tf3.z);
+        const onCar=oc.greaterThan(rLo.sub(0.3)).all().and(oc.lessThan(rHi.add(0.3)).all());
+        const car=tn.lessThan(tf).and(tn.greaterThan(0)).and(tn.lessThan(t)).and(onCar.not()).toVar();
+        If(car.or(hit.greaterThan(0.5)),()=>{const q=O.add(D.mul(select(car,tn,t))).toVar(),Nh=vec3(0,1,0).toVar(),alb=vec3(0).toVar(),sv=float(1).toVar();
+          If(car,()=>{const ax=select(tn3.x.greaterThanEqual(max(tn3.y,tn3.z)),vec3(1,0,0),select(tn3.y.greaterThanEqual(tn3.z),vec3(0,1,0),vec3(0,0,1)));
+            Nh.assign(normalize(rCM.mul(vec4(ax.mul(sign(dc)).negate(),0)).xyz));alb.assign(rCar);})
+          .Else(()=>{const a=As(q.xz),e=mix(LC.S,LF.S,inF(q.xz));
+            const hx=Hs(q.xz.add(vec2(e,0))).sub(Hs(q.xz.sub(vec2(e,0)))),hz=Hs(q.xz.add(vec2(0,e))).sub(Hs(q.xz.sub(vec2(0,e))));
+            Nh.assign(normalize(vec3(hx.negate(),e.mul(2),hz.negate())));alb.assign(a.rgb.mul(a.rgb));sv.assign(a.a);});
+          const E=rSun.mul(max(dot(Nh,L),0).mul(sv)).add(mix(rHG,rHS,Nh.y.mul(0.5).add(0.5)));
+          o.assign(vec4(alb.mul(E).sub(select(D.y.greaterThan(0),rHS,rHG)).mul(1/Math.PI),1));}).Else(()=>{o.assign(vec4(0,0,0,1));});});
+      return o;});
+    // the history where this pixel was a frame ago (through its motion vector), kept while the depth there is the
+    // depth this point had then
+    const accum=Fn(()=>{const u=uv(),cur=tTr.sample(u),d=dep.sample(u).x,vel=velTex.sample(u).xy;
+      const P=rCW.mul(vec4(getViewPosition(u,d,rPI),1)).xyz,zp=rPV.mul(vec4(P,1)).z.negate();
+      const pu=u.sub(vel.mul(vec2(0.5,-0.5))),h=tHi.sample(pu).level(0),hz=tZp.sample(pu).level(0).x;
+      const ok=pu.greaterThanEqual(0).all().and(pu.lessThanEqual(1).all()).and(h.a.greaterThan(0.5)).and(abs(hz.sub(zp)).lessThan(zp.mul(0.04).add(0.1))).and(rRs.lessThan(0.5));
+      const n=select(ok,min(h.a.add(1),24),float(1)),lc=abs(dot(cur.rgb,LUM)),cap=abs(dot(h.rgb,LUM)).mul(4).add(0.3);
+      const c=select(ok.and(lc.greaterThan(cap)),cur.rgb.mul(cap.div(max(lc,1e-4))),cur.rgb);   // (the samples are signed)
+      return select(cur.a.greaterThan(0.5),vec4(select(ok,mix(h.rgb,c,float(1).div(n)),c),n),vec4(0));});
+    const saveZ=Fn(()=>{const u=uv(),d=dep.sample(u).x;return vec4(select(skyD(d),float(1e5),getViewPosition(u,d,rPI).z.negate()),0,0,1);});
+    // a-trous: a 3x3 B-spline at spacing stp, weighted by depth (3 % of it per step) and the normals (cos^16)
+    const atr=(src,stp)=>Fn(()=>{const u=uv(),c=src.sample(u),zc=tZc.sample(u).x,nc=nW(nTex.sample(u)),s=vec3(0).toVar(),ws=float(0).toVar();
+      for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){const q=u.add(vec2(x,y).mul(rTx).mul(stp)),v=src.sample(q),zq=tZc.sample(q).x,nq=nW(nTex.sample(q));
+        const w=float((x===0?0.5:0.25)*(y===0?0.5:0.25)).mul(exp(abs(zq.sub(zc)).div(zc.mul(0.03*stp).add(0.1)).negate())).mul(pow(max(dot(nq,nc),0),16)).mul(step(0.5,v.a));
+        s.addAssign(v.rgb.mul(w));ws.addAssign(w);}
+      return vec4(s.div(max(ws,1e-4)),c.a);});
+    const _q=new THREE.QuadMesh(),_cm1=new V3(1,1,1);let _st;
+    class RTGINode extends THREE.TempNode{
+      static get type(){return 'RTGINode';}
+      constructor(){super('vec4');this.updateBeforeType=THREE.NodeUpdateType.FRAME;this.tex=passTexture(this,RT.a0.texture);this.M=null;this.fr=0;this.reset=true;}
+      getTextureNode(){return this.tex;}
+      setup(builder){const cx=context(builder.getSharedContext()),mk=(n,nm)=>{const m=new THREE.NodeMaterial();m.name='RTGI.'+nm;m.contextNode=cx;m.colorNode=n;return m;};
+        this.M=[[mk(trace(),'trace'),RT.tr],[mk(accum(),'accumulate'),RT.acc],[mk(saveZ(),'depth'),RT.zc],[mk(atr(tAcc,1)(),'atrous1'),RT.a0],[mk(atr(tA0,2)(),'atrous2'),RT.a1],[mk(atr(tA1,4)(),'atrous4'),RT.a0]];
+        return this.tex;}
+      updateBefore(frame){const r=frame.renderer;
+        if(garage.on||!ready){rK.value=0;this.reset=true;return;}rK.value=1;
+        const prt=scenePass.renderTarget,W=Math.max(1,Math.ceil(prt.width/2)),H=Math.max(1,Math.ceil(prt.height/2));_st=THREE.RendererUtils.resetRendererState(r,_st);
+        const fresh=this.reset||RT.tr.width!==W||RT.tr.height!==H;for(const k in RT)RT[k].setSize(W,H);
+        if(fresh){for(const k in RT)r.initRenderTarget(RT[k]);this.reset=false;}rRs.value=fresh?1:0;
+        camera.updateMatrixWorld();rPI.value.copy(camera.projectionMatrixInverse);rCW.value.copy(camera.matrixWorld);
+        rCM.value.compose(car.pos,car.q,_cm1);rCI.value.copy(rCM.value).invert();rLo.value.copy(CARBOX.lo);rHi.value.copy(CARBOX.hi);rCar.value.set(PAINTS[paintIdx][1]);
+        rSun.value.copy(sun.color).multiplyScalar(sun.intensity);rHS.value.copy(hemi.color).multiplyScalar(hemi.intensity);rHG.value.copy(hemi.groundColor).multiplyScalar(hemi.intensity);
+        rHalf.value.set(W,H);rTx.value.set(1/W,1/H);rFr.value=this.fr=(this.fr+1)%4096;
+        for(const[m,t]of this.M){r.setRenderTarget(t);_q.material=m;_q.render(r);}
+        r.setRenderTarget(null);r.copyTextureToTexture(RT.acc.texture,RT.hist.texture);r.copyTextureToTexture(RT.zc.texture,RT.zp.texture);
+        rPV.value.copy(camera.matrixWorldInverse);   // (the view this frame's depths were taken in: the next frame's previous one)
+        THREE.RendererUtils.restoreRendererState(r,_st);}}
+    const node=new RTGINode();P.gi={node,k:rS};return{tex:node.getTextureNode(),k:rK.mul(rS)};})():null;
+  const difT=RTGI?scenePass.getTextureNode('diffuseColor'):null;
   // a mirror-sharp highlight can overflow half float to Inf, which a blur would spread over the frame: keep it finite
   const col=vec4(clamp(colRaw.rgb,0,6e4),1);
   // ambient occlusion at half resolution: view positions from the depth (the camera's own inverse projection, so the
@@ -7524,7 +7627,7 @@ const PFX=(()=>{
      const d=clamp(lc.sub(ln),lc.mul(-0.25),lc.mul(0.25));c.mulAssign(float(1).add(d.mul(uSharp).mul(2).div(max(lc,1e-4))));}
     {const w=Wd(uv()),coc=clamp(w.sub(uFoc.mul(1.7)).div(uFoc.mul(4).add(12)),0,1).mul(uDof);c.assign(mix(c,clamp(dof2.sample(uv()).rgb,0,6e4),coc));}
     c.mulAssign(mix(1,aoTex.r,uAO));
-    if(giN){const d=dep.sample(uv()).x,sky=renderer.reversedDepthBuffer?step(d,1e-6):step(0.999999,d);c.addAssign(difT.sample(uv()).rgb.mul(giN.sample(uv()).rgb).mul(uGI).mul(sky.oneMinus()));}
+    if(RTG){const d=dep.sample(uv()).x,sky=renderer.reversedDepthBuffer?step(d,1e-6):step(0.999999,d);c.addAssign(difT.sample(uv()).rgb.mul(RTG.tex.sample(uv()).rgb).mul(RTG.k).mul(sky.oneMinus()));c.assign(max(c,0));}
     c.addAssign(uSunC.mul(shTex.r).mul(uSh));
     c.addAssign(bl.rgb.mul(uBl));
     // ungraded linear light: the grade, vignette and tone curve run after the TAA (the display stage below), so the
