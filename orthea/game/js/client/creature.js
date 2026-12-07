@@ -245,34 +245,35 @@ O.creature = (function () {
     [/보어/, 'beast', { kind: 'suid', col: '#624034', bel: '#7d5442', bristle: 1 }],
     [/프로스트 울프/, 'beast', { kind: 'canid', col: '#b0bccb', sad: '#6f7e96', bel: '#f4f7fa', tip: '#f4f7fa', mane: 1, crest: 1 }],
     [/파이어 하운드/, 'beast', { kind: 'canid', col: '#352322', sad: '#24181a', bel: '#624034', tip: '#ff8a3d', mane: 1, flameMane: 1 }],
-    [/아이스 스카이 늑대/, 'beast', { kind: 'canid', col: '#d6dee7', bel: '#f4f7fa', tip: '#bff8ff', mane: 1, crest: 1 }],
-    [/스카이 울프|스카이 늑대/, 'beast', { kind: 'canid', col: '#8d9bb0', bel: '#f4f7fa', tip: '#f4f7fa', mane: 1 }],
-    [/하수인/, 'beast', { kind: 'canid', col: '#d6dee7', sad: '#8d9bb0', bel: '#f4f7fa', tip: '#bff8ff', mane: 1, crest: 1 }],
-    [/울프|늑대|하운드/, 'beast', { kind: 'canid', col: '#6f7e96', sad: '#425068', bel: '#b0bccb', tip: '#d6dee7', mane: 1 }],
+    [/아이스 스카이 늑대/, 'beast', { kind: 'canid', col: '#bfe0f0', bel: '#f4f7fa', tip: '#e8fbff', mane: 1, wings: 'feather', wcol: '#bff8ff', wspan: 0.55, whm: 1.06, frostB: 1 }], // ice-feathered wings, frost on its breath
+    [/스카이 울프|스카이 늑대/, 'beast', { kind: 'canid', col: '#7a8ca8', bel: '#e8eef4', tip: '#f4f7fa', mane: 1, whm: 1.1, bdm: 0.9, gale: 1 }], // rangy, wind combing its coat
+    [/하수인/, 'beast', { kind: 'canid', col: '#56657e', bel: '#d6dee7', tip: '#f4f7fa', mane: 1, ruff: '#f4f7fa', blm: 1.08, whm: 1.05, gust: 1, eyeN: '#bff8ff' }], // the north wind's hound: storm coat, white ruff, a gale circling it
+    [/울프|늑대|하운드/, 'beast', { kind: 'canid', col: '#6a5a4a', bel: '#b8a890', tip: '#d8ccb4', mane: 1 }],
     [/혼드 불|불$/, 'beast', { kind: 'bovid', col: '#4a302a', bel: '#624034' }],
     [/판테르/, 'beast', { kind: 'felid', col: '#1c2433', bel: '#263042' }],
     [/타이거/, 'beast', { kind: 'felid', col: '#c2662f', bel: '#f2cfa8', stripe: 1, mark: '#141a26' }],
     [/레오파드/, 'beast', { kind: 'felid', col: '#b0bccb', bel: '#f4f7fa', spot: 1, mark: '#323e53' }],
     [/고트/, 'beast', { kind: 'caprid', col: '#d6dee7', bel: '#f4f7fa', hcol: '#4a302a' }],
-    [/부두 랫/, 'beast', { kind: 'murid', col: '#425068', bel: '#6f7e96', eyeN: '#bfe08e' }],
-    [/랫|(?<!박)쥐/, 'beast', { kind: 'murid', col: '#7d5442', bel: '#b98a68' }],
+    [/부두 랫/, 'beast', { kind: 'murid', col: '#425068', bel: '#6f7e96', eyeN: '#bfe08e', bdm: 1.18, blotch: 1, mark: '#2c3444' }], // a fat, mangy dock rat
+    [/랫|(?<!박)쥐/, 'beast', { kind: 'murid', col: '#7d5442', bel: '#b98a68', bdm: 0.88, crys: 1 }], // lean, ore crystals grown into its back
     [/몰러/, 'beast', { kind: 'talpid', col: '#352322', bel: '#4a302a' }],
     [/호크|레이븐/, 'bird', {}],
-    [/화산 살라만다/, 'beast', { kind: 'saurian', col: '#24181a', bel: '#352322', blotch: 1, mark: '#ff8a3d', crest: '#c4323a', spit: 1, scale: 1 }],
+    [/화산 살라만다/, 'beast', { kind: 'saurian', col: '#24181a', bel: '#352322', blotch: 1, mark: '#ff8a3d', crest: '#c4323a', spit: 1, scale: 1, lava: 1, spineFire: 1 }],
     [/살라만다/, 'beast', { kind: 'saurian', col: '#1c2433', bel: '#263042', blotch: 1, mark: '#ffb24a', spit: 1, scale: 1 }],
     [/(?<!블)리자드/, 'beast', { kind: 'saurian', col: '#b98a68', bel: '#f2cfa8', bands: 1, mark: '#7d5442', frill: '#17787e', eyeN: '#6fe4dc', scale: 1 }],
     [/유적 수호수/, 'beast', { kind: 'guardian', col: '#b98a68', mane: '#7d5442', rune: 1, runec: '#ffd36b', stone: 1, mossy: 1 }],
+    [/제단 수호수/, 'beast', { kind: 'guardian', col: '#d6dee7', mane: '#ffd36b', rune: 1, runec: '#7ab8ff', stone: 1, altar: 1 }], // white marble, gilded mane, a brazier on its back
     [/수호수|수호 짐승/, 'beast', { kind: 'guardian', col: '#8d9bb0', mane: '#6f7e96', rune: 1, stone: 1 }],
     [/알비노 페가수스/, 'beast', { kind: 'equid', col: '#f4f7fa', mane: '#f4f7fa', bel: '#f4f7fa', wings: 'feather', wcol: '#f4f7fa', eyeN: '#ef5a45', pink: 1, hcol: '#b77a5c' }],
-    [/페가수스/, 'beast', { kind: 'equid', col: '#b0bccb', mane: '#323e53', bel: '#d6dee7', wings: 'feather', wcol: '#d6dee7', eyeN: '#ef5a45', hcol: '#1c2433' }],
-    [/그리폰 로열 가드/, 'beast', { kind: 'griffin', col: '#b98a68', fcol: '#f4f7fa', wings: 'feather', wcol: '#9a6c52', crown: '#ffd36b' }],
-    [/선가드 그리폰/, 'beast', { kind: 'griffin', col: '#d8ae88', fcol: '#f4f7fa', wings: 'feather', wcol: '#d8ae88', beakc: '#ffd36b' }],
-    [/그리폰/, 'beast', { kind: 'griffin', col: '#9a6c52', fcol: '#d6dee7', wings: 'feather', wcol: '#7d5442' }],
+    [/페가수스/, 'beast', { kind: 'equid', col: '#56657e', mane: '#141a26', bel: '#8d9bb0', wings: 'feather', wcol: '#8d9bb0', eyeN: '#ef5a45', hcol: '#141a26', storm: 1 }], // a storm-dark runaway, sparks in its wings
+    [/그리폰 로열 가드/, 'beast', { kind: 'griffin', col: '#b98a68', fcol: '#f4f7fa', wings: 'feather', wcol: '#9a6c52', crown: '#ffd36b', barding: '#8a1f2e' }], // a royal caparison
+    [/선가드 그리폰/, 'beast', { kind: 'griffin', col: '#d8ae88', fcol: '#f4f7fa', wings: 'feather', wcol: '#d8ae88', beakc: '#ffd36b', sun: '#ffd36b' }], // a sun disc behind its head
+    [/그리폰/, 'beast', { kind: 'griffin', col: '#7d5442', fcol: '#b0a090', wings: 'feather', wcol: '#5a3a2a', whm: 0.95, ragged: 1 }], // a wild one: dun, ragged, scarred
     [/머드 록키/, 'beast', { kind: 'badger', col: '#7d5442', bel: '#9a6c52', rocks: '#8d9bb0' }],
     [/트레저 미믹|미믹/, 'chest', {}],
     [/록 페이커/, 'golem', { arch: 'roller' }],
-    [/마그마 로드/, 'beast', { kind: 'behemoth', col: '#24181a', plate: 1, platec: '#352322', hornc: '#ff8a3d', maw: '#ffd36b', eyeN: '#ffd36b' }],
-    [/인페르노 베히모스/, 'beast', { kind: 'behemoth', col: '#352322', plate: 1, platec: '#1c2433', hornc: '#4a302a', maw: '#ff8a3d', eyeN: '#ffd36b' }], // basalt hide, magma in the cracks
+    [/마그마 로드/, 'beast', { kind: 'behemoth', col: '#24181a', plate: 1, platec: '#352322', hornc: '#ff8a3d', maw: '#ffd36b', eyeN: '#ffd36b', blm: 1.08, whm: 1.06, volcano: 1 }], // vents on its back spitting embers
+    [/인페르노 베히모스/, 'beast', { kind: 'behemoth', col: '#352322', plate: 1, platec: '#1c2433', hornc: '#4a302a', maw: '#ff8a3d', eyeN: '#ffd36b', lava: 1, spineFire: 1 }], // basalt hide, magma in the cracks, fire along the spine
     [/디멘션 왜퍼/, 'beast', { kind: 'behemoth', col: '#36195a', plate: 1, platec: '#7c41a8', hornc: '#b067d4', eyeN: '#ff6fc8' }],
     [/베히모스|제단/, 'beast', { kind: 'behemoth', col: '#7d5442', plate: 1, platec: '#6f7e96', hornc: '#d8ae88', mossy: 1 }],
     [/레서 드래곤/, 'dragon', { col: '#3f804c', acc: '#c2662f' }],
@@ -3101,6 +3102,8 @@ O.creature = (function () {
     if (P.wings) wing(x, B(0.12, 0.08), H * (P.wspan || 0.9), Math.max(-1, Math.min(1, (up ? 0.6 + up * 0.4 : Math.sin(t) * 0.35 + 0.15) + 0.25)), true, P);
     legH(0.5, true); legF(0.75, true);
     qtail(x, K, P, C, TB, H, u, tsw, tup, gy);
+    function gustArc(front) { for (var g = 0; g < 30; g++) { var ga = t + g * 0.21, sg = Math.sin(ga), gp = [bx + Math.cos(ga) * BL * 0.62, by + BD * 0.4 + sg * BD * 0.95]; if ((sg > 0) !== front || g % 10 > 6) continue; px(x, gp[0], gp[1], g % 3 ? '#d6eef8' : '#ffffff'); px(x, gp[0] + 1, gp[1], '#d6eef8'); } } // a gale circling it: the back half behind the body, the front half over it
+    if (P.gust) gustArc(false);
     // ---- body ----
     var mass = qsweep(F, rows, C.M, { k: K.sk || 0.82, sw: swl, mk: mk, tex: furT });
     if (P.bristle || P.crest === 1) for (k = 0; k < (P.bristle ? 12 : 7); k++) { // a crest along the spine: bristles or ice
@@ -3120,6 +3123,18 @@ O.creature = (function () {
       for (cd = 0; cd < cn; cd++) { var zx = ckx + ((Math.floor(cd / 3) + k) % 2 ? 1 : -1) * (cd % 3 === 1 ? 0.5 : 1) - cd * 0.15, zy = ckt + BD * 0.18 + cd; if (onMass(zx, zy, mass)) px(x, zx, zy, (cd + i + k) % 5 ? '#ff8a3d' : '#ffd36b'); }
     }
     if (P.rune) { var rp = B(-0.02, 0.45), rn = Math.max(2, Math.round(2 * u)), rcol = P.runec || '#6fe4dc'; rc(x, rp[0], rp[1] - rn, 1, rn * 2, rcol); for (k = 1; k <= rn; k++) { px(x, rp[0] - k, rp[1] - k, rcol); px(x, rp[0] + k, rp[1] - k, rcol); } px(x, rp[0], rp[1] - rn, '#bff8ff'); }
+    if (P.spineFire) for (k = 0; k < 5; k++) { var sfx = bx + BL * (-0.3 + k * 0.15), sft = topAt(sfx, mass); if (sft !== null) flame(x, [sfx, sft + u], -1.75 - k * 0.05, H * (0.07 + ((i + k) % 3) * 0.025), H * 0.03, BREATH.fire, i + k); } // fire licking up its spine
+    if (P.volcano) for (k = 0; k < 2; k++) { // two vents on its back spitting embers
+      var vx = bx + BL * (k ? -0.14 : 0.1), vt = topAt(vx, mass); if (vt === null) continue;
+      SEP = true; poly(x, [vx - H * 0.065, vt + 2, vx + H * 0.065, vt + 2, vx + H * 0.028, vt - H * 0.09, vx - H * 0.028, vt - H * 0.09], '#2a2026'); SEP = false;
+      rc(x, vx - H * 0.024, vt - H * 0.095, H * 0.048, 2, '#ffd36b'); px(x, vx, vt - H * 0.1, '#fff0a8');
+      for (var em = 0; em < 4; em++) { var eq = (f * 2 + em * 0.27 + k * 0.5) % 1; px(x, vx + Math.sin(em * 2.3 + eq * 4) * H * 0.05, vt - H * 0.11 - eq * H * 0.35, eq < 0.5 ? '#ffd36b' : '#ff8a3d'); }
+    }
+    if (P.crys) for (k = 0; k < 3; k++) { var cyx = bx + BL * (-0.18 + k * 0.14), cyt = topAt(cyx, mass); if (cyt !== null) shard(x, [cyx, cyt + 2], H * (0.09 + (k % 2) * 0.05), -1.75 + (k - 1) * 0.35, k % 2 ? '#ff8fc8' : '#bff8ff', k % 2 ? '#b067d4' : '#3f80e0'); } // ore crystals grown out of its back
+    if (P.altar) { var ax2 = bx - BL * 0.02, at2 = topAt(ax2, mass); if (at2 !== null) { SEP = true; box(x, [ax2, at2 - H * 0.02], H * 0.07, H * 0.035, 0, ramp('#b0bccb'), 3); SEP = false; rc(x, ax2 - H * 0.07, at2 - H * 0.055, H * 0.14, 1, '#ffd36b'); flame(x, [ax2, at2 - H * 0.06], -1.57, H * (0.12 + (i % 3) * 0.02), H * 0.05, BREATH.holy, i); } } // a brazier set in its back, burning white-gold
+    if (P.barding) { var bd0 = B(0.26, 0.06), bd1 = B(-0.3, 0.06), bd2 = B(-0.34, 0.9), bd3 = B(0.3, 0.9), em2 = mix(mix(bd0, bd1, 0.5), mix(bd2, bd3, 0.5), 0.45); fpoly(x, [bd0[0], bd0[1], bd1[0], bd1[1], bd2[0], bd2[1], bd3[0], bd3[1]], [S().shade(P.barding, -0.3), P.barding, S().shade(P.barding, 0.15)]); gline(x, bd2, bd3, '#ffd36b'); gline(x, mix(bd2, bd1, 0.1), mix(bd3, bd0, 0.1), '#ffd36b'); rc(x, em2[0] - 1, em2[1] - 2, 3, 4, '#ffd36b'); px(x, em2[0], em2[1] - 1, '#fff0a8'); } // a royal caparison, gold hem and crest
+    if (P.ragged) for (k = 0; k < 2; k++) { var sg0 = B(-0.14 + k * 0.12, 0.3 + k * 0.1); gline(x, sg0, [sg0[0] + H * 0.05, sg0[1] + H * 0.035], '#3a2418'); px(x, sg0[0] + 1, sg0[1], '#d8ae88'); } // old scars across the flank
+    if (P.gale) for (k = 0; k < 3; k++) { var gq0 = (f * 2 + k * 0.33) % 1, gx1 = bx + BL * (0.35 - gq0 * 0.7), gt1 = topAt(gx1, mass); if (gt1 !== null) gline(x, [gx1, gt1 - u * (1.5 + k)], [gx1 - BL * (0.12 + k * 0.04), gt1 - u * (1 + k)], k % 2 ? '#e8f4ff' : '#bfe0f0'); } // wind streaming back over it
     if (P.mossy) for (k = 0; k < 6; k++) { var mx = bx + BL * (-0.3 + k * 0.11), mt = topAt(mx, mass); if (mt !== null) { rc(x, mx, mt, 2 * u, 1, k % 2 ? '#5c9e56' : '#3f804c'); if (k % 2) px(x, mx + u, mt - 1, '#86bf68'); } }
     // ---- near side ----
     legH(0, false);
@@ -3130,16 +3145,21 @@ O.creature = (function () {
       var nm0 = [hp[0] - hs * 0.45 * Math.cos(ha), hp[1] - hs * 0.45 * Math.sin(ha) + hs * 0.15];
       tube(x, NB, nm0, K.nw * BD, hs * 0.75, P.fcol ? C.FM : C.M, P.fcol ? null : C.bel); // neck
       if (P.mane && K.head === 'equid') for (k = 0; k < 6; k++) { var mt2 = k / 5, mq = mix([NB[0] - BD * 0.1, NB[1] - BD * 0.28], [hp[0] - hs * 0.45, hp[1] - hs * 0.55], mt2); tuft(x, mq[0], mq[1], hs * (0.9 - mt2 * 0.3) + BD * 0.1, 2.5 - mt2 * 0.3 + tsw * 0.05, hs * 0.42, k % 2 ? C.MN : C.MNB); } // mane falling down the near side
-      if (K.head === 'canid' || K.head === 'guardian') for (k = 0; k < 3; k++) { var cr = mix(NB, nm0, 0.1 + k * 0.25); tuft(x, cr[0] + BD * 0.1, cr[1] + BD * 0.3, BD * (0.32 - k * 0.05), 1.9 - k * 0.15, BD * 0.16, C.M); } // chest ruff
+      if (K.head === 'canid' || K.head === 'guardian') for (k = 0; k < 3; k++) { var cr = mix(NB, nm0, 0.1 + k * 0.25); tuft(x, cr[0] + BD * 0.1, cr[1] + BD * 0.3, BD * (0.32 - k * 0.05) * (P.ruff ? 1.35 : 1), 1.9 - k * 0.15, BD * 0.16 * (P.ruff ? 1.3 : 1), P.ruff ? ramp(P.ruff) : C.M); } // chest ruff
     }
     if (K.head === 'bovid') { var dw0 = qframe(hp[0], hp[1], ha)(hs * 0.1, hs * 0.5); poly(x, [dw0[0], dw0[1], NB[0] + BD * 0.25, NB[1] + BD * 0.62, NB[0] - BD * 0.05, NB[1] + BD * 0.5, dw0[0] - hs * 0.4, dw0[1] - hs * 0.1], C.M.b); } // dewlap
+    if (P.sun) { var sc0 = qframe(hp[0], hp[1], ha)(-hs * 0.25, -hs * 0.25), sr = hs * 1.1; for (k = 0; k < 44; k++) { var an2 = k / 44 * 6.283; px(x, sc0[0] + Math.cos(an2) * sr, sc0[1] + Math.sin(an2) * sr, k % 2 ? P.sun : '#fff0a8'); } for (k = 0; k < 8; k++) { var sa = k * 0.785 + t * 0.08; gline(x, [sc0[0] + Math.cos(sa) * (sr + 1.5), sc0[1] + Math.sin(sa) * (sr + 1.5)], [sc0[0] + Math.cos(sa) * (sr + u * 2.2), sc0[1] + Math.sin(sa) * (sr + u * 2.2)], P.sun); } } // a sun disc behind its head
     Z(true); QH[K.head](x, qframe(hp[0], hp[1], ha), hs, op, C, P); Z(false);
+    if (P.frostB) { var fb = qframe(hp[0], hp[1], ha)(hs * 1.4, hs * 0.2); for (k = 0; k < 5; k++) { var fq2 = (f * 2 + k / 5) % 1; px(x, fb[0] + fq2 * H * 0.14 + (k % 2), fb[1] - fq2 * H * 0.06 + Math.sin(k * 2.1) * u, fq2 < 0.5 ? '#ffffff' : '#bfe0f0'); } } // frost motes drifting off its breath
     if (P.flameMane) for (k = 0; k < 4; k++) { var fq = mix(NB, hp, 0.2 + k * 0.2); flame(x, [fq[0] - u, fq[1] - BD * 0.25], -1.9 - k * 0.1, H * (0.08 + ((i + k) % 3) * 0.02), H * 0.03, BREATH.fire, i + k); } // a mane of fire
     legF(0.25, false);
     if (P.wings) wing(x, B(0.16, 0.1), H * (P.wspan || 0.9), Math.max(-1, Math.min(1, up ? 0.6 + up * 0.4 : Math.sin(t + 0.5) * 0.35 + 0.15)), false, P);
     if (P.spit && hit > 0.3) { var mo = qframe(hp[0], hp[1], ha)(hs * 1.1, hs * 0.2); flame(x, mo, ha + 0.1, H * (0.25 + 0.45 * hit), H * 0.08 * hit, BREATH[P.el] || BREATH.fire, i); } // a gout of fire
     if (peak && (sty === 'rear' || sty === 'charge')) dust(x, SJ[0] + BL * 0.1, gy - 1, 5, u, C.M.sd); // the slam
     if (peak && sty === 'pounce') dust(x, HJ[0] - BL * 0.2, gy - 1, 4, u, C.M.sd); // kicked up at take-off
+    if (P.gust) gustArc(true);
+    if (P.gale && walk) for (k = 0; k < 2; k++) { var pq = (f * 2 + k * 0.5) % 1, pc = [bx + BL * (0.3 - k * 0.6) - pq * BL * 0.25, gy - 2 - pq * u * 2]; if (pq > 0.8) continue; rc(x, pc[0] - 2, pc[1], 5, 2, '#e8f4ff'); rc(x, pc[0] - 1, pc[1] - 1, 3, 1, '#ffffff'); rc(x, pc[0] - 2, pc[1] + 2, 5, 1, '#bfe0f0'); } // little clouds kicked up by its paws
+    if (P.storm && (i + (up ? 1 : 0)) % 2 === 0) { var w0 = B(0.12, -0.2); gbolt(x, [w0[0] - H * 0.15, w0[1] - H * 0.25], [w0[0] + H * 0.12, w0[1] - H * 0.1], P.seed || 1, i); } // sparks crackling between its wings
   }
   // the celestial dragon, a serpent of the sky: an ivory body swimming through the air in a travelling wave over a gold
   // belly, a golden mane and fin down its back, four small clawed legs, long whiskers and a beard, and swept golden
