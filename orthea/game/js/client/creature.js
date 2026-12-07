@@ -2413,28 +2413,31 @@ O.creature = (function () {
   // cephalopods: a domed mantle of warty skin over a head with one great eye under a heavy lid (a bar of a pupil), a
   // siphon, and eight arms that curl out from under the head and spread over the ground, suckers along the inside of
   // each curl, tips coiling; it rears two arms high over its head, then slams them down on whatever is in front. The
-  // squid has a long arrow-finned mantle and shoots two club tentacles; the sky kraken is cloud-pale with lightning in it.
+  // squid has a long arrow-finned mantle and shoots two club tentacles. The giant octopus wears horn papillae over its
+  // eye; the kraken is half again as massive, a crest of spikes down its mantle, crusted with barnacles and scarred,
+  // its thick arms hooked; the sky kraken floats high with its arms hanging, flapping two ear fins, wrapped in cloud,
+  // lightning leaping between its arm tips.
   function kraken(x, P, W, H, anim, i, n) {
     var gy = H + 1, u = H / 30, f = i / n, t = f * 6.283, a = atkK(anim, i), walk = anim === 'walk', nm = P.name || '', k, q;
     var up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? Math.min(1, -a) : 0;
-    var squid = /스퀴드/.test(nm), sky = /스카이/.test(nm), octo = /옥토퍼스/.test(nm);
+    var squid = /스퀴드/.test(nm), sky = /스카이/.test(nm), octo = /옥토퍼스/.test(nm), krk = !squid && !sky && !octo, SZ = krk ? 1.2 : sky ? 1.1 : 1, AW = krk ? 1.3 : sky ? 0.95 : 1;
     var col = sky ? '#d6dee7' : squid ? '#8a1f2e' : octo ? '#c2662f' : '#11505a', SK = sky ? '#7ab8ff' : '#e0a982', EC = sky ? '#7ab8ff' : squid ? '#bff8ff' : '#ffd36b';
     var M = ramp(col), MD = ramp(S().shade(col, -0.3)), br = 1 + Math.sin(t) * 0.04, bob = walk ? Math.abs(Math.sin(t * 2)) * u * 2 : 0;
-    var hd = [W * 0.42 + hit * H * 0.06 - recoil * H * 0.08 - up * H * 0.03, gy - H * (squid ? 0.42 : 0.46) - bob + Math.sin(t) * u], tips = {};
+    var hd = [W * 0.42 + hit * H * 0.06 - recoil * H * 0.08 - up * H * 0.03, gy - H * (squid ? 0.42 : sky ? 0.74 : 0.46) - bob + Math.sin(t) * u * (sky ? 3 : 1)], tips = {};
     function arm(j, far) {
-      var th0 = 2.35 - j * (1.75 / 7), kap = (th0 > 1.57 ? 1 : -1) * 0.2, len = H * (squid ? 0.42 : 0.74), N2 = 7, slam = !squid && j >= 6 && (up > 0 || hit > 0), s;
+      var th0 = sky ? 1.57 + (j - 3.5) * 0.14 : 2.35 - j * (1.75 / 7), kap = sky ? (j < 4 ? -0.1 : 0.1) : (th0 > 1.57 ? 1 : -1) * 0.2, len = H * (squid ? 0.42 : sky ? 0.52 : krk ? 0.8 : 0.74), N2 = 7, slam = !squid && j >= 6 && (up > 0 || hit > 0), s;
       if (slam) { if (up > 0) { th0 = th0 + (-1.9 - (j - 6) * 0.25 - th0) * up; kap = -0.22 * up + kap * (1 - up); } else { th0 = th0 + (0.18 + (j - 6) * 0.12 - th0) * hit; kap = 0.03; len *= 1 + hit * 0.25; } }
       if (recoil > 0) kap *= 1 + recoil * 1.5;
       var seg = len / N2, pts = [[hd[0] + (j - 3.5) * H * 0.035, hd[1] + H * 0.13]], th = th0;
       for (s = 1; s <= N2; s++) {
-        th += kap + Math.sin(t * (walk ? 3 : 1.5) + j * 1.1 + s * 0.6) * 0.16 * (s / N2) * (slam ? 0.3 : 1);
-        var w = H * (0.1 - s * 0.012), np = [pts[s - 1][0] + Math.cos(th) * seg, pts[s - 1][1] + Math.sin(th) * seg];
+        th += kap + Math.sin(t * (walk ? 3 : 1.5) + j * 1.1 + s * 0.6) * (sky ? 0.3 : 0.16) * (s / N2) * (slam ? 0.3 : 1);
+        var w = H * (0.1 - s * 0.012) * AW, np = [pts[s - 1][0] + Math.cos(th) * seg, pts[s - 1][1] + Math.sin(th) * seg];
         if (np[1] > gy - w * 0.5) { np[1] = gy - w * 0.5; th = th0 > 1.57 ? Math.PI : 0; } // it spreads along the ground
         pts.push(np);
       }
       var AM = far ? MD : M, inner = kap < 0;
-      for (s = 0; s < N2; s++) { var w0 = Math.max(1.5, H * (0.1 - s * 0.012)), w1 = Math.max(1, H * (0.1 - (s + 1) * 0.012)); if (inner) tube(x, pts[s + 1], pts[s], w1, w0, AM, far ? null : SK); else tube(x, pts[s], pts[s + 1], w0, w1, AM, far ? null : SK); } // the sucker band rides the inside of the curl
-      if (!far) for (s = 1; s < N2 - 1; s += 1) { var dx = pts[s + 1][0] - pts[s][0], dy = pts[s + 1][1] - pts[s][1], dl = Math.sqrt(dx * dx + dy * dy) || 1, sg = inner ? 1 : -1, ww = Math.max(1, H * (0.1 - s * 0.012)) / 2 - 1; px(x, pts[s][0] + dx * 0.5 + dy / dl * ww * sg, pts[s][1] + dy * 0.5 - dx / dl * ww * sg, ramp(SK).hi); } // suckers
+      for (s = 0; s < N2; s++) { var w0 = Math.max(1.5, H * (0.1 - s * 0.012) * AW), w1 = Math.max(1, H * (0.1 - (s + 1) * 0.012) * AW); if (inner) tube(x, pts[s + 1], pts[s], w1, w0, AM, far ? null : SK); else tube(x, pts[s], pts[s + 1], w0, w1, AM, far ? null : SK); } // the sucker band rides the inside of the curl
+      if (!far) for (s = 1; s < N2 - 1; s += 1) { var dx = pts[s + 1][0] - pts[s][0], dy = pts[s + 1][1] - pts[s][1], dl = Math.sqrt(dx * dx + dy * dy) || 1, sg = inner ? 1 : -1, ww = Math.max(1, H * (0.1 - s * 0.012) * AW) / 2 - 1; px(x, pts[s][0] + dx * 0.5 + dy / dl * ww * sg, pts[s][1] + dy * 0.5 - dx / dl * ww * sg, ramp(SK).hi); if (krk && s % 2) px(x, pts[s][0] + dy / dl * (ww + 1) * sg, pts[s][1] - dx / dl * (ww + 1) * sg, '#f4f7fa'); } // suckers (the kraken's ringed with hooks)
       tips[j] = pts[N2];
       if (sky && slam && (up > 0.5 || hit > 0.5)) for (s = 1; s < N2; s++) px(x, pts[s][0] + (s % 2 ? 1 : -1) * u, pts[s][1] - u, '#fff0a8'); // lightning crawling along it
     }
@@ -2446,19 +2449,25 @@ O.creature = (function () {
       tube(x, mb, mt, H * 0.34 * br, H * 0.12, M); blob(x, hd[0], hd[1], H * 0.17, H * 0.15, M, null, 1);
       for (k = 0; k < 6; k++) { var cp = mix(mb, mt, 0.15 + k * 0.13); px(x, cp[0] + ((k * 5) % 3 - 1) * u * 2, cp[1] + ((k * 3) % 3 - 1) * u * 2, k % 2 ? '#c4323a' : '#561424'); } // chromatophores
     } else {
-      var mc = [hd[0] - H * (0.1 + up * 0.06 - hit * 0.06), hd[1] - H * 0.24];
-      blob(x, mc[0], mc[1], H * 0.27 * br, H * 0.3 * br, M, null, 1); blob(x, hd[0], hd[1], H * 0.2, H * 0.17, M, null, 1); // mantle and head
+      var mc = [hd[0] - H * (0.1 + up * 0.06 - hit * 0.06) * SZ, hd[1] - H * 0.24 * SZ], MRX = H * 0.27 * br * SZ, MRY = H * 0.3 * br * SZ;
+      function efin(sd, MM) { var fa = (sd ? -1.0 : -2.3) + Math.sin(t * 2 + sd) * 0.45, fb = [mc[0] + (sd ? H * 0.06 : -H * 0.08), mc[1] - MRY * 0.45], fd = [Math.cos(fa), Math.sin(fa)], fn = [-fd[1], fd[0]], fL = H * 0.2, fW = H * 0.075; poly(x, [fb[0] + fn[0] * fW * 0.5, fb[1] + fn[1] * fW * 0.5, fb[0] + fd[0] * fL * 0.6 + fn[0] * fW, fb[1] + fd[1] * fL * 0.6 + fn[1] * fW, fb[0] + fd[0] * fL, fb[1] + fd[1] * fL, fb[0] + fd[0] * fL * 0.6 - fn[0] * fW, fb[1] + fd[1] * fL * 0.6 - fn[1] * fW, fb[0] - fn[0] * fW * 0.5, fb[1] - fn[1] * fW * 0.5], MM); } // an ear fin it flaps to fly
+      if (sky) efin(0, '#8fb8e0');
+      if (krk) { var cr = []; for (k = 0; k <= 6; k++) { var ca = 3.5 + k * 0.36; cr.push([mc[0] + Math.cos(ca) * MRX * 0.92, mc[1] + Math.sin(ca) * MRY * 0.92]); } spikes(x, cr, function () { return H * 0.02; }, function (k2) { return H * (0.06 + (k2 % 2) * 0.03); }, MD.b, 0, 6, 1); } // a crest of spikes down its mantle
+      blob(x, mc[0], mc[1], MRX, MRY, M, null, 1); blob(x, hd[0], hd[1], H * 0.2 * SZ, H * 0.17 * SZ, M, null, 1); // mantle and head
+      if (sky) efin(1, '#bfe0ff');
+      if (krk) { for (k = 0; k < 7; k++) { var bn = [mc[0] + (((k * 37) % 13) / 13 - 0.6) * MRX * 1.3, mc[1] + (((k * 23) % 11) / 11 - 0.3) * MRY * 1.1]; rc(x, bn[0], bn[1], 2, 2, '#c4ccd8'); px(x, bn[0] + 1, bn[1], '#56657e'); if (k % 2) { px(x, bn[0] + 2, bn[1] + 1, '#c4ccd8'); px(x, bn[0] - 1, bn[1] + 2, '#c4ccd8'); } } gline(x, [mc[0] - MRX * 0.3, mc[1] - MRY * 0.5], [mc[0] + MRX * 0.1, mc[1] - MRY * 0.05], '#0a2c32'); gline(x, [mc[0] - MRX * 0.2, mc[1] - MRY * 0.35], [mc[0] - MRX * 0.05, mc[1] - MRY * 0.42], '#0a2c32'); } // barnacles crusting it, an old scar
       var SPT = [[-0.12, -0.12], [0.06, -0.2], [-0.02, 0.02], [0.12, -0.04], [-0.16, 0.08]];
       for (k = 0; k < SPT.length; k++) { var so = [mc[0] + SPT[k][0] * H, mc[1] + SPT[k][1] * H]; if (octo) { rc(x, so[0], so[1], 2, 2, '#e0a982'); px(x, so[0] + 2, so[1] + 1, '#e0a982'); } else if (!sky) { px(x, so[0], so[1], '#6fe4dc'); px(x, so[0] + 1, so[1] + 1, '#17787e'); } } // spots; the kraken's glow
     }
     tube(x, [hd[0] - H * 0.08, hd[1] + H * 0.05], [hd[0] - H * 0.19, hd[1] + H * 0.08 + Math.sin(t) * u], H * 0.07, H * 0.05, M); // siphon
-    var E = [hd[0] + H * 0.085, hd[1] - H * 0.035], er = Math.max(2, Math.round(H * 0.06)), narrow = up > 0.3 || hit > 0;
+    var E = [hd[0] + H * 0.085 * SZ, hd[1] - H * 0.035 * SZ], er = Math.max(2, Math.round(H * 0.06 * SZ)), narrow = up > 0.3 || hit > 0;
     if (BLINK || recoil > 0.5) rc(x, E[0] - er, E[1], 2 * er + 1, 1, '#141a26');
     else {
       for (q = -er; q <= er; q++) { var hw = Math.round(er * 1.2 * Math.sqrt(Math.max(0, 1 - q * q / (er * er + 1)))); rc(x, E[0] - hw, E[1] + q, 2 * hw + 1, 1, q < 0 ? EC : S().shade(EC, -0.25)); } // a round eye
       rc(x, E[0] - er + 1, E[1] - (narrow ? 0 : 1), 2 * er - 1, narrow ? 1 : 2, '#06070d'); px(x, E[0] + er - 1, E[1] - er + 1, '#f4f7fa'); // a bar of a pupil, a glint
     }
     Z(1); blob(x, E[0] - u, E[1] - er * 0.95, er * 1.7, er * 0.6, M, null, 0); Z(0); // the heavy lid hooding its top half
+    if (octo) for (k = 0; k < 2; k++) poly(x, [E[0] - er * 1.1 + k * er * 1.3, E[1] - er * 1.3, E[0] - er * 0.3 + k * er * 1.3, E[1] - er * 1.4, E[0] - er * 0.9 + k * er * 1.3, E[1] - er * 2.5], M.li); // horn papillae over its eye
     for (k = 0; k < 8; k += 2) arm(k, false); // near arms
     if (squid) for (k = 0; k < 2; k++) { // two club tentacles, shot out at the target
       var rt = [hd[0] + H * 0.05, hd[1] + H * 0.12 + k * 2], tl = H * (0.5 + hit * 0.45), ta = hit > 0 ? -0.05 + k * 0.1 : up > 0 ? 1.9 + k * 0.2 : 1.25 + Math.sin(t + k) * 0.15, TP = [rt];
@@ -2467,7 +2476,7 @@ O.creature = (function () {
       var cl = TP[6]; blob(x, cl[0], cl[1], H * 0.06, H * 0.035, k ? MD : M, SK, 0);
       if (!k) for (q = 0; q < 3; q++) px(x, cl[0] - H * 0.04 + q * H * 0.03, cl[1] + 1, SK);
     }
-    if (sky) for (k = 0; k < 4; k++) blob(x, hd[0] - H * 0.3 + k * H * 0.22, gy - H * 0.05 + (k % 2) * u * 2, H * 0.08, H * 0.05, ramp('#f4f7fa'), null, 0); // cloud it drifts on
+    if (sky) { for (k = 0; k < 4; k++) blob(x, hd[0] - H * 0.22 + k * H * 0.14, hd[1] + H * (0.15 + (k % 2) * 0.03) + Math.sin(t + k) * u, H * 0.085, H * 0.055, ramp('#f4f7fa'), null, 0); var pr = [[0, 6], [1, 5], [2, 7], [0, 4]][i % 4]; if (tips[pr[0]] && tips[pr[1]]) gbolt(x, tips[pr[0]], tips[pr[1]], 7, i); } // cloud wrapping its arm roots, lightning leaping between its arm tips
     if (hit > 0.9 && a > 1 && tips[6]) dust(x, tips[6][0], gy - u, 7, u, sky ? '#d6dee7' : '#bff8ff'); // the slam
     if (recoil > 0.4) for (k = 0; k < 5; k++) rc(x, hd[0] - H * (0.22 + k * 0.05), hd[1] + H * 0.08 + ((k * 3) % 4) * u, 2 * u, 2 * u, '#141a26'); // a puff of ink
   }
