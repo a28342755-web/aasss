@@ -7,8 +7,9 @@ O.DATA.T = {
   statNames: { STR: '근력', AGI: '민첩성', DEX: '손재주', VIT: '체력', END: '지구력', INT: '지능', WIL: '정신력', SEN: '감각', LUK: '행운' },
   statRoles: { STR: '물리 화력·경직', AGI: '회피·이속·공속', DEX: '명중·차징·연계', VIT: 'HP·물리 방어', END: '자원·피로 저항',
     INT: '마법 화력·MP', WIL: '저항·치유·MP', SEN: '시야·탐지·약점', LUK: '치명확률·드랍' },
-  statStart: 1.0, statCap: 100.0, statPerPoint: 1.0, pointsPerLevel: 4, maxLevel: 999,
-  // effective-stat brackets: [upper bound, efficiency]
+  // raw stats run 1~999 like levels; every effect reads them on the spec's 0~100 scale (raw / statScale), so 999 = E_stat 70
+  statStart: 1.0, statCap: 999.0, statPerPoint: 1.0, statScale: 10, pointsPerLevel: 4, maxLevel: 999,
+  // effective-stat brackets in spec units: [upper bound, efficiency]
   diminish: [[20, 1.0], [40, 0.85], [60, 0.70], [80, 0.55], [100, 0.40]],
   mpGrowth: { physical: 5, life: 7, magic: 10, summon: 12, none: 5 },
   baseCrit: 0.05, baseCritDmg: 1.5,

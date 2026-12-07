@@ -3,8 +3,8 @@ const O = require('./load.js');
 const assert = require('assert');
 const S = O.stats;
 const E = (o) => Object.assign({ STR: 0, AGI: 0, DEX: 0, VIT: 0, END: 0, INT: 0, WIL: 0, SEN: 0, LUK: 0 }, o);
-// effective stat brackets: 20 / 37 / 51 / 62 / 70
-assert.deepStrictEqual([20, 40, 60, 80, 100].map(S.eff), [20, 37, 51, 62, 70]);
+// effective stat brackets: 20 / 37 / 51 / 62 / 70, read on raw / 10 (raw stats run 1~999)
+assert.deepStrictEqual([200, 400, 600, 800].map(S.eff), [20, 37, 51, 62]); assert.strictEqual(Math.round(S.eff(999)), 70);
 // Max HP examples (523 / ~6,865 / 14,923 / 24,516)
 assert.strictEqual(S.maxHP(10, E({ VIT: 10 })), 523);
 assert.ok(Math.abs(S.maxHP(400, E({ VIT: 20 })) - 6865) <= 1);

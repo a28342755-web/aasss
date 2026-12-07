@@ -33,11 +33,15 @@ assert.deepStrictEqual([ch.points, ch.stats.STR, ch.statSpent.STR], [20, 1, unde
 assert.strictEqual(O.prog.allocStat(ch, 'STR', NaN), 0);
 alloc('STR', 2.9); assert.deepStrictEqual([ch.points, ch.stats.STR], [18, 3], 'fractions round down to whole points');
 
-// ---- the 100.0 cap, also for a trained (fractional) stat ----
-ch.points = 50; ch.stats.DEX = 99.5; alloc('DEX', 10);
-assert.deepStrictEqual([ch.stats.DEX, ch.points], [100, 49], 'the last point fills up to the cap');
-alloc('DEX', 10); assert.deepStrictEqual([ch.stats.DEX, ch.points], [100, 49], 'at the cap nothing is spent');
-ch.stats.DEX = 99.6; alloc('DEX', 1); assert.deepStrictEqual([ch.stats.DEX, ch.points], [99.6, 49], 'no point is spent for under half a step');
+// ---- the 999 cap, also for a trained (fractional) stat ----
+ch.points = 50; ch.stats.DEX = T.statCap - 0.5; alloc('DEX', 10);
+assert.deepStrictEqual([ch.stats.DEX, ch.points], [T.statCap, 49], 'the last point fills up to the cap');
+alloc('DEX', 10); assert.deepStrictEqual([ch.stats.DEX, ch.points], [T.statCap, 49], 'at the cap nothing is spent');
+ch.stats.DEX = T.statCap - 0.4; alloc('DEX', 1); assert.deepStrictEqual([ch.stats.DEX, ch.points], [T.statCap - 0.4, 49], 'no point is spent for under half a step');
+// raw 1~999 is read on the spec's 0~100 scale: 999 = E_stat 70, an unlock asking for LUK 50 needs raw 500
+assert.strictEqual(T.statCap, 999); assert.strictEqual(Math.round(O.stats.eff(T.statCap)), 70);
+ch.stats.LUK = 499; assert.strictEqual(O.prog.evalCond(ch, ['stat', 'LUK', 50]), false);
+ch.stats.LUK = 500; assert.strictEqual(O.prog.evalCond(ch, ['stat', 'LUK', 50]), true);
 
 // ---- 단련: every proficiency gain nudges the stats behind it (combat and life) ----
 w.changeMap(ch, 'r1_2'); // a safe town, where reclass is allowed later
@@ -61,7 +65,7 @@ assert.ok(num(ch.statTrained.STR) === num(ch.stats.STR - 10), 'trained part is t
 ch.level = 1; ch.statTrained = { STR: T.statTrain.perLevel }; s0 = Object.assign({}, ch.stats);
 inst.hooks.onPlayerHit(inst, av, mob, {}, 10, false);
 assert.ok(ch.stats.STR === s0.STR && ch.stats.DEX > s0.DEX, 'Lv1 trains at most 0.3 per stat');
-ch.level = 30; ch.stats.STR = 100; inst.hooks.onPlayerHit(inst, av, mob, {}, 10, false); assert.strictEqual(ch.stats.STR, 100);
+ch.level = 30; ch.stats.STR = T.statCap; inst.hooks.onPlayerHit(inst, av, mob, {}, 10, false); assert.strictEqual(ch.stats.STR, T.statCap);
 // crossing a 0.1 step is announced and the combat sheet picks it up
 ch.stats.STR = 10.0999; ch.statTrained = {}; inbox.length = 0;
 inst.hooks.onPlayerHit(inst, av, mob, {}, 10, false);

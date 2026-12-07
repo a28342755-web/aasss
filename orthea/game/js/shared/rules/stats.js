@@ -4,9 +4,9 @@ var O = globalThis.O || (globalThis.O = {});
 O.stats = (function () {
   var T = O.DATA.T;
 
-  // E_stat: diminishing brackets 1~20 100%, ~40 85%, ~60 70%, ~80 55%, ~100 40% -> max 70.0
+  // E_stat: diminishing brackets 1~20 100%, ~40 85%, ~60 70%, ~80 55%, ~100 40% -> max 70.0, read on raw / statScale (raw 200 = 20)
   function eff(v) {
-    v = Math.max(0, Math.min(T.statCap, v || 0));
+    v = Math.max(0, Math.min(T.statCap, v || 0)) / T.statScale;
     var e = 0, prev = 0;
     for (var i = 0; i < T.diminish.length; i++) {
       var hi = T.diminish[i][0], k = T.diminish[i][1];
@@ -20,7 +20,7 @@ O.stats = (function () {
   function effStats(base, opt) {
     var out = {};
     T.stats.forEach(function (s) {
-      out[s] = (opt && opt.rawLUK && s === 'LUK') ? Math.min(100, base[s] || 0) : eff(base[s]);
+      out[s] = (opt && opt.rawLUK && s === 'LUK') ? Math.min(100, (base[s] || 0) / T.statScale) : eff(base[s]);
     });
     return out;
   }

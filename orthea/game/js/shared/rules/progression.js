@@ -179,7 +179,7 @@ O.prog = (function () {
       var total = rawAsSince(ch, since) || 1;
       T.hybrid.filter(function (h) { return h.from === job.id; }).forEach(function (h) {
         var share = (function () { var r = ch.as && ch.as[h.tag], s = 0; if (r) for (var l in r.byLv) if (+l >= since) s += r.byLv[l]; return s; })() / total;
-        var ok = share >= T.hybridShare && Object.keys(h.need).every(function (st) { return ch.stats[st] >= h.need[st]; });
+        var ok = share >= T.hybridShare && Object.keys(h.need).every(function (st) { return ch.stats[st] >= h.need[st] * T.statScale; }); // need is in spec units
         if (h.prof) ok = ok && profLevel(ch, h.prof[0]) >= h.prof[1];
         if (h.rep) ok = ok && O.rep.anyStage(ch) >= h.rep;
         if (ok && !branches.some(function (b) { return b.hybrid; })) branches[branches.length - 1] = { id: h.to, hybrid: true };
@@ -260,7 +260,7 @@ O.prog = (function () {
     var k = c[0], cnt = ch.counters || {}, fl = ch.flags || {};
     switch (k) {
       case 'lv': return ch.level >= c[1];
-      case 'stat': return (ch.stats[c[1]] || 0) >= c[2];
+      case 'stat': return (ch.stats[c[1]] || 0) >= c[2] * T.statScale; // unlock data is in spec units (0~100)
       case 'prof': return [].concat(c[1]).some(function (p) { return profLevel(ch, p) >= c[2]; });
       case 'cnt': return (cnt[c[1]] || 0) >= c[2];
       case 'req': return c[1].reduce(function (s, n) { return s + (cnt['req:' + n] || 0); }, 0) >= c[2];
