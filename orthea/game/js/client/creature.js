@@ -1898,67 +1898,88 @@ O.creature = (function () {
   }
   function stalk(x, b, tp, c1, c2, w0, w1, M, m) { var pts = bez(b, c1, c2, tp, m); for (var q = 0; q < m; q++) tube(x, pts[q], pts[q + 1], w0 + (w1 - w0) * q / m, w0 + (w1 - w0) * (q + 1) / m, M); return pts; }
   function curl(x, p, a0, r0, M) { var q = p, an = a0; for (var s = 0; s < 8; s++) { var nx = [q[0] + Math.cos(an) * r0 * (1 - s / 10), q[1] + Math.sin(an) * r0 * (1 - s / 10)]; tube(x, q, nx, 1.5, 1, M); q = nx; an += 0.75; } } // a tendril winding into a spiral
-  // walking tree: root legs that step, a bark trunk with a carved face (heavy brow, eyes glowing deep in their hollows, a
-  // crack of a mouth that gapes when it roars), long branch arms with twig fingers and a crown of leaf clusters trailing
-  // moss; it swings both arms up behind its head, then clubs them down on the ground in front
+  // walking trees, one build each. The ent is an old oak: root legs that step, a bark trunk with a carved face (heavy
+  // brow, eyes glowing deep in their hollows, a crack of a mouth that gapes when it roars), a moss beard and shelf fungus,
+  // long branch arms with twig fingers and a crown of leaf clusters trailing moss. The cloud ent is a slender silver
+  // birch, its white bark flecked black, its crown a raincloud and its roots a wisp of cloud it floats on; it calls a
+  // bolt down as it strikes. The giant treeger is a baobab: a bottle of a trunk on stumpy roots, a flat crown of stubby
+  // boughs with teal leaf tufts and glowing fruit on cords. All swing both arms up behind the head, then club them down.
   function tree(x, P, W, H, anim, i, n) {
     var gy = H + 1, u = H / 24, f = i / n, t = f * 6.283, a = atkK(anim, i), walk = anim === 'walk', nm = P.name || '', k;
     var up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? Math.min(1, -a) : 0;
-    var cloud = /클라우드/.test(nm), giant = /트리거/.test(nm), TW = giant ? 1.15 : 1, bc = cloud ? '#8d9bb0' : giant ? '#4a302a' : '#7d5442', EC = cloud ? '#bff8ff' : giant ? '#ff6fc8' : '#ffd36b';
+    var cloud = /클라우드/.test(nm), giant = /트리거/.test(nm), TW = giant ? 1.3 : cloud ? 0.72 : 1, bc = cloud ? '#ece8e0' : giant ? '#8a6a58' : '#7d5442', EC = cloud ? '#bff8ff' : giant ? '#ff6fc8' : '#ffd36b';
     var BK = ramp(bc), BF = ramp(S().shade(bc, -0.3));
-    G.tex[matId(BK)] = 6; G.tex[matId(BF)] = 6;
+    G.tex[matId(BK)] = cloud ? 0 : 6; G.tex[matId(BF)] = cloud ? 0 : 6; // birch bark is smooth, flecked later
     var LC = cloud ? ['#d6dee7', '#f4f7fa', '#b0bccb'] : giant ? ['#17787e', '#2aa8a8', '#6fe4dc'] : ['#2c6440', '#3f804c', '#5c9e56'];
     function lm(c2, sh) { var M2 = ramp(sh ? S().shade(c2, sh) : c2); if (!cloud) G.tex[matId(M2)] = 7; return M2; }
     var LM = LC.map(function (c2) { return lm(c2, 0); }), LD = LC.map(function (c2) { return lm(c2, -0.28); });
-    var lean = 0.05 + hit * 0.22 - up * 0.16 - recoil * 0.14 + Math.sin(t) * 0.015, bob = walk ? Math.abs(Math.sin(t)) * u * 1.2 : 0;
-    var c = Math.cos(lean), sn = Math.sin(lean), bx = W * 0.36 + (walk ? Math.sin(t) * u * 0.5 : 0) - recoil * u * 2, hip = [bx, gy - H * 0.25 - bob];
+    var hov = cloud ? H * 0.07 + Math.sin(t) * u : 0, lean = (giant ? 0.02 : 0.05) + hit * (giant ? 0.16 : 0.22) - up * 0.16 - recoil * 0.14 + Math.sin(t) * 0.015, bob = walk && !cloud ? Math.abs(Math.sin(t)) * u * 1.2 : 0;
+    var c = Math.cos(lean), sn = Math.sin(lean), bx = W * 0.36 + (walk ? Math.sin(t) * u * 0.5 : 0) - recoil * u * 2, hip = [bx, gy - H * (giant ? 0.16 : 0.25) - bob - hov];
     function T(dx, dy) { return [hip[0] + dx * c - dy * sn, hip[1] + dx * sn + dy * c]; } // trunk frame, dy up the trunk is negative
-    var sway = Math.sin(t - 0.7) * u * 1.2 - up * u * 2 + hit * u * 3, cc = T(sway, -H * 0.68); // the crown lags behind the trunk
-    function crown(L, D) { for (var q = 0; q < L.length; q++) { var b = L[q]; blob(x, cc[0] + b[0] * H * TW, cc[1] + b[1] * H, b[2] * H * TW, b[3] * H, D ? LD[q % 3] : LM[q % 3], null, 0); } }
+    var sway = Math.sin(t - 0.7) * u * 1.2 - up * u * 2 + hit * u * 3, cc = T(sway, -H * (cloud ? 0.8 : 0.68)); // the crown lags behind the trunk
+    var CW = cloud ? 1.25 : TW; function crown(L, D) { for (var q = 0; q < L.length; q++) { var b = L[q]; blob(x, cc[0] + b[0] * H * CW, cc[1] + b[1] * H, b[2] * H * CW, b[3] * H * (cloud ? 1.15 : 1), D ? LD[q % 3] : LM[q % 3], null, 0); } }
+    var SHY = giant ? -0.36 : cloud ? -0.42 : -0.3, AL = H * (giant ? 0.22 : cloud ? 0.29 : 0.28);
     function arm(far) {
-      var M = far ? BF : BK, sh = T(far ? -H * 0.05 : H * 0.07, -H * 0.3), sw = walk ? Math.sin(t + (far ? 0 : Math.PI)) : 0;
-      var idle = [sh[0] + (far ? -0.06 : 0.16) * H + sw * H * 0.1, sh[1] + H * 0.36 + Math.sin(t + (far ? 1 : 0)) * u], hd = idle;
+      var M = far ? BF : BK, sh = T(far ? -H * 0.05 * TW : H * 0.07 * TW, H * SHY), sw = walk ? Math.sin(t + (far ? 0 : Math.PI)) : 0;
+      var idle = [sh[0] + (far ? -0.06 : 0.16) * H + sw * H * 0.1, sh[1] + AL * 1.28 + Math.sin(t + (far ? 1 : 0)) * u], hd = idle;
       if (up > 0) hd = mix(idle, [sh[0] - H * (far ? 0.16 : 0.08), sh[1] - H * 0.4], up);
       if (hit > 0) hd = mix(idle, [sh[0] + H * (far ? 0.44 : 0.54), gy - H * (far ? 0.07 : 0.03)], hit);
       if (recoil > 0) hd = mix(idle, [sh[0] - H * 0.12, sh[1] + H * 0.14], recoil);
-      var el = ik(sh, hd, H * 0.28, H * 0.28, hit > 0.1 ? -1 : 1), ang = Math.atan2(hd[1] - el[1], hd[0] - el[0]);
+      var el = ik(sh, hd, AL, AL, hit > 0.1 ? -1 : 1), ang = Math.atan2(hd[1] - el[1], hd[0] - el[0]);
       tube(x, sh, el, H * 0.11 * TW, H * 0.085 * TW, M); tube(x, el, hd, H * 0.085 * TW, H * 0.06 * TW, M);
-      for (var q = -1; q <= 1; q++) { var fa = ang + q * (hit > 0.5 ? 0.8 : 0.55), fln = H * (q ? 0.1 : 0.13); tube(x, hd, [hd[0] + Math.cos(fa) * fln, hd[1] + Math.sin(fa) * fln], H * 0.045, 1, M); } // twig fingers
-      if (!far) { var lt = mix(sh, el, 0.6); blob(x, lt[0], lt[1] - H * 0.04, H * 0.06 * TW, H * 0.045, LM[1], null, 0); } // a sprig on the arm
+      for (var q = -1; q <= 1; q++) { var fa = ang + q * (hit > 0.5 ? 0.8 : 0.55), fln = H * (q ? 0.1 : 0.13); tube(x, hd, [hd[0] + Math.cos(fa) * fln, hd[1] + Math.sin(fa) * fln], H * 0.045 * Math.min(1, TW), 1, M); } // twig fingers
+      if (!far && !cloud && !giant) { var lt = mix(sh, el, 0.6); blob(x, lt[0], lt[1] - H * 0.04, H * 0.06 * TW, H * 0.045, LM[1], null, 0); } // a sprig on the arm
       return hd;
     }
     function leg(k2, M) {
-      var side = k2 ? 1 : -1, root = T(side * H * 0.07, -H * 0.02);
-      var ft = walk ? step(f + k2 * 0.5, bx + side * H * 0.08, H * 0.2, H * 0.07, gy) : [bx + side * H * 0.14 + (k2 ? hit * H * 0.08 : 0), gy, 0], fp = [ft[0], ft[1] - H * 0.04];
-      var kn = ik(root, fp, H * 0.13, H * 0.13, side > 0 ? -1 : 1);
+      var side = k2 ? 1 : -1, root = T(side * H * 0.07 * TW, -H * 0.02), LB = H * (giant ? 0.085 : 0.13);
+      var ft = walk ? step(f + k2 * 0.5, bx + side * H * 0.08 * TW, H * (giant ? 0.14 : 0.2), H * 0.07, gy) : [bx + side * H * 0.14 * TW + (k2 ? hit * H * 0.08 : 0), gy, 0], fp = [ft[0], ft[1] - H * 0.04];
+      var kn = ik(root, fp, LB, LB, side > 0 ? -1 : 1);
       tube(x, root, kn, H * 0.14 * TW, H * 0.11 * TW, M); tube(x, kn, fp, H * 0.11 * TW, H * 0.09 * TW, M);
-      for (var r = -1; r <= 1; r++) tube(x, [ft[0] + r * H * 0.03, fp[1]], [ft[0] + r * H * 0.1 + side * H * 0.02, ft[1] - (r ? 0 : H * 0.005)], H * 0.06, 1.5, M); // root toes splay over the ground
+      for (var r = -1; r <= 1; r++) tube(x, [ft[0] + r * H * 0.03, fp[1]], [ft[0] + r * H * 0.1 * TW + side * H * 0.02, ft[1] - (r ? 0 : H * 0.005)], H * 0.06 * TW, 1.5, M); // root toes splay over the ground
     }
-    crown([[-0.27, 0.03, 0.17, 0.12], [0.26, 0.04, 0.16, 0.11], [0.02, -0.1, 0.22, 0.13], [-0.12, -0.14, 0.14, 0.1]], true);
-    arm(true); leg(0, BF);
-    tube(x, T(0, H * 0.02), T(0, -H * 0.3), H * 0.34 * TW, H * 0.27 * TW, BK); tube(x, T(0, -H * 0.3), T(sway * 0.3, -H * 0.56), H * 0.27 * TW, H * 0.18 * TW, BK); // trunk
-    tube(x, T(sway * 0.3, -H * 0.5), T(-H * 0.16 + sway * 0.6, -H * 0.7), H * 0.08, H * 0.04, BK); tube(x, T(sway * 0.3, -H * 0.52), T(H * 0.18 + sway * 0.6, -H * 0.72), H * 0.08, H * 0.04, BK); // boughs into the crown
-    leg(1, BK);
-    crown([[-0.17, 0.07, 0.16, 0.11], [0.15, 0.07, 0.17, 0.11], [-0.04, -0.03, 0.19, 0.12], [0.31, -0.03, 0.11, 0.09], [-0.33, -0.05, 0.11, 0.09], [0.12, -0.12, 0.13, 0.09], [-0.1, -0.18, 0.12, 0.08]], false);
-    if (giant) for (k = 0; k < 9; k++) { var bl = [cc[0] + ((k * 29) % 13 - 6) * H * 0.05 * TW, cc[1] + ((k * 17) % 7 - 4) * H * 0.04]; rc(x, bl[0], bl[1], 2, 2, k % 2 ? '#ff6fc8' : '#ffd36b'); px(x, bl[0], bl[1], '#fff0a8'); } // blossoms
-    for (k = 0; k < 3; k++) { // moss (crystal prisms on the rainbow tree, wisps on the cloud tree) hanging from the crown
-      var mb = [cc[0] + (k - 1) * H * 0.22 * TW, cc[1] + H * 0.14], ml = H * (0.1 + (k % 2) * 0.06);
-      if (giant) shard(x, mb, ml * 0.8, Math.PI / 2 + Math.sin(t + k) * 0.1, '#bff8ff', '#6fe4dc');
-      else tube(x, mb, [mb[0] + Math.sin(t + k * 2) * u * 1.5 - sway * 0.3, mb[1] + ml], cloud ? 2 : 1.6, 1, cloud ? LM[0] : LD[2]);
+    if (!giant) crown([[-0.27, 0.03, 0.17, 0.12], [0.26, 0.04, 0.16, 0.11], [0.02, -0.1, 0.22, 0.13], [-0.12, -0.14, 0.14, 0.1]], true);
+    arm(true);
+    if (cloud) { tube(x, T(0, H * 0.02), T(0, H * 0.13), H * 0.24 * TW, 2, BK); for (k = 0; k < 4; k++) { var cp = T((k - 1.5) * H * 0.07, H * (0.14 + (k % 2) * 0.03)); blob(x, cp[0] + Math.sin(t + k) * u * 0.6, cp[1], H * (0.07 + (k % 2) * 0.02), H * 0.045, LM[k % 3], null, 0); } } // its roots thin into a wisp of cloud it floats on
+    else leg(0, BF);
+    if (giant) { // a bottle of a trunk, bulging low and narrowing into a neck
+      var bb = T(0, -H * 0.2); blob(x, bb[0], bb[1], H * 0.27, H * 0.24, BK, null, 0);
+      tube(x, T(0, -H * 0.02), T(0, -H * 0.42), H * 0.46, H * 0.26, BK); tube(x, T(0, -H * 0.42), T(sway * 0.3, -H * 0.56), H * 0.26, H * 0.2, BK);
+    } else {
+      tube(x, T(0, H * 0.02), T(0, -H * 0.3), H * 0.34 * TW, H * 0.27 * TW, BK); tube(x, T(0, -H * 0.3), T(sway * 0.3, -H * (cloud ? 0.66 : 0.56)), H * 0.27 * TW, H * 0.18 * TW, BK); // trunk
+      tube(x, T(sway * 0.3, -H * (cloud ? 0.6 : 0.5)), T(-H * 0.16 + sway * 0.6, -H * (cloud ? 0.8 : 0.7)), H * 0.08 * TW, H * 0.04, BK); tube(x, T(sway * 0.3, -H * (cloud ? 0.62 : 0.52)), T(H * 0.18 + sway * 0.6, -H * (cloud ? 0.82 : 0.72)), H * 0.08 * TW, H * 0.04, BK); // boughs into the crown
     }
-    var big = H > 46, e1 = T(H * 0.02, -H * 0.4), e2 = T(H * 0.105, -H * 0.395);
-    Z(1); tube(x, T(-H * 0.03, -H * 0.45), T(H * 0.145, -H * 0.425 + up * H * 0.01), H * 0.065, H * 0.05, BK); Z(0); // heavy brow ridge
+    if (!cloud) leg(1, BK);
+    if (giant) { // stubby boughs fanning flat from the neck, teal tufts on their ends, glowing fruit hanging on cords
+      var nk = T(sway * 0.3, -H * 0.54), tips = [];
+      [-2.75, -2.25, -1.75, -1.3, -0.75].forEach(function (ba, m) { var ln2 = H * (0.17 + (m % 2) * 0.04), tp = [nk[0] + Math.cos(ba) * ln2 * 1.3 + sway * 0.4, nk[1] + Math.sin(ba) * ln2]; tube(x, nk, tp, H * 0.08, H * 0.04, BK); tips.push(tp); });
+      tips.forEach(function (tp, m) { blob(x, tp[0], tp[1] - H * 0.02, H * 0.1, H * 0.045, LM[m % 3], null, 0); blob(x, tp[0] + H * 0.04, tp[1] - H * 0.045, H * 0.06, H * 0.03, LM[(m + 1) % 3], null, 0); });
+      [0, 2, 4].forEach(function (m) { var fp2 = [tips[m][0] + u, tips[m][1] + H * 0.02], fq = [fp2[0] + Math.sin(t + m) * u * 0.6, fp2[1] + H * 0.07]; gline(x, fp2, fq, '#3a2a22'); blob(x, fq[0], fq[1] + H * 0.025, H * 0.03, H * 0.04, ramp('#ffb24a'), null, 0); px(x, fq[0] - u * 0.5, fq[1] + H * 0.015, '#fff0a8'); });
+    } else crown([[-0.17, 0.07, 0.16, 0.11], [0.15, 0.07, 0.17, 0.11], [-0.04, -0.03, 0.19, 0.12], [0.31, -0.03, 0.11, 0.09], [-0.33, -0.05, 0.11, 0.09], [0.12, -0.12, 0.13, 0.09], [-0.1, -0.18, 0.12, 0.08]], false);
+    if (cloud) for (k = 0; k < 8; k++) rc(x, cc[0] + ((k * 29) % 11 - 5) * H * 0.05, cc[1] + H * 0.12 + ((i * 3 + k * 7) % 12) * u, 1, 2 * u, k % 2 ? '#9fd8f0' : '#bfe8ff'); // rain falling from its crown
+    else if (!giant) for (k = 0; k < 3; k++) { var mb = [cc[0] + (k - 1) * H * 0.22, cc[1] + H * 0.14], ml = H * (0.1 + (k % 2) * 0.06); tube(x, mb, [mb[0] + Math.sin(t + k * 2) * u * 1.5 - sway * 0.3, mb[1] + ml], 1.6, 1, LD[2]); } // moss hanging from the crown
+    var GF = giant ? 1.3 : 1, FY = giant ? -0.33 : cloud ? -0.47 : -0.4, MY = giant ? -0.19 : cloud ? -0.37 : -0.3;
+    var big = H > 46, e1 = T(H * 0.02 * GF, H * FY), e2 = T(H * 0.105 * GF, H * (FY + 0.005));
+    Z(1); tube(x, T(-H * 0.03, H * (FY - 0.05)), T(H * 0.145 * GF, H * (FY - 0.025) + up * H * 0.01), H * 0.065 * Math.min(1, TW + 0.2), H * 0.05, BK); Z(0); // heavy brow ridge
     [e1, e2].forEach(function (e) { rc(x, e[0] - (big ? 2 : 1), e[1] - 1, big ? 4 : 3, big ? 3 : 2, '#160f12'); if (!BLINK && recoil < 0.5) { rc(x, e[0] - (big ? 1 : 0), e[1] - (big ? 1 : 0), 2, 1, EC); px(x, e[0], e[1] - (big ? 1 : 0), '#fff0a8'); } }); // eyes glowing deep in their hollows
-    var m0 = T(0, -H * 0.3), m1 = T(H * 0.12, -H * 0.29);
-    if (up > 0.4 || hit > 0) { rc(x, m0[0], m0[1] - u, m1[0] - m0[0] + 1, 2.5 * u, '#160f12'); for (k = 0; k < 3; k++) { px(x, m0[0] + 1 + k * 2 * u, m0[1] - u, '#d8ae88'); px(x, m0[0] + 2 + k * 2 * u, m0[1] + 1.4 * u, '#d8ae88'); } } // roaring, splintered teeth
+    var m0 = T(0, H * MY), m1 = T(H * 0.12 * GF, H * (MY + 0.01));
+    if (up > 0.4 || hit > 0) { rc(x, m0[0], m0[1] - u, m1[0] - m0[0] + 1, (giant ? 3.5 : 2.5) * u, '#160f12'); for (k = 0; k < 3; k++) { px(x, m0[0] + 1 + k * 2 * u, m0[1] - u, '#d8ae88'); px(x, m0[0] + 2 + k * 2 * u, m0[1] + 1.4 * u, '#d8ae88'); } } // roaring, splintered teeth
+    else if (giant) rc(x, m0[0] + u, m0[1] - u * 0.5, m1[0] - m0[0] - u, u * 1.5, '#160f12'); // a wide hollow of a mouth
     else for (k = 0; k <= 5; k++) { var mp = mix(m0, m1, k / 5); px(x, mp[0], mp[1] + (k % 2), '#160f12'); } // a jagged crack of a mouth
-    var kh = T(-H * 0.07, -H * 0.12); rc(x, kh[0] - 1, kh[1] - 1, 2, 3, '#160f12'); px(x, kh[0] + 1, kh[1] - 1, BK.hi); // knot hole
-    if (!cloud) for (k = 0; k < 6; k++) { var ms = T(-H * (0.13 - (k % 3) * 0.02), -H * (0.16 + k * 0.025)); px(x, ms[0], ms[1], k % 2 ? '#5c9e56' : '#86bf68'); } // moss up the shaded side
+    if (cloud) { for (k = 0; k < 9; k++) { var bp = T(H * (((k * 37) % 9) / 9 * 0.14 - 0.09), -H * (0.03 + k * 0.065)); rc(x, bp[0] - u, bp[1], u * (2 + (k % 3)), Math.max(1, u * 0.7), '#2a2420'); } [[-0.03, -0.22], [0.02, -0.5]].forEach(function (o) { var kn2 = T(H * o[0], H * o[1]); gline(x, [kn2[0] - u * 2, kn2[1] - u], [kn2[0], kn2[1] + u * 0.5], '#2a2420'); gline(x, [kn2[0], kn2[1] + u * 0.5], [kn2[0] + u * 2, kn2[1] - u], '#2a2420'); }); } // the birch's black flecks and the dark chevrons where boughs fell off
+    else { var kh = T(-H * 0.07 * GF, -H * 0.12); rc(x, kh[0] - 1, kh[1] - 1, 2, 3, '#160f12'); px(x, kh[0] + 1, kh[1] - 1, BK.hi); } // knot hole
+    if (!cloud && !giant) {
+      for (k = 0; k < 6; k++) { var ms = T(-H * (0.13 - (k % 3) * 0.02), -H * (0.16 + k * 0.025)); px(x, ms[0], ms[1], k % 2 ? '#5c9e56' : '#86bf68'); } // moss up the shaded side
+      for (k = 0; k < 2; k++) { var fu = T(-H * (0.14 + k * 0.01), -H * (0.24 - k * 0.07)); poly(x, [fu[0], fu[1], fu[0] - H * 0.08, fu[1] + u * 0.5, fu[0] - H * 0.065, fu[1] - H * 0.03, fu[0] - H * 0.02, fu[1] - H * 0.035], k ? '#c8a078' : '#d8ae88'); } // shelf fungus
+      for (k = 0; k < 5; k++) { var bd = T(H * (0.0 + k * 0.03), H * (MY + 0.02)); tube(x, bd, [bd[0] + Math.sin(t + k) * u * 0.6 - k * u * 0.2, bd[1] + H * (0.07 + (k % 2) * 0.04)], 2, 1, LM[2]); } // a beard of moss
+    }
+    if (giant) for (k = 0; k < 3; k++) { var rg = T(-H * 0.2, -H * (0.1 + k * 0.08)); rc(x, rg[0], rg[1], H * 0.4, 1, BK.sd); } // rings round the barrel
     Z(1); var hand = arm(false); Z(0);
-    if (hit > 0.9 && a > 1) { dust(x, hand[0], gy - u, 7, u, bc); for (k = 0; k < 4; k++) rc(x, hand[0] - H * 0.15 + k * H * 0.1, gy, H * 0.06, 1, '#160f12'); } // the ground cracks under the blow
+    if (hit > 0.9 && a > 1) { dust(x, hand[0], gy - u, giant ? 10 : 7, u, bc); for (k = 0; k < 4; k++) rc(x, hand[0] - H * 0.15 + k * H * 0.1, gy, H * 0.06, 1, '#160f12'); } // the ground cracks under the blow
+    if (cloud && hit > 0.9 && a > 1) gbolt(x, [cc[0] + H * 0.15, cc[1] + H * 0.1], [hand[0], gy - 1], 17, i); // a bolt called down from its raincloud
     if (recoil > 0 || a > 0.5 || up > 0.8) for (k = 0; k < 6; k++) { var lf = [cc[0] + ((k * 37) % 13 - 6) * H * 0.05, cc[1] + H * 0.12 + ((k * 11 + i * 5) % 9) * u * 1.5]; px(x, lf[0], lf[1], LC[k % 3]); px(x, lf[0] + 1, lf[1] + 1, LC[(k + 1) % 3]); } // leaves shaken loose
-    if (cloud && (walk || a)) speed(x, cc[0] - H * 0.3, cc[1] - H * 0.05, H * 0.2, 2 * u);
   }
+
   // trembling bush: a round shrub of leaf clusters on twig legs, beady eyes peering out of a gap in the leaves and red
   // berries; it shivers, scurries on its twigs, bristles up as it crouches, then bursts forward shedding leaves
   function bush(x, P, W, H, anim, i, n) {
@@ -2072,49 +2093,101 @@ O.creature = (function () {
     if (hit > 0) for (k = 0; k < tips.length; k++) if (tips[k][0] > top[0] + H * 0.1) { px(x, tips[k][0] + 1, tips[k][1], '#fff0a8'); px(x, tips[k][0] + 2, tips[k][1] - 1, '#bfe08e'); px(x, tips[k][0] + 2, tips[k][1] + 1, '#bfe08e'); } // stings
     for (k = 0; k < 4; k++) { var by = ((i * 2 + k * 6) % 16) / 16; px(x, top[0] + (k - 1.5) * H * 0.12 + Math.sin(t + k) * u, top[1] - H * 0.1 - by * H * 0.5, '#bff8ff'); } // bubbles
   }
-  // vines: a knot of roots and stalks that sway, curl into tendrils and sprout leaves; the main stalk ends in a head that
-  // splits into a toothed maw (a seed pod on the tangled vine, a blood-red bud on the thorn vine, a spotted bladder among
-  // kelp blades on the seaweed); it rears back, then whips the head out at full length
+  // vines, one build each. The tangled vine is a ball of looping stalks rolling on tendril legs, a glowing spirit eye
+  // peering out through the tangle, and it lashes a tendril out like a whip. The thorn vine is a bramble rose: a thick
+  // thorny stalk, thorned whip arms ending in buds, and a crimson bloom whose petals peel apart into a toothed maw. The
+  // toxic seaweed grips a rock with its holdfast, sickly kelp blades waving round a stalk crowned by a bloated air
+  // bladder with one slit eye; it swells, then spits a stream of toxic bubbles.
   function vine(x, P, W, H, anim, i, n) {
-    var gy = H + 1, u = H / 24, f = i / n, t = f * 6.283, a = atkK(anim, i), walk = anim === 'walk', nm = P.name || '', k, q;
+    var nm = P.name || '';
+    return /해초/.test(nm) ? kelp(x, P, W, H, anim, i, n) : /가시/.test(nm) ? rose(x, P, W, H, anim, i, n) : tangle(x, P, W, H, anim, i, n);
+  }
+  function tangle(x, P, W, H, anim, i, n) {
+    var gy = H + 1, u = H / 24, f = i / n, t = f * 6.283, a = atkK(anim, i), walk = anim === 'walk', k, q;
     var up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? Math.min(1, -a) : 0;
-    var thorn = /가시/.test(nm), sea = /해초/.test(nm), VM = ramp(sea ? '#5c9e56' : thorn ? '#1e4a32' : '#3f804c'), VB = ramp(sea || !thorn ? '#2c6440' : '#143226');
-    var bx = W * 0.3 + (walk ? Math.sin(t * 2) * u * 0.6 : 0);
-    var hd = [bx + H * (0.24 - up * 0.3 + hit * 0.82) - recoil * H * 0.1 + Math.sin(t) * u * 1.5, gy - H * (0.74 + up * 0.12 - hit * 0.3 - recoil * 0.1) + Math.cos(t * 0.5) * u];
-    if (sea) for (k = 0; k < 3; k++) { // kelp blades behind, waving in the current, air bladders along them
-      var fb = [bx + (k - 1) * H * 0.13, gy - H * 0.02], FP = [];
-      for (q = 0; q <= 7; q++) FP.push([fb[0] + Math.sin(t - q * 0.8 + k * 2) * H * 0.05 * q / 7 + (k - 1) * H * 0.05 * q / 7, fb[1] - H * (0.5 + (k % 2) * 0.12) * q / 7]);
-      ribbon(x, FP, H * 0.05, k === 1 ? '#3f804c' : '#2c6440');
-      for (q = 2; q < 7; q += 3) blob(x, FP[q][0], FP[q][1], H * 0.03 + 0.5, H * 0.03 + 0.5, ramp('#bfe08e'), null, 0);
-    } else { // two lesser stalks behind, curling into tendrils
-      var s1 = [bx - H * 0.22 + Math.sin(t + 1) * u * 1.5, gy - H * (0.5 + up * 0.05)], s2 = [bx + H * 0.08 + Math.sin(t + 2) * u * 1.5, gy - H * (0.42 + up * 0.05)];
-      var B1 = stalk(x, [bx - H * 0.05, gy - H * 0.03], s1, [bx - H * 0.1, gy - H * 0.2], [s1[0] + H * 0.1, s1[1] + H * 0.15], H * 0.07, H * 0.035, VB, 6); curl(x, s1, -2.4 + Math.sin(t) * 0.2, H * 0.05, VB);
-      var B2 = stalk(x, [bx + H * 0.02, gy - H * 0.03], s2, [bx + H * 0.12, gy - H * 0.16], [s2[0] - H * 0.05, s2[1] + H * 0.14], H * 0.065, H * 0.03, VB, 6); curl(x, s2, -1 + Math.sin(t + 1) * 0.2, H * 0.045, VB);
-      if (!thorn) { leafP(x, B1[3], Math.PI + 0.6, H * 0.12, H * 0.035, '#1e4a32', null); leafP(x, B2[3], -0.4, H * 0.11, H * 0.035, '#1e4a32', null); }
+    var VM = ramp('#3f804c'), VB = ramp('#2c6440'), VD = ramp('#1e4a32'), R = H * 0.27, bob = walk ? Math.abs(Math.sin(t * 2)) * u * 1.5 : Math.sin(t) * u * 0.5;
+    var c0 = [W * 0.38 + (walk ? Math.sin(t) * u : 0) - up * H * 0.06 + hit * H * 0.05 - recoil * u * 2, gy - H * 0.37 - bob + up * u * 1.5], rot = walk ? -f * 6.283 : Math.sin(t) * 0.12; // it rolls as it goes
+    for (k = 0; k < 4; k++) { // tendril legs
+      var la = 1.0 + k * 0.38, l0 = [c0[0] + Math.cos(la) * R * 0.7, c0[1] + Math.sin(la) * R * 0.7], ft = walk ? step(f + k * 0.25, c0[0] + (1.5 - k) * H * 0.1, H * 0.12, H * 0.05, gy) : [c0[0] + (1.5 - k) * H * 0.15, gy, 0];
+      stalk(x, l0, [ft[0], ft[1] - 1], [l0[0] + (1.5 - k) * H * 0.06, l0[1] + H * 0.04], [ft[0] + (1.5 - k) * H * 0.02, ft[1] - H * 0.1], H * 0.045, H * 0.022, k % 2 ? VD : VB, 4);
     }
+    function loops(front) { // the ball: six stalks wound round it like a basket, the half facing away drawn first
+      for (var j = 0; j < 6; j++) {
+        var ph = rot + j * 0.52, kq = 0.32 + (j % 3) * 0.12, cph = Math.cos(ph), sph = Math.sin(ph), rr = R * (0.9 + (j % 2) * 0.12), pv = null;
+        for (q = 0; q <= 14; q++) {
+          var th = q / 14 * 6.283 + j, lx = Math.cos(th) * rr, ly = Math.sin(th) * rr * kq, pt = [c0[0] + lx * cph - ly * sph, c0[1] + lx * sph + ly * cph], fr = Math.sin(th) > 0;
+          if (pv && fr === front) tube(x, pv, pt, H * 0.045, H * 0.045, front ? (j % 2 ? VM : VB) : VD);
+          pv = pt;
+        }
+      }
+    }
+    loops(false);
+    var er = R * 0.42, sh2 = recoil > 0.3 || BLINK; // a spirit eye glowing in the heart of the tangle
+    for (var yy = -er; yy <= er; yy++) for (var xx = -er; xx <= er; xx++) { var d2 = (xx * xx + yy * yy) / (er * er); if (d2 <= 1) px(x, c0[0] + xx, c0[1] + yy, d2 > 0.6 ? '#86bf68' : d2 > 0.25 ? '#bfe08e' : '#f0fac8'); }
+    if (sh2) rc(x, c0[0] - er * 0.6, c0[1], er * 1.2, 1, '#1e4a32'); else { rc(x, c0[0] + er * 0.15, c0[1] - er * 0.55, Math.max(1, er * 0.35), er * 1.1, '#1e4a32'); px(x, c0[0] - er * 0.3, c0[1] - er * 0.4, '#ffffff'); }
+    loops(true);
+    [[-2.3, '#3f804c'], [-0.9, '#5c9e56'], [0.5, '#3f804c'], [2.6, '#5c9e56']].forEach(function (o, m) { var lp = [c0[0] + Math.cos(o[0] + rot) * R, c0[1] + Math.sin(o[0] + rot) * R * 0.95]; leafP(x, lp, o[0] + rot + Math.sin(t + m) * 0.15, H * 0.1, H * 0.035, o[1], '#1e4a32'); }); // leaves sprouting from the tangle
+    for (k = 0; k < 3; k++) { var fw = [c0[0] + Math.cos(k * 2.1 + rot + 0.4) * R * 0.9, c0[1] + Math.sin(k * 2.1 + rot + 0.4) * R * 0.85]; px(x, fw[0], fw[1], '#f4f7fa'); px(x, fw[0] + 1, fw[1], '#fff0a8'); } // tiny white flowers
+    var wh = [c0[0] + H * (0.12 - up * 0.3 + hit * 0.75), c0[1] - H * (0.16 + up * 0.18 - hit * 0.22) + Math.sin(t) * u], w0 = [c0[0] + R * 0.6, c0[1] - R * 0.5];
+    var WP = stalk(x, w0, wh, [w0[0] + H * 0.08, w0[1] - H * 0.1], [wh[0] - H * (0.12 - hit * 0.1), wh[1] + H * (0.02 - hit * 0.05)], H * 0.05, H * 0.025, VM, 6); // a whip of a tendril
+    if (hit < 0.6) curl(x, wh, -1.2 + Math.sin(t) * 0.3, H * 0.04, VM); else leafP(x, wh, Math.atan2(wh[1] - WP[4][1], wh[0] - WP[4][0]), H * 0.1, H * 0.04, '#5c9e56', '#1e4a32');
+    if (hit > 0.9) { speed(x, wh[0] - H * 0.2, wh[1], H * 0.3, 2.5 * u); for (k = 0; k < 4; k++) px(x, wh[0] + Math.cos(k * 1.6) * H * 0.06, wh[1] + Math.sin(k * 1.6) * H * 0.06, k % 2 ? '#86bf68' : '#5c9e56'); } // the crack of the whip, leaves flying
+  }
+  function rose(x, P, W, H, anim, i, n) {
+    var gy = H + 1, u = H / 24, f = i / n, t = f * 6.283, a = atkK(anim, i), walk = anim === 'walk', k, q;
+    var up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? Math.min(1, -a) : 0;
+    var VM = ramp('#1e4a32'), VB = ramp('#143226'), TH = '#d8ae88', bx = W * 0.3 + (walk ? Math.sin(t * 2) * u * 0.6 : 0);
+    var hd = [bx + H * (0.24 - up * 0.3 + hit * 0.82) - recoil * H * 0.1 + Math.sin(t) * u * 1.5, gy - H * (0.74 + up * 0.12 - hit * 0.3 - recoil * 0.1) + Math.cos(t * 0.5) * u];
+    var s1 = [bx - H * 0.24 + Math.sin(t + 1) * u * 1.5, gy - H * (0.46 + up * 0.08)], s2 = [bx + H * 0.12 + Math.sin(t + 2) * u * 1.5, gy - H * (0.36 + up * 0.06)]; // two thorned whip arms behind, a bud on each
+    var B1 = stalk(x, [bx - H * 0.05, gy - H * 0.03], s1, [bx - H * 0.1, gy - H * 0.2], [s1[0] + H * 0.12, s1[1] + H * 0.12], H * 0.07, H * 0.035, VB, 6);
+    var B2 = stalk(x, [bx + H * 0.02, gy - H * 0.03], s2, [bx + H * 0.14, gy - H * 0.14], [s2[0] - H * 0.06, s2[1] + H * 0.12], H * 0.065, H * 0.03, VB, 6);
+    [B1, B2].forEach(function (B, m) { spikes(x, B, function () { return H * 0.03; }, function () { return H * 0.05; }, '#b98a68', 1, 5, 2); var tp = B[6]; leafP(x, tp, m ? 0.3 : 2.9, H * 0.05, H * 0.03, '#1e4a32', null); blob(x, tp[0] + (m ? 1 : -1) * u, tp[1] - u, H * 0.035, H * 0.045, ramp('#8a1f2e'), null, 0); }); // buds
     for (k = 0; k < 4; k++) tube(x, [bx + (k - 1.5) * H * 0.07, gy - H * 0.04], [bx + (k - 1.5) * H * 0.16 + (walk ? Math.sin(t * 2 + k) * u : 0), gy], H * 0.06, 1.5, k % 2 ? VB : VM); // roots
     blob(x, bx, gy - H * 0.05, H * 0.12, H * 0.06, VM, null, 0); // the knot the stalks grow from
     var c1 = mix([bx - H * 0.12, gy - H * 0.36], mix([bx, gy], hd, 0.33), hit), c2 = mix([hd[0] - H * 0.3 * (1 - up * 0.5), hd[1] + H * 0.26], mix([bx, gy], hd, 0.72), hit);
     var MP = stalk(x, [bx, gy - H * 0.04], hd, c1, c2, H * 0.11, H * 0.06, VM, 10);
-    if (thorn) { spikes(x, MP, function (k2) { return H * (0.055 - k2 * 0.003); }, function () { return H * 0.08; }, '#d8ae88', 1, 9, 2); spikes(x, MP.slice().reverse(), function (k2) { return H * (0.03 + k2 * 0.003); }, function () { return H * 0.07; }, '#d8ae88', 2, 9, 2); for (k = 1; k < 5; k += 2) spikes(x, B1, function () { return H * 0.03; }, function () { return H * 0.05; }, '#b98a68', k, k + 1, 1); } // thorns
-    else if (sea) for (q = 3; q < 9; q += 3) blob(x, MP[q][0], MP[q][1] - H * 0.02, H * 0.035 + 0.5, H * 0.035 + 0.5, ramp('#bfe08e'), null, 0);
-    else { leafP(x, MP[3], Math.PI + 0.9, H * 0.14, H * 0.04, '#3f804c', '#1e4a32'); leafP(x, MP[6], -0.9, H * 0.13, H * 0.04, '#3f804c', '#1e4a32'); }
-    var d = Math.atan2(MP[10][1] - MP[8][1], MP[10][0] - MP[8][0]), cd = Math.cos(d), sd = Math.sin(d), s = H * 0.13;
+    spikes(x, MP, function (k2) { return H * (0.055 - k2 * 0.003); }, function () { return H * 0.08; }, TH, 1, 9, 2); spikes(x, MP.slice().reverse(), function (k2) { return H * (0.03 + k2 * 0.003); }, function () { return H * 0.07; }, TH, 2, 9, 2); // thorns
+    [[3, Math.PI + 0.8], [6, -0.8]].forEach(function (o) { var lb = MP[o[0]]; for (k = 0; k < 3; k++) leafP(x, lb, o[1] + (k - 1) * 0.45, H * (0.09 - Math.abs(k - 1) * 0.02), H * 0.035, k === 1 ? '#2c6440' : '#1e4a32', '#143226'); }); // rose leaves in threes
+    var d = Math.atan2(MP[10][1] - MP[8][1], MP[10][0] - MP[8][0]), cd = Math.cos(d), sd = Math.sin(d), s = H * 0.14;
     function R(dx, dy) { return [hd[0] + dx * cd - dy * sd, hd[1] + dx * sd + dy * cd]; }
-    var op = hit > 0 ? 0.9 + 0.1 * Math.sin(i) : up > 0.5 ? 0.45 : recoil > 0 ? 0.3 : 0.08 + Math.max(0, Math.sin(t * 2)) * 0.12;
-    if (thorn) for (k = -1; k <= 1; k++) leafP(x, R(-s * 0.4, 0), d + Math.PI + k * 0.7, s * 1.2, s * 0.28, '#1e4a32', null); // sepals
-    else if (sea) for (k = -1; k <= 1; k++) { var FQ = [], fq0 = R(-s * 0.5, 0); for (q = 0; q <= 4; q++) FQ.push([fq0[0] + Math.cos(d + Math.PI + k * 0.6) * s * 0.45 * q + Math.sin(t - q + k) * u, fq0[1] + Math.sin(d + Math.PI + k * 0.6) * s * 0.45 * q]); ribbon(x, FQ, s * 0.3, '#3f804c'); } // a crown of blades
-    else for (k = -1; k <= 1; k += 2) leafP(x, R(-s * 0.3, 0), d + Math.PI + k * 0.9, s * 1.1, s * 0.3, '#2c6440', '#1e4a32');
-    var MQ = []; for (k = 0; k < 12; k++) { var mq = R(s * 0.2 + Math.cos(k / 12 * 6.283) * s * 0.8, Math.sin(k / 12 * 6.283) * s * (0.15 + op * 0.55)); MQ.push(mq[0], mq[1]); }
-    fpoly(x, MQ, ['#561424', '#2e0b14', '#160f12']); // the maw, showing between the jaws
-    var HC = thorn ? '#8a1f2e' : '#86bf68', HL = thorn ? '#561424' : sea ? '#3f804c' : '#5c9e56', lj = R(s * 0.1, s * (0.3 + op * 0.45)), uj = R(s * 0.05, -s * (0.3 + op * 0.45));
-    blob(x, lj[0], lj[1], s * 0.85, s * 0.48, ramp(HL), null, 0); blob(x, uj[0], uj[1], s, s * 0.6, ramp(HC), null, 0); // lower and upper jaw
-    if (op > 0.25) for (k = 0; k < 4; k++) { var tt = R(-s * 0.2 + k * s * 0.3, -s * (0.3 + op * 0.45) + s * 0.55), bt = R(-s * 0.1 + k * s * 0.3, s * (0.3 + op * 0.45) - s * 0.42); px(x, tt[0], tt[1], '#f4f7fa'); px(x, bt[0], bt[1], '#f4f7fa'); } // teeth
-    if (thorn) for (k = 0; k < 3; k++) { var pe = R(-s * 0.5 + k * s * 0.45, -s * (0.55 + op * 0.45)); px(x, pe[0], pe[1], '#c4323a'); } // petal edges
-    else for (k = 0; k < 3; k++) { var sp2 = R(-s * 0.4 + k * s * 0.4, -s * (0.45 + op * 0.45) - (k % 2)); px(x, sp2[0], sp2[1], sea ? '#7c41a8' : '#bfe08e'); } // spots
-    if (sea && hit > 0) for (k = 0; k < 5; k++) { var bb = R(s * (1.1 + k * 0.35), ((k * 5) % 7 - 3) * u); px(x, bb[0], bb[1], k % 2 ? '#bfe08e' : '#86bf68'); } // toxic bubbles
-    if (hit > 0.9) speed(x, hd[0] - s * 1.4, hd[1], H * 0.3, 2.5 * u);
+    var op = hit > 0 ? 0.9 + 0.1 * Math.sin(i) : up > 0.5 ? 0.5 : recoil > 0 ? 0.35 : 0.06 + Math.max(0, Math.sin(t * 2)) * 0.1;
+    for (k = -1; k <= 1; k++) leafP(x, R(-s * 0.5, 0), d + Math.PI + k * 0.7, s * 1.0, s * 0.25, '#1e4a32', null); // sepals
+    var MQ = []; for (k = 0; k < 12; k++) { var mq = R(s * 0.25 + Math.cos(k / 12 * 6.283) * s * 0.7, Math.sin(k / 12 * 6.283) * s * (0.12 + op * 0.55)); MQ.push(mq[0], mq[1]); }
+    if (op > 0.15) { fpoly(x, MQ, ['#561424', '#2e0b14', '#160f12']); for (k = 0; k < 5; k++) { var tt = R(-s * 0.15 + k * s * 0.22, -s * (0.1 + op * 0.45)), bt = R(-s * 0.1 + k * s * 0.22, s * (0.1 + op * 0.45)); px(x, tt[0], tt[1] + 1, '#f4f7fa'); px(x, bt[0], bt[1] - 1, '#f4f7fa'); } } // the maw at the bloom's heart, a ring of teeth
+    var PC = ['#5a0e1a', '#8a1f2e', '#c4323a'];
+    for (var sg = -1; sg <= 1; sg += 2) for (k = 2; k >= 0; k--) { // petals cupped in two lips, the outer ones darkest, peeling back as it opens
+      var pa = d + sg * (0.25 + k * 0.38 + op * (0.5 + k * 0.2)), pb = R(-s * 0.45, sg * s * 0.1);
+      leafP(x, pb, pa, s * (1.25 - k * 0.12), s * (0.5 - k * 0.05), PC[2 - k], k ? null : '#e05060');
+    }
+    if (op < 0.4) { var sc = R(s * 0.1, -s * 0.05); for (k = 0; k < 7; k++) { var sa = k * 0.9, sr = s * (0.08 + k * 0.045); px(x, sc[0] + Math.cos(sa) * sr, sc[1] + Math.sin(sa) * sr * 0.7, '#5a0e1a'); } } // the swirl of a closed rose
+    if (hit > 0.9) { speed(x, hd[0] - s * 1.4, hd[1], H * 0.3, 2.5 * u); for (k = 0; k < 4; k++) px(x, hd[0] - s * (1 + k * 0.4), hd[1] + ((k * 5) % 7 - 3) * u, k % 2 ? '#c4323a' : '#8a1f2e'); } // petals torn loose
   }
+  function kelp(x, P, W, H, anim, i, n) {
+    var gy = H + 1, u = H / 24, f = i / n, t = f * 6.283, a = atkK(anim, i), walk = anim === 'walk', k, q;
+    var up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? Math.min(1, -a) : 0;
+    var VM = ramp('#3f804c'), VB = ramp('#2c6440'), BL = '#9a5ac0', bx = W * 0.32 + (walk ? Math.sin(t * 2) * u * 0.6 : 0), RK = ramp('#56657e'); G.tex[matId(RK)] = 3;
+    for (k = 0; k < 3; k++) { // long kelp blades behind, waving in the current, purple bladders where they branch
+      var fb = [bx + (k - 1) * H * 0.1, gy - H * 0.08], FP = [];
+      for (q = 0; q <= 8; q++) FP.push([fb[0] + Math.sin(t - q * 0.7 + k * 1.7) * H * 0.06 * q / 8 + (k - 1) * H * 0.1 * q / 8, fb[1] - H * (0.6 + (k % 2) * 0.16) * q / 8]);
+      ribbon(x, FP, H * 0.07, k % 2 ? '#3a7a3a' : '#4a9a4a');
+      for (q = 1; q < 8; q += 2) px(x, FP[q][0], FP[q][1], '#7c41a8'); // sickly purple spots along the blade
+      blob(x, FP[2][0], FP[2][1], H * 0.03 + 0.5, H * 0.03 + 0.5, ramp(BL), null, 0);
+    }
+    hewn(x, [bx, gy - H * 0.05], H * 0.17, H * 0.07, 0.05, RK, 5, CUT.rough); // the rock it grips
+    for (k = 0; k < 5; k++) { var hf = [bx + (k - 2) * H * 0.07, gy - H * 0.06 + Math.abs(k - 2) * u]; tube(x, [bx, gy - H * 0.1], hf, H * 0.045, H * 0.02, k % 2 ? VB : VM); } // the holdfast's root claws over it
+    var sw = up ? 1 - up * 1.8 : hit ? 1 + hit * 0.5 : 1, hd = [bx + H * (0.08 - up * 0.18 + hit * 0.4) + Math.sin(t) * u * 2 - recoil * H * 0.08, gy - H * (0.72 + up * 0.06 - hit * 0.12) + Math.cos(t) * u];
+    var MP = stalk(x, [bx, gy - H * 0.1], hd, [bx - H * 0.1, gy - H * 0.35], [hd[0] - H * 0.15, hd[1] + H * 0.25], H * 0.07, H * 0.05, VM, 8); // the stalk
+    for (k = 0; k < 2; k++) { var lb = MP[3 + k * 2], LP = []; for (q = 0; q <= 4; q++) LP.push([lb[0] + (k ? 1 : -1) * H * 0.05 * q + Math.sin(t - q + k) * u, lb[1] - H * 0.03 * q + q * q * u * 0.3]); ribbon(x, LP, H * 0.045, k ? '#4a9a4a' : '#3a7a3a'); } // side blades
+    var br = H * (0.12 + up * 0.05 - hit * 0.03) * (1 + Math.sin(t * 2) * 0.03), bc = [hd[0] + H * 0.02, hd[1] - br * 0.7]; // the bladder swells as it draws breath
+    blob(x, bc[0], bc[1], br * 1.05, br, ramp(BL), null, 0);
+    for (k = 0; k < 4; k++) { var va = -2.6 + k * 0.55; gline(x, [bc[0] + Math.cos(va) * br * 0.3, bc[1] + Math.sin(va) * br * 0.3], [bc[0] + Math.cos(va) * br * 0.85, bc[1] + Math.sin(va) * br * 0.85], '#5a2a7a'); } // veins
+    var ex = bc[0] + br * 0.35, ey = bc[1] + br * 0.05;
+    if (BLINK || recoil > 0.3) rc(x, ex - br * 0.35, ey, br * 0.7, 1, '#2e0b14'); else { for (k = 0; k < 9; k++) { var ea = k / 9 * 6.283; px(x, ex + Math.cos(ea) * br * 0.32, ey + Math.sin(ea) * br * 0.26, '#ffd36b'); } rc(x, ex - br * 0.25, ey - br * 0.18, br * 0.5, br * 0.36, '#ffd36b'); rc(x, ex - u * 0.5, ey - br * 0.2, Math.max(1, u), br * 0.4, '#2e0b14'); } // one slit eye
+    for (k = 0; k < 3; k++) rc(x, bc[0] - br * 0.4 + k * br * 0.4, bc[1] + br * 0.85, 1, u * (1 + ((i + k * 3) % 4)), '#bfe08e'); // toxin dripping from it
+    for (k = 0; k < 4; k++) { var bq = ((i + k * 5) % 12) / 12, bp = [bx + (k - 1.5) * H * 0.12 + Math.sin(bq * 6 + k) * u, gy - H * 0.1 - bq * H * 0.8]; ring(x, bp[0], bp[1], Math.max(1, u * (0.6 + bq * 0.8)), k % 2 ? '#bfe08e' : '#d68cff'); } // toxic bubbles rising
+    if (hit > 0.3) for (k = 0; k < 6; k++) { var sp = [ex + br * 0.6 + k * H * 0.08 * hit, ey + Math.sin(k * 1.7 + i) * u * 2]; ring(x, sp[0], sp[1], Math.max(1, u * (1.4 - k * 0.15)), k % 2 ? '#bfe08e' : '#d68cff'); } // a stream of toxic bubbles spat out
+  }
+
   // slimes: each species its own body. The rookie is a classic teardrop with a curled tip, a nucleus showing through and
   // big shiny eyes; the frost slime slumps low under a faceted ice crust with icicles, on the puddle it freezes; the
   // sludge monster is a tall dripping heap of muck with junk stuck in it, odd eyes, one on a stalk, and an arm of goo; the
