@@ -301,6 +301,10 @@ O.creature = (function () {
     [/아귀/, 'fish', { angler: 1 }],
     [/피쉬|파이크|괴물/, 'fish', {}],
     [/텀블러/, 'golem', { arch: 'roller', giant: 1 }],
+    [/자이언트 배트/, 'bird', { bat: 1, kind: 'fox', col: '#5a3a2e' }],
+    [/갱도 박쥐/, 'bird', { bat: 1, kind: 'mine', col: '#4a4550' }],
+    [/케이브 배트/, 'bird', { bat: 1, kind: 'blind', col: '#b8a8a4' }],
+    [/에코 배트/, 'bird', { bat: 1, kind: 'echo', col: '#4a3a6a', eye: '#7ab8ff' }],
     [/배트|박쥐/, 'bird', { bat: 1, col: '#352322' }],
     [/버터플라이|페어리|스프라이트/, 'bird', { butterfly: 1 }],
     [/엔트|트리거/, 'plant', { tree: 1 }],
@@ -341,6 +345,16 @@ O.creature = (function () {
     [/피크 가고일/, 'golem', { arch: 'gargoyle', pose: 'prowl', col: '#7a8494', horn: 'spire', snow: 1, bulk: 1.15, eye: '#ffb24a' }],
     [/가드 골렘/, 'golem', { arch: 'colossus', col: '#7a8698', cut: 'block', runes: 1, runec: '#6fe4dc', bands: 1, eye: '#6fe4dc' }],
     [/가고일/, 'golem', { arch: 'gargoyle' }],
+    // ghosts beyond the hooded wraith: masks over mist, the drowned, a storm cloud; the wraiths told apart by colour and props
+    [/미스트 팬텀/, 'ghost', { form: 'mask', mask: 'tragic', col: '#b0bccb', eye: '#6fe4dc' }],
+    [/레인보우 팬텀/, 'ghost', { form: 'mask', mask: 'harlequin', eye: '#ffd36b' }],
+    [/프리즘 미라지/, 'ghost', { form: 'mask', mask: 'prism', eye: '#ff6fc8' }],
+    [/수몰된 주민 망령/, 'ghost', { form: 'drowned', col: '#5f8a86', eye: '#bff8ff' }],
+    [/죽음의 심해 스펙터/, 'ghost', { form: 'drowned', head: 'angler', col: '#2c3e5a', eye: '#6fe4dc' }],
+    [/물에 잠긴 숲의 정령/, 'ghost', { form: 'drowned', head: 'stag', col: '#4f7f62', eye: '#bfe08e' }],
+    [/타락한 구름 정령/, 'ghost', { form: 'cloud', col: '#4a4060', eye: '#d36bff' }],
+    [/무덤 지기 망령/, 'ghost', { col: '#7a7468', eye: '#ffd36b' }],
+    [/신관 망령/, 'ghost', { col: '#c8c0a8', eye: '#fff0a8' }],
     [/엘리멘탈|임프|토네이도|폭포 정령|아쿠아 스피릿|수정 정령/, 'ghost', { elemental: 1 }],
     [/트롤|예티|자이언트|키클롭스|미노타우로스|티폰/, 'brute', {}],
     [/골렘|오토마톤|자동인형|봇|수호자|가디언|가드|파수꾼 골렘/, 'golem', { arch: 'colossus' }],
@@ -377,11 +391,11 @@ O.creature = (function () {
     if (specs[cls.name]) return specs[cls.name];
     var n = cls.name, el = cls.element, sp = { body: cls.body, el: el, col: cls.palette[0], acc: cls.palette[1], dark: cls.palette[2], eye: EYE[el] || '#ef5a45', seed: cls.seed >>> 0 };
     for (var h = 0; h < HUMAN.length; h++) if (HUMAN[h][0].test(n)) { sp.body = 'rig'; sp.look = HUMAN[h][1]; break; }
-    var rcol = null;
-    if (sp.body !== 'rig') for (var i = 0; i < RULES.length; i++) if (RULES[i][0].test(n)) { sp.body = RULES[i][1]; for (var k in RULES[i][2]) sp[k] = RULES[i][2][k]; rcol = RULES[i][2].col; break; }
+    var rcol = null, reye = null;
+    if (sp.body !== 'rig') for (var i = 0; i < RULES.length; i++) if (RULES[i][0].test(n)) { sp.body = RULES[i][1]; for (var k in RULES[i][2]) sp[k] = RULES[i][2][k]; rcol = RULES[i][2].col; reye = RULES[i][2].eye; break; }
     if (sp.body === 'humanoid' || sp.body === 'undead') { sp.body = 'rig'; sp.look = { skin: cls.palette[1], cloth: cls.palette[2], hood: cls.palette[2], weapon: 'dagger', glowEye: sp.eye }; }
     if (sp.body === 'titan') sp.body = 'brute';
-    if (el === 'none' && sp.body === 'ghost') { sp.col = '#8d9bb0'; sp.eye = '#6fe4dc'; }
+    if (el === 'none' && sp.body === 'ghost') { if (!rcol) sp.col = '#8d9bb0'; if (!reye) sp.eye = '#6fe4dc'; }
     if (el === 'none' && sp.body === 'slime') sp.col = /스톤|록/.test(n) ? '#6f7e96' : /플랜트/.test(n) ? '#3f804c' : /타임/.test(n) ? '#3f80e0' : '#5c9e56';
     if (el !== 'none' && !RULES.some(function (r) { return r[0].test(n) && r[2].col; })) sp.col = cls.palette[0];
     if (/아이스|프로스트|스노우|블리자드|빙결|글레이셜/.test(n)) sp.frost = 1;
@@ -895,6 +909,121 @@ O.creature = (function () {
       SEP = false;
     }
   };
+  // ---------------- ghost forms beyond the hooded wraith ----------------
+  // a phantom that is only a mask and a pair of floating gloves over a body of mist: the mist phantom's weeping mask, the
+  // harlequin's grin under a jester's cap trailing rainbow ribbons, the prism mirage's crystal face splitting into offset
+  // colour ghosts. It drifts; the gloves rise, then the mask lunges with both gloves thrust forward
+  function gmask(x, P, W, H, anim, i, n) {
+    var u = H / 24, gy = H + 1, f = i / n, t = f * 6.283, walk = anim === 'walk', a = atkK(anim, i), k, kind = P.mask || 'tragic';
+    var up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? -a : 0;
+    var cx = W * 0.5 + hit * H * 0.18 - up * H * 0.05 - recoil * H * 0.08, cy = gy - H * 0.72 - up * H * 0.05 + Math.sin(t) * u * 1.4;
+    var MK = ramp(kind === 'prism' ? '#e8d8ff' : '#f2ece2'), rx = H * 0.12, ry = H * 0.15, fx = cx + H * 0.025;
+    var MI = ['#ff6fc8', '#ffd36b', '#86bf68', '#7ab8ff', '#b067d4'], PS = ['#ffb3d9', '#a6e0ff', '#a6ffd6', '#fff2a6', '#c9a6ff'], CUF = kind === 'harlequin' ? '#c4323a' : kind === 'prism' ? '#b067d4' : '#56657e';
+    function glove(near) {
+      var rest = [cx + H * (near ? 0.24 : -0.15), cy + H * (near ? 0.15 : 0.2) + Math.sin(t + (near ? 0 : 2)) * u * 1.5], raise = [cx + H * (near ? 0.12 : -0.18), cy - H * 0.2], thr = [cx + H * (near ? 0.42 : 0.3), cy + H * (near ? 0.02 : 0.1)];
+      var g = up ? mix(rest, raise, up) : hit ? mix(rest, thr, hit) : recoil ? [rest[0] - H * 0.06 * recoil, rest[1] - H * 0.05 * recoil] : rest, ga = hit ? 0 : up ? -1.3 : 0.7, GL = ramp(near ? '#f4f7fa' : '#b0bccb');
+      blob(x, g[0] - Math.cos(ga) * H * 0.05, g[1] - Math.sin(ga) * H * 0.05, H * 0.032, H * 0.036, ramp(near ? CUF : S().shade(CUF, -0.3)), null, 0); // the cuff
+      blob(x, g[0], g[1], H * 0.045, H * 0.04, GL, null, 0); // palm
+      for (var fg = -1; fg <= 1; fg++) { var fa = ga + fg * 0.38; tube(x, [g[0] + Math.cos(fa) * H * 0.03, g[1] + Math.sin(fa) * H * 0.03], [g[0] + Math.cos(fa) * H * 0.078, g[1] + Math.sin(fa) * H * 0.078], H * 0.028, H * 0.022, GL); }
+      tube(x, g, [g[0] + Math.cos(ga - 1.3) * H * 0.055, g[1] + Math.sin(ga - 1.3) * H * 0.055], H * 0.026, H * 0.02, GL); // thumb
+    }
+    glove(false);
+    // the body: mist curling down and back from under the mask; the harlequin trails ribbons from a short dark cape instead
+    if (kind === 'harlequin') {
+      for (k = 0; k < 5; k++) { var r0 = [cx - H * 0.02, cy + H * 0.12], pr = r0; for (var q = 1; q <= 4; q++) { var nq = [r0[0] - q * H * (0.06 + k * 0.008) - (walk ? q * u : 0), r0[1] + q * H * (0.03 + k * 0.012) + Math.sin(t * 1.5 + q * 0.9 + k) * u * 1.6]; tube(x, pr, nq, H * 0.04, H * 0.035, ramp(MI[k])); pr = nq; } }
+      poly(x, [cx - H * 0.13, cy + H * 0.08, cx + H * 0.1, cy + H * 0.08, cx + H * 0.06, cy + H * 0.26, cx - H * 0.03, cy + H * 0.2, cx - H * 0.12, cy + H * 0.28], '#3a2450'); // the cape
+    } else for (k = 0; k < 7; k++) { var qm = k / 6; puff(x, cx - H * (0.05 + qm * 0.38) - (walk ? qm * H * 0.08 : 0), cy + H * (0.17 + qm * 0.4) - qm * qm * H * 0.18 + Math.sin(t + k * 0.9) * u * 1.5, H * (0.15 - qm * 0.1), kind === 'prism' ? PS[(k + i) % 5] : k % 2 ? '#b0bccb' : '#d6dee7', qm > 0.45); }
+    if (kind === 'prism') { var sh2 = Math.round(1 + (i % 3)) * u * 0.7; glow(x, [['e', fx - sh2 - u, cy, rx, ry]], ['#6fe4dc', '#6fe4dc', '#6fe4dc', '#6fe4dc'], i); glow(x, [['e', fx + sh2 + u, cy, rx, ry]], ['#ff6fc8', '#ff6fc8', '#ff6fc8', '#ff6fc8'], i); } // the mirage splitting into colour ghosts
+    if (kind === 'harlequin') for (k = 0; k < 3; k++) { var cp = [cx - H * 0.05 + k * H * 0.07, cy - H * 0.11], ct2 = [cp[0] - H * (0.16 - k * 0.1), cp[1] - H * (0.14 + (k === 1 ? 0.06 : 0)) + Math.sin(t + k) * u]; poly(x, [cp[0] - H * 0.05, cp[1] + H * 0.02, cp[0] + H * 0.05, cp[1], ct2[0], ct2[1]], k % 2 ? '#ffd36b' : '#b067d4'); rc(x, ct2[0] - u, ct2[1] - u, 2 * u, 2 * u, '#ffd36b'); } // a jester's cap with bells
+    var mm = blob(x, fx, cy, rx, ry, MK, null, 0); // the mask
+    var ey = cy - ry * 0.18, el = fx - rx * 0.45, er = fx + rx * 0.35, op = hit > 0.3 ? hit : up > 0.6 ? 0.5 : 0;
+    if (kind === 'prism') { poly(x, [fx - rx * 0.9, cy - ry * 0.2, fx, cy - ry * 0.95, fx + rx * 0.2, cy], PS[(i >> 1) % 5]); poly(x, [fx + rx * 0.2, cy, fx + rx * 0.9, cy - ry * 0.3, fx + rx * 0.5, cy + ry * 0.8], PS[((i >> 1) + 2) % 5]); } // facets catching colour
+    if (kind === 'harlequin') [el, er].forEach(function (ex, j) { poly(x, [ex, ey - ry * 0.45, ex + rx * 0.3, ey, ex, ey + ry * 0.45, ex - rx * 0.3, ey], j ? '#ff6fc8' : '#7ab8ff'); }); // diamonds round the eyes
+    [el, er].forEach(function (ex) { // eye holes (slanting down at their outer ends on the weeping mask), the eyes burning in them
+      var ew = Math.max(2, rx * 0.42), eh = Math.max(2, ry * 0.2);
+      if (kind === 'tragic') poly(x, [ex - ew * 0.6, ey - eh * 0.2, ex + ew * 0.6, ey - eh * 0.9, ex + ew * 0.5, ey + eh * 0.5, ex - ew * 0.5, ey + eh * 0.9], '#141a26'); else rc(x, ex - ew / 2, ey - eh / 2, ew, eh, '#141a26');
+      if (!BLINK) px(x, ex, ey, P.eye);
+      if (kind === 'tragic') gline(x, [ex, ey + eh], [ex - u * 0.5, ey + ry * 0.7], '#8d9bb0'); // the painted tear
+    });
+    var my = cy + ry * 0.5;
+    if (kind === 'harlequin') { poly(x, [fx - rx * 0.6, my - ry * 0.15, fx + rx * 0.6, my - ry * 0.15, fx, my + ry * (0.25 + op * 0.25)], '#2e0b14'); for (k = 0; k < 4; k++) px(x, fx - rx * 0.4 + k * rx * 0.27, my - ry * 0.1, '#f4f7fa'); } // a wide grin
+    else if (kind === 'tragic') { rc(x, fx - rx * 0.35, my - u, rx * 0.7, Math.max(1, u + op * ry * 0.35), '#141a26'); px(x, fx - rx * 0.45, my, '#141a26'); px(x, fx + rx * 0.4, my, '#141a26'); } // a downturned mouth that opens to scream
+    glove(true);
+    for (k = 0; k < 3; k++) px(x, cx - H * 0.25 + k * H * 0.2, cy - H * 0.05 - ((i * 2 + k * 5) % 9) * u, kind === 'tragic' ? P.eye : MI[(k + i) % 5]); // drifting motes
+    if (a > 1) speed(x, cx - H * 0.2, cy, H * 0.25, 2 * u);
+    return mm;
+  }
+  // a drowned dead risen as a spirit: hunched, arms hanging forward, rags on a body that thins into a dripping tail; the
+  // villager under a curtain of wet hair, the deep-sea specter with an angler's jaw, a lure and glowing spots, the drowned
+  // forest's spirit with a stag skull, antlers and a mossy shawl, trailing roots. It sways, reaches up, then lunges
+  function gdrowned(x, P, W, H, anim, i, n) {
+    var u = H / 24, gy = H + 1, f = i / n, t = f * 6.283, walk = anim === 'walk', a = atkK(anim, i), k, kind = P.head || 'hair';
+    var up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? -a : 0;
+    var M = ramp(P.col), MD = ramp(S().shade(P.col, -0.3)), SK = ramp(kind === 'angler' ? '#3f5878' : kind === 'stag' ? '#8a9a7a' : '#a6b8b4');
+    var cx = W * 0.48 + hit * H * 0.16 - up * H * 0.04 - recoil * H * 0.08, cy = gy - H * 0.58 + Math.sin(t) * u * 1.2 - up * H * 0.04;
+    var hn = 0.55 - up * 0.35 + hit * 0.25 - recoil * 0.35 + (walk ? 0.1 : 0), tail = [cx - H * (0.32 + (walk ? 0.08 : 0)), gy - H * 0.07 + Math.sin(t + 1) * u * 2], hp = [cx - H * 0.06, cy + H * 0.12], nk = [hp[0] + Math.sin(hn) * H * 0.3, hp[1] - Math.cos(hn) * H * 0.3];
+    var sp = bez(tail, [tail[0] + H * 0.12, tail[1] - H * 0.02], [hp[0] - H * 0.05, hp[1] + H * 0.12], hp, 5).concat(bez(hp, [hp[0] + H * 0.02, hp[1] - H * 0.12], [nk[0] - H * 0.1, nk[1] + H * 0.05], nk, 4).slice(1)), wd = [0.02, 0.05, 0.09, 0.13, 0.16, 0.19, 0.21, 0.22, 0.21, 0.18];
+    var sh = mix(sp[8], sp[9], 0.4);
+    function arm(near) { // thin bare arms hanging limp, raised to grab, thrust out in the lunge; three bony fingers
+      var s0 = [sh[0] + (near ? H * 0.02 : -H * 0.04), sh[1] + (near ? 0 : -H * 0.02)], MM = near ? SK : ramp(S().shade(SK.b, -0.3));
+      var hand = up ? [nk[0] + H * (near ? 0.12 : 0.04), nk[1] - H * 0.12 * up] : hit ? [nk[0] + H * (0.34 + (near ? 0.04 : 0)), nk[1] + H * (0.08 - (near ? 0 : 0.05))] : [nk[0] + H * (near ? 0.13 : 0.06), nk[1] + H * 0.28 + Math.sin(t + (near ? 0 : 1.5)) * u];
+      var el = ik(s0, hand, H * 0.17, H * 0.17, 1), da = ang2(el, hand);
+      tube(x, s0, el, H * 0.055, H * 0.045, MM); tube(x, el, hand, H * 0.045, H * 0.04, MM);
+      for (var fg = -1; fg <= 1; fg++) { var fa = da + fg * 0.35, f1 = [hand[0] + Math.cos(fa) * H * 0.05, hand[1] + Math.sin(fa) * H * 0.05]; tube(x, hand, f1, 1.4, 1.1, MM); tube(x, f1, [f1[0] + Math.cos(fa + 0.5) * H * 0.04, f1[1] + Math.sin(fa + 0.5) * H * 0.04], 1.1, 0.8, MM); }
+      if (kind !== 'angler' && near) tube(x, el, [el[0] - H * 0.02, el[1] + H * 0.13 + Math.sin(t + 2) * u], 1.5, 1, ramp(kind === 'stag' ? '#5c9e56' : '#3f804c')); // weed hanging off the arm
+    }
+    arm(false);
+    for (k = 3; k < 8; k++) { var rp = sp[k], rw = wd[k] * H * 0.5, sw2 = Math.sin(t * 1.5 + k) * u * 2; poly(x, [rp[0] - rw * 0.7, rp[1] + rw * 0.5, rp[0] + rw * 0.4, rp[1] + rw * 0.6, rp[0] - rw * 0.2 + sw2, rp[1] + rw * 0.6 + H * (0.07 + (k % 3) * 0.04)], kind === 'stag' ? '#2c6440' : MD.sd); } // rags waving off the body
+    for (k = 0; k < sp.length - 1; k++) tube(x, sp[k], sp[k + 1], wd[k] * H, wd[k + 1] * H, k > 6 && kind === 'stag' ? ramp('#3f804c') : M); // the body (a mossy shawl over the forest spirit's shoulders)
+    if (kind === 'angler') for (k = 2; k < 9; k += 2) { var lp = sp[k]; px(x, lp[0], lp[1] - wd[k] * H * 0.2, P.eye); px(x, lp[0] + 1, lp[1] - wd[k] * H * 0.2, '#bff8ff'); } // a row of glowing spots
+    if (kind === 'angler') for (k = 0; k < 4; k++) { var rb = mix(sp[6], sp[8], k / 3); gline(x, [rb[0] - u, rb[1] - wd[7] * H * 0.3], [rb[0] + u * 0.5, rb[1] + wd[7] * H * 0.3], MD.dk); } // ribs showing through
+    var hd = [nk[0] + H * 0.06, nk[1] - H * 0.04], op = hit > 0.3 || up > 0.6 ? 1 : 0;
+    if (kind === 'hair') { // a pale face under a curtain of wet hair, one eye showing between the strands
+      blob(x, hd[0], hd[1], H * 0.085, H * 0.095, SK, null, 0);
+      if (!BLINK) { px(x, hd[0] + H * 0.035, hd[1] - H * 0.005, P.eye); px(x, hd[0] + H * 0.035, hd[1] - H * 0.015, '#f4f7fa'); }
+      if (op) rc(x, hd[0] + H * 0.01, hd[1] + H * 0.04, H * 0.04, H * 0.03, '#2e0b14');
+      for (k = 0; k < 7; k++) { var hb = [hd[0] - H * 0.07 + k * H * 0.024, hd[1] - H * 0.08 + Math.abs(k - 3) * u * 0.4]; if (k === 5) continue; tube(x, hb, [hb[0] - H * 0.02 + Math.sin(t + k) * u * 0.6, hb[1] + H * (0.2 + (k % 3) * 0.05)], 2, 1, ramp(k % 2 ? '#1c2430' : '#2a3442')); } // strands, parted at the eye
+      tube(x, [hd[0] - H * 0.03, hd[1] - H * 0.06], [hd[0] - H * 0.05, hd[1] + H * 0.22], 1.5, 1, ramp('#3f804c')); // weed tangled in it
+    } else if (kind === 'angler') { // a fish skull: a big underslung jaw full of needles, a lure on a stalk from the brow
+      var lb = bez([hd[0], hd[1] - H * 0.08], [hd[0] + H * 0.04, hd[1] - H * 0.28], [hd[0] + H * 0.22, hd[1] - H * 0.26], [hd[0] + H * 0.24, hd[1] - H * 0.1 + Math.sin(t * 2) * u], 5);
+      for (k = 0; k < 5; k++) tube(x, lb[k], lb[k + 1], 1.5, 1, MD);
+      glow(x, [['e', lb[5][0], lb[5][1], H * 0.03, H * 0.03]], ['#ffffff', '#bff8ff', P.eye, '#17787e'], i); // the lure
+      if (op) poly(x, [hd[0] + H * 0.02, hd[1] + H * 0.02, hd[0] + H * 0.17, hd[1] + H * 0.01, hd[0] + H * 0.14, hd[1] + H * 0.12], '#06070d');
+      tube(x, [hd[0] - H * 0.04, hd[1] + H * 0.04], [hd[0] + H * 0.16, hd[1] + H * (0.05 + op * 0.07)], H * 0.06, H * 0.04, SK); // the lower jaw
+      blob(x, hd[0], hd[1] - H * 0.01, H * 0.08, H * 0.07, M, null, 0); // skull
+      for (k = 0; k < 4; k++) { var tq = [hd[0] + H * (0.04 + k * 0.035), hd[1] + H * 0.035]; gline(x, tq, [tq[0], tq[1] - H * 0.035], '#f4f7fa'); } // needle teeth
+      rc(x, hd[0] + H * 0.01, hd[1] - H * 0.035, H * 0.04, H * 0.03, '#06070d'); if (!BLINK) px(x, hd[0] + H * 0.025, hd[1] - H * 0.02, P.eye);
+    } else { // a stag skull with branching antlers
+      var BO = ramp('#e0dccb'), AN = ramp('#7d5442');
+      for (k = -1; k <= 1; k += 2) { var ab = [hd[0] - H * 0.02 + k * H * 0.015, hd[1] - H * 0.06], am = [ab[0] - H * 0.04 + k * H * 0.04, ab[1] - H * 0.13], at = [am[0] - H * 0.08, am[1] - H * 0.06]; tube(x, ab, am, H * 0.035, H * 0.028, k > 0 ? AN : ramp('#5a3a2e')); tube(x, am, at, H * 0.028, 1, k > 0 ? AN : ramp('#5a3a2e')); tube(x, mix(ab, am, 0.55), [am[0] + H * 0.05, am[1] - H * 0.05], H * 0.024, 1, k > 0 ? AN : ramp('#5a3a2e')); tube(x, mix(am, at, 0.5), [mix(am, at, 0.5)[0], mix(am, at, 0.5)[1] - H * 0.06], H * 0.02, 1, k > 0 ? AN : ramp('#5a3a2e')); } // antlers
+      tube(x, [hd[0] - H * 0.03, hd[1] - H * 0.01], [hd[0] + H * 0.13, hd[1] + H * (0.06 + op * 0.03)], H * 0.11, H * 0.05, BO); // the long skull
+      rc(x, hd[0], hd[1] - H * 0.025, H * 0.035, H * 0.03, '#06070d'); if (!BLINK) px(x, hd[0] + H * 0.015, hd[1] - H * 0.012, P.eye); px(x, hd[0] + H * 0.12, hd[1] + H * 0.05, '#2a2018'); // socket, nostril
+    }
+    arm(true);
+    if (kind === 'stag') for (k = 0; k < 3; k++) { var tb = sp[k + 1]; tube(x, tb, [tb[0] - H * 0.04 + Math.sin(t + k) * u, gy - H * 0.01 - k * u], 1.6, 1, ramp('#5a3a2e')); } // roots trailing to the ground
+    else for (k = 0; k < 3; k++) px(x, sp[2 + k * 2][0] + u, sp[2 + k * 2][1] + wd[2 + k * 2] * H * 0.5 + ((i + k * 3) % 6) * u, kind === 'angler' ? '#3f5878' : '#7ab8ff'); // drips
+    if (a > 1) smear(x, sh, H * 0.42, 0.15, 1.5, 2 * u);
+  }
+  // a storm cloud gone bad: a heap of cloud puffs with an angry face in the front one, rain under it, small arcs of
+  // lightning inside; it swells on the wind-up and throws a fist of cloud that bursts into a bolt
+  function gcloud(x, P, W, H, anim, i, n) {
+    var u = H / 24, gy = H + 1, f = i / n, t = f * 6.283, walk = anim === 'walk', a = atkK(anim, i), k;
+    var up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? -a : 0;
+    var M = ramp(P.col), MD = ramp(S().shade(P.col, -0.3)), sw = 1 + up * 0.12 - recoil * 0.06;
+    var cx = W * 0.48 + hit * H * 0.1 - recoil * H * 0.08 + (walk ? Math.sin(t * 2) * u : 0), cy = gy - H * 0.66 + Math.sin(t) * u * 1.2 - up * H * 0.05;
+    for (k = 0; k < 9; k++) { var rx2 = cx - H * 0.32 + ((k * 37) % 60) / 60 * H * 0.58, ry2 = cy + H * 0.18 + ((i * 3 + k * 7) % 12) / 12 * (gy - cy - H * 0.2); gline(x, [rx2, ry2], [rx2 - u * 0.5, ry2 + u * 1.6], k % 2 ? '#7ab8ff' : '#a6c8e8'); } // rain
+    var fist = hit ? [cx + H * (0.2 + hit * 0.22), cy + H * 0.04] : up ? [cx - H * 0.1, cy - H * 0.16 * up] : [cx + H * 0.22, cy + H * 0.12 + Math.sin(t + 1) * u];
+    blob(x, cx - H * 0.24, cy + H * 0.13, H * 0.06, H * 0.05, MD, null, 0); // the far fist
+    [[-0.24, 0.04, 0.13], [-0.08, -0.1, 0.16], [0.1, -0.05, 0.15], [0.2, 0.08, 0.11], [-0.02, 0.1, 0.15], [-0.34, 0.12, 0.08], [-0.04, -0.22, 0.1]].forEach(function (p, j) { blob(x, cx + p[0] * H * sw, cy + p[1] * H * sw + Math.sin(t + j) * u * 0.6, p[2] * H * sw, p[2] * H * 0.85 * sw, M, null, 0); }); // one heap of puffs
+    tube(x, [cx + H * 0.12, cy + H * 0.06], fist, H * 0.07, H * 0.05, M); blob(x, fist[0], fist[1], H * 0.065, H * 0.06, M, null, 0); // a cloud arm and fist
+    var fc = [cx + H * 0.12, cy - H * 0.02], op = hit > 0.3 ? 1 : up > 0.5 ? 0.6 : 0;
+    gline(x, [fc[0] - H * 0.09, fc[1] - H * 0.06], [fc[0] - H * 0.02, fc[1] - H * 0.035], '#141a26'); gline(x, [fc[0] + H * 0.09, fc[1] - H * 0.07], [fc[0] + H * 0.02, fc[1] - H * 0.035], '#141a26'); // brows knit in anger
+    if (!BLINK) { rc(x, fc[0] - H * 0.07, fc[1] - H * 0.025, Math.max(2, H * 0.04), Math.max(1, u), P.eye); rc(x, fc[0] + H * 0.03, fc[1] - H * 0.025, Math.max(2, H * 0.04), Math.max(1, u), P.eye); }
+    var m0 = [fc[0] - H * 0.06, fc[1] + H * 0.04]; if (op) rc(x, m0[0], m0[1], H * 0.12, H * 0.035 * op + 1, '#2e0b14'); for (k = 0; k < 4; k++) { var m1 = [m0[0] + H * 0.03, fc[1] + H * 0.04 + (k % 2 ? 0 : u)]; gline(x, m0, m1, '#141a26'); m0 = m1; } // a jagged scowl
+    if (i % 3 === 0) gbolt(x, [cx - H * 0.12, cy - H * 0.02], [cx + H * 0.02, cy + H * 0.08], (P.seed % 89) + 3, i); // lightning flickering inside
+    if (hit > 0.3) gbolt(x, fist, [fist[0] + H * 0.22, gy - 1], (P.seed % 89) + 7, i); // the punch bursts into a bolt
+    if (a > 1) speed(x, cx - H * 0.2, cy, H * 0.25, 2 * u);
+  }
   // toad: a squat warty body on folded hind legs, bulging eyes on top, a wide mouth and a throat sac; it hops when it
   // walks, puffs up, then lashes its tongue
   function toad(x, P, W, H, anim, i, n) {
@@ -2413,14 +2542,17 @@ O.creature = (function () {
     core: function (x, P, W, H, anim, i, n) { var nm = P.name || ''; return /심장/.test(nm) ? heartCore(x, P, W, H, anim, i, n) : /파괴신/.test(nm) ? destroyer(x, P, W, H, anim, i, n) : voidCore(x, P, W, H, anim, i, n); },
     // wraiths: a hood over a dark opening with burning eyes, a robe that hangs from the shoulders and streams back into
     // tattered wisps, and two sleeved arms ending in bony fingers. It rises with its claws raised, then lunges and rakes
-    // forward with its mouth open. Variants carry their story: the priest's mitre and cross, the gravekeeper's lantern,
-    // the drowned one's weed and drips, the ice wraith's crown, cloud and mist bodies, rainbow robes, the forest
-    // spirit's antlers, the deep-sea specter's lure; the siren's larva is a fish-tailed spirit without arms.
+    // forward with its mouth open. Variants carry their story: the priest's mitre and cross, the gravekeeper's hat and
+    // lantern, the ice wraith's crown, the sky wraith's cloud puffs; the siren's larva is a fish-tailed spirit without
+    // arms. Masks over mist, the drowned and the storm cloud are forms of their own (P.form).
     ghost: function (x, P, W, H, anim, i, n) {
       if (P.elemental) return elemental(x, P, W, H, anim, i, n);
+      if (P.form === 'mask') return gmask(x, P, W, H, anim, i, n);
+      if (P.form === 'drowned') return gdrowned(x, P, W, H, anim, i, n);
+      if (P.form === 'cloud') return gcloud(x, P, W, H, anim, i, n);
       var u = H / 24, gy = H + 1, f = i / n, t = f * 6.283, walk = anim === 'walk', a = atkK(anim, i), nm = P.name || '', k;
       var up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? -a : 0;
-      var cloud = /구름/.test(nm), larva = /유충/.test(nm), rainbow = /레인보우|프리즘/.test(nm), M = ramp(cloud ? '#5a5070' : P.col), MD = ramp(S().shade(cloud ? '#5a5070' : P.col, -0.32)), BONE = ramp('#d6dee7');
+      var larva = /유충/.test(nm), M = ramp(P.col), MD = ramp(S().shade(P.col, -0.32)), BONE = ramp('#d6dee7');
       var cx = W * 0.5 + hit * H * 0.16 - up * H * 0.06 - recoil * H * 0.08, cy = gy - H * 0.66 - up * H * 0.06 + Math.sin(t) * u * 1.2 + (walk ? Math.sin(t * 2) * u * 0.5 : 0);
       var lean = (walk ? 0.25 : 0.1) - up * 0.3 + hit * 0.35 - recoil * 0.3;
       var tail = [cx - H * (0.42 + (walk ? 0.12 : 0) + hit * 0.15 + up * 0.04), gy - H * (0.14 + up * 0.08) + Math.sin(t + 1.5) * u * 2];
@@ -2434,17 +2566,12 @@ O.creature = (function () {
         tube(x, s0, el, H * 0.1, H * 0.09, MM); tube(x, el, hand, H * 0.09, H * 0.13, MM);
         if (/무덤/.test(nm) && !near) { var lp = [hand[0] + H * 0.02, hand[1] + H * 0.1]; tube(x, hand, lp, 1, 1, ramp('#263042')); box(x, [lp[0], lp[1] + H * 0.05], H * 0.04, H * 0.055, 0, ramp('#4a4038'), 0); rc(x, lp[0] - H * 0.02, lp[1] + H * 0.02, H * 0.04, H * 0.06, '#ffd36b'); px(x, lp[0], lp[1] + H * 0.04, '#fff0a8'); return; } // the gravekeeper's lantern
         for (var fg = -1; fg <= 1; fg++) { var fa = da + fg * 0.35 + (hit ? -0.15 : 0.45), f1 = [hand[0] + Math.cos(fa) * H * 0.055, hand[1] + Math.sin(fa) * H * 0.055], f2 = [f1[0] + Math.cos(fa + 0.6) * H * 0.045, f1[1] + Math.sin(fa + 0.6) * H * 0.045]; tube(x, hand, f1, 1.6, 1.2, BB); tube(x, f1, f2, 1.2, 0.8, BB); }
-        if (/수몰/.test(nm)) tube(x, el, [el[0] - H * 0.02, el[1] + H * 0.14 + Math.sin(t + 2) * u], 1.5, 1, ramp('#3f804c')); // weed hanging from the sleeve
       }
       // tatters hanging from the hem, waving behind the robe
-      for (k = 1; k < 8; k++) for (var tt2 = 0; tt2 < 2; tt2++) { var hp = spn[k], hw = wd[k] * H * 0.5, sw2 = Math.sin(t * 1.5 + k + tt2 * 2) * u * 2.5, ox = (tt2 - 0.5) * hw * 0.9; poly(x, [hp[0] + ox - hw * 0.45, hp[1] + hw * 0.55, hp[0] + ox + hw * 0.25, hp[1] + hw * 0.6, hp[0] + ox - hw * 0.25 + sw2, hp[1] + hw * 0.55 + H * (0.08 + ((k + tt2) % 3) * 0.04)], /수몰|숲/.test(nm) ? '#2c6440' : tt2 ? MD.b : MD.sd); }
+      for (k = 1; k < 8; k++) for (var tt2 = 0; tt2 < 2; tt2++) { var hp = spn[k], hw = wd[k] * H * 0.5, sw2 = Math.sin(t * 1.5 + k + tt2 * 2) * u * 2.5, ox = (tt2 - 0.5) * hw * 0.9; poly(x, [hp[0] + ox - hw * 0.45, hp[1] + hw * 0.55, hp[0] + ox + hw * 0.25, hp[1] + hw * 0.6, hp[0] + ox - hw * 0.25 + sw2, hp[1] + hw * 0.55 + H * (0.08 + ((k + tt2) % 3) * 0.04)], tt2 ? MD.b : MD.sd); }
       if (!larva) arm(false);
-      var RB = ['#ff6fc8', '#ffb24a', '#ffd36b', '#86bf68', '#7ab8ff', '#b067d4', '#ff6fc8', '#ffb24a'];
-      for (k = 0; k < 8; k++) {
-        if (cloud) { blob(x, spn[k][0], spn[k][1] + Math.sin(k * 2.1) * u, wd[k] * H * 0.55, wd[k] * H * 0.45, k % 2 ? M : MD, null, 0); continue; } // a body of storm cloud
-        tube(x, spn[k], spn[k + 1], wd[k] * H, wd[k + 1] * H, rainbow ? ramp(S().shade(RB[(k + i) % 8], 0.25)) : M);
-      }
-      if (!cloud && !rainbow) for (k = 1; k < 7; k++) for (var fo = -1; fo <= 1; fo += 2) { var fp = mix(spn[k], spn[k + 1], 0.5), fd = Math.atan2(spn[k + 1][1] - spn[k][1], spn[k + 1][0] - spn[k][0]), fw = wd[k] * H * 0.5 * (fo < 0 ? 0.35 : 0.2); px(x, fp[0] - Math.sin(fd) * fw * fo, fp[1] + Math.cos(fd) * fw * fo, fo < 0 ? M.sd : M.li); } // fold lines down the robe
+      for (k = 0; k < 8; k++) tube(x, spn[k], spn[k + 1], wd[k] * H, wd[k + 1] * H, M);
+      for (k = 1; k < 7; k++) for (var fo = -1; fo <= 1; fo += 2) { var fp = mix(spn[k], spn[k + 1], 0.5), fd = Math.atan2(spn[k + 1][1] - spn[k][1], spn[k + 1][0] - spn[k][0]), fw = wd[k] * H * 0.5 * (fo < 0 ? 0.35 : 0.2); px(x, fp[0] - Math.sin(fd) * fw * fo, fp[1] + Math.cos(fd) * fw * fo, fo < 0 ? M.sd : M.li); } // fold lines down the robe
       if (/스카이/.test(nm)) for (k = 5; k < 9; k++) blob(x, spn[k][0] - u, spn[k][1] + u, H * 0.06, H * 0.045, ramp('#e8eef4'), null, 0); // cloud puffs at the tail
       if (larva) { // siren's larva: a round head, big eyes, a fin crest and a tail fin
         var tf = spn[8]; poly(x, [tf[0] + H * 0.04, tf[1], tf[0] - H * 0.12, tf[1] - H * 0.12 + Math.sin(t) * u * 2, tf[0] - H * 0.08, tf[1] + H * 0.1 + Math.sin(t) * u * 2], MD.b);
@@ -2456,19 +2583,16 @@ O.creature = (function () {
       }
       var raised = up > 0.1; if (raised) arm(true); // claws raised overhead, behind the hood
       // hood: a peak trailing back, the hood itself, then the dark opening facing forward
-      poly(x, [hc[0] - H * 0.12, hc[1] - H * 0.05, hc[0] - H * 0.02, hc[1] - H * 0.15, hc[0] - H * (0.24 + (walk ? 0.06 : 0)), hc[1] - H * 0.2 + Math.sin(t + 1) * u], MD.b);
-      if (/숲/.test(nm)) for (k = -1; k <= 1; k += 2) { var ab = [hc[0] + H * 0.02 * k, hc[1] - H * 0.12], am = [ab[0] - H * 0.06 + k * H * 0.04, ab[1] - H * 0.14]; tube(x, ab, am, H * 0.04, H * 0.03, ramp('#7d5442')); tube(x, am, [am[0] - H * 0.08, am[1] - H * 0.06], H * 0.03, 1, ramp('#7d5442')); tube(x, mix(ab, am, 0.6), [am[0] + H * 0.05, am[1] - H * 0.04], H * 0.025, 1, ramp('#7d5442')); } // antlers
-      if (/심해/.test(nm)) { var lb = bez([hc[0], hc[1] - H * 0.14], [hc[0] + H * 0.05, hc[1] - H * 0.32], [hc[0] + H * 0.25, hc[1] - H * 0.3], [hc[0] + H * 0.26, hc[1] - H * 0.12 + Math.sin(t * 2) * u], 5); for (k = 0; k < 5; k++) tube(x, lb[k], lb[k + 1], 1.5, 1, MD); rc(x, lb[5][0] - u, lb[5][1] - u, 2 * u + 1, 2 * u + 1, P.eye); px(x, lb[5][0], lb[5][1], '#fff0a8'); } // a lure
+      var grave = /무덤/.test(nm);
+      if (!grave) poly(x, [hc[0] - H * 0.12, hc[1] - H * 0.05, hc[0] - H * 0.02, hc[1] - H * 0.15, hc[0] - H * (0.24 + (walk ? 0.06 : 0)), hc[1] - H * 0.2 + Math.sin(t + 1) * u], MD.b);
       blob(x, hc[0], hc[1], H * 0.15, H * 0.16, M, null, 0);
+      if (grave) { var HT = ramp('#3a3028'); box(x, [hc[0] - H * 0.01, hc[1] - H * 0.2], H * 0.08, H * 0.06, -0.12, HT, 0); box(x, [hc[0], hc[1] - H * 0.13], H * 0.21, H * 0.025, -0.12, HT, 0); rc(x, hc[0] - H * 0.08, hc[1] - H * 0.165, H * 0.15, Math.max(1, u * 0.8), '#7a3a2e'); } // the gravekeeper's wide-brimmed hat
       if (/신관/.test(nm)) { poly(x, [hc[0] - H * 0.1, hc[1] - H * 0.1, hc[0] + H * 0.05, hc[1] - H * 0.12, hc[0] - H * 0.04, hc[1] - H * 0.4], '#fff0a8'); rc(x, hc[0] - H * 0.035, hc[1] - H * 0.3, 1, H * 0.12, '#d8a040'); rc(x, cx - H * 0.02, cy + H * 0.1, 1, H * 0.12, '#ffd36b'); rc(x, cx - H * 0.05, cy + H * 0.13, H * 0.07, 1, '#ffd36b'); } // mitre and a cross on the robe
       if (/아이스/.test(nm)) for (k = -1; k <= 1; k++) shard(x, [hc[0] + k * H * 0.06, hc[1] - H * 0.12], H * (0.14 - Math.abs(k) * 0.04), -1.57 + k * 0.4, '#e8fbff', '#6fe4dc'); // ice crown
       var ho = [hc[0] + H * 0.07, hc[1] + H * 0.02]; blob(x, ho[0], ho[1], H * 0.08, H * 0.11, VOID, null, 0); // the hood's dark opening
       if (!BLINK) { var ec = P.eye, ew = H > 50 ? 3 : 2; rc(x, ho[0] + H * 0.03, ho[1] - H * 0.035, ew, Math.max(1, u), ec); rc(x, ho[0] - H * 0.055, ho[1] - H * 0.035, ew, Math.max(1, u), ec); }
       if (hit > 0.2 || up > 0.6) { var mo = [ho[0] - H * 0.03, ho[1] + H * 0.03]; rc(x, mo[0], mo[1], H * 0.07, H * 0.04 * Math.max(hit, up), '#2e0b14'); for (k = 0; k < 3; k++) px(x, mo[0] + k * H * 0.025, mo[1], '#f4f7fa'); } // the scream
       if (!raised) arm(true);
-      if (/수몰/.test(nm)) for (k = 0; k < 3; k++) px(x, spn[3 + k * 2][0] + u, spn[3 + k * 2][1] + wd[3 + k * 2] * H * 0.5 + ((i + k * 3) % 6) * u, '#7ab8ff'); // drips
-      if (/미스트/.test(nm) || cloud) for (k = 0; k < 10; k++) px(x, cx - H * 0.4 + ((k * 37 + i * 5) % 50) / 50 * H * 0.8, gy - H * (0.1 + ((k * 13) % 7) * 0.05), k % 2 ? '#d6dee7' : '#b0bccb'); // mist
-      if (cloud && hit > 0.3) { var lx = cx + H * 0.3, ly = cy - H * 0.1; for (k = 0; k < 6; k++) { var nx = lx + H * 0.06, ny = ly + H * 0.08; tube(x, [lx, ly], [nx + (k % 2 ? -H * 0.05 : H * 0.03), ny], 1.5, 1.5, ramp('#fff0a8')); lx = nx + (k % 2 ? -H * 0.05 : H * 0.03); ly = ny; } } // lightning
       for (k = 0; k < 3; k++) px(x, cx - H * 0.2 + k * H * 0.18, cy - H * 0.1 - ((i * 2 + k * 5) % 9) * u, P.eye); // drifting motes
       if (a > 1) smear(x, sh, H * 0.44, 0.15, 1.6, 2 * u);
     },
@@ -2685,27 +2809,36 @@ O.creature = (function () {
     tube(x, sh, el, len * 0.07, len * 0.05, ML); tube(x, el, wr, len * 0.05, len * 0.035, ML);
   }
   // bat: a furry body hung under membrane wings that beat fast, tall ears, a pug snout with fangs, feet trailing; it
-  // folds and dives to bite; the echo bat screams rings of sound
+  // folds and dives to bite. Kinds (P.kind): the giant flying fox with a long muzzle and a golden mantle, the mine bat
+  // crusted with ore-veined stone, the blind cave bat (albino, a leaf nose, huge ears, eyes shut), the echo bat whose
+  // great ridged ears go with rings of sound
   function bat(x, P, W, H, anim, i, n) {
     var u = H / 20, gy = H + 1, f = i / n, t = f * 6.283, walk = anim === 'walk', a = atkK(anim, i), nm = P.name || '', k;
     var up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? -a : 0;
     var M = ramp(P.col), MD = ramp(S().shade(P.col, -0.25)), MW = ramp(S().shade(P.col, 0.2)), MWF = ramp(S().shade(P.col, 0.02));
     G.tex[matId(M)] = 1;
-    var beat = Math.sin(t * 2), sp = up ? 0.95 : hit ? -0.7 : recoil ? 0.6 : beat * 0.9, big = /자이언트/.test(nm) ? 1.1 : 1;
+    var beat = Math.sin(t * 2), sp = up ? 0.95 : hit ? -0.7 : recoil ? 0.6 : beat * 0.9, kind = P.kind || 'pug', big = kind === 'fox' ? 1.2 : kind === 'mine' ? 0.85 : 1, ear = kind === 'blind' ? 1.4 : kind === 'echo' ? 1.6 : kind === 'fox' ? 0.7 : 1, fx = kind === 'fox' ? H * 0.05 : 0;
     var cx = W * 0.5 + hit * H * 0.18 - recoil * H * 0.06, cy = gy - H * 0.5 + beat * u * 1.5 - up * H * 0.06 + hit * H * 0.08, pitch = hit * 0.5 - up * 0.2;
     var WS = [cx + Math.sin(pitch) * H * 0.08, cy - H * 0.08], WLn = H * 0.78 * big;
     dwing(x, [WS[0] - 2 * u, WS[1] - u], WLn * 0.92, Math.min(1, sp + 0.2), MD, MWF, [cx - H * 0.06, cy + H * 0.12]);
     for (k = -1; k <= 1; k += 2) { var fb = [cx - H * 0.06 + k * u, cy + H * 0.15], ft = [fb[0] - H * 0.08 + Math.sin(t + k) * u, fb[1] + H * 0.12]; tube(x, fb, ft, H * 0.04, H * 0.03, MD); px(x, ft[0] - u, ft[1] + 1, '#d6dee7'); } // feet trailing
     blob(x, cx, cy + H * 0.02, H * 0.15 * big, H * 0.19 * big, M, null, 1); // furry body
+    if (kind === 'fox') blob(x, cx + H * 0.1, cy - H * 0.01, H * 0.1, H * 0.1, ramp('#c88a3a'), null, 1); // a golden mantle on the chest
+    var ORE = ramp('#56657e');
+    if (kind === 'mine') { for (k = 0; k < 2; k++) hewn(x, [cx + H * (0.08 - k * 0.03), cy + H * (0.0 + k * 0.08)], H * 0.06, H * 0.045, k * 0.4 - 0.2, ORE, k + 7, CUT.sharp); px(x, cx + H * 0.08, cy, '#ffd36b'); px(x, cx + H * 0.05, cy + H * 0.08, '#ffd36b'); } // stone crusted on its chest, veined with ore
     var hp = [cx + H * (0.12 + hit * 0.04), cy - H * (0.14 - hit * 0.06)];
-    for (k = 0; k < 2; k++) { var ex = hp[0] - H * (0.02 + k * 0.07); poly(x, [ex - H * 0.05, hp[1] - H * 0.04, ex + H * 0.04, hp[1] - H * 0.06, ex - H * 0.03 - (k ? H * 0.03 : 0), hp[1] - H * (0.3 - k * 0.04)], k ? MD.b : M.b); if (!k) poly(x, [ex - H * 0.025, hp[1] - H * 0.07, ex + H * 0.015, hp[1] - H * 0.08, ex - H * 0.025, hp[1] - H * 0.22], '#c4626e'); } // ears, pink inside
+    for (k = 0; k < 2; k++) { var ex = hp[0] - H * (0.02 + k * 0.07); poly(x, [ex - H * 0.05, hp[1] - H * 0.04, ex + H * 0.04, hp[1] - H * 0.06, ex - H * 0.03 - (k ? H * 0.03 : 0), hp[1] - H * (0.3 - k * 0.04) * ear], k ? MD.b : M.b); if (!k) poly(x, [ex - H * 0.025, hp[1] - H * 0.07, ex + H * 0.015, hp[1] - H * 0.08, ex - H * 0.025, hp[1] - H * 0.22 * ear], '#c4626e'); if (!k && kind === 'echo') for (var q = 1; q < 4; q++) px(x, ex - H * 0.012, hp[1] - H * 0.06 * q * ear * 0.85, MD.dk); } // ears, pink inside (ridged on the echo bat)
     blob(x, hp[0], hp[1], H * 0.12, H * 0.11, M, null, 1);
-    tube(x, [hp[0] + H * 0.06, hp[1] + H * 0.01], [hp[0] + H * 0.14, hp[1] + H * 0.03], H * 0.08, H * 0.06, MD); px(x, hp[0] + H * 0.15, hp[1] + H * 0.01, '#141a26'); // pug snout
-    var op = up > 0.4 ? 0.6 : hit > 0.2 ? 1 : 0.2;
-    rc(x, hp[0] + H * 0.07, hp[1] + H * 0.06, H * 0.08, Math.max(1, H * 0.06 * op), '#2e0b14'); px(x, hp[0] + H * 0.09, hp[1] + H * 0.06, '#f4f7fa'); px(x, hp[0] + H * 0.13, hp[1] + H * 0.06, '#f4f7fa'); // mouth with fangs
-    if (!BLINK) { rc(x, hp[0] + H * 0.03, hp[1] - H * 0.04, 2, 2, P.eye === '#ef5a45' ? '#ff3030' : P.eye); px(x, hp[0] + H * 0.03, hp[1] - H * 0.04, '#fff0a8'); }
+    if (kind === 'mine') { hewn(x, [hp[0] - H * 0.02, hp[1] - H * 0.07], H * 0.08, H * 0.04, -0.15, ORE, 9, CUT.sharp); px(x, hp[0] - H * 0.03, hp[1] - H * 0.08, '#ffd36b'); } // and over its crown
+    if (kind === 'fox') { tube(x, [hp[0] + H * 0.05, hp[1] + H * 0.01], [hp[0] + H * 0.2, hp[1] + H * 0.05], H * 0.09, H * 0.04, M); px(x, hp[0] + H * 0.2, hp[1] + H * 0.035, '#141a26'); } // a fox's long muzzle
+    else { tube(x, [hp[0] + H * 0.06, hp[1] + H * 0.01], [hp[0] + H * 0.14, hp[1] + H * 0.03], H * 0.08, H * 0.06, MD); px(x, hp[0] + H * 0.15, hp[1] + H * 0.01, '#141a26'); } // pug snout
+    if (kind === 'blind') poly(x, [hp[0] + H * 0.11, hp[1] + H * 0.01, hp[0] + H * 0.16, hp[1] + H * 0.01, hp[0] + H * 0.13, hp[1] - H * 0.09], '#e8a8b0'); // a leaf nose
+    var op = up > 0.4 ? 0.6 : hit > 0.2 ? 1 : kind === 'echo' ? 0.5 : 0.2;
+    rc(x, hp[0] + H * 0.07 + fx, hp[1] + H * 0.06, H * 0.08, Math.max(1, H * 0.06 * op), '#2e0b14'); px(x, hp[0] + H * 0.09 + fx, hp[1] + H * 0.06, '#f4f7fa'); px(x, hp[0] + H * 0.13 + fx, hp[1] + H * 0.06, '#f4f7fa'); // mouth with fangs
+    if (kind === 'blind') rc(x, hp[0] + H * 0.02, hp[1] - H * 0.035, 3, 1, MD.dk); // eyes shut for good
+    else if (!BLINK) { rc(x, hp[0] + H * 0.03, hp[1] - H * 0.04, 2, 2, P.eye === '#ef5a45' ? '#ff3030' : P.eye); px(x, hp[0] + H * 0.03, hp[1] - H * 0.04, '#fff0a8'); }
     dwing(x, WS, WLn, sp, M, MW, [cx - H * 0.04, cy + H * 0.14]);
-    if (/에코/.test(nm) && (up > 0.5 || hit > 0.2)) for (k = 0; k < 3; k++) { var rr = H * (0.12 + k * 0.1 + hit * 0.15); for (var ra = -0.6; ra <= 0.6; ra += 0.12) px(x, hp[0] + H * 0.15 + Math.cos(ra) * rr, hp[1] + Math.sin(ra) * rr, k % 2 ? '#7ab8ff' : '#bff8ff'); } // rings of sound
+    if (kind === 'echo') for (k = 0; k < (up > 0.5 || hit > 0.2 ? 3 : i % 2); k++) { var rr = H * (0.12 + k * 0.1 + hit * 0.15); for (var ra = -0.6; ra <= 0.6; ra += 0.12) px(x, hp[0] + H * 0.15 + Math.cos(ra) * rr, hp[1] + Math.sin(ra) * rr, k % 2 ? '#7ab8ff' : '#bff8ff'); } // rings of sound
     if (a > 1) speed(x, cx - H * 0.15, cy, H * 0.3, H * 0.08);
   }
   // butterflies, fairies and sprites: patterned wings that open and shut around a slender body; fairies and sprites are
