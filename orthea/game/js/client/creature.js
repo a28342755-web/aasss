@@ -2345,8 +2345,9 @@ O.creature = (function () {
   }
   // fish: a spine that undulates harder toward the tail, a body that swells and tapers along it (pale belly band), fins
   // that follow it, gills, an eye and a lower jaw that drops open; it bends into a C, then straightens and lunges jaws
-  // first. Each species has its own build: the reef shark's tall dorsal, crescent tail and black fin tips, the mountain
-  // shark's stone plates, the frost pike's long jaws and ice spines, the blind abyss fish's fangs and lights, the angler's
+  // first. Each species has its own build: the reef shark's tall dorsal, crescent tail, black fin tips and a remora riding
+  // its belly, the mountain shark swimming through scree with only its stone-plated back, dorsal and tail above the
+  // rubble it heaves up (it bursts out of the ground to bite), the frost pike's long jaws and ice spines, the blind abyss fish's fangs and lights, the angler's
   // huge maw and glowing lure, the warped deep-sea horror's tears of void, rows of eyes, feelers and glitching edges.
   function fish(x, P, W, H, anim, i, n) {
     var gy = H + 1, u = H / 20, f = i / n, t = f * 6.283, a = atkK(anim, i), walk = anim === 'walk', nm = P.name || '', k, q;
@@ -2357,7 +2358,8 @@ O.creature = (function () {
     if (angler) G.tex[matId(M)] = 4;
     var L = H * (shark ? 1.5 : pike ? 1.6 : angler ? 1.15 : abyss ? 1.2 : 1.5);
     var PR = shark ? [0.04, 0.06, 0.1, 0.16, 0.21, 0.25, 0.26, 0.25, 0.2, 0.1] : pike ? [0.04, 0.06, 0.09, 0.12, 0.14, 0.15, 0.15, 0.14, 0.1, 0.05] : angler ? [0.04, 0.06, 0.1, 0.16, 0.24, 0.32, 0.37, 0.38, 0.35, 0.26] : abyss ? [0.05, 0.08, 0.12, 0.19, 0.26, 0.31, 0.33, 0.32, 0.28, 0.2] : [0.04, 0.08, 0.13, 0.18, 0.23, 0.27, 0.29, 0.28, 0.24, 0.15];
-    var cx = W * 0.48 + hit * H * 0.3 - up * H * 0.05 - recoil * H * 0.1, cy = gy - H * 0.55 + Math.sin(t) * u, amp = H * (walk ? 0.07 : 0.045), sp = [];
+    var sink = mtn ? (1 - hit) * (0.38 + up * 0.06) : 0; // the mountain shark swims through scree, sunk to its flanks
+    var cx = W * 0.48 + hit * H * 0.3 - up * H * 0.05 - recoil * H * 0.1, cy = gy - H * 0.55 + Math.sin(t) * u + sink * H, amp = H * (walk ? 0.07 : 0.045), sp = [];
     for (k = 0; k <= N; k++) {
       var s = k / N, wv = Math.sin(t * (walk ? 4 : 2) - k * 0.8) * amp * Math.pow(1 - s, 1.5) * (1 - hit * 0.7); // the wave grows toward the tail
       sp.push([cx - L * 0.5 + L * s * (1 - up * 0.08), cy + wv - up * Math.pow(Math.abs(s - 0.55), 1.6) * H * 0.55 + recoil * (s - 0.5) * H * 0.15]); // bent into a C as it winds up
@@ -2396,7 +2398,7 @@ O.creature = (function () {
     if (abyss) { rc(x, EP[0] - 1, EP[1] - 1, 3, 2, '#b0bccb'); px(x, EP[0], EP[1] - 1, '#d6dee7'); } // blind, milky
     else eye(x, EP[0], EP[1], shark ? (mtn ? '#ffb24a' : '#141a26') : pike ? '#ffd36b' : warp ? '#ff6fc8' : '#ffd36b', !angler);
     var pn = [sp[7][0], sp[7][1] + PR[7] * H * 0.55]; fin([pn, [pn[0] - H * (shark ? 0.24 : 0.12), pn[1] + H * (shark ? 0.22 : 0.1) + flap], [pn[0] - H * 0.07, pn[1] + H * 0.02]], shark && !mtn ? '#56657e' : FC); // near pectoral fin
-    if (shark && !mtn) { var tt = top(5); px(x, tt[0] - H * 0.08, tt[1] - H * 0.3, '#141a26'); } // a black fin tip
+    if (shark && !mtn) { var tt = top(5); px(x, tt[0] - H * 0.08, tt[1] - H * 0.3, '#141a26'); var rm = bot(5); blob(x, rm[0], rm[1] + u, H * 0.07, H * 0.025, ramp('#8d9bb0'), null, 0); poly(x, [rm[0] - H * 0.06, rm[1] + u, rm[0] - H * 0.11, rm[1] - u, rm[0] - H * 0.11, rm[1] + 3 * u], '#56657e'); px(x, rm[0] + H * 0.045, rm[1], '#141a26'); } // a black fin tip, a remora riding its belly
     if (mtn) { SEP = true; var SR = ramp('#8d9bb0'); G.tex[matId(SR)] = 3; for (k = 3; k <= 7; k++) { var tp2 = top(k); box(x, [tp2[0], tp2[1] + PR[k] * H * 0.2], H * 0.065, H * 0.045, (k - 5) * 0.15, SR, 0); } SEP = false; for (k = 0; k < 4; k++) px(x, top(3 + k)[0] + u, top(3 + k)[1] - u, '#5c9e56'); } // stone plates, moss
     if (pike) { for (k = 3; k <= 7; k++) shard(x, top(k), H * (0.08 + (k % 2) * 0.04), -Math.PI / 2 - 0.55, '#f4f7fa', '#7ab8ff'); for (k = 2; k < 8; k++) px(x, sp[k][0] + (k % 2) * u, sp[k][1] - PR[k] * H * 0.3, '#f4f7fa'); } // ice spines, pale spots
     if (abyss) for (k = 2; k <= 8; k++) px(x, bot(k)[0], bot(k)[1] - 2, k % 2 ? '#6fe4dc' : '#bff8ff'); // a row of lights along the belly
@@ -2414,7 +2416,13 @@ O.creature = (function () {
       for (k = 0; k < 3; k++) rc(x, sp[2][0] + ((i + k * 5) % 7) * u * 2 - 3 * u, cy + ((i * 3 + k * 7) % 9 - 4) * u * 1.5, L * 0.25, 1, k % 2 ? '#6fe4dc' : '#ff6fc8'); // its edges glitch
     }
     for (k = 0; k < 3; k++) px(x, A1[0] - k * u, A1[1] - H * 0.1 - ((i * 2 + k * 5) % 10) * u, '#bff8ff'); // bubbles
-    if (hit > 0.9) { speed(x, sp[0][0] - H * 0.1, cy, H * 0.35, 3 * u); for (k = 0; k < 4; k++) rc(x, sp[0][0] - H * (0.2 + k * 0.08), cy + ((k * 5) % 4 - 2) * u, u * 1.5, u * 1.5, '#bff8ff'); } // wake
+    if (hit > 0.9) { speed(x, sp[0][0] - H * 0.1, cy, H * 0.35, 3 * u); for (k = 0; k < 4; k++) rc(x, sp[0][0] - H * (0.2 + k * 0.08), cy + ((k * 5) % 4 - 2) * u, u * 1.5, u * 1.5, mtn ? '#8a7a68' : '#bff8ff'); } // wake
+    if (mtn) { // the churned scree it swims through, rubble heaved up at its bow
+      var EA = ramp('#6a5a4a'), RK2 = ramp('#8a7a68'), bx0 = W * 0.48 - recoil * H * 0.1; G.tex[matId(EA)] = 3; G.tex[matId(RK2)] = 3;
+      blob(x, bx0 - H * 0.05, gy + H * 0.03, L * 0.62, H * 0.13, EA, null, 0);
+      SEP = true; for (k = 0; k < 7; k++) hewn(x, [bx0 - L * 0.56 + k * L * 0.19, gy - H * (0.07 + (k % 2) * 0.035)], H * (0.07 + (k % 3) * 0.015), H * 0.05, k * 0.7, RK2, k + 11, CUT.rough); SEP = false;
+      var bw = [bx0 + L * 0.5, gy - H * 0.1]; for (k = 0; k < 6; k++) { var dq = ((i * 2 + k * 3) % 10) / 10; rc(x, bw[0] + H * (0.03 + dq * 0.22 + hit * 0.2), bw[1] - dq * H * 0.3 + dq * dq * H * 0.32, 2, 2, k % 2 ? '#8a7a68' : '#6a5a4a'); }
+    }
   }
   // cephalopods: a domed mantle of warty skin over a head with one great eye under a heavy lid (a bar of a pupil), a
   // siphon, and eight arms that curl out from under the head and spread over the ground, suckers along the inside of
