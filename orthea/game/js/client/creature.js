@@ -3663,10 +3663,11 @@ O.creature = (function () {
   }
   // feathered wing from the shoulder sh (span len, beat sp: -1 down .. 1 raised, fold 0..1 tucks it along the back):
   // primaries fanning from the hand (dark-tipped on hawks), secondaries along the forearm, coverts over the arm
-  function fwing(x, sh, len, sp, fold, MW, ML, dark) {
+  function fwing(x, sh, len, sp, fold, MW, ML, dark, opt) {
+    var bro = opt === 'broad', pnt = opt === 'point', DC = dark === true ? MW.dk : dark; // broad: fingered eagle primaries; point: a falcon's tight blade
     var A1 = 3.9 + sp * 0.6 - fold * 0.9, A2 = 3.45 + sp * 0.65 - fold * 0.4, A3 = A2 - 0.15 + sp * 0.15, k;
     var el = [sh[0] + Math.cos(A1) * len * (0.26 - fold * 0.1), sh[1] + Math.sin(A1) * len * (0.26 - fold * 0.1)], wr = [el[0] + Math.cos(A2) * len * (0.3 - fold * 0.08), el[1] + Math.sin(A2) * len * (0.3 - fold * 0.08)], tp = [wr[0] + Math.cos(A3) * len * (0.34 - fold * 0.12), wr[1] + Math.sin(A3) * len * (0.34 - fold * 0.12)];
-    for (k = 5; k >= 0; k--) { var b = mix(wr, tp, 0.2 + k * 0.16), ang = A3 - 0.2 - (5 - k) * 0.22 * (1 - fold * 0.6), fln = len * (0.36 - (5 - k) * 0.02) * (1 - fold * 0.4); feather(x, b, ang, fln, len * 0.05, k % 2 ? MW.b : MW.sd); if (dark) feather(x, [b[0] + Math.cos(ang) * fln * 0.62, b[1] + Math.sin(ang) * fln * 0.62], ang, fln * 0.38, len * 0.04, MW.dk); }
+    for (k = 5; k >= 0; k--) { var b = mix(wr, tp, 0.2 + k * 0.16), ang = A3 - 0.2 - (5 - k) * (bro ? 0.3 : pnt ? 0.11 : 0.22) * (1 - fold * 0.6), fln = len * ((pnt ? 0.44 : 0.36) - (5 - k) * (pnt ? 0.035 : 0.02)) * (1 - fold * 0.4); feather(x, b, ang, fln, len * (bro ? 0.06 : pnt ? 0.04 : 0.05), k % 2 ? MW.b : MW.sd); if (dark) feather(x, [b[0] + Math.cos(ang) * fln * 0.62, b[1] + Math.sin(ang) * fln * 0.62], ang, fln * 0.38, len * 0.04, DC); }
     for (k = 0; k < 5; k++) feather(x, mix(sh, wr, 0.25 + k * 0.19), A2 - 1.25 - k * 0.06, len * 0.3 * (1 - fold * 0.4), len * 0.06, k % 2 ? MW.sd : MW.b); // secondaries
     var cv = function (p, d) { return [p[0] + Math.cos(A2 - 1.35) * d, p[1] + Math.sin(A2 - 1.35) * d]; };
     poly(x, fl([sh, el, wr, cv(wr, len * 0.1), cv(el, len * 0.18), cv(sh, len * 0.16)]), ML.b); // coverts
@@ -3733,7 +3734,7 @@ O.creature = (function () {
       return;
     }
     var cloud = /클라우드/.test(nm), coral = /코랄/.test(nm), Z2 = H * 1.4, skin = ramp('#f2cfa8'), hair = ramp(coral ? '#ff6fc8' : '#3f804c'), dress = ramp(coral ? '#2aa8a8' : '#86bf68');
-    var wo = 0.4 + 0.6 * Math.abs(Math.sin(t * 3)), WC2 = coral ? ['#3f80e0', '#6fe4dc', '#d8fff8'] : ['#7ab8ff', '#d8f4ff', '#ffffff'];
+    var wo = 0.4 + 0.6 * Math.abs(Math.sin(t * 3)), WC2 = coral ? ['#3f80e0', '#6fe4dc', '#d8fff8'] : cloud ? ['#7ab8ff', '#d8f4ff', '#ffffff'] : ['#3f804c', '#bfe08e', '#f0fac8'];
     function wings(far) { for (var w2 = 0; w2 < 2; w2++) { var wb = [cx - Z2 * 0.03 - (far ? u : 0), cy - Z2 * 0.07], len = Z2 * (w2 ? 0.17 : 0.26) * wo, an2 = w2 ? 2.5 : 3.9 + (far ? 0.25 : 0); fpoly(x, [wb[0], wb[1], wb[0] + Math.cos(an2 - 0.4) * len, wb[1] + Math.sin(an2 - 0.4) * len, wb[0] + Math.cos(an2) * len * 1.15, wb[1] + Math.sin(an2) * len * 1.15, wb[0] + Math.cos(an2 + 0.4) * len * 0.9, wb[1] + Math.sin(an2 + 0.4) * len * 0.9], far ? [WC2[0], WC2[0], WC2[1]] : WC2); } }
     var hand = hit > 0.2 ? [cx + Z2 * 0.14, cy - Z2 * 0.05] : up > 0.2 ? [cx + Z2 * 0.05, cy - Z2 * 0.2] : [cx + Z2 * 0.08, cy + Z2 * 0.03];
     wings(true);
@@ -3744,8 +3745,9 @@ O.creature = (function () {
       if (!BLINK) { rc(x, cx + Z2 * 0.02, cy - Z2 * 0.03, 2, 3, '#141a26'); rc(x, cx + Z2 * 0.08, cy - Z2 * 0.03, 2, 3, '#141a26'); } else { rc(x, cx + Z2 * 0.01, cy - Z2 * 0.02, 3, 1, '#141a26'); rc(x, cx + Z2 * 0.07, cy - Z2 * 0.02, 3, 1, '#141a26'); }
       rc(x, cx + Z2 * 0.045, cy + Z2 * 0.02, 2, hit > 0.2 || up > 0.5 ? 2 : 1, '#2e0b14'); px(x, cx - Z2 * 0.01, cy + Z2 * 0.01, '#ffb0c8'); px(x, cx + Z2 * 0.12, cy + Z2 * 0.01, '#ffb0c8'); // mouth and cheeks
     } else {
-      tube(x, [cx - Z2 * 0.01, cy + Z2 * 0.1], [cx - Z2 * 0.04, cy + Z2 * 0.24], Z2 * 0.035, Z2 * 0.03, skin); tube(x, [cx + Z2 * 0.03, cy + Z2 * 0.1], [cx + Z2 * 0.01, cy + Z2 * 0.23], Z2 * 0.035, Z2 * 0.03, skin); // legs
-      for (k = 0; k < 4; k++) poly(x, [cx + Z2 * (k * 0.025 - 0.04), cy - Z2 * 0.02, cx + Z2 * (k * 0.025 - 0.02), cy - Z2 * 0.02, cx + Z2 * (k * 0.04 - 0.09), cy + Z2 * 0.14], k % 2 ? dress.b : dress.li); // petal skirt
+      if (coral) { var tq = bez([cx, cy + Z2 * 0.03], [cx + Z2 * 0.03, cy + Z2 * 0.15], [cx - Z2 * 0.08, cy + Z2 * 0.2 + Math.sin(t * 2) * u], [cx - Z2 * 0.15 + Math.sin(t * 2) * u, cy + Z2 * 0.17], 5), FT = ramp('#2aa8a8'); for (k = 0; k < 5; k++) tube(x, tq[k], tq[k + 1], Z2 * (0.07 - k * 0.011), Z2 * (0.06 - k * 0.011), FT); var te = tq[5]; fpoly(x, [te[0], te[1], te[0] - Z2 * 0.08, te[1] - Z2 * 0.07 + Math.sin(t * 2) * u, te[0] - Z2 * 0.05, te[1], te[0] - Z2 * 0.08, te[1] + Z2 * 0.06 + Math.sin(t * 2) * u], ['#17787e', '#2aa8a8', '#ff8fc8']); for (k = 1; k < 4; k++) px(x, tq[k][0], tq[k][1], '#bff8ff'); } // a fish's tail where legs would be, scales glinting, a pink-edged fluke
+      else tube(x, [cx - Z2 * 0.01, cy + Z2 * 0.1], [cx - Z2 * 0.04, cy + Z2 * 0.24], Z2 * 0.035, Z2 * 0.03, skin), tube(x, [cx + Z2 * 0.03, cy + Z2 * 0.1], [cx + Z2 * 0.01, cy + Z2 * 0.23], Z2 * 0.035, Z2 * 0.03, skin); // legs
+      if (!coral) for (k = 0; k < 4; k++) poly(x, [cx + Z2 * (k * 0.025 - 0.04), cy - Z2 * 0.02, cx + Z2 * (k * 0.025 - 0.02), cy - Z2 * 0.02, cx + Z2 * (k * 0.04 - 0.09), cy + Z2 * 0.14], k % 2 ? dress.b : dress.li); // petal skirt
       blob(x, cx, cy - Z2 * 0.02, Z2 * 0.05, Z2 * 0.065, dress, null, 0);
       var hd = [cx + Z2 * 0.02, cy - Z2 * 0.16];
       if (coral) for (k = -1; k <= 1; k += 2) { var cb = [hd[0] + k * Z2 * 0.03, hd[1] - Z2 * 0.06]; tube(x, cb, [cb[0] + k * Z2 * 0.03, cb[1] - Z2 * 0.11], 2, 1, hair); tube(x, [cb[0] + k * Z2 * 0.015, cb[1] - Z2 * 0.05], [cb[0] + k * Z2 * 0.075, cb[1] - Z2 * 0.075], 1.5, 1, hair); } // coral horns behind the head
@@ -3759,37 +3761,50 @@ O.creature = (function () {
     }
     wings(false);
     if (up > 0.2 || hit > 0.2) glow(x, [['e', hand[0] + hit * Z2 * 0.2, hand[1], Z2 * 0.05 + hit * Z2 * 0.04, Z2 * 0.05 + hit * Z2 * 0.04]], cloud ? ['#ffffff', '#fff0a8', '#bff8ff', '#7ab8ff'] : coral ? ['#ffffff', '#bff8ff', '#6fe4dc', '#3f80e0'] : ['#ffffff', '#fff0a8', '#bfe08e', '#5c9e56'], i, true); // a burst of light from the hand
-    for (k = 0; k < 5; k++) px(x, cx - Z2 * (0.1 + k * 0.06), cy + Z2 * 0.05 + Math.sin(t * 2 + k) * u * 2, k % 2 ? '#fff0a8' : '#f4f7fa'); // sparkle trail
+    if (coral) for (k = 0; k < 4; k++) { var bq2 = ((i + k * 3) % 10) / 10; ring(x, cx - Z2 * (0.06 + k * 0.05), cy - bq2 * Z2 * 0.3, Math.max(1, Z2 * (0.015 + bq2 * 0.02)), '#bff8ff'); } // bubbles rising off it
+    else for (k = 0; k < 5; k++) px(x, cx - Z2 * (0.1 + k * 0.06), cy + Z2 * 0.05 + Math.sin(t * 2 + k) * u * 2, k % 2 ? '#fff0a8' : '#f4f7fa'); // sparkle trail
   }
   // hawks and ravens: a teardrop body under feathered wings, a fanned tail, a hooked beak and a hard brow; it mantles
-  // with wings high and screams, then folds its wings and dives, talons thrust forward
+  // with wings high and screams, then folds its wings and dives, talons thrust forward. The mountain blizzard hawk is a
+  // heavy slate eagle with a white hood, an ice crest, white trousers and broad dark-fingered wings under rime-pale coverts; the
+  // blizzard hawk is a sleek white falcon, speckled, with a dark moustache, pointed wings and a long barred tail
   DRAW.bird = function (x, P, W, H, anim, i, n) {
     if (P.bat) return bat(x, P, W, H, anim, i, n);
     if (P.butterfly) return flutter(x, P, W, H, anim, i, n);
     var u = H / 20, gy = H + 1, f = i / n, t = f * 6.283, walk = anim === 'walk', a = atkK(anim, i), nm = P.name || '', k;
-    var up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? -a : 0, raven = /레이븐/.test(nm);
-    var M = ramp(raven ? '#263042' : P.col), MD = ramp(S().shade(raven ? '#263042' : P.col, -0.32)), ML = ramp(S().shade(raven ? '#3a4a6a' : P.col, 0.12)), bel = raven ? null : S().shade(P.col, 0.35);
+    var up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? -a : 0, raven = /레이븐/.test(nm), mtn = /산악/.test(nm), falcon = !mtn && /블리자드/.test(nm);
+    var bcol = raven ? '#263042' : mtn ? '#4a5670' : falcon ? '#d8eef8' : P.col, SZ = mtn ? 1.12 : falcon ? 0.9 : 1, WOPT = mtn ? 'broad' : falcon ? 'point' : null, TIPC = raven ? false : mtn ? '#1e2433' : true;
+    var M = ramp(bcol), MD = ramp(S().shade(bcol, -0.32)), ML = ramp(mtn ? '#a8c0d6' : S().shade(raven ? '#3a4a6a' : bcol, 0.12)), bel = raven ? null : S().shade(bcol, mtn ? 0.5 : 0.35);
     G.tex[matId(M)] = 2;
-    var beat = Math.sin(t * (walk ? 2 : 1)), sp = up ? 0.95 : hit ? -0.3 : recoil ? 0.7 : beat, fold = hit * 0.85;
+    var beat = Math.sin(t * (walk ? 2 : 1)), sp = up ? 0.95 : hit ? -0.3 : recoil ? 0.7 : mtn ? 0.3 + beat * 0.45 : beat, fold = hit * 0.85;
     var cx = W * 0.5 + hit * H * 0.2 - up * H * 0.05 - recoil * H * 0.06, cy = gy - H * 0.5 + (up || hit ? 0 : beat * u * 1.5) - up * H * 0.08 + hit * H * 0.12;
     var pitch = hit * 0.45 - up * 0.25 + (walk ? 0.1 : 0), pc = Math.cos(pitch), ps = Math.sin(pitch);
     function rot(dx, dy) { return [cx + dx * pc - dy * ps, cy + dx * ps + dy * pc]; }
-    var WS = rot(H * 0.02, -H * 0.1), WLn = H * (raven ? 0.8 : 0.86);
-    fwing(x, [WS[0] + u, WS[1] - 3 * u], WLn * 0.9, Math.min(1, sp + 0.35), fold, ramp(S().shade(raven ? '#263042' : P.col, -0.4)), MD, !raven); // far wing, peeking above the near one
-    var tb = rot(-H * 0.2, -H * 0.01); for (k = 0; k < 5; k++) feather(x, tb, 3.14 + pitch + (k - 2) * 0.17 + Math.sin(t + k) * 0.04, H * (0.3 - Math.abs(k - 2) * 0.03), H * 0.04, k % 2 ? MD.b : M.b); // fanned tail
+    var WS = rot(H * 0.02, -H * 0.1), WLn = H * (raven ? 0.8 : mtn ? 0.98 : falcon ? 0.9 : 0.86);
+    fwing(x, [WS[0] + u, WS[1] - 3 * u], WLn * 0.9, Math.min(1, sp + 0.35), fold, ramp(S().shade(bcol, -0.4)), MD, TIPC, WOPT); // far wing, peeking above the near one
+    var tb = rot(-H * 0.2 * SZ, -H * 0.01);
+    for (k = 0; k < 5; k++) feather(x, tb, 3.14 + pitch + (k - 2) * (falcon ? 0.08 : 0.17) + Math.sin(t + k) * 0.04, H * ((falcon ? 0.4 : 0.3) - Math.abs(k - 2) * 0.03) * SZ, H * 0.04 * SZ, mtn ? (k % 2 ? '#c4ccd8' : '#e8eef4') : k % 2 ? MD.b : M.b); // fanned tail (white on the mountain hawk)
+    if (mtn) for (k = 0; k < 5; k++) { var tbd = [tb[0] + Math.cos(3.14 + pitch + (k - 2) * 0.17) * H * 0.22 * SZ, tb[1] + Math.sin(3.14 + pitch + (k - 2) * 0.17) * H * 0.22 * SZ]; px(x, tbd[0], tbd[1], '#263042'); px(x, tbd[0] - 1, tbd[1], '#263042'); } // a dark band near its tip
+    if (falcon) for (k = 1; k < 4; k++) { var tbb = [tb[0] - Math.cos(pitch) * H * k * 0.09, tb[1] - Math.sin(pitch) * H * k * 0.09]; rc(x, tbb[0] - 1, tbb[1] - 1, 2, 3, '#7a8aa0'); } // bars across the falcon's tail
     var talon = hit > 0.2 || up > 0.5, lt = talon ? rot(H * (0.22 + hit * 0.1), H * (0.22 + hit * 0.05)) : rot(-H * 0.06, H * 0.2), YL = ramp('#e8b04a');
     tube(x, rot(H * 0.02, H * 0.1), lt, H * 0.05, H * 0.035, YL); // leg
     for (k = 0; k < 3; k++) { var ca = (talon ? 0.2 : 1.2) + (k - 1) * 0.55, c1 = [lt[0] + Math.cos(ca) * H * 0.06, lt[1] + Math.sin(ca) * H * 0.06]; tube(x, lt, c1, 1.6, 1.2, YL); px(x, c1[0] + Math.cos(ca + 0.9), c1[1] + Math.sin(ca + 0.9), '#141a26'); } // talons
-    var bp = rot(0, 0); blob(x, bp[0], bp[1], H * 0.25, H * 0.17, M, bel, 1); var ch = rot(H * 0.13, -H * 0.03); blob(x, ch[0], ch[1], H * 0.17, H * 0.17, M, bel, 1); // body and chest
-    if (!raven) for (k = 0; k < 4; k++) { var bc = rot(H * (0.04 + (k % 2) * 0.07), H * (0.03 + k * 0.025)); px(x, bc[0], bc[1], MD.b); px(x, bc[0] + 1, bc[1] + 1, MD.b); } // chest barring
-    var hp = rot(H * 0.28, -H * (0.13 + up * 0.04)), op = up > 0.5 ? 0.8 : recoil > 0.3 ? 0.5 : 0, BK = raven ? '#141a26' : '#e8b04a';
-    blob(x, hp[0], hp[1], H * 0.125, H * 0.115, M, null, 1);
+    var bp = rot(0, 0); blob(x, bp[0], bp[1], H * 0.25 * SZ, H * 0.17 * SZ, M, bel, 1); var ch = rot(H * 0.13 * SZ, -H * 0.03); blob(x, ch[0], ch[1], H * 0.17 * SZ, H * 0.17 * SZ, M, bel, 1); // body and chest
+    if (mtn) { var lg0 = rot(H * 0.02, H * 0.1), tr0 = mix(lg0, lt, 0.3), tr1 = mix(lg0, lt, 0.62); tube(x, tr0, tr1, H * 0.08, H * 0.055, ramp('#e8eef4')); px(x, tr1[0] - 1, tr1[1] + 1, '#c4ccd8'); px(x, tr1[0] + 1, tr1[1] + 1, '#c4ccd8'); } // feathered white trousers, shaggy at the hem
+    if (falcon) for (k = 0; k < 9; k++) { var fs = rot(H * (-0.14 + (k % 5) * 0.07), H * (-0.04 + Math.floor(k / 5) * 0.07 + (k % 2) * 0.02)); rc(x, fs[0], fs[1], 2, 1, '#56657e'); } // a falcon's dark speckles
+    else if (!raven && !mtn) for (k = 0; k < 4; k++) { var bc = rot(H * (0.04 + (k % 2) * 0.07), H * (0.03 + k * 0.025)); px(x, bc[0], bc[1], MD.b); px(x, bc[0] + 1, bc[1] + 1, MD.b); } // chest barring
+    var hp = rot(H * 0.28 * SZ, -H * (0.13 + up * 0.04) * SZ), op = up > 0.5 ? 0.8 : recoil > 0.3 ? 0.5 : 0, BK = raven ? '#141a26' : '#e8b04a';
+    if (mtn) blob(x, hp[0] - H * 0.08, hp[1] + H * 0.07, H * 0.12, H * 0.08, ramp('#e8eef4'), null, 0); // a white ruff
+    blob(x, hp[0], hp[1], H * 0.125 * SZ, H * 0.115 * SZ, mtn ? ramp('#e8eef4') : M, null, 1);
+    if (mtn) for (k = 0; k < 3; k++) shard(x, [hp[0] - H * (0.04 + k * 0.03), hp[1] - H * (0.08 - k * 0.015)], H * (0.2 - k * 0.03), -2.75 + k * 0.2 - up * 0.3, '#f4fbff', '#5aa0d8'); // a crest of ice swept back off the crown
     poly(x, [hp[0] + H * 0.07, hp[1] - H * 0.03, hp[0] + H * (raven ? 0.22 : 0.19), hp[1] + H * (raven ? 0.01 : 0.0), hp[0] + H * (raven ? 0.2 : 0.17), hp[1] + H * (raven ? 0.03 : 0.06), hp[0] + H * 0.08, hp[1] + H * 0.03], BK); // upper beak, hooked on hawks
     if (op) poly(x, [hp[0] + H * 0.07, hp[1] + H * 0.04, hp[0] + H * 0.16, hp[1] + H * (0.05 + op * 0.06), hp[0] + H * 0.08, hp[1] + H * 0.07], raven ? '#263042' : '#c48a3a'); // open lower beak
-    poly(x, [hp[0] - H * 0.02, hp[1] - H * 0.06, hp[0] + H * 0.09, hp[1] - H * 0.05, hp[0] + H * 0.06, hp[1] - H * 0.02], MD.b); // hard brow
+    poly(x, [hp[0] - H * 0.02, hp[1] - H * 0.06, hp[0] + H * 0.09, hp[1] - H * 0.05, hp[0] + H * 0.06, hp[1] - H * 0.02], mtn ? '#b0bccb' : MD.b); // hard brow
+    if (falcon) poly(x, [hp[0] + H * 0.03, hp[1] - H * 0.01, hp[0] + H * 0.06, hp[1] - H * 0.005, hp[0] + H * 0.045, hp[1] + H * 0.075, hp[0] + H * 0.02, hp[1] + H * 0.06], '#3a4a6a'); // a falcon's dark moustache
     if (!BLINK) { rc(x, hp[0] + H * 0.035, hp[1] - H * 0.035, 2, 2, raven ? '#141a26' : '#ffd36b'); px(x, hp[0] + H * 0.045, hp[1] - H * 0.025, raven ? '#d6dee7' : '#141a26'); } else rc(x, hp[0] + H * 0.03, hp[1] - H * 0.02, 3, 1, '#141a26');
     if (/아르테미스/.test(nm)) { var mn = [hp[0] - H * 0.03, hp[1] - H * 0.08]; px(x, mn[0], mn[1], '#e8eef4'); px(x, mn[0] + 1, mn[1] - 1, '#e8eef4'); px(x, mn[0] + 2, mn[1] - 1, '#e8eef4'); } // a silver crescent
-    fwing(x, WS, WLn, sp, fold, raven ? ramp('#2a3450') : M, ML, !raven); // near wing
+    fwing(x, WS, WLn, sp, fold, raven ? ramp('#2a3450') : M, ML, TIPC, WOPT); // near wing
+    if (falcon) for (k = 0; k < 5; k++) { var ic = [cx - H * (0.3 + ((k * 13 + i * 7) % 20) / 20 * 0.5), cy - H * 0.2 + ((k * 29 + i * 3) % 30) / 30 * H * 0.5]; px(x, ic[0], ic[1], '#bff8ff'); px(x, ic[0] - 1, ic[1], '#7ab8ff'); } // ice glittering off its wings
     if (/블리자드/.test(nm)) for (k = 0; k < 6; k++) px(x, cx - H * 0.6 + ((k * 41 + i * 9) % 60) / 60 * H * 1.2, cy - H * 0.4 + ((k * 23 + i * 5) % 40) / 40 * H * 0.8, '#f4f7fa'); // snow in its wake
     if (a > 1) speed(x, cx - H * 0.25, cy, H * 0.35, H * 0.09);
   };
