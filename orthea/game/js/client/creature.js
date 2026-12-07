@@ -52,7 +52,7 @@ O.creature = (function () {
   // texture by body: 1 fur strands, 2 scale rows (also feathers, leaves), 3 stone cracks, 4 warts and suckers
   function texOf(tex) {
     if (!tex) return 0; var P = CUR, b = P.body;
-    return b === 'golem' ? (P.metal ? 0 : 3) : b === 'bug' ? (P.toad ? 4 : P.spider ? 1 : 0) : b === 'beast' ? (P.scale ? 2 : P.stone ? 3 : 1) : b === 'brute' ? (/트롤/.test(P.name) ? 4 : /티폰/.test(P.name) ? 2 : /예티|미노/.test(P.name) ? 1 : /자이언트/.test(P.name) ? 3 : 0) : b === 'kraken' ? 4 : b === 'core' || b === 'slime' ? 0 : 2;
+    return b === 'golem' ? (P.metal ? 0 : 3) : b === 'bug' ? (P.toad ? 4 : P.spider ? 1 : 0) : b === 'beast' ? (P.scale ? 2 : P.stone ? 3 : 1) : b === 'brute' ? (/딥 포레스트/.test(P.name) ? 6 : /트롤/.test(P.name) ? 4 : /티폰/.test(P.name) ? 2 : /예티|미노/.test(P.name) ? 1 : /자이언트/.test(P.name) ? 3 : 0) : b === 'kraken' ? 4 : b === 'core' || b === 'slime' ? 0 : 2;
   }
   // ellipsoid of clay; the optional belly band is its own material on the same mass
   function blob(x, cx, cy, rx, ry, M, belly, tex, cut) {
@@ -3250,57 +3250,92 @@ O.creature = (function () {
     brute: function (x, P, W, H, anim, i, n) {
       var gy = H + 1, u = H / 36, f = i / n, t = f * 6.283, walk = anim === 'walk', a = atkK(anim, i), nm = P.name || '', k;
       var kind = /예티/.test(nm) ? 'yeti' : /트롤/.test(nm) ? 'troll' : /키클롭스/.test(nm) ? 'cyc' : /미노타우로스/.test(nm) ? 'mino' : /티폰/.test(nm) ? 'typhon' : 'giant';
-      var col = kind === 'yeti' ? '#d6dee7' : kind === 'troll' ? (/미스트/.test(nm) ? '#4f7f74' : '#3f804c') : kind === 'cyc' ? '#b77a5c' : kind === 'mino' ? '#5a3a2e' : kind === 'typhon' ? '#425068' : '#8d8f9c';
+      var deep = /딥 포레스트/.test(nm), mist = /미스트/.test(nm), moss = kind === 'troll' && !deep && !mist, smith = /대장장이/.test(nm), guard = kind === 'cyc' && !smith;
+      var col = kind === 'yeti' ? '#d6dee7' : kind === 'troll' ? (mist ? '#7a8c98' : deep ? '#5a4632' : '#4f7a4a') : kind === 'cyc' ? (guard ? '#a46c52' : '#b77a5c') : kind === 'mino' ? '#5a3a2e' : kind === 'typhon' ? '#425068' : '#8d8f9c';
       var M = ramp(col), MB = ramp(S().shade(col, -0.3)), DK = ramp(S().shade(col, -0.55)), SK = kind === 'yeti' ? ramp('#56657e') : M, SB = ramp(S().shade(SK.b, -0.3)), bel = S().shade(col, kind === 'yeti' ? -0.06 : 0.2);
+      var MO = ramp('#6a9a3a'), WD = ramp('#4a3626'), IR = ramp('#5a6474'), RK = ramp('#7a7c88'); G.tex[matId(MO)] = 7; G.tex[matId(WD)] = 6; G.tex[matId(RK)] = 3;
+      if (deep) { G.tex[matId(M)] = 6; G.tex[matId(MB)] = 6; } // bark for skin
       var up = anim === 'atk' && a < 0 ? -a : 0, slam = a > 0 ? Math.min(1, a) : 0, over = a > 1 ? a - 1 : 0, recoil = anim === 'hurt' ? -a : 0, fur = kind === 'yeti' || kind === 'mino';
-      var LL = H * 0.3, cx = W * 0.4 + slam * H * 0.06 - recoil * 2 * u, bob = walk ? Math.abs(Math.sin(t)) * u * 1.6 : Math.sin(t) * u * 0.6;
+      var lw = deep ? 0.8 : mist ? 0.9 : kind === 'giant' ? 1.15 : moss ? 1.05 : 1, LL = H * (deep ? 0.37 : moss ? 0.25 : kind === 'yeti' || guard ? 0.33 : 0.3), cx = W * 0.4 + slam * H * 0.06 - recoil * 2 * u, bob = walk ? Math.abs(Math.sin(t)) * u * 1.6 : Math.sin(t) * u * 0.6;
       var hip = [cx, gy - LL - H * 0.03 + up * H * 0.03 + slam * H * 0.05 + over * H * 0.08 - bob];
-      var lean = 0.24 + slam * 0.3 - up * 0.28 - recoil * 0.3, lc = Math.cos(lean), ls = Math.sin(lean);
+      var lean = (deep ? 0.1 : mist ? 0.38 : moss ? 0.32 : kind === 'yeti' ? 0.06 : kind === 'giant' ? 0.14 : guard ? 0.03 : smith ? 0.18 : kind === 'mino' ? 0.1 : 0.24) + slam * 0.3 - up * 0.28 - recoil * 0.3, lc = Math.cos(lean), ls = Math.sin(lean);
       function T(dx, dy) { return [hip[0] + dx * lc - dy * ls, hip[1] + dx * ls + dy * lc]; }
       function leg(ph, far) {
         var MM = far ? MB : M, hp = far ? [hip[0] - H * 0.06, hip[1] - u] : [hip[0] + H * 0.05, hip[1]], ft;
         if (walk) ft = step(f + ph, hp[0] + H * 0.03, H * 0.22, H * 0.08, gy);
         else ft = [hp[0] + (far ? -H * 0.08 : H * 0.07) + slam * (far ? -H * 0.07 : H * 0.05) - recoil * H * 0.03, gy, 0];
         var an = [ft[0] - H * 0.01, ft[1] - H * 0.05], kn = ik(hp, an, LL * 0.56, LL * 0.5, -1);
-        tube(x, hp, kn, H * 0.19, H * 0.12, MM); tube(x, kn, an, H * 0.125, H * 0.09, MM);
+        tube(x, hp, kn, H * 0.19 * lw, H * 0.12 * lw, MM); tube(x, kn, an, H * 0.125 * lw, H * 0.09 * lw, MM);
         if (kind === 'mino') poly(x, [an[0] - H * 0.045, an[1] - u, an[0] + H * 0.05, an[1] - u, an[0] + H * 0.065, gy + 0.5, an[0] - H * 0.055, gy + 0.5], far ? '#0d1018' : '#263042'); // hoof
+        else if (deep) for (var r = 0; r < 3; r++) tube(x, an, [an[0] + H * (-0.05 + r * 0.06), gy], H * 0.04, 1.5, MM); // root toes
         else blob(x, ft[0] + H * 0.035, gy - H * 0.032, H * 0.085, H * 0.038, far ? SB : SK);
         if (fur && H > 30) tuft(x, kn[0] - H * 0.03, kn[1] + H * 0.03, H * 0.08, 2.2, H * 0.05, MM); // shaggy knee
+        if (!far && kind === 'giant') hewn(x, [kn[0] + H * 0.02, kn[1]], H * 0.06, H * 0.05, 0.3, RK, 11, CUT.rough); // a slab grown over the knee
+        if (!far && guard) box(x, [kn[0] + H * 0.02, kn[1]], H * 0.05, H * 0.045, 0.2, IR, 0); // a knee guard
       }
-      var ua = H * 0.23, fa = H * 0.22, R0 = ua + fa, WP = kind === 'troll' ? 'club' : kind === 'giant' ? 'maul' : kind === 'cyc' ? (/대장장이/.test(nm) ? 'hammer' : 'mace') : kind === 'mino' ? 'axe' : null;
-      // the weapon rests on the shoulder (hand at the chest, haft up and back), is cocked behind the head, then comes down
-      var th0 = WP ? 1.0 : 1.35, wa0 = WP ? -2.3 : 1.1, th = up ? th0 - up * (th0 + 1.9) : slam ? th0 - slam * (th0 - 0.75) : recoil ? th0 + recoil * 0.6 : th0 + (walk ? Math.sin(t + Math.PI) * (WP ? 0.12 : 0.35) : Math.sin(t) * 0.04);
-      var wa = up ? wa0 - up * 1.3 : slam ? wa0 + slam * 3.3 : wa0 - recoil * 0.4 + (walk ? Math.sin(t) * 0.06 : 0), TIP = null, WL = H * (WP === 'axe' ? 0.55 : 0.45);
+      var ua = H * (deep || mist || moss ? 0.26 : 0.23), fa = H * (deep || mist || moss ? 0.25 : 0.22), R0 = ua + fa;
+      var WP = kind === 'troll' ? (deep ? 'root' : mist ? 'lantern' : 'club') : kind === 'giant' ? 'maul' : kind === 'cyc' ? (smith ? 'hammer' : 'spear') : kind === 'mino' ? 'axe' : null;
+      // the weapon rests on the shoulder (hand at the chest, haft up and back), is cocked behind the head, then comes down; the mist troll holds its lantern out in front
+      var th0 = guard ? 0.55 : moss ? 1.45 : WP ? 1.0 : 1.35, wa0 = WP === 'lantern' ? -1.2 : WP === 'spear' ? -1.45 : moss ? 1.2 : WP ? -2.3 : 1.1, th = guard && (up || slam) ? th0 + up * (2.7 - th0) + slam * (0.15 - th0) : up ? th0 - up * (th0 + 1.9) : slam ? th0 - slam * (th0 - 0.75) : recoil ? th0 + recoil * 0.6 : th0 + (walk ? Math.sin(t + Math.PI) * (WP ? 0.12 : 0.35) : Math.sin(t) * 0.04);
+      var wa = guard && (up || slam) ? wa0 + (up + slam) * (0.05 - wa0) : up ? wa0 + up * (-3.6 - wa0) : slam ? wa0 + slam * (3.3 - (wa0 + 2.3)) : wa0 - recoil * 0.4 + (walk ? Math.sin(t) * 0.06 : 0), TIP = null, WL = H * (WP === 'axe' ? 0.55 : WP === 'root' ? 0.52 : WP === 'lantern' ? 0.62 : WP === 'spear' ? 0.8 : 0.45);
       function weapon(hd) { // held through the fist: the fist is drawn over the haft
-        if (slam) wa = wa0 + slam * (Math.asin(Math.max(-1, Math.min(1, (gy - H * 0.05 - hd[1]) / WL))) - wa0); // the head lands on the ground, not under it
+        if (slam && !guard) wa = wa0 + slam * (Math.asin(Math.max(-1, Math.min(1, (gy - H * 0.05 - hd[1]) / WL))) - wa0); // the head lands on the ground, not under it
         var dx = Math.cos(wa), dy = Math.sin(wa), nx = -dy, ny = dx, b0 = [hd[0] - dx * H * 0.07, hd[1] - dy * H * 0.07], tip = [hd[0] + dx * WL, hd[1] + dy * WL], hc = mix(hd, tip, 0.88);
         if (WP === 'club') {
           tube(x, b0, tip, H * 0.06, H * 0.13, ramp('#624034'));
           for (k = 0; k < 3; k++) { var sp2 = mix(hd, tip, 0.62 + k * 0.14), sg = k % 2 ? 1 : -1; poly(x, [sp2[0] + nx * sg * H * 0.04, sp2[1] + ny * sg * H * 0.04, sp2[0] + nx * sg * H * 0.1 + dx * u, sp2[1] + ny * sg * H * 0.1 + dy * u, sp2[0] + nx * sg * H * 0.04 + dx * 2.5 * u, sp2[1] + ny * sg * H * 0.04 + dy * 2.5 * u], '#8d9bb0'); } // iron spikes
-        } else if (WP === 'mace') {
-          tube(x, b0, tip, H * 0.05, H * 0.1, ramp('#56657e'));
-          for (k = 0; k < 4; k++) { var ma = wa + (k - 1.5) * 1.1, mp = [hc[0] + Math.cos(ma) * H * 0.05, hc[1] + Math.sin(ma) * H * 0.05]; poly(x, [mp[0] - Math.sin(ma) * u * 1.5, mp[1] + Math.cos(ma) * u * 1.5, mp[0] + Math.cos(ma) * H * 0.06, mp[1] + Math.sin(ma) * H * 0.06, mp[0] + Math.sin(ma) * u * 1.5, mp[1] - Math.cos(ma) * u * 1.5], '#b0bccb'); }
+          var mc = mix(hd, tip, 0.75); blob(x, mc[0] - nx * H * 0.04, mc[1] - ny * H * 0.04, H * 0.04, H * 0.03, MO, null, 0); // moss on the club
+        } else if (WP === 'root') { // an uprooted sapling: a twisting trunk, roots still clotted with earth at the striking end
+          tube(x, b0, tip, H * 0.06, H * 0.14, WD);
+          for (k = 0; k < 4; k++) { var ra = wa + (k - 1.5) * 0.6, r1 = [tip[0] + Math.cos(ra) * H * 0.08, tip[1] + Math.sin(ra) * H * 0.08], r2 = [r1[0] + Math.cos(ra + 0.7) * H * 0.05, r1[1] + Math.sin(ra + 0.7) * H * 0.05]; tube(x, tip, r1, H * 0.035, H * 0.022, WD); tube(x, r1, r2, H * 0.022, 1, WD); }
+          blob(x, tip[0], tip[1], H * 0.06, H * 0.05, ramp('#4a3a2e'), null, 0); var lf = mix(hd, tip, 0.35); blob(x, lf[0] + nx * H * 0.05, lf[1] + ny * H * 0.05, H * 0.05, H * 0.04, MO, null, 0); // earth, a last tuft of leaves
+        } else if (WP === 'lantern') { // a crooked staff with a lantern swinging from the crook
+          tube(x, b0, tip, H * 0.03, H * 0.024, ramp('#4a3a2a'));
+          var ck = [tip[0] + nx * H * 0.06 - dx * H * 0.02, tip[1] + ny * H * 0.06 - dy * H * 0.02]; tube(x, tip, ck, H * 0.024, H * 0.02, ramp('#4a3a2a'));
+          var sw2 = Math.sin(t * 2 + 0.5) * 0.25 - slam * 0.6, lp = [ck[0] + Math.sin(sw2) * H * 0.06, ck[1] + Math.cos(sw2) * H * 0.06]; gline(x, ck, lp, '#2a2420');
+          box(x, [lp[0], lp[1] + H * 0.04], H * 0.032, H * 0.042, sw2, ramp('#3a3430'), 0);
+          rc(x, lp[0] - u * 1.2, lp[1] + H * 0.022, u * 2.4, H * 0.036, '#ffd36b'); px(x, lp[0], lp[1] + H * 0.035, '#fff6c8');
+          for (k = 0; k < 8; k++) { var ga = k / 8 * 6.283 + t; if ((k + i) % 2) px(x, lp[0] + Math.cos(ga) * H * 0.075, lp[1] + H * 0.04 + Math.sin(ga) * H * 0.075, '#ffe9a0'); } // its glow
+          tip = [lp[0], lp[1] + H * 0.08];
+        } else if (WP === 'spear') { // a long spear, butt well below the fist, a leaf blade and a red tassel
+          var bt = [hd[0] - dx * WL * 0.35, hd[1] - dy * WL * 0.35], bl = mix(hd, tip, 0.84), bw = mix(hd, tip, 0.9);
+          tube(x, bt, bl, H * 0.038, H * 0.034, ramp('#5a3a2a'));
+          poly(x, [bl[0], bl[1], bw[0] + nx * H * 0.04, bw[1] + ny * H * 0.04, tip[0], tip[1], bw[0] - nx * H * 0.04, bw[1] - ny * H * 0.04], '#c8d2dc');
+          var ts = mix(hd, tip, 0.82); tube(x, ts, [ts[0] + H * 0.02, ts[1] + H * 0.07 + Math.sin(t * 2) * u], H * 0.04, H * 0.02, ramp('#a8323a'));
         } else {
           tube(x, b0, tip, H * 0.035, H * 0.035, ramp('#4a302a')); // haft
           if (WP === 'axe') [1, -1].forEach(function (sg) { poly(x, [hc[0] + nx * sg * H * 0.02 - dx * H * 0.1, hc[1] + ny * sg * H * 0.02 - dy * H * 0.1, hc[0] + nx * sg * H * 0.19 - dx * H * 0.15, hc[1] + ny * sg * H * 0.19 - dy * H * 0.15, hc[0] + nx * sg * H * 0.23, hc[1] + ny * sg * H * 0.23, hc[0] + nx * sg * H * 0.19 + dx * H * 0.15, hc[1] + ny * sg * H * 0.19 + dy * H * 0.15, hc[0] + nx * sg * H * 0.02 + dx * H * 0.1, hc[1] + ny * sg * H * 0.02 + dy * H * 0.1], sg > 0 ? '#b0bccb' : '#8d9bb0'); });
-          else box(x, hc, H * (WP === 'maul' ? 0.12 : 0.085), H * (WP === 'maul' ? 0.075 : 0.05), wa + 1.571, ramp(WP === 'maul' ? '#8d9bb0' : '#425068')); // maul or hammer head across the haft
+          else if (WP === 'maul') hewn(x, hc, H * 0.13, H * 0.085, wa + 1.571, RK, 5, CUT.rough); // a raw boulder lashed to the haft
+          else { box(x, hc, H * 0.11, H * 0.065, wa + 1.571, ramp('#425068')); if (slam > 0.5) for (k = 0; k < 5; k++) px(x, tip[0] + Math.cos(k * 1.3) * H * 0.08, tip[1] - Math.abs(Math.sin(k * 1.3)) * H * 0.08, k % 2 ? '#ffd36b' : '#ff8a3d'); } // the smith's hammer, sparks off the blow
         }
         TIP = tip;
       }
       var AR = [];
       function arm(far) {
         var MM = far ? MB : M, sh = far ? T(-H * 0.1, -H * 0.38) : T(H * 0.13, -H * 0.35);
-        var ta = far ? (up ? 1.35 - up * 1.9 : slam ? 1.35 + slam * 0.7 : recoil ? 1.9 : 1.35 + (walk ? Math.sin(t) * 0.35 : 0)) : th, rr = R0 * (far || !WP ? (slam ? 0.97 : 0.84) : up ? 0.6 + up * 0.32 : slam ? 0.6 + slam * 0.37 : 0.6);
+        var ta = far ? (guard ? (up ? 0.8 - up * 0.3 : 0.8 + slam * 0.3 + recoil * 0.4) : smith ? 1.25 + Math.sin(t) * 0.05 : up ? 1.35 - up * 1.9 : slam ? 1.35 + slam * 0.7 : recoil ? 1.9 : 1.35 + (walk ? Math.sin(t) * 0.35 : 0)) : th;
+        var rr = R0 * (!far && guard ? 0.85 + up * 0.05 + slam * 0.12 : far && guard ? 0.8 : far && smith ? 0.9 : !far && moss && !up && !slam ? 0.95 : far || !WP ? (slam ? 0.97 : 0.84) : up ? 0.6 + up * 0.32 : slam ? 0.6 + slam * 0.37 : 0.6);
         var hd = [sh[0] + Math.cos(ta) * rr, Math.min(gy - H * 0.06, sh[1] + Math.sin(ta) * rr)], el = ik(sh, hd, ua, fa, 1);
         if (!far) Z(1);
-        blob(x, sh[0], sh[1], H * 0.11, H * 0.1, MM); // deltoid
-        tube(x, sh, el, H * 0.15, H * 0.12, MM); tube(x, el, hd, H * (fur ? 0.15 : 0.13), H * 0.11, MM);
+        blob(x, sh[0], sh[1], H * 0.11 * lw, H * 0.1 * lw, MM); // deltoid
+        tube(x, sh, el, H * 0.15 * lw, H * 0.12 * lw, MM); tube(x, el, hd, H * (fur ? 0.15 : 0.13) * lw, H * 0.11 * lw, MM);
+        if (kind === 'giant') hewn(x, [sh[0] - H * 0.01, sh[1] - H * 0.05], H * 0.14, H * 0.1, far ? 0.25 : -0.3, far ? ramp('#5f616c') : RK, far ? 4 : 9, CUT.rough); // a slab of rock grown over each shoulder
+        if (!far && guard) { box(x, [sh[0] + u, sh[1] - H * 0.01], H * 0.1, H * 0.06, -0.35, IR, 0); px(x, sh[0] + u * 2, sh[1] - H * 0.04, '#d6dee7'); } // pauldron
+        if (kind === 'mino') box(x, mix(el, hd, 0.55), H * 0.05, H * 0.07, Math.atan2(hd[1] - el[1], hd[0] - el[0]) + 1.571, ramp(far ? '#2a1a14' : '#3a2418'), 0); // a leather bracer
+        if (kind === 'yeti') shard(x, mix(el, hd, 0.5), H * 0.07, 1.65, '#e8fbff', '#9fd8f0'); // an icicle hanging off the fur
         if (!far && WP) weapon(hd);
-        blob(x, hd[0] + H * 0.02, hd[1] + H * 0.01, H * 0.075, H * 0.07, kind === 'yeti' ? (far ? SB : SK) : MM); // fist
+        blob(x, hd[0] + H * 0.02, hd[1] + H * 0.01, H * 0.075 * lw, H * 0.07 * lw, kind === 'yeti' ? (far ? SB : SK) : smith ? ramp(far ? '#2e2018' : '#3e2c22') : MM); // fist (the smith's in leather gloves)
+        if (deep) for (k = 0; k < 3; k++) tube(x, [hd[0] + H * 0.05, hd[1] + (k - 1) * u * 2], [hd[0] + H * 0.11, hd[1] + (k - 1) * u * 3 + H * 0.03], H * 0.025, 1, MM); // twig fingers
         if (fur && H > 30) tuft(x, el[0], el[1] + H * 0.02, H * 0.08, 2.4, H * 0.06, MM); // elbow fur
         if (kind === 'yeti' || kind === 'typhon') for (k = 0; k < 3; k++) px(x, hd[0] + H * 0.09, hd[1] + (k - 1) * 2 * u, '#f4f7fa'); // claws
         if (!far) Z(0);
         AR[far ? 0 : 1] = { sh: sh, hd: hd };
+      }
+      if (kind === 'typhon') { // leathery wings folded high on its back, behind everything
+        var wr = T(-H * 0.12, -H * 0.44), wsp = up ? 0.5 : slam ? -0.2 : Math.sin(t) * 0.08, WM = ramp('#2a3246');
+        var wt = [wr[0] - H * 0.2, wr[1] - H * (0.42 + wsp * 0.2)], wb = [wr[0] - H * 0.42, wr[1] - H * (0.12 + wsp * 0.3)];
+        poly(x, fl([wr, wt, [wt[0] - H * 0.1, wt[1] + H * 0.12], wb, [wb[0] + H * 0.1, wb[1] + H * 0.14], [wr[0] - H * 0.12, wr[1] + H * 0.12]]), '#3a2a3e');
+        tube(x, wr, wt, H * 0.06, H * 0.03, WM); tube(x, wt, wb, H * 0.03, 1.5, WM); tube(x, wt, [wb[0] + H * 0.12, wb[1] + H * 0.12], H * 0.025, 1.5, WM);
       }
       if (kind === 'typhon') for (var tl = 0; tl < 2; tl++) { // two serpent tails coil out behind the hips, each ending in a snake head
         var p0 = [hip[0] - H * 0.08, hip[1] - H * 0.02], TT = ramp(tl ? '#1f7f80' : '#2aa8a8');
@@ -3309,19 +3344,38 @@ O.creature = (function () {
       }
       leg(0.5, true); arm(true);
       var gut = T(H * 0.05, -H * 0.1), ch = T(H * 0.07, -H * 0.31), hm = T(-H * 0.04, -H * 0.4), br = walk ? 1 : 1 + Math.sin(t) * 0.025;
-      blob(x, gut[0], gut[1], H * 0.2, H * 0.17, M, bel, 1); // gut
-      blob(x, ch[0], ch[1], H * 0.25 * br, H * 0.17 * br, M, null, 1); // chest
-      blob(x, hm[0], hm[1], H * 0.16, H * 0.1, M, null, 1); // hunched back
+      if (mist) { var cl0 = T(-H * 0.26, -H * 0.46), cl1 = T(H * 0.18, -H * 0.5), hem = walk ? Math.sin(t * 2) * u : Math.sin(t) * u * 0.5; poly(x, fl([cl0, cl1, T(H * 0.12, -H * 0.2), [T(H * 0.02, H * 0.02)[0] + hem, T(H * 0.02, H * 0.02)[1]], [T(-H * 0.08, -H * 0.02)[0] - hem, T(-H * 0.08, -H * 0.02)[1] + u * 2], [T(-H * 0.18, H * 0.0)[0] + hem, T(-H * 0.18, H * 0.0)[1] - u], T(-H * 0.3, -H * 0.12)]), '#3c4652'); } // a ragged cloak down its back
+      blob(x, gut[0], gut[1], H * (smith ? 0.25 : 0.2) * lw, H * (smith ? 0.21 : 0.17), M, bel, 1); // gut (the smith's a barrel)
+      blob(x, ch[0], ch[1], H * 0.25 * br * lw, H * 0.17 * br, M, null, 1); // chest
+      blob(x, hm[0], hm[1], H * 0.16 * lw, H * 0.1, M, null, 1); // hunched back
       if (fur) for (k = 0; k < 6; k++) { var fp = T(-H * (0.22 - k * 0.06), -H * (0.42 + Math.sin(k * 1.3) * 0.04)); tuft(x, fp[0], fp[1], H * 0.08, 3.6 + k * 0.08, H * 0.06, M); } // shaggy back
-      if (kind === 'troll') for (k = 0; k < 5; k++) { var mp = T(-H * (0.2 - k * 0.07), -H * 0.47 + (k % 2) * u); rc(x, mp[0], mp[1], 3 * u, 2 * u, k % 2 ? '#5c9e56' : '#86bf68'); } // moss on the back
+      if (moss) { // a great hump of moss on its back, toadstools and grass sprouting from it
+        var mh = T(-H * 0.1, -H * 0.5); blob(x, mh[0], mh[1], H * 0.24, H * 0.17, MO, null, 0); blob(x, mh[0] + H * 0.14, mh[1] + H * 0.04, H * 0.12, H * 0.1, MO, null, 0);
+        for (k = 0; k < 3; k++) { var tp = [mh[0] - H * (0.12 - k * 0.11), mh[1] - H * (0.15 - Math.abs(k - 1) * 0.04)]; rc(x, tp[0] - u * 0.5, tp[1], u, H * 0.04, '#e8dcc8'); blob(x, tp[0], tp[1], H * (0.045 - k * 0.006), H * 0.026, ramp(k === 1 ? '#d8a040' : '#c84a3a'), null, 0); px(x, tp[0] - u, tp[1] - u, '#f4f7fa'); px(x, tp[0] + u, tp[1] - u * 0.5, '#f4f7fa'); }
+        for (k = 0; k < 4; k++) tuft(x, mh[0] - H * (0.2 - k * 0.12), mh[1] - H * 0.1 + (k % 2) * u, H * 0.06, -1.9 + k * 0.15, H * 0.02, ramp('#86bf68')); // grass blades
+      }
+      if (deep) for (k = 0; k < 2; k++) { // branches growing out of its back, leaves on their tips
+        var bb = T(-H * (0.1 - k * 0.14), -H * 0.46), b1 = [bb[0] - H * (0.1 - k * 0.06), bb[1] - H * 0.2], b2 = [b1[0] + H * 0.08, b1[1] - H * 0.08], b3 = [b1[0] - H * 0.08, b1[1] - H * 0.06];
+        tube(x, bb, b1, H * 0.05, H * 0.03, WD); tube(x, b1, b2, H * 0.03, 1.5, WD); tube(x, b1, b3, H * 0.025, 1.5, WD);
+        blob(x, b2[0], b2[1], H * 0.06, H * 0.045, MO, null, 0); blob(x, b3[0], b3[1], H * 0.05, H * 0.04, MO, null, 0);
+      }
+      if (kind === 'giant') for (k = 0; k < 3; k++) { var sp = T(-H * (0.2 - k * 0.12), -H * (0.46 + (k % 2) * 0.02)); hewn(x, sp, H * 0.07, H * 0.05, -0.2 + k * 0.25, RK, 3 + k * 4, CUT.rough); } // slabs of rock on its back
+      if (guard) { var bp = T(H * 0.1, -H * 0.3); blob(x, bp[0], bp[1], H * 0.2, H * 0.15, IR, null, 0); for (k = 0; k < 3; k++) px(x, bp[0] - H * 0.12 + k * H * 0.1, bp[1] - H * 0.1, '#d6dee7'); } // breastplate
+      if (kind === 'mino') { var s0 = T(H * 0.16, -H * 0.4), s1 = T(-H * 0.12, -H * 0.06); tube(x, s0, s1, H * 0.05, H * 0.05, ramp('#3a2418')); for (k = 1; k < 4; k++) { var sq = mix(s0, s1, k / 4); px(x, sq[0], sq[1], '#d6dee7'); } } // a studded harness across the chest
+      if (kind === 'typhon') for (k = 0; k < 2; k++) { // snakes rising from its shoulders
+        var sb = T(-H * (0.06 + k * 0.1), -H * 0.46), shd = [sb[0] + H * (0.08 - k * 0.06) + Math.sin(t + k * 2) * u, sb[1] - H * (0.24 - k * 0.04)], snk = bez(sb, [sb[0] - H * 0.06, sb[1] - H * 0.1], [shd[0] - H * 0.1, shd[1] + H * 0.04], shd, 5), ST = ramp(k ? '#1f7f80' : '#2aa8a8');
+        for (var j = 0; j < 5; j++) tube(x, snk[j], snk[j + 1], H * (0.07 - j * 0.006), H * (0.065 - j * 0.006), ST);
+        shead(x, shd, -0.1 - up * 0.3 + slam * 0.3, H * 0.045, slam > 0.3 ? 0.8 : up > 0.6 ? 0.4 : 0, ST, P, i + k, false);
+      }
       leg(0, false);
       if (kind === 'troll' || kind === 'giant' || kind === 'cyc' || kind === 'mino') { // belt and loincloth (a leather apron on the smith)
-        var CL = kind === 'cyc' ? '#7d5442' : kind === 'mino' ? '#561424' : kind === 'giant' ? '#56657e' : '#4a302a', l0 = T(H * 0.04, -H * 0.03), l1 = T(H * 0.2, -H * 0.02), sw = walk ? Math.sin(t) * u : 0;
-        poly(x, [l0[0], l0[1], l1[0], l1[1], l1[0] - H * 0.01 + sw, l1[1] + H * 0.16, l0[0] + H * 0.03 + sw, l0[1] + H * 0.15], CL);
-        if (/대장장이/.test(nm)) { var a0 = T(H * 0.12, -H * 0.36), a1 = T(H * 0.26, -H * 0.3); poly(x, [a0[0], a0[1], a1[0], a1[1], l1[0] + H * 0.02, l1[1] + H * 0.1, l0[0] + H * 0.06, l0[1] + H * 0.1], '#7d5442'); }
-        tube(x, T(-H * 0.19, -H * 0.04), T(H * 0.23, -H * 0.03), H * 0.055, H * 0.055, ramp('#352322')); var bu = T(H * 0.16, -H * 0.035); rc(x, bu[0] - u, bu[1] - u, 2 * u, 2 * u, '#ffb24a');
+        var CL = kind === 'cyc' ? (guard ? '#5a1e24' : '#3e2c22') : kind === 'mino' ? '#561424' : kind === 'giant' ? '#56657e' : deep ? '#3a4a2a' : '#4a302a', l0 = T(H * 0.04, -H * 0.03), l1 = T(H * 0.2, -H * 0.02), sw = walk ? Math.sin(t) * u : 0;
+        if (deep) for (k = 0; k < 4; k++) { var lv = T(H * (0.02 + k * 0.05), -H * 0.02); blob(x, lv[0] + sw, lv[1] + H * 0.07, H * 0.035, H * 0.06, MO, null, 0); } // a skirt of leaves
+        else poly(x, [l0[0], l0[1], l1[0], l1[1], l1[0] - H * 0.01 + sw, l1[1] + H * 0.16, l0[0] + H * 0.03 + sw, l0[1] + H * 0.15], CL);
+        if (smith) { var a0 = T(H * 0.1, -H * 0.36), a1 = T(H * 0.27, -H * 0.3), nk = T(H * 0.2, -H * 0.46); poly(x, [a0[0], a0[1], a1[0], a1[1], l1[0] + H * 0.04, l1[1] + H * 0.2, l0[0] + H * 0.05, l0[1] + H * 0.2], '#3e2c22'); gline(x, a0, nk, '#2a1e18'); gline(x, a1, nk, '#2a1e18'); for (k = 0; k < 4; k++) px(x, a0[0] + H * (0.04 + k * 0.045), a0[1] + H * (0.12 + (k % 2) * 0.08), k % 2 ? '#1e1610' : '#6a4a36'); } // the leather apron, strapped at the neck, scorched
+        if (!deep) { tube(x, T(-H * 0.19, -H * 0.04), T(H * 0.23, -H * 0.03), H * 0.055, H * 0.055, ramp('#352322')); var bu = T(H * 0.16, -H * 0.035); rc(x, bu[0] - u, bu[1] - u, 2 * u, 2 * u, guard ? '#d6dee7' : '#ffb24a'); }
       }
-      var hd = T(H * 0.3, -H * 0.42 + recoil * H * 0.03), hr = H * 0.095, op = slam > 0.5 ? 1 : recoil > 0.3 ? 0.7 : up > 0.8 ? 0.35 : 0;
+      var hd = kind === 'giant' ? T(H * 0.25, -H * 0.36 + recoil * H * 0.03) : T(H * 0.3, -H * 0.42 + recoil * H * 0.03), hr = H * (kind === 'giant' ? 0.085 : 0.095), op = slam > 0.5 ? 1 : recoil > 0.3 ? 0.7 : up > 0.8 ? 0.35 : 0;
       if (kind === 'mino') { // bull head: long muzzle, nose ring, sideways ears, horns sweeping forward
         tube(x, [hd[0] - hr * 0.5, hd[1] - hr * 0.55], [hd[0] - hr * 1.25, hd[1] - hr * 1.05], hr * 0.55, hr * 0.3, ramp('#a89c88')); // far horn
         blob(x, hd[0], hd[1], hr, hr * 0.92, M, null, 1);
@@ -3329,9 +3383,11 @@ O.creature = (function () {
         if (op) poly(x, [m0[0], m0[1] + hr * 0.5, m1[0] + hr * 0.1, m1[1] + hr * 0.25, m1[0] - hr * 0.3, m1[1] + hr * (0.4 + op * 0.5)], '#2e0b14');
         tube(x, m0, m1, hr * 1.15, hr * 0.85, M); rc(x, m1[0] - u, m1[1] - u, 2 * u, Math.max(1, u), '#0d1018'); rc(x, m1[0] - u * 0.5, m1[1] + u * 0.8, 2 * u, Math.max(1, u), '#ffd36b'); // nostril, ring
         poly(x, [hd[0] - hr * 0.3, hd[1] - hr * 0.35, hd[0] - hr * 1.15, hd[1] - hr * 0.3, hd[0] - hr * 0.4, hd[1] + hr * 0.05], M.sd); // ear
-        var hc2 = ramp('#e8dcc8'); tube(x, [hd[0] - hr * 0.05, hd[1] - hr * 0.65], [hd[0] + hr * 0.55, hd[1] - hr * 1.3], hr * 0.55, hr * 0.32, hc2); tube(x, [hd[0] + hr * 0.55, hd[1] - hr * 1.3], [hd[0] + hr * 1.05, hd[1] - hr * 1.45], hr * 0.32, 1, hc2);
+        for (k = 0; k < 3; k++) tuft(x, hd[0] - hr * (0.2 - k * 0.2), hd[1] - hr * 0.8, hr * 0.6, -1.9 - k * 0.3, hr * 0.35, DK); // a shock of mane between the horns
+        var hc2 = ramp('#e8dcc8'); tube(x, [hd[0] - hr * 0.05, hd[1] - hr * 0.65], [hd[0] + hr * 0.65, hd[1] - hr * 1.4], hr * 0.6, hr * 0.34, hc2); tube(x, [hd[0] + hr * 0.65, hd[1] - hr * 1.4], [hd[0] + hr * 1.2, hd[1] - hr * 1.5], hr * 0.34, 1, hc2);
       } else {
         var jw0 = [hd[0] - hr * 0.2, hd[1] + hr * 0.5], jw1 = [hd[0] + hr * 0.8, hd[1] + hr * (0.75 + op * 0.5)];
+        if (mist) poly(x, fl([[hd[0] + hr * 0.5, hd[1] - hr * 1.2], [hd[0] - hr * 1.3, hd[1] - hr * 0.9], [hd[0] - hr * 1.5, hd[1] + hr * 0.9], [hd[0] + hr * 0.2, hd[1] + hr * 0.9]]), '#3c4652'); // the hood, behind the face
         if (kind === 'typhon') for (k = 0; k < 3; k++) poly(x, [hd[0] - hr * 0.3, hd[1] - hr * (0.3 - k * 0.3), hd[0] - hr * 1.3, hd[1] - hr * (0.9 - k * 0.5), hd[0] - hr * 0.5, hd[1] + hr * (0.1 + k * 0.3)], k % 2 ? '#2aa8a8' : '#1f7f80'); // frills
         if (op) poly(x, [hd[0] + hr * 0.1, hd[1] + hr * 0.35, hd[0] + hr * 1.05, hd[1] + hr * 0.3, jw1[0] + hr * 0.1, jw1[1] - hr * 0.15, hd[0] + hr * 0.1, hd[1] + hr * 0.75], '#2e0b14'); // mouth
         tube(x, jw0, jw1, hr * 1.0, hr * (kind === 'troll' ? 0.85 : 0.7), SK); // jaw (a troll's underbite juts)
@@ -3339,22 +3395,33 @@ O.creature = (function () {
         if (kind === 'yeti') blob(x, hd[0] + hr * 0.42, hd[1] + hr * 0.12, hr * 0.6, hr * 0.62, SK); // bare face in the fur
         if (kind === 'typhon') tube(x, [hd[0] + hr * 0.3, hd[1]], [hd[0] + hr * 1.3, hd[1] + hr * 0.25], hr * 0.9, hr * 0.55, M); // reptile snout
         tube(x, [hd[0] - hr * 0.1, hd[1] - hr * 0.45], [hd[0] + hr * 0.95, hd[1] - hr * 0.32], hr * 0.6, hr * 0.48, M); // brow ridge
-        if (kind === 'troll') { tube(x, [hd[0] + hr * 0.75, hd[1] - hr * 0.15], [hd[0] + hr * 1.35, hd[1] + hr * 0.4], hr * 0.45, hr * 0.3, M); // long drooping nose
-          poly(x, [hd[0] - hr * 0.35, hd[1] - hr * 0.1, hd[0] - hr * 0.05, hd[1] - hr * 0.4, hd[0] - hr * 1.3, hd[1] - hr * 0.6], M.sd); // ear swept back
-          for (k = 0; k < 4; k++) tuft(x, hd[0] - hr * (0.4 - k * 0.25), hd[1] - hr * 0.75, hr * 0.7, -2.5 - k * 0.15, hr * 0.35, DK); // scraggly hair
-          poly(x, [jw1[0] - hr * 0.35, jw1[1] - hr * 0.1, jw1[0] - hr * 0.1, jw1[1] - hr * 0.1, jw1[0] - hr * 0.25, jw1[1] - hr * 0.75], '#f2cfa8'); } // tusk
+        if (kind === 'troll') { tube(x, [hd[0] + hr * 0.75, hd[1] - hr * 0.15], [hd[0] + hr * (mist ? 1.6 : 1.35), hd[1] + hr * (mist ? 0.55 : 0.4)], hr * 0.45, hr * 0.3, M); // long drooping nose
+          if (!mist) poly(x, [hd[0] - hr * 0.35, hd[1] - hr * 0.1, hd[0] - hr * 0.05, hd[1] - hr * 0.4, hd[0] - hr * 1.3, hd[1] - hr * 0.6], M.sd); // ear swept back
+          if (moss) for (k = 0; k < 4; k++) tuft(x, hd[0] - hr * (0.4 - k * 0.25), hd[1] - hr * 0.75, hr * 0.7, -2.5 - k * 0.15, hr * 0.35, MO); // moss for hair
+          if (deep) for (k = 0; k < 2; k++) { var ab = [hd[0] - hr * (0.2 + k * 0.4), hd[1] - hr * 0.8], at2 = [ab[0] - hr * (0.4 + k * 0.3), ab[1] - hr * 1.1]; tube(x, ab, at2, hr * 0.3, 1.5, WD); tube(x, mix(ab, at2, 0.55), [at2[0] + hr * 0.5, at2[1] - hr * 0.1], hr * 0.2, 1, WD); } // antlers of twig
+          if (!mist) poly(x, [jw1[0] - hr * 0.35, jw1[1] - hr * 0.1, jw1[0] - hr * 0.1, jw1[1] - hr * 0.1, jw1[0] - hr * 0.25, jw1[1] - hr * 0.75], '#f2cfa8'); } // tusk
         else if (kind === 'giant' || kind === 'cyc') { blob(x, hd[0] + hr * 0.95, hd[1] + hr * 0.05, hr * 0.28, hr * 0.26, M); blob(x, hd[0] - hr * 0.55, hd[1] + hr * 0.05, hr * 0.22, hr * 0.28, M); // nose, ear
-          if (kind === 'giant') for (k = 0; k < 4; k++) tuft(x, jw0[0] + hr * (0.2 + k * 0.25), jw1[1] + hr * 0.1, hr * (0.9 - k * 0.1), 1.75 - k * 0.12, hr * 0.45, ramp('#7d5442')); // beard
-          if (kind === 'cyc') tube(x, [hd[0] + hr * 0.2, hd[1] - hr * 0.75], [hd[0] + hr * 0.35, hd[1] - hr * 1.3], hr * 0.4, 1, ramp('#d8ae88')); } // a single horn
-        else if (kind === 'yeti') for (k = 0; k < 5; k++) tuft(x, hd[0] - hr * (0.5 - k * 0.25), hd[1] - hr * 0.7, hr * 0.7, -2.2 - k * 0.2, hr * 0.4, M); // fur crest
+          if (kind === 'giant') { for (k = 0; k < 4; k++) tuft(x, jw0[0] + hr * (0.2 + k * 0.25), jw1[1] + hr * 0.1, hr * (0.9 - k * 0.1), 1.75 - k * 0.12, hr * 0.45, RK); hewn(x, [hd[0] - hr * 0.2, hd[1] - hr * 0.8], hr * 0.6, hr * 0.35, -0.2, RK, 13, CUT.rough); } // a beard and crown of rubble
+          if (smith) for (k = 0; k < 5; k++) tuft(x, jw0[0] + hr * (0.1 + k * 0.22), jw1[1] + hr * 0.05, hr * (1.0 - Math.abs(k - 2) * 0.12), 1.7 - k * 0.1, hr * 0.5, ramp('#2a2024')); // a bushy black beard
+          if (guard) { tube(x, [hd[0] + hr * 0.2, hd[1] - hr * 0.75], [hd[0] + hr * 0.35, hd[1] - hr * 1.45], hr * 0.4, 1, ramp('#d8ae88')); blob(x, hd[0], hd[1] - hr * 0.3, hr * 1.05, hr * 0.75, IR, null, 0, 0.35); tube(x, [hd[0] + hr * 0.75, hd[1] - hr * 0.3], [hd[0] + hr * 0.9, hd[1] + hr * 0.25], hr * 0.3, hr * 0.25, IR); poly(x, [hd[0] - hr * 0.6, hd[1] - hr * 0.95, hd[0] + hr * 0.2, hd[1] - hr * 1.0, hd[0] - hr * 0.9, hd[1] - hr * 1.5], '#a8323a'); } } // a helmet with a nose guard and a red crest, the horn through it
+        else if (kind === 'yeti') { for (k = 0; k < 5; k++) tuft(x, hd[0] - hr * (0.5 - k * 0.25), hd[1] - hr * 0.7, hr * 0.7, -2.2 - k * 0.2, hr * 0.4, M); var hn = ramp('#e8dcc8'); tube(x, [hd[0] - hr * 0.1, hd[1] - hr * 0.7], [hd[0] - hr * 0.6, hd[1] - hr * 1.3], hr * 0.35, hr * 0.2, hn); tube(x, [hd[0] - hr * 0.6, hd[1] - hr * 1.3], [hd[0] - hr * 0.3, hd[1] - hr * 1.6], hr * 0.2, 1, hn); } // fur crest, a curled horn
         if (op) for (k = 0; k < 3; k++) { px(x, hd[0] + hr * (0.45 + k * 0.22), hd[1] + hr * 0.4, '#f4f7fa'); px(x, jw1[0] - hr * (0.2 + k * 0.22), jw1[1] - hr * 0.35, '#d6dee7'); } // teeth
       }
       var ex = hd[0] + hr * 0.5, ey = hd[1] - hr * 0.12;
-      if (kind === 'cyc') { if (BLINK) rc(x, ex - hr * 0.3, ey, hr * 0.6, 1, '#141a26'); else { rc(x, ex - hr * 0.3, ey - hr * 0.22, hr * 0.62, hr * 0.44, '#f4f7fa'); rc(x, ex, ey - hr * 0.12, Math.max(2, hr * 0.24), Math.max(2, hr * 0.26), P.eye); px(x, ex + 1, ey - hr * 0.08, '#06070d'); } }
-      else if (kind !== 'mino') eye(x, ex, ey, P.eye, true);
+      if (kind === 'cyc') { if (smith) { var gr = Math.max(3, hr * 0.5); gline(x, [ex - gr, ey], [hd[0] - hr * 0.9, ey - hr * 0.2], '#3a2a22'); for (k = 0; k < 12; k++) { var ga2 = k / 12 * 6.283; px(x, ex + Math.cos(ga2) * gr, ey + Math.sin(ga2) * gr, '#c8a040'); } } // a single goggle lens on a strap
+        if (BLINK) rc(x, ex - hr * 0.3, ey, hr * 0.6, 1, '#141a26'); else { rc(x, ex - hr * 0.3, ey - hr * 0.22, hr * 0.62, hr * 0.44, smith ? '#bfe8ff' : '#f4f7fa'); rc(x, ex, ey - hr * 0.12, Math.max(2, hr * 0.24), Math.max(2, hr * 0.26), P.eye); px(x, ex + 1, ey - hr * 0.08, '#06070d'); if (smith) px(x, ex - hr * 0.2, ey - hr * 0.2, '#ffffff'); } }
+      else if (mist) { if (!BLINK) { rc(x, ex - u, ey - u, 3 * u, 3 * u, '#cfeff4'); rc(x, ex, ey - u * 0.3, u * 1.5, u * 1.5, '#141a26'); } else rc(x, ex - u, ey, 3 * u, 1, '#141a26'); poly(x, fl([[hd[0] + hr * 0.75, hd[1] - hr * 0.95], [hd[0] - hr * 1.1, hd[1] - hr * 1.2], [hd[0] - hr * 0.6, hd[1] - hr * 0.5], [hd[0] + hr * 0.3, hd[1] - hr * 0.6]]), '#4a5462'); } // big pale eyes under the hood's rim
+      else if (kind !== 'mino') eye(x, ex, ey, deep ? '#ffd36b' : P.eye, true);
       else eye(x, hd[0] + hr * 0.3, hd[1] - hr * 0.2, P.eye, true);
+      if (kind === 'yeti' && !op && i % 4 < 2) for (k = 0; k < 3; k++) px(x, jw1[0] + hr * (0.4 + k * 0.3), jw1[1] - hr * (0.3 + k * 0.2), k % 2 ? '#e8fbff' : '#bfe8f8'); // frosty breath
+      if (smith) { var th2 = AR[0].hd, tg = [th2[0] + H * 0.17, th2[1] + H * 0.04]; tube(x, th2, tg, 2, 1.5, ramp('#3a3430')); tube(x, [th2[0], th2[1] + 2], [tg[0], tg[1] + 2], 2, 1.5, ramp('#2a2420')); blob(x, th2[0] + H * 0.02, th2[1] + H * 0.01, H * 0.07, H * 0.065, ramp('#2e2018')); rc(x, tg[0] - u, tg[1] - u * 1.5, H * 0.07, H * 0.04, '#ff8a3d'); rc(x, tg[0], tg[1] - u, H * 0.035, H * 0.018, '#fff0a8'); if (i % 3 === 0) px(x, tg[0] + H * 0.05, tg[1] - H * 0.05, '#ffd36b'); } // tongs held out with a glowing ingot
+      if (guard) { var sc = [AR[0].hd[0] + H * 0.09, AR[0].hd[1] + H * 0.02], sR = H * 0.16; blob(x, sc[0], sc[1], sR * 0.62, sR, ramp('#8a2a30'), null, 0); // a big round shield seen edge-on, red-painted
+        for (k = 0; k < 20; k++) { var sa = k / 20 * 6.283; px(x, sc[0] + Math.cos(sa) * sR * 0.6, sc[1] + Math.sin(sa) * sR * 0.97, k % 4 ? '#8d9bb0' : '#d6dee7'); } // iron rim and rivets
+        for (k = 0; k < 10; k++) { var sa3 = k / 10 * 6.283; px(x, sc[0] + Math.cos(sa3) * sR * 0.3, sc[1] + Math.sin(sa3) * sR * 0.5, '#e8dcc8'); } blob(x, sc[0] + u, sc[1], sR * 0.16, sR * 0.2, IR, null, 0); px(x, sc[0] + u * 0.5, sc[1] - u, '#f4f7fa'); } // a painted ring and the boss
       arm(false);
-      if (a > 1) { var hit = TIP || AR[1].hd, A1 = AR[1], rr2 = Math.sqrt((hit[0] - A1.sh[0]) * (hit[0] - A1.sh[0]) + (hit[1] - A1.sh[1]) * (hit[1] - A1.sh[1])); dust(x, hit[0], gy - 1, 8, u, M.dk); smear(x, A1.sh, rr2, Math.atan2(hit[1] - A1.sh[1], hit[0] - A1.sh[0]), 1.5, 3 * u); }
+      if (mist) for (k = 0; k < 3; k++) { var fx = cx - H * 0.3 + k * H * 0.25 + ((f * H * 0.3 + k * 17) % (H * 0.2)), fy = gy - H * (0.04 + (k % 2) * 0.05); fpoly(x, [fx - H * 0.12, fy, fx - H * 0.05, fy - H * 0.05, fx + H * 0.06, fy - H * 0.04, fx + H * 0.12, fy + H * 0.01, fx, fy + H * 0.03], ['#8a98a6', '#a8b4c0', '#c8d2dc']); } // mist curling round its feet
+      if (a > 1 && guard) speed(x, TIP[0] - H * 0.15, TIP[1], H * 0.22, 3 * u);
+      else if (a > 1) { var hit = TIP || AR[1].hd, A1 = AR[1], rr2 = Math.sqrt((hit[0] - A1.sh[0]) * (hit[0] - A1.sh[0]) + (hit[1] - A1.sh[1]) * (hit[1] - A1.sh[1])); dust(x, hit[0], gy - 1, 8, u, M.dk); smear(x, A1.sh, rr2, Math.atan2(hit[1] - A1.sh[1], hit[0] - A1.sh[0]), 1.5, 3 * u); }
     }
   };
   // treasure mimic seen from the end: a banded chest whose domed lid is its upper jaw, hinged at the back, teeth on both
