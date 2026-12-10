@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CGV ScreenX 좌석 미리보기</title>
+<meta name="claude:search" content="CGV ScreenX 상영관의 좌석별 시야를 3D로 미리 보는 비공식 시뮬레이터. 좌석표에서 자리를 고르면 그 눈높이에서 본 정면 스크린과 양쪽 측면 스크린을 1인칭 3D로 보여 주고, 스크린까지 거리와 시야각, 명당 점수를 계산한다. 어두운 상영관 화면에 종이 티켓 모양 좌석 카드와 좌석 배치도가 있다. 영화관 좌석 시야 미리보기, 270도 파노라마 상영관 좌석 추천.">
+<meta name="theme-color" content="#0f0d10">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap">
+<style>
+/* VOICE everyday tool in a dark cinema: quiet chrome, the projected image is the only bright thing
+   IDEA a paper movie ticket and a printed seat chart, next to the view from that seat
+   PICTURE live first-person 3D view from the chosen seat: main screen plus both ScreenX side walls, drag to turn your head
+   COLOUR house black #0f0d10, velvet seat red #8e2b3f, projector ivory #f3ead6 for screens, ticket and selection
+   TYPE Barlow Condensed for ticket figures + Pretendard for text
+   LAYOUT laptop: ticket, seat chart and settings in a 390px column, 3D stage fills the right; phone: sticky 3D stage, then ticket, chart, settings */
+:root{color-scheme:dark;--bg:#0f0d10;--pn:#18151a;--pn2:#231f25;--ln:#322c33;--ink:#f4efe6;--mute:#aca3ab;--vel:#8e2b3f;--iv:#f3ead6;--ivk:#1d1618;--f:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;--fc:"Barlow Condensed","Pretendard Variable",sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--f);overflow-x:clip;word-break:keep-all;overflow-wrap:break-word;-webkit-font-smoothing:antialiased}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--iv);outline-offset:2px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 16px;border-bottom:1px solid var(--ln)}
+.brand{display:flex;align-items:center;flex-wrap:wrap;gap:2px 10px}
+h1{margin:0;font-size:24px;line-height:1.15;letter-spacing:-.02em}
+.badge{font-size:13px;line-height:20px;padding:0 9px;border:1px solid var(--ln);border-radius:99px;color:var(--mute)}
+.sub{flex-basis:100%;color:var(--mute);font-size:14px}
+.acts{display:flex;flex:none}
+.ib{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;padding:0 10px;border:0;border-radius:10px;background:none;font-size:14px}
+.ib:hover{background:var(--pn2)}
+.ib svg{width:19px;height:19px;flex:none}
+.app{display:flex;flex-direction:column}
+.stage{position:sticky;top:0;z-index:4;display:flex;flex-direction:column;gap:8px;padding:10px 16px;background:var(--bg);border-bottom:1px solid var(--ln)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tabs{display:inline-flex;gap:2px;padding:3px;border-radius:12px;background:var(--pn2)}
+.tabs button{min-height:38px;padding:0 14px;border:0;border-radius:9px;background:none;color:var(--mute);font-size:15px;font-weight:600}
+.tabs button[aria-pressed=true]{background:var(--iv);color:var(--ivk)}
+.tgs{display:flex;gap:6px}
+.tog{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--ln);border-radius:12px;background:var(--pn);font-size:14px;white-space:nowrap}
+.tog i{position:relative;width:30px;height:18px;border-radius:9px;background:var(--ln);transition:background .2s}
+.tog i::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--mute);transition:transform .2s}
+.tog[aria-pressed=true]{border-color:#8f8778}
+.tog[aria-pressed=true] i{background:var(--iv)}
+.tog[aria-pressed=true] i::after{transform:translateX(12px);background:var(--ivk)}
+.view{position:relative;height:clamp(210px,33svh,440px);border:1px solid var(--ln);border-radius:14px;overflow:hidden;background:#050405}
+.view canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none;cursor:grab}
+.view:has(canvas:focus-visible){outline:2px solid var(--iv)}
+.chip{position:absolute;left:10px;max-width:calc(100% - 20px);padding:5px 10px;border-radius:8px;background:rgba(8,7,9,.76);font-size:13px;pointer-events:none}
+.chip.t{top:10px}
+.chip.b{bottom:10px;color:var(--mute)}
+.nogl{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:24px;text-align:center;color:var(--mute)}
+.player{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;align-items:center;gap:4px 8px}
+.play{display:grid;place-items:center;width:48px;height:48px;border:0;border-radius:50%;background:var(--iv);color:var(--ivk)}
+.play svg{width:20px;height:20px}
+.tl{display:flex;flex-direction:column;gap:2px;padding-left:4px}
+.meta{overflow:hidden;font-size:13px;color:var(--mute);white-space:nowrap;text-overflow:ellipsis}
+.meta b{color:var(--ink);font-weight:600}
+.time{font:600 17px var(--fc);color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;margin:0;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(var(--iv),var(--iv)) 0/var(--p,0%) 100% no-repeat,var(--ln)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-8px;border:0;border-radius:50%;background:var(--iv)}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--ln)}
+input[type=range]::-moz-range-progress{height:4px;border-radius:2px;background:var(--iv)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border:0;border-radius:50%;background:var(--iv)}
+.side{display:flex;flex-direction:column;gap:14px;padding:14px 16px 40px}
+.ticket{position:relative;border-radius:16px;background:var(--iv);color:var(--ivk)}
+.tk-a{display:flex;align-items:flex-start;gap:12px;padding:14px 18px 10px}
+.lbl{display:block;margin-bottom:2px;font-size:13px;font-weight:600;opacity:.72}
+.pick{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
+.pick label{display:inline-flex;align-items:baseline;gap:3px;font-size:15px;font-weight:600}
+.big{-webkit-appearance:none;appearance:none;padding:0 17px 0 2px;border:0;border-radius:8px;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%231d1618' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 2px bottom 12px/11px;font:700 58px/1 var(--fc);cursor:pointer}
+.big option{background:#fff;color:#111;font:16px var(--f)}
+.big:focus-visible{outline-color:var(--ivk)}
+.stamp{display:grid;place-content:center;flex:none;width:80px;height:80px;margin-left:auto;border:2px solid var(--vel);border-radius:50%;color:var(--vel);text-align:center;line-height:1.05;transform:rotate(-8deg)}
+.stamp b{font:700 34px/1 var(--fc)}
+.stamp span{font-size:13px;font-weight:700}
+.tk-b{position:relative;padding:12px 18px 14px;border-top:2px dashed rgba(29,22,24,.28)}
+.tk-b::before,.tk-b::after{content:"";position:absolute;top:-1px;width:22px;height:22px;border-radius:50%;background:var(--bg);transform:translateY(-50%)}
+.tk-b::before{left:-11px}
+.tk-b::after{right:-11px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
+.stats div+div{padding-left:12px;border-left:1px solid rgba(29,22,24,.16)}
+.stats dt{font-size:13px;font-weight:600;line-height:1.3;opacity:.72}
+.stats dd{margin:4px 0 0;font:700 34px/1 var(--fc);white-space:nowrap}
+.stats small{margin-left:1px;font-size:17px}
+.verdict{margin:10px 0 0;font-size:14px;line-height:1.45}
+.panel{padding:14px 16px 16px;border:1px solid var(--ln);border-radius:16px;background:var(--pn)}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h2{margin:0;font-size:17px;letter-spacing:-.01em}
+.pill{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border:1px solid #a39d92;border-radius:99px;background:none;color:var(--iv);font-size:14px;font-weight:600}
+.pill:hover{background:#2a2628}
+.pill svg{width:16px;height:16px}
+#map{display:block;width:100%;max-width:440px;height:auto;margin:8px auto 0;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#map text{font-family:var(--f);font-size:.8px;fill:var(--mute);text-anchor:middle;dominant-baseline:central}
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:8px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;margin-right:6px;vertical-align:1px;background:var(--iv)}
+.lg-sel{width:11px;height:11px;border-radius:3px}
+.lg-scr{width:16px;height:3px;border-radius:2px}
+.legend .tot{margin-left:auto}
+.scale{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:var(--mute);white-space:nowrap}
+.scale i{flex:1;height:8px;border-radius:4px;background:linear-gradient(90deg,#3d1622,#b4384e,#f6e7c8)}
+.field{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;font-size:14px;color:var(--mute)}
+.sel{-webkit-appearance:none;appearance:none;min-height:44px;padding:0 36px 0 14px;border:1px solid var(--ln);border-radius:12px;background:var(--pn2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23f3ead6' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 13px center/11px;color:var(--ink);font-size:16px}
+.acc{border-top:1px solid var(--ln)}
+.acc>summary{display:flex;align-items:center;justify-content:space-between;min-height:54px;font-weight:600;list-style:none;cursor:pointer}
+.acc>summary::-webkit-details-marker{display:none}
+.acc>summary::after{content:"";width:8px;height:8px;margin-right:4px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);transition:transform .2s}
+.acc[open]>summary::after{transform:rotate(-135deg)}
+.in{display:flex;flex-direction:column;gap:16px;padding-bottom:18px}
+.rg label{display:flex;justify-content:space-between;font-size:14px;color:var(--mute)}
+.rg output{color:var(--ink);font-weight:600}
+.hint{margin:2px 0 0;font-size:13px;color:var(--mute)}
+.flab{display:block;margin-bottom:6px;font-size:14px;color:var(--mute)}
+.seg{display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--pn2)}
+.seg label{position:relative;display:grid;flex:1;place-items:center;min-height:38px;border-radius:9px;color:var(--mute);font-size:14px;text-align:center;cursor:pointer}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){background:var(--iv);color:var(--ivk);font-weight:600}
+.seg label:has(input:focus-visible){outline:2px solid var(--iv);outline-offset:1px}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--iv)}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;margin:0}
+.kv dt,.kv dd{padding:9px 0;border-bottom:1px solid var(--ln);font-size:14px}
+.kv dt{color:var(--mute)}
+.kv dd{margin:0;padding-left:12px;text-align:right;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rc{display:grid;grid-template-columns:20px minmax(0,1fr) 86px;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 8px;border:0;border-radius:8px;background:none;text-align:left}
+.rc:hover,.rc[aria-current=true]{background:var(--pn2)}
+.rc b{font:700 18px var(--fc);color:var(--mute)}
+.rc[aria-current=true] b{color:var(--iv)}
+.bars{position:relative;height:10px;border-radius:5px;background:var(--pn2)}
+.rc[aria-current=true] .bars{background:var(--ln)}
+.bars i{position:absolute;top:0;bottom:0;left:0;border-radius:5px}
+.bars .bp{background:var(--vel)}
+.bars .bf{background:var(--iv)}
+.rc span:last-child{font-size:13px;color:var(--mute);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.note{margin:4px 0 0;font-size:13px;line-height:1.55;color:var(--mute)}
+dialog{width:min(560px,calc(100% - 32px));max-height:calc(100% - 48px);padding:22px 22px 18px;border:1px solid var(--ln);border-radius:18px;background:var(--pn);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.62)}
+dialog h2{margin-bottom:10px;font-size:22px}
+dialog h3{margin:18px 0 6px;font-size:16px}
+dialog ol{margin:0;padding-left:20px}
+dialog li,dialog p{font-size:15px}
+dialog .kv dd{white-space:normal}
+dialog img{display:block;width:100%;margin:8px 0;border-radius:10px}
+dialog textarea{width:100%;min-height:96px;padding:10px;border:1px solid var(--ln);border-radius:10px;background:var(--pn2);font-size:16px}
+.dl-x{display:flex;justify-content:flex-end;margin-top:14px}
+.toast{position:fixed;left:50%;bottom:24px;z-index:9;max-width:calc(100% - 32px);padding:10px 16px;border-radius:12px;background:var(--iv);color:var(--ivk);font-size:14px;font-weight:600;opacity:0;transform:translate(-50%,16px);transition:opacity .2s,transform .2s;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media(min-width:680px) and (max-width:959px){.side{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;column-gap:16px}.side>.panel{grid-column:2;grid-row:1/span 5}.side>:not(.panel){grid-column:1}}
+@media(min-width:960px){html,body{height:100%}body{display:flex;flex-direction:column;overflow:hidden}.sub{flex-basis:auto}.app{display:grid;flex:1;grid-template-columns:390px minmax(0,1fr);min-height:0}.side{grid-column:1;grid-row:1;overflow-y:auto;padding:18px 20px 40px;border-right:1px solid var(--ln)}.stage{position:static;grid-column:2;grid-row:1;min-height:0;padding:16px 24px 18px;border:0}.view{flex:1;height:auto;min-height:0}}
+@media(max-width:600px){h1{flex-basis:100%;font-size:22px}.sub{flex:1 1 0}.ib span,.long{display:none}.tog{padding:0 11px}.tog i{display:none}.tog[aria-pressed=true]{background:var(--iv);color:var(--ivk)}.tabs button{padding:0 11px}.player{gap:4px}}
+@media(max-height:620px) and (max-width:959px){.stage{position:static}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>ScreenX 미리보기</h1><span class="badge">비공식</span>
+    <span class="sub" id="sub">CGV ScreenX관 · 표준 구조 가정</span>
+  </div>
+  <nav class="acts" aria-label="도구">
+    <button class="ib" id="bHelp" aria-label="이용 안내"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.3"/><circle cx="12" cy="16.9" r=".5" fill="currentColor"/></svg><span>이용 안내</span></button>
+    <button class="ib" id="bSave" aria-label="시야 저장"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg><span>시야 저장</span></button>
+    <button class="ib" id="bShare" aria-label="공유"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="m8.2 10.8 7.6-4.1M8.2 13.2l7.6 4.1"/></svg><span>공유</span></button>
+  </nav>
+</header>
+<div class="app">
+  <main class="stage">
+    <div class="bar">
+      <div class="tabs" role="group" aria-label="보기">
+        <button aria-pressed="true" data-v="pov">좌석 시점</button>
+        <button aria-pressed="false" data-v="all">전체 구조</button>
+      </div>
+      <div class="tgs">
+        <button class="tog" id="cLight" aria-pressed="false"><i></i><span><span class="long">상영관 </span>조명</span></button>
+        <button class="tog" id="cSide" aria-pressed="true"><i></i><span>측면<span class="long"> 스크린</span></span></button>
+      </div>
+    </div>
+    <div class="view" id="view">
+      <canvas id="gl" tabindex="0" aria-label="선택한 좌석에서 본 3D 상영관. 드래그하거나 방향키로 둘러볼 수 있어요"></canvas>
+      <div class="chip t" id="vChip">G열 12번 시점</div>
+      <div class="chip b" id="vHint">드래그로 고개 돌리기</div>
+    </div>
+    <div class="player">
+      <button class="play" id="bPlay" aria-label="재생"></button>
+      <div class="tl">
+        <div class="meta"><b>해질녘 협곡 비행</b> · 직접 만든 3면 데모 영상</div>
+        <input type="range" id="rT" min="0" max="60" step="0.1" value="0" aria-label="재생 위치">
+      </div>
+      <span class="time" id="vTime">0:00 / 1:00</span>
+      <button class="ib" id="bRe" aria-label="시점 초기화"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg></button>
+      <button class="ib" id="bFull" aria-label="전체 화면"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    </div>
+  </main>
+  <aside class="side">
+    <section class="ticket" aria-label="선택 좌석">
+      <div class="tk-a">
+        <div>
+          <span class="lbl">선택 좌석</span>
+          <div class="pick">
+            <label><select class="big" id="sRow" aria-label="열"></select>열</label>
+            <label><select class="big" id="sNum" aria-label="번호"></select>번</label>
+          </div>
+        </div>
+        <div class="stamp"><b id="vScore">–</b><span>명당 점수</span></div>
+      </div>
+      <div class="tk-b">
+        <dl class="stats">
+          <div><dt>스크린까지</dt><dd><span id="vDist">–</span><small>m</small></dd></div>
+          <div><dt>정면 시야각</dt><dd><span id="vFov">–</span><small>°</small></dd></div>
+          <div><dt>ScreenX 시야각</dt><dd><span id="vPano">–</span><small>°</small></dd></div>
+        </dl>
+        <p class="verdict" id="vVerdict"></p>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="ph"><h2>좌석 배치</h2><button class="pill" id="bBest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4l-5.3 3 1.2-6-4.5-4.1 6-.7z"/></svg>명당 찾기</button></div>
+      <svg id="map" role="img" aria-label="좌석 배치도. 좌석을 누르면 그 자리 시점으로 바뀌어요"></svg>
+      <div class="legend"><span><i class="lg-sel"></i>선택 좌석</span><span><i class="lg-scr"></i>스크린</span><span class="tot" id="vTot"></span></div>
+      <div class="scale" id="scale" hidden></div>
+      <label class="field">표시 기준<select class="sel" id="sMode"></select></label>
+    </section>
+    <details class="acc">
+      <summary>관람 설정</summary>
+      <div class="in">
+        <div class="rg"><label for="rH">내 키 <output id="oH"></output></label><input type="range" id="rH" min="145" max="195" step="1"><p class="hint" id="hH"></p></div>
+        <div class="rg"><label for="rF">앞사람 키 <output id="oF"></output></label><input type="range" id="rF" min="145" max="195" step="1"><p class="hint" id="hF"></p></div>
+        <label class="chk"><input type="checkbox" id="cCrowd">다른 관객 표시 (만석 가정)</label>
+        <div><span class="flab" id="lFov">좌석 시점 가로 화각</span><div class="seg" role="radiogroup" aria-labelledby="lFov"><label><input type="radio" name="fov" value="70">70°</label><label><input type="radio" name="fov" value="100">100°</label><label><input type="radio" name="fov" value="120">120°</label></div><p class="hint">넓을수록 측면 스크린이 함께 보이지만 화면 가장자리는 늘어나 보여요.</p></div>
+        <div><span class="flab" id="lSrc">스크린 영상</span><div class="seg" role="radiogroup" aria-labelledby="lSrc"><label><input type="radio" name="src" value="demo">데모 영상</label><label><input type="radio" name="src" value="grid">테스트 그리드</label></div></div>
+      </div>
+    </details>
+    <details class="acc" open>
+      <summary>시야 상세 수치</summary>
+      <div class="in"><dl class="kv" id="kv"></dl></div>
+    </details>
+    <details class="acc">
+      <summary>같은 번호 열별 비교</summary>
+      <div class="in" style="gap:4px"><p class="hint"><span id="rcN"></span> · 긴 막대는 ScreenX 시야각, 밝은 막대는 정면 시야각이에요. 누르면 그 열로 옮겨요.</p><div id="rc"></div></div>
+    </details>
+    <p class="note">CJ CGV · CJ 4DPLEX와 관계없는 비공식 시뮬레이터예요. 상영관 치수는 일반적인 ScreenX관을 가정한 추정치라 실제 지점과 다를 수 있어요.</p>
+  </aside>
+</div>
+<dialog id="dlg" aria-labelledby="dlgH"><div id="dlgB"></div><div class="dl-x"><button class="pill" id="dlgX">닫기</button></div></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+// 가정한 상영관 치수(m). 실제 지점 값으로 바꾸면 좌석표, 3D, 모든 수치가 다시 계산돼요.
+const HALL = {
+  w: 18, len: 20, ceil: 9.6,
+  scr: { w: 14, h: 5.86, y0: 1.6 },              // 정면 스크린 2.39:1, 바닥에서 띄운 높이
+  side: { z0: 0.5, z1: 13, y0: 2.4, y1: 8 },     // 양쪽 벽 ScreenX 영상: 스크린에서 떨어진 거리, 높이
+  rows: 'ABCDEFGHIJKL', z0: 5.6, pitch: 1.12, step: 0.36,
+  blocks: [4, 14, 4], seatW: 0.56, aisle: 1.2,
+};
+const DEG = 180 / Math.PI, DUR = 60, KEY = 'screenx-seat-v1', IV = '#f3ead6';
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rise = i => i === 0 ? 0 : 0.18 + (i - 1) * HALL.step;   // 열 바닥 높이: B열 0.18m, 이후 단차
+const eyeOf = cm => 0.45 + 0.45 * cm / 100;                  // 앉은 눈높이 ≈ 좌판 0.45m + 키의 45%
+
+const seats = [], byId = {};
+const rowW = HALL.blocks.reduce((a, b) => a + b, 0) * HALL.seatW + (HALL.blocks.length - 1) * HALL.aisle;
+[...HALL.rows].forEach((r, i) => {
+  let x = -rowW / 2 + HALL.seatW / 2, n = 0;
+  for (const b of HALL.blocks) {
+    for (let k = 0; k < b; k++) { n += 1; const s = { id: r + n, r, i, n, x, z: HALL.z0 + i * HALL.pitch, f: rise(i) }; seats.push(s); byId[s.id] = s; x += HALL.seatW; }
+    x += HALL.aisle;
+  }
+});
+const perRow = seats.length / HALL.rows.length;
+const MODES = { base: '기본 좌석표', score: '명당 점수', pano: 'ScreenX 시야각', fov: '정면 시야각' };
+
+const st = { seat: 'G12', h: 171, fh: 171, crowd: true, fov: 100, src: 'demo', mode: 'base', view: 'pov', light: false, sides: true, play: !matchMedia('(prefers-reduced-motion: reduce)').matches, t: 0 };
+try {
+  const o = JSON.parse(localStorage.getItem(KEY) || '{}');
+  if (byId[o.seat]) st.seat = o.seat;
+  if (o.h >= 145 && o.h <= 195) st.h = Math.round(o.h);
+  if (o.fh >= 145 && o.fh <= 195) st.fh = Math.round(o.fh);
+  if ([70, 100, 120].includes(o.fov)) st.fov = o.fov;
+  if (typeof o.crowd === 'boolean') st.crowd = o.crowd;
+  if (o.src === 'grid') st.src = 'grid';
+  if (Object.keys(MODES).includes(o.mode)) st.mode = o.mode;
+} catch (e) {}
+const fromHash = () => { try { return decodeURIComponent(location.hash.slice(1)); } catch (e) { return ''; } };
+if (byId[fromHash()]) st.seat = fromHash();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ seat: st.seat, h: st.h, fh: st.fh, fov: st.fov, crowd: st.crowd, src: st.src, mode: st.mode })); } catch (e) {} };
+
+function metrics(s) {
+  const S = HALL.scr, eye = eyeOf(st.h), ex = s.x, ey = s.f + eye, ez = s.z + 0.1, cy = S.y0 + S.h / 2, wall = HALL.w / 2, z1 = HALL.side.z1;
+  const fov = (Math.atan((S.w / 2 - ex) / ez) + Math.atan((S.w / 2 + ex) / ez)) * DEG;
+  const vfov = (Math.atan((S.y0 + S.h - ey) / ez) - Math.atan((S.y0 - ey) / ez)) * DEG;
+  const up = Math.atan((cy - ey) / ez) * DEG, off = Math.atan(Math.abs(ex) / ez) * DEG;
+  const eL = Math.atan2(wall + ex, ez - z1) * DEG, eR = Math.atan2(wall - ex, ez - z1) * DEG;   // 정면 기준 측면 영상 뒤끝 각도
+  const pano = eL + eR, top = eyeOf(st.fh) + 0.11;
+  let obs = 0;
+  for (const k of [1, 2]) {   // 1·2열 앞사람 정수리가 화면 아래를 가리는 넓이(머리 폭 16cm)
+    if (s.i < k) break;
+    const d = k * HALL.pitch, hit = ey + (rise(s.i - k) + top - ey) * ez / d, hh = Math.min(hit, S.y0 + S.h) - S.y0;
+    if (hh > 0) obs += hh / S.h * Math.min(1, 0.16 * ez / d / S.w) * 0.8;
+  }
+  obs *= 100;
+  const score = Math.round(clamp(100 - 1.1 * Math.max(0, Math.abs(fov - 55) - 5) - 0.35 * Math.max(0, Math.abs(pano - 205) - 15) - 1.3 * off - 1.2 * Math.max(0, up - 12) - 1.2 * Math.max(0, -4 - up) - 4 * obs, 0, 100));
+  return { eye, ey, ez, dist: Math.hypot(ex, cy - ey, ez), fov, vfov, up, off, eL, eR, pano, obs, score };
+}
+const verdict = M => {
+  const p = M.pano, x = [];
+  x.push(p >= 235 ? '측면 영상이 내 뒤쪽까지 이어져요. 양옆을 다 보려면 고개를 크게 돌려야 해요.' : p >= 185 ? '측면 영상이 양옆 시야를 채우는 ScreenX 몰입 구간이에요.' : p >= 150 ? '측면 영상까지 한눈에 들어와 편하지만 감싸는 느낌은 덜해요.' : '측면 영상이 앞쪽에만 보여 ScreenX 효과가 약해요.');
+  if (M.fov > 80) x.push('정면 스크린이 시야를 넘칠 만큼 가까워요.');
+  else if (M.off > 18) x.push('정면이 비스듬하게 보여요.');
+  if (M.up > 20) x.push('고개를 꽤 들어야 해요.');
+  if (M.obs >= 1) x.push('앞사람 머리가 화면 아래쪽을 가릴 수 있어요.');
+  return x.slice(0, 3).join(' ');
+};
+
+const MS = {}; let range = [0, 1], G = null, shown = null;
+const RAMP = [[61, 22, 34], [180, 56, 78], [246, 231, 200]];
+const ramp = t => { t = clamp(t, 0, 1); const k = t < .5 ? 0 : 1, u = t < .5 ? t * 2 : t * 2 - 1; return 'rgb(' + RAMP[k].map((v, j) => Math.round(v + (RAMP[k + 1][j] - v) * u)).join(',') + ')'; };
+const seatColor = s => st.mode === 'base' ? '#8e2b3f' : ramp((MS[s.id][st.mode] - range[0]) / (range[1] - range[0] || 1));
+
+const sRow = $('sRow'), sNum = $('sNum'), sMode = $('sMode'), map = $('map'), rH = $('rH'), rF = $('rF'), rT = $('rT');
+sRow.innerHTML = [...HALL.rows].map(r => `<option>${r}</option>`).join('');
+sNum.innerHTML = Array.from({ length: perRow }, (_, k) => `<option>${k + 1}</option>`).join('');
+sMode.innerHTML = Object.entries(MODES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+$('vTot').textContent = `총 ${seats.length}석`;
+$('sub').textContent = `CGV ScreenX관 · 표준 구조 가정 · ${HALL.rows.length}열 ${seats.length}석`;
+
+function drawMap() {
+  const S = HALL.scr, sd = HALL.side, W = HALL.w / 2, c = byId[st.seat], lastR = HALL.rows[HALL.rows.length - 1], lastZ = byId[lastR + 1].z;
+  let h = `<rect x="${-W}" y="0" width="${2 * W}" height="${HALL.len}" rx=".3" fill="none" stroke="#3a333b" stroke-width=".07"/>`;
+  h += `<line x1="${-S.w / 2}" y1=".12" x2="${S.w / 2}" y2=".12" stroke="${IV}" stroke-opacity=".16" stroke-width="1"/><line x1="${-S.w / 2}" y1=".12" x2="${S.w / 2}" y2=".12" stroke="${IV}" stroke-width=".24" stroke-linecap="round"/><text x="0" y="-.72">정면 스크린</text>`;
+  for (const sx of [-1, 1]) h += `<line x1="${sx * W}" y1="${sd.z0}" x2="${sx * W}" y2="${sd.z1}" stroke="${IV}" stroke-width=".24" stroke-linecap="round"/><text transform="translate(${sx * (W + .55)} ${(sd.z0 + sd.z1) / 2}) rotate(${sx * 90})">측면 스크린</text>`;
+  const ez = c.z + .1;
+  h += [-S.w / 2, S.w / 2].map(x => `<line x1="${c.x}" y1="${ez}" x2="${x}" y2="0" stroke="${IV}" stroke-opacity=".55" stroke-width=".05"/>`).join('');
+  h += [-W, W].map(x => `<line x1="${c.x}" y1="${ez}" x2="${x}" y2="${sd.z1}" stroke="#d8546c" stroke-width=".05" stroke-dasharray=".25 .18"/>`).join('');
+  h += [...HALL.rows].map((r, i) => `<text x="${-W + .72}" y="${HALL.z0 + i * HALL.pitch}">${r}</text>`).join('');
+  let n0 = 0; const ends = [];
+  HALL.blocks.forEach(b => { ends.push(n0 + 1, n0 + b); n0 += b; });
+  h += ends.map(n => `<text x="${byId[lastR + n].x}" y="${lastZ + 1}">${n}</text>`).join('');
+  h += seats.map(s => `<rect x="${(s.x - .23).toFixed(2)}" y="${(s.z - .21).toFixed(2)}" width=".46" height=".42" rx=".1" fill="${s.id === st.seat ? IV : seatColor(s)}"><title>${s.r}열 ${s.n}번 · 명당 ${MS[s.id].score}점</title></rect>`).join('');
+  h += `<rect x="${(c.x - .42).toFixed(2)}" y="${(c.z - .4).toFixed(2)}" width=".84" height=".8" rx=".22" fill="none" stroke="${IV}" stroke-width=".09"/>`;
+  map.setAttribute('viewBox', `${-W - 1.15} -1.6 ${2 * W + 2.3} ${HALL.len + 2.2}`);
+  map.innerHTML = h;
+}
+function drawRows() {
+  const n = byId[st.seat].n;
+  $('rcN').textContent = `${n}번 좌석 기준`;
+  $('rc').innerHTML = [...HALL.rows].map(r => { const id = r + n, M = MS[id]; return `<button class="rc" data-id="${id}" aria-current="${id === st.seat}"><b>${r}</b><span class="bars"><i class="bp" style="width:${(M.pano / 3.6).toFixed(1)}%"></i><i class="bf" style="width:${(M.fov / 3.6).toFixed(1)}%"></i></span><span>${Math.round(M.pano)}° · ${Math.round(M.fov)}°</span></button>`; }).join('');
+}
+function select(id) {
+  if (!byId[id]) return;
+  const changed = id !== shown, s = byId[id], M = MS[id];
+  shown = st.seat = id;
+  sRow.value = s.r; sNum.value = String(s.n);
+  $('vScore').textContent = M.score; $('vDist').textContent = M.dist.toFixed(1); $('vFov').textContent = Math.round(M.fov); $('vPano').textContent = Math.round(M.pano);
+  $('vVerdict').textContent = verdict(M);
+  $('kv').innerHTML = [
+    ['화면 중심까지 직선거리', M.dist.toFixed(1) + 'm'],
+    ['정면 스크린 수평 시야각', M.fov.toFixed(1) + '°'],
+    ['정면 스크린 수직 시야각', M.vfov.toFixed(1) + '°'],
+    ['화면 중심 올려보기', (M.up < 0 ? '↓' : '↑') + Math.abs(M.up).toFixed(1) + '°'],
+    ['화면 중심에서 벗어난 각도', M.off.toFixed(1) + '°'],
+    ['측면 영상 뒤끝 · 왼쪽 / 오른쪽', `${Math.round(M.eL)}° / ${Math.round(M.eR)}°`],
+    ['ScreenX 전체 수평 시야각', M.pano.toFixed(1) + '°'],
+    ['앞사람 예상 가림', M.obs < .05 ? '없음' : M.obs.toFixed(1) + '%'],
+    ['눈높이 · 맨 앞 바닥 기준', M.ey.toFixed(2) + 'm'],
+  ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+  viewUi(); drawRows(); drawMap();
+  if (G) G.seat(s, M, changed);
+  save();
+  if (fromHash() !== id) try { location.replace('#' + id); } catch (e) {}
+}
+function refresh() {
+  for (const s of seats) MS[s.id] = metrics(s);
+  if (st.mode !== 'base') { const v = seats.map(s => MS[s.id][st.mode]); range = [Math.min(...v), Math.max(...v)]; }
+  const u = st.mode === 'score' ? '점' : '°';
+  $('scale').hidden = st.mode === 'base';
+  $('scale').innerHTML = `<span>낮음 ${Math.round(range[0])}${u}</span><i></i><span>${Math.round(range[1])}${u} 높음</span>`;
+  $('oH').textContent = st.h + ' cm'; $('oF').textContent = st.fh + ' cm';
+  $('hH').textContent = `앉은 눈높이 약 ${eyeOf(st.h).toFixed(2)}m · 자세에 따라 몇 cm 달라져요.`;
+  $('hF').textContent = `앞사람 정수리 약 ${(eyeOf(st.fh) + .11).toFixed(2)}m · 가림 수치와 3D 관객에 반영돼요.`;
+  [rH, rF].forEach(setP);
+  select(st.seat);
+}
+const setP = el => el.style.setProperty('--p', (el.value - el.min) / (el.max - el.min) * 100 + '%');
+const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+const timeUi = () => { rT.value = st.t; setP(rT); $('vTime').textContent = `${fmt(st.t)} / ${fmt(DUR)}`; };
+const IC = { play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>', pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" fill="currentColor"/></svg>' };
+const setPlay = () => { $('bPlay').innerHTML = st.play ? IC.pause : IC.play; $('bPlay').setAttribute('aria-label', st.play ? '일시정지' : '재생'); };
+function viewUi() {
+  const s = byId[st.seat];
+  $('vChip').textContent = `${s.r}열 ${s.n}번 ${st.view === 'pov' ? '시점' : '· 전체 구조'}`;
+  $('vHint').textContent = st.view === 'pov' ? '드래그로 고개 돌리기' : '드래그로 회전 · 휠·핀치로 확대';
+}
+let tt;
+const toast = m => { const el = $('toast'); el.textContent = m; el.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('on'), 2400); };
+const dlg = $('dlg');
+const openDlg = html => { $('dlgB').innerHTML = html; try { dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); } };
+$('dlgX').onclick = () => dlg.close();
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+
+function init3d(view, glc, onTime) {
+  if (!window.THREE) throw new Error('three.js not loaded');
+  const T = THREE, S = HALL.scr, sd = HALL.side, Wd = HALL.w, L = HALL.len, C = HALL.ceil, last = HALL.rows.length - 1, H2 = Math.PI / 2;
+  const R = new T.WebGLRenderer({ canvas: glc, antialias: true, preserveDrawingBuffer: true });
+  R.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  const scene = new T.Scene(); scene.background = new T.Color(0x050405);
+  const cam = new T.PerspectiveCamera(60, 1, 0.05, 200);
+  let dirty = true;
+  const std = c => new T.MeshStandardMaterial({ color: c, roughness: .92, metalness: 0 });
+  const flat = (c, o) => new T.MeshBasicMaterial(Object.assign({ color: c }, o));
+  const PL = (w, h) => new T.PlaneGeometry(w, h);
+  const add = (geo, m, p, r) => { const o = new T.Mesh(geo, m); o.position.set(p[0], p[1], p[2]); if (r) o.rotation.set(r[0], r[1], r[2]); scene.add(o); return o; };
+  const uvs = (g, a, b) => { const u = g.attributes.uv; for (let k = 0; k < u.count; k++) u.setX(k, a + u.getX(k) * (b - a)); return g; };
+
+  // 벽은 안쪽만 그려서, 밖에서 보는 전체 구조 시점에선 앞쪽 벽과 천장이 비쳐 보여요
+  const wallM = std(0x1c1a20);
+  add(PL(Wd, C), std(0x141217), [0, C / 2, 0]);
+  add(PL(Wd, C), std(0x131116), [0, C / 2, L], [0, Math.PI, 0]);
+  add(PL(L, C), wallM, [-Wd / 2, C / 2, L / 2], [0, H2, 0]);
+  add(PL(L, C), wallM, [Wd / 2, C / 2, L / 2], [0, -H2, 0]);
+  add(PL(Wd, L), std(0x0d0c0f), [0, C, L / 2], [H2, 0, 0]);
+  add(PL(Wd, L), std(0x221a1f), [0, 0, L / 2], [-H2, 0, 0]);
+  const carpet = std(0x271d23);
+  for (let i = 1; i <= last; i++) {
+    const z = HALL.z0 + i * HALL.pitch, za = z - HALL.pitch / 2, zb = i === last ? L : z + HALL.pitch / 2, h = rise(i);
+    add(new T.BoxGeometry(Wd - .02, h, zb - za), carpet, [0, h / 2, (za + zb) / 2]);
+  }
+  const aisleX = []; { let x = -rowW / 2; HALL.blocks.slice(0, -1).forEach(b => { x += b * HALL.seatW + HALL.aisle / 2; aisleX.push(x); x += HALL.aisle / 2; }); }
+  const stepG = new T.BoxGeometry(.3, .035, .02), stepM = flat(0xffc98f);
+  for (let i = 1; i <= last; i++) for (const ax of aisleX) add(stepG, stepM, [ax, rise(i) - .06, HALL.z0 + (i - .5) * HALL.pitch - .012]);
+  const exitM = flat(0x22c66b);
+  for (const sx of [-1, 1]) { add(PL(.7, .26), exitM, [sx * (Wd / 2 - .8), 2.4, .03]); add(PL(.7, .26), exitM, [sx * (Wd / 2 - .8), rise(last) + 2.5, L - .03], [0, Math.PI, 0]); }
+
+  // 영상 한 장(왼쪽 벽 | 정면 | 오른쪽 벽)을 세 면에 이어 붙여요
+  const cv = document.createElement('canvas'); cv.width = 3072; cv.height = 384;
+  const cx = cv.getContext('2d');
+  const tex = new T.CanvasTexture(cv); tex.anisotropy = Math.min(8, R.capabilities.getMaxAnisotropy());
+  add(PL(S.w + .5, S.h + .5), flat(0x020202), [0, S.y0 + S.h / 2, .02]);
+  add(uvs(PL(S.w, S.h), 1 / 3, 2 / 3), flat(0xffffff, { map: tex }), [0, S.y0 + S.h / 2, .04]);
+  const sideOn = flat(0xffffff, { map: tex }), sideOff = std(0x4a464f), sy = (sd.y0 + sd.y1) / 2, sz = (sd.z0 + sd.z1) / 2;
+  const walls = [add(uvs(PL(sd.z1 - sd.z0, sd.y1 - sd.y0), 0, 1 / 3), sideOn, [-Wd / 2 + .03, sy, sz], [0, H2, 0]), add(uvs(PL(sd.z1 - sd.z0, sd.y1 - sd.y0), 2 / 3, 1), sideOn, [Wd / 2 - .03, sy, sz], [0, -H2, 0])];
+  add(PL(1.4, .45), flat(0xfff3d8), [0, 8.4, L - .03], [0, Math.PI, 0]);
+  const bg = new T.BufferGeometry(), P = [0, 8.4, L - .1], cs = [[-S.w / 2, S.y0], [S.w / 2, S.y0], [S.w / 2, S.y0 + S.h], [-S.w / 2, S.y0 + S.h]], bv = [];
+  for (let k = 0; k < 4; k++) bv.push(...P, cs[k][0], cs[k][1], .05, cs[(k + 1) % 4][0], cs[(k + 1) % 4][1], .05);
+  bg.setAttribute('position', new T.Float32BufferAttribute(bv, 3));
+  const beam = add(bg, flat(0xfff0d0, { transparent: true, opacity: .035, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }), [0, 0, 0]);
+
+  const n = seats.length, m4 = new T.Matrix4(), seatM = new T.MeshStandardMaterial({ color: 0xffffff, roughness: .8 }), crowdM = std(0x34303a);
+  const inst = (geo, m) => { const o = new T.InstancedMesh(geo, m, n); o.frustumCulled = false; scene.add(o); return o; };
+  const cush = inst(new T.BoxGeometry(.5, .14, .46), seatM), back = inst(new T.BoxGeometry(.5, .66, .12), seatM);
+  const heads = inst(new T.SphereGeometry(.105, 16, 12), crowdM), bods = inst(new T.BoxGeometry(.42, .56, .24), crowdM);
+  seats.forEach((s, k) => { cush.setMatrixAt(k, m4.makeTranslation(s.x, s.f + .44, s.z)); back.setMatrixAt(k, m4.makeTranslation(s.x, s.f + .8, s.z + .27)); });
+
+  const amb = new T.AmbientLight(0xffffff, .15); scene.add(amb);
+  const spill = new T.PointLight(0xffe9d2, 1.1, 34, 1.4); spill.position.set(0, 4.6, 3.5); scene.add(spill);
+  const sideLs = [-1, 1].map(sx => { const l = new T.PointLight(0xffd9b8, .6, 16, 1.5); l.position.set(sx * 7, 5.4, 6.5); scene.add(l); return l; });
+  const house = [[-5, 6], [5, 6], [-5, 14], [5, 14]].map(([x, z]) => { const l = new T.PointLight(0xfff2e0, 0, 16, 1.5); l.position.set(x, C - .4, z); scene.add(l); return l; });
+
+  const pin = new T.Group(); scene.add(pin);
+  const cone = new T.Mesh(new T.ConeGeometry(.2, .45, 18), flat(0xf3ead6)); cone.rotation.x = Math.PI; cone.position.y = .22; pin.add(cone);
+  const lc = document.createElement('canvas'); lc.width = 256; lc.height = 96;
+  const lx = lc.getContext('2d'), ltex = new T.CanvasTexture(lc);
+  const lab = new T.Sprite(new T.SpriteMaterial({ map: ltex, depthTest: false })); lab.scale.set(1.6, .6, 1); lab.position.y = 1; lab.renderOrder = 9; pin.add(lab);
+  const lg = new T.BufferGeometry(), lcol = [];
+  lg.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(36), 3));
+  for (let k = 0; k < 12; k++) lcol.push(...(k < 8 ? [.95, .92, .84] : [.85, .3, .42]));
+  lg.setAttribute('color', new T.Float32BufferAttribute(lcol, 3));
+  const lines = new T.LineSegments(lg, new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: .8 })); lines.frustumCulled = false; scene.add(lines);
+
+  const frac = v => v - Math.floor(v);
+  const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const ridge = (u, s) => (Math.sin(u + s) * .5 + Math.sin(u * 2.17 + s * 1.3) * .3 + Math.sin(u * 4.93 + s * 2.1) * .2 + 1) / 2;
+  const LAY = [[.70, .17, 9, .03, '#7b4b6b', 1.3, 0], [.79, .21, 12, .06, '#4b2b4a', 2.1, .02], [.89, .27, 16, .11, '#26162b', 3.7, .05], [1.02, .62, 10, .24, '#0e0a12', 5.9, .2]];
+  function demo(t) {
+    const W = cv.width, H = cv.height, mid = W / 2, hz = H * .74;
+    let g = cx.createLinearGradient(0, 0, 0, H);
+    [[0, '#0b1233'], [.38, '#3b2a5c'], [.6, '#c2566b'], [.72, '#ffae69'], [.76, '#ffdca0']].forEach(([o, c]) => g.addColorStop(o, c));
+    cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+    cx.fillStyle = '#fff';
+    for (let k = 0; k < 140; k++) { const a = frac(Math.sin(k * 12.9898) * 43758.5453), b = frac(Math.sin(k * 78.233) * 12345.678); cx.globalAlpha = (.25 + .6 * Math.abs(Math.sin(t * 1.7 + k))) * (1 - b); cx.fillRect(a * W, b * H * .45, 2, 2); }
+    cx.globalAlpha = 1;
+    g = cx.createRadialGradient(mid, hz, 0, mid, hz, H * 1.1);
+    g.addColorStop(0, 'rgba(255,240,200,1)'); g.addColorStop(.06, 'rgba(255,214,150,.95)'); g.addColorStop(.25, 'rgba(255,150,90,.35)'); g.addColorStop(1, 'rgba(255,120,80,0)');
+    cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+    for (const [base, amp, fq, sp, col, seed, from] of LAY) {   // 지형이 가운데서 양옆 벽으로 흘러가 앞으로 나는 느낌을 줘요
+      cx.fillStyle = col; cx.beginPath(); cx.moveTo(0, H);
+      for (let x = 0; x <= W; x += 6) {
+        const d = Math.abs(x - mid), u = (Math.log(d + 40) - sp * t) * fq;
+        cx.lineTo(x, base * H - amp * H * ridge(u, seed + (x < mid ? 0 : 9)) * sm(from * mid, from * mid + mid * .25, d));
+      }
+      cx.lineTo(W, H); cx.closePath(); cx.fill();
+    }
+    cx.strokeStyle = '#140d16'; cx.lineWidth = 3;
+    for (let k = 0; k < 8; k++) {
+      const q = frac(k * .137 + t * .05), d = 60 * Math.exp(q * 3.2), x = mid + (k % 2 ? d : -d), y = H * (.3 + .05 * Math.sin(k * 2.1)) - q * H * .1, w = 4 + q * 20, fl = Math.sin(t * 9 + k) * w * .35;
+      cx.beginPath(); cx.moveTo(x - w, y - fl); cx.lineTo(x, y); cx.lineTo(x + w, y - fl); cx.stroke();
+    }
+  }
+  function grid() {
+    const W = cv.width, H = cv.height;
+    cx.fillStyle = '#121014'; cx.fillRect(0, 0, W, H);
+    cx.strokeStyle = 'rgba(243,234,214,.3)'; cx.lineWidth = 2; cx.beginPath();
+    for (let k = 0; k <= 48; k++) { cx.moveTo(k * W / 48, 0); cx.lineTo(k * W / 48, H); }
+    for (let k = 0; k <= 6; k++) { cx.moveTo(0, k * H / 6); cx.lineTo(W, k * H / 6); }
+    cx.stroke();
+    cx.fillStyle = IV; cx.fillRect(W / 3 - 3, 0, 6, H); cx.fillRect(2 * W / 3 - 3, 0, 6, H);
+    cx.font = '600 54px "Pretendard Variable", Pretendard, sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    ['왼쪽 측면', '정면 스크린', '오른쪽 측면'].forEach((s, k) => cx.fillText(s, W / 6 + k * W / 3, H / 2));
+  }
+  const frame = () => { if (st.src === 'demo') demo(st.t); else grid(); tex.needsUpdate = true; dirty = true; };
+
+  const eye = new T.Vector3(), TGT = new T.Vector3(0, 3.2, 10), ctl = { yaw: 0, pitch: 0, az: .2, el: .42, r: 24 };
+  let cur = null;
+  function place() {
+    if (st.view === 'pov') {
+      const cp = Math.cos(ctl.pitch);
+      cam.position.copy(eye); cam.lookAt(eye.x + Math.sin(ctl.yaw) * cp, eye.y + Math.sin(ctl.pitch), eye.z - Math.cos(ctl.yaw) * cp);
+    } else {
+      const ce = Math.cos(ctl.el);
+      cam.position.set(TGT.x + ctl.r * Math.sin(ctl.az) * ce, TGT.y + ctl.r * Math.sin(ctl.el), TGT.z + ctl.r * Math.cos(ctl.az) * ce); cam.lookAt(TGT);
+    }
+    dirty = true;
+  }
+  function fov() {   // 프리셋은 가로 화각, 세로 화면에서는 82°까지만
+    cam.fov = st.view === 'pov' ? Math.min(82, 2 * Math.atan(Math.tan(st.fov / 2 / DEG) / cam.aspect) * DEG) : (cam.aspect < 1 ? 62 : 46);
+    cam.updateProjectionMatrix(); dirty = true;
+  }
+  const aim = () => { ctl.yaw = Math.atan2(-eye.x, eye.z); ctl.pitch = Math.atan2(S.y0 + S.h / 2 - eye.y, Math.hypot(eye.x, eye.z)); };
+  function look(dx, dy) {
+    const k = cam.fov / DEG / Math.max(1, glc.clientHeight);
+    if (st.view === 'pov') { ctl.yaw = clamp(ctl.yaw - dx * k, -2.8, 2.8); ctl.pitch = clamp(ctl.pitch + dy * k, -1.2, 1.2); }
+    else { ctl.az -= dx * .006; ctl.el = clamp(ctl.el + dy * .006, .06, 1.45); }
+    place();
+  }
+  const zoom = f => { if (st.view !== 'pov') { ctl.r = clamp(ctl.r * f, 7, 60); place(); } };
+  const ptr = new Map(); let pd = 0;
+  glc.addEventListener('pointerdown', e => { glc.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); pd = 0; $('vHint').hidden = true; });
+  glc.addEventListener('pointermove', e => {
+    const p = ptr.get(e.pointerId); if (!p) return;
+    const dx = e.clientX - p[0], dy = e.clientY - p[1]; ptr.set(e.pointerId, [e.clientX, e.clientY]);
+    if (ptr.size > 1) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pd) zoom(pd / d); pd = d; return; }
+    look(dx, dy);
+  });
+  const lift = e => { ptr.delete(e.pointerId); pd = 0; };
+  glc.addEventListener('pointerup', lift); glc.addEventListener('pointercancel', lift);
+  glc.addEventListener('wheel', e => { if (st.view === 'pov') return; e.preventDefault(); zoom(Math.exp(e.deltaY * .0012)); }, { passive: false });
+  glc.addEventListener('keydown', e => {
+    const m = { ArrowLeft: [40, 0], ArrowRight: [-40, 0], ArrowUp: [0, 40], ArrowDown: [0, -40] }[e.key];
+    if (m) { e.preventDefault(); look(m[0], m[1]); } else if (e.key === '+' || e.key === '=') zoom(.9); else if (e.key === '-') zoom(1.1);
+  });
+
+  const cSel = new T.Color(0xf3ead6), tmp = new T.Color();
+  function paint() {
+    seats.forEach((s, k) => { const c = s.id === st.seat ? cSel : tmp.setStyle(seatColor(s)); cush.setColorAt(k, c); back.setColorAt(k, c); });
+    cush.instanceColor.needsUpdate = back.instanceColor.needsUpdate = true; dirty = true;
+  }
+  function crowd() {
+    const fe = eyeOf(st.fh);
+    seats.forEach((s, k) => {
+      const c = st.crowd && s.id !== st.seat ? 1 : 0;
+      heads.setMatrixAt(k, m4.makeScale(c, c, c).setPosition(s.x, s.f + fe, s.z + .12));
+      bods.setMatrixAt(k, m4.makeScale(c, c, c).setPosition(s.x, s.f + fe - .42, s.z + .16));
+    });
+    heads.instanceMatrix.needsUpdate = bods.instanceMatrix.needsUpdate = true; dirty = true;
+  }
+  function label() {
+    if (!cur) return;
+    lx.clearRect(0, 0, 256, 96); lx.fillStyle = IV; lx.beginPath();
+    if (lx.roundRect) lx.roundRect(8, 8, 240, 80, 18); else lx.rect(8, 8, 240, 80);
+    lx.fill(); lx.fillStyle = '#1d1618'; lx.font = '700 58px "Barlow Condensed", sans-serif'; lx.textAlign = 'center'; lx.textBaseline = 'middle';
+    lx.fillText(cur.r + cur.n, 128, 50); ltex.needsUpdate = true; dirty = true;
+  }
+  function seat(s, M, changed) {
+    cur = s; eye.set(s.x, M.ey, M.ez); pin.position.set(s.x, s.f + 1.75, s.z); label();
+    const p = lg.attributes.position.array; let k = 0;
+    const put = (x, y, z) => { p[k++] = x; p[k++] = y; p[k++] = z; };
+    for (const [x, y] of [[-S.w / 2, S.y0], [S.w / 2, S.y0], [-S.w / 2, S.y0 + S.h], [S.w / 2, S.y0 + S.h]]) { put(eye.x, eye.y, eye.z); put(x, y, .05); }
+    for (const sx of [-1, 1]) { put(eye.x, eye.y, eye.z); put(sx * (Wd / 2 - .04), sy, sd.z1); }
+    lg.attributes.position.needsUpdate = true;
+    if (changed) aim();
+    crowd(); paint(); place();
+  }
+  const lights = () => { amb.intensity = st.light ? .5 : .15; house.forEach(l => { l.intensity = st.light ? .7 : 0; }); beam.visible = !st.light; dirty = true; };
+  const sides = () => { walls.forEach(m => { m.material = st.sides ? sideOn : sideOff; }); sideLs.forEach(l => { l.intensity = st.sides ? .6 : 0; }); dirty = true; };
+  const viewSet = () => { pin.visible = lines.visible = st.view !== 'pov'; glc.setAttribute('aria-label', st.view === 'pov' ? '선택한 좌석에서 본 3D 상영관. 드래그하거나 방향키로 둘러볼 수 있어요' : '상영관 전체 3D 구조와 선택 좌석의 시야선. 드래그로 회전하고 +, - 키로 확대해요'); fov(); place(); };
+  const recenter = () => { aim(); Object.assign(ctl, { az: .2, el: .42, r: 24 }); place(); };
+  const shot = () => { R.render(scene, cam); return glc.toDataURL('image/png'); };
+
+  const ro3 = new ResizeObserver(() => { const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return; R.setSize(w, h, false); cam.aspect = w / h; fov(); });
+  ro3.observe(view);
+  let lastT = performance.now(), acc = 0, q = -1;
+  function loop(now) {
+    requestAnimationFrame(loop);
+    const dt = Math.min(.1, (now - lastT) / 1000); lastT = now;
+    if (st.play) {
+      st.t = (st.t + dt) % DUR; acc += dt;
+      if (acc >= 1 / 30) { acc = 0; if (st.src === 'demo') frame(); }
+      if (Math.floor(st.t * 4) !== q) { q = Math.floor(st.t * 4); onTime(); }
+    }
+    if (dirty) { R.render(scene, cam); dirty = false; }
+  }
+  requestAnimationFrame(loop);
+  return { seat, crowd, paint, lights, sides, view: viewSet, fov, frame, recenter, shot, label };
+}
+
+function helpHtml() {
+  const S = HALL.scr, sd = HALL.side;
+  return `<h2 id="dlgH">이용 안내</h2><ol>
+<li>좌석표에서 자리를 누르거나 티켓의 열·번호를 바꾸면 그 자리 눈높이에서 본 화면으로 바로 바뀌어요.</li>
+<li>3D 화면을 드래그하면 고개를 돌리듯 둘러볼 수 있어요. ScreenX 측면 스크린은 양옆 벽에 있어요.</li>
+<li>전체 구조에서는 상영관 전체와 내 자리에서 스크린 끝까지 이어지는 시야선을 볼 수 있어요.</li>
+<li>명당 찾기는 지금 설정한 키를 기준으로 점수가 가장 높은 자리를 골라요.</li></ol>
+<h3>수치 읽는 법</h3>
+<p><b>정면 시야각</b> 정면 스크린 양 끝이 내 눈에서 벌어지는 가로 각도예요. 50–60°면 화면 전체가 한눈에 들어오면서도 꽉 차 보여요.</p>
+<p><b>ScreenX 시야각</b> 왼쪽 벽 영상의 뒤끝에서 정면을 지나 오른쪽 벽 영상 뒤끝까지의 가로 각도예요. 180°를 넘으면 측면 영상이 내 옆선보다 뒤까지 감싸요. 상세 수치의 측면 영상 뒤끝 각도가 90°보다 크면 그쪽 영상 끝이 내 뒤에 있다는 뜻이에요.</p>
+<p><b>명당 점수</b> 정면 50–60°, ScreenX 190–220°에 가까울수록, 가운데일수록, 고개를 덜 들수록, 앞사람 가림이 적을수록 높아요. 취향에 따라 달라질 수 있는 참고 점수예요.</p>
+<h3>가정한 상영관 치수</h3><dl class="kv">
+<dt>상영관 폭 · 길이 · 천장</dt><dd>${HALL.w} × ${HALL.len} × ${HALL.ceil}m</dd>
+<dt>정면 스크린</dt><dd>${S.w} × ${S.h.toFixed(1)}m, 바닥에서 ${S.y0}m</dd>
+<dt>측면 영상 구간</dt><dd>스크린에서 ${sd.z0}–${sd.z1}m, 높이 ${sd.y0}–${sd.y1}m</dd>
+<dt>좌석</dt><dd>${HALL.rows.length}열 × ${perRow}석, 총 ${seats.length}석</dd>
+<dt>A열까지 · 열 간격</dt><dd>${HALL.z0}m · ${HALL.pitch}m</dd>
+<dt>단차</dt><dd>B열 0.18m, 이후 열마다 ${HALL.step}m</dd></dl>
+<p class="note">실측이 아니라 일반적인 ScreenX관을 가정한 값이에요. 지점과 관마다 좌석 수, 스크린 크기, 측면 영상 범위가 달라 실제와 다를 수 있어요. CJ CGV · CJ 4DPLEX와 관계없는 비공식 시뮬레이터예요.</p>`;
+}
+
+map.addEventListener('click', e => {
+  const m = map.getScreenCTM(); if (!m) return;
+  const pt = map.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const p = pt.matrixTransform(m.inverse());
+  let best = null, bd = .9;   // 작은 좌석도 누르기 쉽게 가장 가까운 좌석을 골라요
+  for (const s of seats) { const d = Math.hypot(s.x - p.x, s.z - p.y); if (d < bd) { bd = d; best = s; } }
+  if (best) select(best.id);
+});
+sRow.onchange = sNum.onchange = () => select(sRow.value + sNum.value);
+sMode.onchange = () => { st.mode = sMode.value; refresh(); };
+rH.oninput = () => { st.h = +rH.value; refresh(); };
+rF.oninput = () => { st.fh = +rF.value; refresh(); };
+$('cCrowd').onchange = e => { st.crowd = e.target.checked; if (G) G.crowd(); save(); };
+document.querySelectorAll('input[name=fov]').forEach(r => { r.onchange = () => { st.fov = +r.value; if (G) G.fov(); save(); }; });
+document.querySelectorAll('input[name=src]').forEach(r => { r.onchange = () => { st.src = r.value; if (G) G.frame(); save(); }; });
+$('rc').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) select(b.dataset.id); });
+$('bBest').onclick = () => {
+  const b = seats.reduce((a, s) => MS[s.id].score > MS[a.id].score ? s : a);
+  st.mode = sMode.value = 'score'; st.seat = b.id; refresh();
+  toast(`지금 설정 기준 명당은 ${b.r}열 ${b.n}번 (${MS[b.id].score}점)이에요`);
+};
+document.querySelectorAll('.tabs button').forEach(b => {
+  b.onclick = () => { st.view = b.dataset.v; document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('vHint').hidden = false; viewUi(); if (G) G.view(); };
+});
+$('cLight').onclick = e => { st.light = !st.light; e.currentTarget.setAttribute('aria-pressed', st.light); if (G) G.lights(); };
+$('cSide').onclick = e => { st.sides = !st.sides; e.currentTarget.setAttribute('aria-pressed', st.sides); if (G) G.sides(); };
+$('bPlay').onclick = () => { st.play = !st.play; setPlay(); };
+rT.oninput = () => { st.t = +rT.value; if (G) G.frame(); timeUi(); };
+$('bRe').onclick = () => { if (G) G.recenter(); };
+$('bFull').onclick = () => {
+  const el = $('view');
+  try { const r = document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen(); if (r && r.catch) r.catch(() => toast('이 화면에서는 전체 화면을 열 수 없어요')); }
+  catch (e) { toast('이 화면에서는 전체 화면을 열 수 없어요'); }
+};
+$('bHelp').onclick = () => openDlg(helpHtml());
+$('bSave').onclick = () => {
+  if (!G) return toast('3D 화면이 없어 저장할 수 없어요');
+  const s = byId[st.seat];
+  openDlg(`<h2 id="dlgH">${s.r}열 ${s.n}번 ${st.view === 'pov' ? '시야' : '전체 구조'}</h2><img src="${G.shot()}" alt="${s.r}열 ${s.n}번 좌석의 3D 화면"><p class="hint">이미지를 길게 누르거나 마우스 오른쪽 버튼으로 저장하세요.</p>`);
+};
+$('bShare').onclick = async () => {
+  const s = byId[st.seat], M = MS[s.id];
+  const txt = `CGV ScreenX ${s.r}열 ${s.n}번 · 스크린까지 ${M.dist.toFixed(1)}m · 정면 ${Math.round(M.fov)}° · ScreenX ${Math.round(M.pano)}° · 명당 ${M.score}점 (비공식 시뮬레이터 추정)`;
+  try { await navigator.clipboard.writeText(txt); toast('좌석 시야 요약을 복사했어요'); }
+  catch (e) { openDlg(`<h2 id="dlgH">공유</h2><p class="hint">아래 문장을 복사해 보내세요. 주소 끝에 #${s.id}처럼 좌석이 붙어 있으면 그 자리로 열려요.</p><textarea readonly></textarea>`); $('dlgB').querySelector('textarea').value = txt; }
+};
+addEventListener('hashchange', () => { const id = fromHash(); if (byId[id] && id !== st.seat) select(id); });
+
+rH.value = st.h; rF.value = st.fh; $('cCrowd').checked = st.crowd; sMode.value = st.mode;
+document.querySelectorAll('input[name=fov]').forEach(r => { r.checked = +r.value === st.fov; });
+document.querySelectorAll('input[name=src]').forEach(r => { r.checked = r.value === st.src; });
+setPlay(); timeUi();
+try { G = init3d($('view'), $('gl'), timeUi); }
+catch (e) { $('view').insertAdjacentHTML('beforeend', '<p class="nogl">이 브라우저에서는 3D 화면을 열 수 없어요. 좌석표와 수치는 그대로 볼 수 있어요.</p>'); $('vHint').hidden = true; }
+refresh();
+console.assert([...HALL.rows].every((r, i) => i === 0 || MS[r + 1].fov < MS[HALL.rows[i - 1] + 1].fov), 'main-screen angle should shrink row by row');
+if (G) { G.lights(); G.sides(); G.view(); G.frame(); }
+if (document.fonts) document.fonts.ready.then(() => { if (G) { G.frame(); G.label(); } });
+}
+</script>
+</body>
+</html>
