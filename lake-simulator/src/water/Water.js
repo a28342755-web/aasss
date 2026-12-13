@@ -3,8 +3,9 @@ import {
   Fn, uniform, uniformArray, attribute, positionWorld, positionView, cameraPosition, cameraNear, cameraFar,
   vec2, vec3, vec4, float, texture, uv, mix, smoothstep, saturate, clamp, max, min, dot, normalize, length, exp, pow,
   sin, cos, sqrt, log2, abs, Loop, fwidth, select, screenUV, varying, reflector,
-  viewportSharedTexture, viewportDepthTexture, perspectiveDepthToViewZ,
+  viewportSharedTexture, viewportDepthTexture, perspectiveDepthToViewZ, Discard,
 } from 'three/tsl';
+import { HULL } from '../boat/hull.js';
 import { Waves, NWAVES, GRAV } from './waves.js';
 import { SHORE } from '../world/config.js';
 
@@ -80,7 +81,7 @@ const _m = new THREE.Matrix4(), _pl = new THREE.Plane(), _c = new THREE.Vector4(
 const _up = new THREE.Vector3(0, 1, 0), _o = new THREE.Vector3();
 
 export class Water {
-  constructor({ sky, sunColor, cloudShadow, sunShadow, sdfTex, noiseTex, data, windDir, reflectionScale = 0.5 }) {
+  constructor({ sky, sunColor, cloudShadow, sunShadow, sdfTex, noiseTex, data, windDir, wake, reflectionScale = 0.5 }) {
     this.data = data;
     const windAngle = Math.atan2(windDir.y, windDir.x);
     this.waves = new Waves(windAngle);
@@ -90,11 +91,18 @@ export class Water {
       time: uniform(0), centre: uniform(new THREE.Vector2()), chop: uniform(1), wind: uniform(3),
       windDir: uniform(windDir.clone()),
       ripple: uniform(new THREE.Vector2(0.05, 0.04)), // per-cascade slope std-dev scale
-      absorb: uniform(new THREE.Vector3(0.36, 0.085, 0.075)), scatter: uniform(new THREE.Color(0.0016, 0.011, 0.010)),
+      absorb: uniform(new THREE.Vector3(0.36, 0.085, 0.075)), scatter: uniform(new THREE.Color(0.0007, 0.0052, 0.0058)),
       foamAmt: uniform(1), rain: uniform(0),
+      boatInv: uniform(new THREE.Matrix4().makeTranslation(0, -1e5, 0)),
+      debug: uniform(0),
     };
     const WA = uniformArray(this.waves.gpuA, 'vec4'), WB = uniformArray(this.waves.gpuB, 'vec4');
     const sdfAt = (p) => texture(sdfTex, p.div(SHORE.size).add(0.5)).x;
+    // boat wake simulation (height, velocity, foam) on a boat-centred grid
+    this.wakeTex = texture(wake.texture);
+    const wakeUV = (p) => p.sub(wake.origin).div(wake.size);
+    const wakeFade = (q) => smoothstep(0, 0.06, min(min(q.x, q.y), min(float(1).sub(q.x), float(1).sub(q.y))));
+    this.wake = wake;
     const noise = (p) => texture(noiseTex, p);
 
     const geo = radialGrid(320, 26000, 0.12);
@@ -119,7 +127,9 @@ export class Water {
       // small waves lapping onto the shore
       const lap = sin(sdf.mul(1.7).add(U.time.mul(2.3)).add(noise(rest.mul(1 / 90)).x.mul(6))).mul(0.025).add(0.012)
         .mul(smoothstep(28, 4, sdf)).mul(smoothstep(-0.5, 1.5, sdf)).mul(mix(0.5, 2.5, saturate(U.wind.div(10))));
-      return vec3(rest.x.add(d.x), d.y.add(lap), rest.y.add(d.z));
+      const wq = wakeUV(rest);
+      const wh = this.wakeTex.sample(wq).level(0).x.mul(wakeFade(wq));
+      return vec3(rest.x.add(d.x), d.y.add(lap).add(wh), rest.y.add(d.z));
     })();
 
     // ---- reflection: planar mirror of the whole scene, half resolution, mip-mapped for rough water
@@ -131,6 +141,11 @@ export class Water {
     this._depthTex.type = THREE.FloatType;
 
     mat.colorNode = Fn(() => {
+      // no water inside the hull: cut the surface by the boat's planform (same shape as hull.js)
+      const bp = U.boatInv.mul(vec4(positionWorld, 1)).xyz;
+      const bt = bp.z.sub(HULL.transomZ).div(HULL.length);
+      const bhb = sqrt(max(float(1).sub(pow(max(bt.sub(0.38), 0).div(0.62), 2.1)), 0)).mul(1.04 * 0.96);
+      Discard(bt.greaterThan(0.004).and(bt.lessThan(0.995)).and(abs(bp.x).lessThan(bhb)).and(bp.y.lessThan(0.75)));
       const p = vRest;
       const toCam = cameraPosition.sub(positionWorld);
       const dist = length(toCam);
@@ -178,7 +193,15 @@ export class Water {
         rainSlope.addAssign(dv.div(max(rr, 1e-3)).mul(ring).mul(0.35).mul(U.rain).mul(smoothstep(60, 10, dist)));
       }
 
-      const slope = vec2(sx, sz).div(max(float(1).sub(J), 0.25)).add(dSlope).add(rainSlope);
+      // wake: slopes from the simulated height field, plus its foam
+      const wq = wakeUV(p), wf = wakeFade(wq);
+      const e = 1 / 512;
+      const wakeSlope = vec2(
+        this.wakeTex.sample(wq.add(vec2(e, 0))).x.sub(this.wakeTex.sample(wq.sub(vec2(e, 0))).x),
+        this.wakeTex.sample(wq.add(vec2(0, e))).x.sub(this.wakeTex.sample(wq.sub(vec2(0, e))).x),
+      ).div(2 * wake.size / 512).mul(wf);
+      const wakeFoam = this.wakeTex.sample(wq).z.mul(wf);
+      const slope = vec2(sx, sz).div(max(float(1).sub(J), 0.25)).add(dSlope).add(rainSlope).add(wakeSlope);
       const N = normalize(vec3(slope.x.negate(), 1, slope.y.negate()));
       const variance = dVar.add(lost).add(0.00012).add(U.rain.mul(0.004));
 
@@ -233,10 +256,14 @@ export class Water {
       const shoreFoam = smoothstep(3.5, 0.3, sdf.add(fn.mul(2.2))).mul(smoothstep(-0.3, 0.2, sdf)).mul(mix(0.35, 1, saturate(U.wind.div(9))));
       const whitecap = smoothstep(0.5, 0.78, J.add(fn.mul(0.25))).mul(smoothstep(7, 12, U.wind));
       const foam = saturate(shoreFoam.add(whitecap)).mul(U.foamAmt).mul(smoothstep(0.9, 1.3, fn.mul(1.4).add(shoreFoam.mul(0.4)))).toVar();
+      // wake foam: dense near the boat, breaking up into lacy streaks as it decays
+      const lace = noise(p.mul(1 / 4.3)).x.mul(0.55).add(noise(p.mul(1 / 1.3)).y.mul(0.3)).add(noise(p.mul(1 / 0.37)).w.mul(0.25));
+      foam.assign(max(foam, smoothstep(lace.mul(0.8).add(0.05), lace.mul(0.8).add(0.3), wakeFoam.mul(1.4)).mul(0.92)));
       const foamCol = vec3(sunColor).mul(cloud).mul(sunUp).mul(0.85 / Math.PI).add(vec3(sky.u.zenith).mul(2.4));
 
       const col = mix(refr.add(sss), R, F).add(spec);
-      return vec4(mix(col, foamCol, foam), 1);
+      const wdbg = this.wakeTex.sample(wq);
+      return select(U.debug.greaterThan(0.5), vec4(wdbg.x.mul(8).add(0.5), wdbg.z, wdbg.x.mul(-8).add(0.5), 1), vec4(mix(col, foamCol, foam), 1));
     })();
 
     this.material = mat;
@@ -263,6 +290,8 @@ export class Water {
     vcam.projectionMatrixInverse.copy(m).invert();
   }
 
+  setBoat(matrixWorld) { this.u.boatInv.value.copy(matrixWorld).invert(); }
+
   isReflectionCamera(cam, mainCam) { return cam === this.reflection.reflector.getVirtualCamera(mainCam); }
 
   setWind(U) {
@@ -274,10 +303,11 @@ export class Water {
   }
 
   update(dt, camera, renderer) {
+    this.wakeTex.value = this.wake.texture;
     this.time += dt;
     this.u.time.value = this.time;
     this.u.centre.value.set(camera.position.x, camera.position.z);
-    for (const c of this.cascades) c.render(renderer, this.time);
+    if (renderer) for (const c of this.cascades) c.render(renderer, this.time);
   }
 
   // CPU surface height for buoyancy (same waves and shore damping as the shader).
