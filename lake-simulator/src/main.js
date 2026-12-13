@@ -12,6 +12,9 @@ import { Boat } from './boat/Boat.js';
 import { Wake } from './boat/Wake.js';
 import { Input } from './core/input.js';
 import { CameraRig } from './core/cameras.js';
+import { Forest, buildCanopy, canopyShadeNode } from './vegetation/Forest.js';
+import { createRocks, createReeds } from './vegetation/shoreProps.js';
+import { loadBark } from './vegetation/treeShading.js';
 
 const fill = document.getElementById('load-fill');
 const text = document.getElementById('load-text');
@@ -25,7 +28,7 @@ async function init() {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = { agx: THREE.AgXToneMapping, neutral: THREE.NeutralToneMapping }[params.get('tm')] ?? THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1;
+  renderer.toneMappingExposure = +(params.get('exp') || 1);
   renderer.shadowMap.enabled = true;
   document.getElementById('app').appendChild(renderer.domElement);
   await renderer.init();
@@ -49,23 +52,42 @@ async function init() {
 
   const t0 = performance.now();
   progress(0.02, 'Generating terrain');
-  const [data, albedo, normal, arm] = await Promise.all([
+  const [data, albedo, normal, arm, bark] = await Promise.all([
     loadTerrainData(1, progress),
     loadTextureArray(TERRAIN_LAYERS.map((n) => `assets/tex/${n}_diff.jpg`), { srgb: true }),
     loadTextureArray(TERRAIN_LAYERS.map((n) => `assets/tex/${n}_nor.jpg`)),
     loadTextureArray(TERRAIN_LAYERS.map((n) => `assets/tex/${n}_arm.jpg`)),
+    loadBark(),
   ]);
-  const terrain = new Terrain(data, { layers: { albedo, normal, arm }, noiseTex, sun: { direction: sky.u.sunDir } });
+  const canopy = buildCanopy(data.trees);
+  const terrain = new Terrain(data, { layers: { albedo, normal, arm }, noiseTex, sun: { direction: sky.u.sunDir }, canopy });
+  terrain.uniforms.canopyStart.value = 200;
   scene.add(terrain.mesh);
-  console.log('terrain ready', ((performance.now() - t0) / 1000).toFixed(1));
+  console.log('terrain ready', ((performance.now() - t0) / 1000).toFixed(1), 'trees', data.trees.length / 8, 'rocks', data.rocks.length / 8, 'reeds', data.reeds.length / 8);
   terrain.uniforms.debug.value = params.has('dbg') ? 1 : 0;
   const sunShadow = new SunShadow(data, sky.u.lightDir);
   const shadowAt = sunShadow.node();
-  sun.colorNode = Fn(() => vec3(sunColor).mul(cloudShadow(positionWorld)).mul(shadowAt(positionWorld)))();
+  const camPos = uniform(new THREE.Vector3());
+  const canopyShade = canopyShadeNode(canopy, sky.u.lightDir, camPos);
+  const sunAt = (p) => vec3(sunColor).mul(cloudShadow(p)).mul(shadowAt(p)).mul(canopyShade(p));
+  sun.colorNode = Fn(() => sunAt(positionWorld))();
+  // shadow map for trees and the boat only; terrain self-shadowing comes from the heightfield march
+  terrain.mesh.castShadow = false;
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  // depth range +-1500 m around the target covers receivers down to ~10 deg sun; bias is in that normalised depth (3e-5 ~ 9 cm)
+  Object.assign(sun.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110, near: 1, far: 3000 });
+  sun.shadow.bias = -0.00003; sun.shadow.normalBias = 0.04;
+  sun.shadow.camera.updateProjectionMatrix();
   const wake = new Wake();
   const water = new Water({ sky, sunColor, cloudShadow, sunShadow: shadowAt, sdfTex: terrain.sdfTex, noiseTex, data, windDir: env.windDir, wake });
   scene.add(water.mesh);
   if (params.has('nowater')) water.mesh.visible = false;
+  progress(0.9, 'Growing the forest');
+  const forest = new Forest({ data, noiseTex });
+  if (!params.has('notrees')) { forest.build(renderer, bark); scene.add(forest.group); }
+  const props = params.has('noprops') ? [] : [await createRocks(data.rocks, forest.u), createReeds(data.reeds, forest.u)];
+  for (const p of props) scene.add(p.group);
   if (params.has('wakedbg')) water.u.debug.value = 1;
   // the water draws its own sun glint, so the mirrored sky must not contain the sun disk
   scene.onBeforeRender = (r, s, cam) => {
@@ -75,6 +97,7 @@ async function init() {
 
   const input = new Input(renderer.domElement);
   const boat = new Boat({ scene, water, data });
+  boat.model.group.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   const rig = new CameraRig(camera, { boat, water, data, input });
   if (params.get('cam')) {
     const c = params.get('cam').split(',').map(Number);
@@ -96,14 +119,29 @@ async function init() {
   const shotFrames = shotRT ? +(params.get('shot') || 8) : Infinity;
   // scripted throttle/steer for captures: ?thr=1&steer=0.3&sim=12 (seconds simulated before the shot)
   if (params.has('thr')) boat.script = { throttle: +params.get('thr'), steer: +(params.get('steer') || 0) };
+  // shadow map centred ahead of the camera, snapped to whole texels so shadows don't crawl
+  const lx = new THREE.Vector3(), ly = new THREE.Vector3(), lz = new THREE.Vector3(), fwd = new THREE.Vector3();
+  const placeShadowCamera = () => {
+    const sc = sun.shadow.camera, texel = (sc.right - sc.left) / sun.shadow.mapSize.x;
+    lz.subVectors(sun.position, sun.target.position).normalize();
+    lx.crossVectors(THREE.Object3D.DEFAULT_UP, lz).normalize(); ly.crossVectors(lz, lx);
+    camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
+    const c = fwd.multiplyScalar(60).add(camera.position);
+    const a = Math.round(c.dot(lx) / texel) * texel, b = Math.round(c.dot(ly) / texel) * texel, d = c.dot(lz);
+    sun.target.position.copy(lx).multiplyScalar(a).addScaledVector(ly, b).addScaledVector(lz, d);
+    sun.position.copy(sun.target.position).addScaledVector(lz, 1500);
+  };
   let now = 0;
   const step = (dt, render) => {
     now += dt;
     if (input.hit('KeyC')) rig.cycle();
     boat.update(dt, input, rig.mode !== 'free');
     rig.update(dt, now);
+    camera.updateMatrixWorld();
+    camPos.value.copy(camera.position);
     input.endFrame();
     env.update(dt, camera.position);
+    placeShadowCamera();
     sunColor.value.copy(sun.color).multiplyScalar(sun.intensity);
     env.refresh(camera.position);
     terrain.update(camera);
@@ -114,6 +152,8 @@ async function init() {
     wake.update(renderer, dt, boat.model.group, boat.phys, now);
     water.update(dt, camera, render ? renderer : null);
     sunShadow.update(renderer);
+    forest.update(camera, dt, env.windSpeed, env.windDir, sky.u.lightDir.value);
+    for (const p of props) p.update(camera);
     if (!render) return;
     if (shotRT) renderer.setRenderTarget(shotRT);
     pipeline.render();
@@ -128,8 +168,8 @@ async function init() {
   let firstFrame = true;
   renderer.setAnimationLoop(() => {
     if (window.__frames >= shotFrames) { renderer.setAnimationLoop(null); window.__shotDone = true; return; }
-    frame(); window.__frames++; if (firstFrame) { firstFrame = false; console.log('first frame', ((performance.now() - t0) / 1000).toFixed(1)); } window.__stats = { ...renderer.info.render, nodes: terrain.selected }; });
-  Object.assign(window, { renderer, scene, camera, terrain, env, sky, water, boat, rig });
+    frame(); window.__frames++; if (firstFrame) { firstFrame = false; console.log('first frame', ((performance.now() - t0) / 1000).toFixed(1)); } window.__stats = { ...renderer.info.render, nodes: terrain.selected, trees: forest.stats, props: props.map((p) => p.stats) }; });
+  Object.assign(window, { renderer, scene, camera, terrain, env, sky, water, boat, rig, forest });
 }
 
 init().catch((e) => { console.error(e); text.textContent = `Error: ${e.message}`; });

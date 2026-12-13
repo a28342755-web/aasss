@@ -253,7 +253,7 @@ export class Water {
 
       // ---- foam: shoreline band + whitecaps on steep crests in strong wind
       const fn = noise(p.mul(1 / 6.5).add(U.windDir.mul(U.time.mul(0.05)))).z.add(noise(p.mul(1 / 1.9)).z.mul(0.5));
-      const shoreFoam = smoothstep(3.5, 0.3, sdf.add(fn.mul(2.2))).mul(smoothstep(-0.3, 0.2, sdf)).mul(mix(0.35, 1, saturate(U.wind.div(9))));
+      const shoreFoam = smoothstep(3.5, 0.3, sdf.add(fn.mul(2.2))).mul(smoothstep(-0.3, 0.2, sdf)).mul(mix(0.06, 1, smoothstep(2.5, 10, U.wind))); // calm water laps without breaking
       const whitecap = smoothstep(0.5, 0.78, J.add(fn.mul(0.25))).mul(smoothstep(7, 12, U.wind));
       const foam = saturate(shoreFoam.add(whitecap)).mul(U.foamAmt).mul(smoothstep(0.9, 1.3, fn.mul(1.4).add(shoreFoam.mul(0.4)))).toVar();
       // wake foam: dense near the boat, breaking up into lacy streaks as it decays

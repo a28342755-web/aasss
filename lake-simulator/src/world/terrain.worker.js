@@ -97,19 +97,19 @@ function scatter({ heights, res, size, seed, density }) {
       let d = (1 - smoothstep(tl - 380, tl, y)) * (1 - smoothstep(0.62, 0.95, slope));
       d *= smoothstep(1.2, 4.5, y); // thin out right at the water
       const clump = N.fbm(x / 340, z / 340, 4) * 0.8 + N.fbm(x / 70, z / 70, 3) * 0.45;
-      d *= smoothstep(-0.38, 0.12, clump); // meadows and clearings
+      d *= smoothstep(-0.62, -0.12, clump); // meadows and clearings
       if (hash2(ix, iz, 3) > d) continue;
       // species: 0..3 spruce/fir, 4..5 pine, 6..8 broadleaf (birch/alder near the shore, low altitude)
-      const broad = (1 - smoothstep(60, 380, y)) * (0.45 + 0.55 * smoothstep(-0.2, 0.4, N.fbm(x / 600 + 9, z / 600, 3)));
+      const broad = (1 - smoothstep(40, 320, y)) * (0.3 + 0.5 * smoothstep(-0.2, 0.4, N.fbm(x / 600 + 9, z / 600, 3)));
       const pine = smoothstep(0.25, 0.6, slope) * 0.5 + smoothstep(500, 900, y) * 0.3;
       const r = hash2(ix, iz, 4);
       let species;
-      if (r < broad * 0.75) species = 6 + ((hash2(ix, iz, 5) * 3) | 0);
+      if (r < broad * 0.6) species = 6 + ((hash2(ix, iz, 5) * 3) | 0);
       else if (r < broad * 0.75 + pine * 0.6) species = 4 + ((hash2(ix, iz, 5) * 2) | 0);
       else species = (hash2(ix, iz, 5) * 4) | 0;
       const altShrink = 1 - 0.45 * smoothstep(tl - 450, tl, y);
       const scale = (0.6 + 0.65 * Math.pow(hash2(ix, iz, 6), 0.8)) * altShrink;
-      trees.push(x, y, z, scale, hash2(ix, iz, 7) * Math.PI * 2, species, hash2(ix, iz, 8), slope);
+      trees.push(x, y, z, scale, hash2(ix, iz, 7) * Math.PI * 2, species, hash2(ix, iz, 8), Math.min(1, d * 1.15));
     }
   }
   // Rocks: shore boulders, scree below cliffs, scattered forest rocks.
@@ -124,7 +124,7 @@ function scatter({ heights, res, size, seed, density }) {
       const slope = slopeAt(x, z);
       const shore = 1 - smoothstep(0.5, 3.5, Math.abs(y + 0.3));
       const rocky = smoothstep(-0.1, 0.5, N.fbm(x / 260, z / 260, 3));
-      let p = shore * 0.22 * (0.3 + rocky) + smoothstep(0.55, 0.9, slope) * 0.05 + 0.004 * rocky;
+      let p = shore * (0.06 + 0.7 * rocky * rocky) + smoothstep(0.55, 0.9, slope) * 0.05 + 0.004 * rocky;
       if (hash2(ix, iz, 13) > p) continue;
       const big = shore > 0.3 ? 0.6 + 1.8 * Math.pow(hash2(ix, iz, 14), 2.5) : 0.4 + 2.6 * Math.pow(hash2(ix, iz, 14), 3);
       rocks.push(x, y, z, big, hash2(ix, iz, 15) * Math.PI * 2, (hash2(ix, iz, 16) * 10) | 0, hash2(ix, iz, 17), slope);

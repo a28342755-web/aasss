@@ -1,7 +1,7 @@
 import { DETAIL, FAR, SHORE, SEED } from './config.js';
 import { MOUNTAIN_GRID } from './terrainFunc.js';
 
-const CACHE = 'lake-sim-terrain-v6';
+const CACHE = 'lake-sim-terrain-v9';
 
 // Runs generation across a pool of module workers.
 function pool(n) {

@@ -41,7 +41,8 @@ const bilinear = (tex, res, size) => Fn(([xz]) => {
 });
 
 export class Terrain {
-  constructor(data, { layers, noiseTex, sun, env }) {
+  constructor(data, { layers, noiseTex, sun, env, canopy }) {
+    this.canopy = canopy;
     this.data = data;
     this.lodCamera = uniform(new THREE.Vector3());
     this.uniforms = { wetness: uniform(0), snowLine: uniform(1650), canopyStart: uniform(0), debug: uniform(0), time: uniform(0), causticStrength: uniform(1), sunDir: sun.direction, waterLevelWave: uniform(0) };
@@ -233,8 +234,12 @@ export class Terrain {
       const snowW = smoothstep(U.snowLine.add(nz.y.sub(0.5).mul(500)), U.snowLine.add(160).add(nz.y.sub(0.5).mul(500)), h).mul(float(1).sub(smoothstep(0.32, 0.5, slope)));
       const treeLine = float(1050).add(nz.x.sub(0.5).mul(320));
       // dense forest below the tree line except on steep ground and in meadow clearings
-      const forestW = smoothstep(0.3, 0.42, nz.y.add(nz2.z.mul(0.2))).mul(float(1).sub(smoothstep(treeLine.sub(200), treeLine, h)))
-        .mul(float(1).sub(smoothstep(0.3, 0.45, slope))).mul(smoothstep(1.5, 6, h)).toVar();
+      const ruleW = smoothstep(0.3, 0.42, nz.y.add(nz2.z.mul(0.2))).mul(float(1).sub(smoothstep(treeLine.sub(200), treeLine, h)))
+        .mul(float(1).sub(smoothstep(0.3, 0.45, slope))).mul(smoothstep(1.5, 6, h));
+      // inside the scattered region the forest floor sits exactly under the trees
+      const cover = this.canopy ? texture(this.canopy, xz.div(DETAIL.size).add(0.5)).x : float(0);
+      const inScatter = float(1).sub(smoothstep(DETAIL.size / 2 - 500, DETAIL.size / 2 - 100, max(abs(xz.x), abs(xz.y))));
+      const forestW = mix(ruleW, smoothstep(0.12, 0.45, cover), this.canopy ? inScatter : float(0)).toVar();
       const screeW = smoothstep(0.2, 0.3, slope).mul(0.8).add(smoothstep(treeLine, treeLine.add(300), h).mul(0.5));
       const beach = float(1).sub(smoothstep(0.6, 2.8, h.add(nz2.x.mul(1.5))));
       const sandy = smoothstep(0.38, 0.62, nz.x);
@@ -254,7 +259,11 @@ export class Terrain {
       // height-aware blend using AO as a height proxy
       const bw = saturate(wB.mul(2).sub(1).add(B.arm.x.sub(A.arm.x).mul(0.6)).mul(2.5).add(0.5)).mul(smoothstep(0, 0.25, wB));
 
-      const alb = mix(A.alb, B.alb, bw).toVar();
+      // the scanned forest-floor and sand read too bright and orange: forest floor is dark litter with moss
+      // patches, lake sand is grey granite sand
+      const aAlb = select(gA.equal(float(L('forest'))), A.alb.mul(mix(vec3(0.42, 0.4, 0.36), vec3(0.3, 0.44, 0.22), smoothstep(0.45, 0.75, nz2.z))), A.alb);
+      const bAlb = select(gB.equal(float(L('sand'))), mix(vec3(dot(B.alb, vec3(0.3, 0.59, 0.11))), B.alb, 0.5).mul(0.8), B.alb);
+      const alb = mix(aAlb, bAlb, bw).toVar();
       const tn = mix(A.nrm, B.nrm, bw).toVar();
       const arm = mix(A.arm, B.arm, bw).toVar();
 
@@ -310,7 +319,7 @@ export class Terrain {
       // debug view (?dbg): red rock, green forest, blue shore/underwater, white snow
       alb.assign(mix(alb, vec3(rw, forestW.mul(float(1).sub(rw)), max(beach, under)).add(snowW).mul(0.5), U.debug));
       const viewN = cameraViewMatrix.mul(vec4(N, 0)).xyz;
-      return Surf(alb, rough, viewN, arm.x);
+      return Surf(alb, rough, viewN, arm.x.mul(float(1).sub(cover.mul(0.55))));
     });
 
     const S = surface().toVar();
