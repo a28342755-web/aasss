@@ -3,7 +3,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, pass, mrt, output, velocity, uniform, float, int, vec2, vec3, vec4, uv, texture, log, max, min, dot, mix, pow, length,
-  fract, hash, screenCoordinate, renderOutput, convertToTexture, positionPrevious, select, mat4,
+  fract, hash, screenCoordinate, renderOutput, convertToTexture, positionPrevious, select, mat4, abs, sign, sin, asin,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
@@ -11,6 +11,7 @@ import { motionBlur } from 'three/addons/tsl/display/MotionBlur.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 
 const MW = 32, MH = 18; // metering grid
+const F_NUMBER = 2.8, SENSOR_MM = 24, BOKEH_PX = 16; // lens; blur radius (px) at full CoC
 
 // three takes an object's previous position from the raw geometry; materials that place vertices in a
 // positionNode would report bogus motion. They report camera motion only (as three's fat lines do).
@@ -28,7 +29,7 @@ export class Post {
     const hi = quality !== 'low', webgpu = renderer.backend.isWebGPUBackend;
     const scenePass = pass(scene, camera, { samples: hi ? 4 : 0 });
     if (hi) scenePass.setMRT(mrt({ output, velocity }));
-    this.u = { focus: uniform(12), grain: uniform(0) };
+    this.u = { focus: uniform(12), grain: uniform(0), cocK: uniform(0) };
     let col = scenePass.getTextureNode('output');
     if (hi) {
       // 180-degree shutter: blur over half the frame's screen motion (NDC delta -> uv, y down)
@@ -44,10 +45,13 @@ export class Post {
       col = convertToTexture(motionBlur(col, v, int(10))); // one evaluation, shared by DoF, glare and output
     }
     if (hi && webgpu) {
-      // physical blur grows with |1 - focus/z|: feed DoF a pseudo distance so its linear ramp matches that
+      // thin lens: blur diameter cocK * |1 - focus/z| px (cocK from focal length, f-number and focus, see update).
+      // A wide lens focused past a few metres keeps the landscape sharp; only near things soften.
+      // three's DoF ramps smoothstep(0, range, |z - focus|): feed it a pseudo distance that inverts that ramp
       const s = this.u.focus, z = max(scenePass.getViewZNode().negate(), 0.05);
-      const pseudo = s.mul(float(2).sub(s.div(z)));
-      col = dof(col, pseudo.negate(), s, s.div(0.15), 1.6);
+      const c = min(this.u.cocK.mul(abs(float(1).sub(s.div(z)))).mul(0.5 / BOKEH_PX), 1);
+      const t = float(0.5).sub(sin(asin(float(1).sub(c.mul(2))).div(3)));
+      col = dof(col, s.add(sign(z.sub(s)).mul(t)).negate(), s, 1, BOKEH_PX);
     }
     this.glare = bloom(col, 0.05, 0.35, 4);
     col = col.add(this.glare);
@@ -84,6 +88,8 @@ export class Post {
   // dt <= 0 snaps exposure to the latest measurement (still captures)
   update(dt, focus, camera) {
     this.u.focus.value = focus;
+    const fmm = SENSOR_MM / 2 / Math.tan(camera.fov * Math.PI / 360);
+    this.u.cocK.value = fmm * fmm / (F_NUMBER * Math.max(focus * 1000 - fmm, 1)) / SENSOR_MM * this.renderer.getDrawingBufferSize(_size).y;
     if (this.rot) { // rotation-only view-projection, this frame's inverse and last frame's
       const R = this.rot;
       R.prev.value.copy(R.p);
@@ -115,6 +121,8 @@ export class Post {
 }
 
 // centre-weighted average of the grid's log-luminance
+const _size = new THREE.Vector2();
+
 export function meteredLogLum(px) {
   let s = 0, w = 0;
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {

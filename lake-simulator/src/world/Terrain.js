@@ -230,9 +230,26 @@ export class Terrain {
       const macro = smoothstep(0.3, 0.7, noise(xz.mul(1 / 83)).y);
       const shore = texture(this.sdfTex, xz.div(SHORE.size).add(0.5)).x; // + over water
 
+      // ---- mountain-scale erosion the heightfield is too coarse for: gullies and ridges fluting the slopes
+      // down the fall line (noise stretched vertically in the dominant biplanar projection); height in metres
+      const alongX = abs(n.x).greaterThan(abs(n.z));
+      const fu = select(alongX, xz.y, xz.x), T = select(alongX, vec3(0, 0, 1), vec3(1, 0, 0));
+      // ridged profile: knife-edge crests between V-shaped couloirs
+      const flute = (s, l, a, d) => {
+        const q = vec2(fu.div(s), h.div(l)), e = vec2(d / s, 0);
+        const r = (o) => float(1).sub(abs(noise(q.add(o)).y.sub(0.5)).mul(4)).mul(a);
+        return { h: r(vec2(0)), d: r(e).sub(r(e.negate())).div(2 * d) };
+      };
+      const g1 = flute(600, 4200, 26, 3), g2 = flute(170, 1300, 8, 1);
+      const steepK = smoothstep(0.1, 0.4, slope);
+      const gullyH = g1.h.add(g2.h).mul(steepK);
+      const gully = smoothstep(-4, -16, gullyH);
+
       // ---- layer weights (height/slope/altitude rules)
       const rockW = smoothstep(0.28, 0.42, slope.add(nz.x.sub(0.5).mul(0.12)));
-      const snowW = smoothstep(U.snowLine.add(nz.y.sub(0.5).mul(500)), U.snowLine.add(160).add(nz.y.sub(0.5).mul(500)), h).mul(float(1).sub(smoothstep(0.32, 0.5, slope)));
+      // snow on gentle high ground, and lingering into summer in shaded couloirs a little lower
+      const snowG = smoothstep(U.snowLine.sub(250), U.snowLine.add(200), h.add(nz.y.sub(0.5).mul(300))).mul(gully).mul(float(1).sub(smoothstep(0.5, 0.7, slope)));
+      const snowW = max(smoothstep(U.snowLine.add(nz.y.sub(0.5).mul(500)), U.snowLine.add(160).add(nz.y.sub(0.5).mul(500)), h).mul(float(1).sub(smoothstep(0.32, 0.5, slope))), snowG);
       const treeLine = float(1050).add(nz.x.sub(0.5).mul(320));
       // dense forest below the tree line except on steep ground and in meadow clearings
       const ruleW = smoothstep(0.3, 0.42, nz.y.add(nz2.z.mul(0.2))).mul(float(1).sub(smoothstep(treeLine.sub(200), treeLine, h)))
@@ -281,8 +298,10 @@ export class Terrain {
       const strata = sin(h.mul(0.9).add(nz.x.mul(9)).add(nz2.y.mul(3))).mul(0.5).add(0.5).mul(smoothstep(900, 250, length(positionView)));
       // alpine limestone/granite reads grey: pull the scan colours toward their luminance
       const rl = dot(ra, vec3(0.3, 0.59, 0.11));
-      const rockAlb = mix(vec3(rl), ra, 0.45).mul(mix(1, 0.86, strata)).mul(mix(0.8, 1.05, nz.z)).toVar();
-      const rw = rockW.mul(float(1).sub(under.mul(0.6)));
+      const rockAlb = mix(vec3(rl), ra, 0.35).mul(0.9).mul(mix(1, 0.86, strata)).mul(mix(0.8, 1.05, nz.z)).toVar();
+      // dark water-stain streaks down steep faces
+      rockAlb.mulAssign(mix(1, 0.68, smoothstep(0.58, 0.74, noise(vec2(fu.div(60), h.div(900))).w).mul(smoothstep(0.45, 0.7, slope))));
+      const rw = rockW.mul(float(1).sub(under.mul(0.6))).mul(float(1).sub(snowG));
 
       alb.assign(mix(alb, rockAlb, rw));
       arm.assign(mix(arm, rr, rw));
@@ -292,7 +311,7 @@ export class Terrain {
       const rockN = select(useX,
         normalize(vec3(n.x, n.y.add(rn.y.mul(0.8)), n.z.add(rn.x.mul(0.8)))),
         normalize(vec3(n.x.add(rn.x.mul(0.8)), n.y.add(rn.y.mul(0.8)), n.z)));
-      const N = normalize(mix(groundN, rockN, rw)).toVar();
+      const N = normalize(mix(groundN, rockN, rw).sub(T.mul(g1.d.add(g2.d).mul(steepK)))).toVar();
 
       // ---- macro colour variation and distant forest canopy
       const big = noise(xz.mul(1 / 1900)).x;
@@ -302,6 +321,10 @@ export class Terrain {
       const canopy = forestW.mul(float(1).sub(rw)).mul(smoothstep(U.canopyStart, U.canopyStart.mul(1.6).add(50), distCam)).mul(0.92);
       const leafy = smoothstep(0.55, 0.75, big.add(nz.w.mul(0.3)));
       alb.assign(mix(alb, mix(vec3(0.028, 0.045, 0.026), vec3(0.06, 0.075, 0.03), leafy).mul(mix(0.75, 1.25, nz2.x)), canopy));
+      // ridges catch light-coloured bare rock, couloirs stay dark and damp, holding shrubs below the high ground
+      alb.mulAssign(mix(1, mix(0.7, 1.12, smoothstep(-20, 18, gullyH)), steepK.mul(float(1).sub(snowG))));
+      const shrubs = gully.mul(steepK).mul(float(1).sub(smoothstep(treeLine.add(250), treeLine.add(700), h))).mul(smoothstep(0.35, 0.6, nz2.x.add(nz.y.mul(0.3)))).mul(float(1).sub(snowG));
+      alb.assign(mix(alb, vec3(0.05, 0.066, 0.03).mul(mix(0.8, 1.3, nz.w)), shrubs.mul(0.8)));
 
       // ---- wetness: shoreline band, underwater, rain
       const wetLine = float(0.35).add(sin(U.time.mul(0.9).add(shore.mul(0.8))).mul(0.12));
@@ -320,7 +343,7 @@ export class Terrain {
       // debug view (?dbg): red rock, green forest, blue shore/underwater, white snow
       alb.assign(mix(alb, vec3(rw, forestW.mul(float(1).sub(rw)), max(beach, under)).add(snowW).mul(0.5), U.debug));
       const viewN = cameraViewMatrix.mul(vec4(N, 0)).xyz;
-      return Surf(alb, rough, viewN, arm.x.mul(float(1).sub(cover.mul(0.55))));
+      return Surf(alb, rough, viewN, arm.x.mul(float(1).sub(cover.mul(0.55))).mul(mix(1, 0.5, gully.mul(steepK))));
     });
 
     const S = surface().toVar();
