@@ -295,11 +295,15 @@ export class Sky {
       const ci = smoothstep(0.52, 0.82, texture(this.noiseTex, cxz.div(vec2(26000, 9000))).y.mul(0.7).add(texture(this.noiseTex, cxz.div(3100)).w.mul(0.3)));
       const ciAmt = ci.mul(U.cirrus).mul(smoothstep(0.02, 0.15, d.y)).mul(0.5);
       sky.addAssign(vec3(U.sunColor).mul(SUN_E * 0.06).add(vec3(U.zenith).mul(0.4)).mul(ciAmt).mul(float(1).sub(U.coverage.mul(0.8))));
+      sky.assign(mix(sky, this.overcastColor(), this.overcast().mul(smoothstep(0.3, 0.0, d.y))));
       // below the horizon: blend into a dim ground haze so reflections of the far edge are not black
       const below = smoothstep(0.0, -0.08, d.y);
       sky.assign(mix(sky, vec3(U.horizon).mul(0.35), below));
       // ground fog and storm dimming toward the horizon
-      sky.assign(mix(sky, this.fogColor(d), saturate(U.fogDensity.mul(220)).mul(smoothstep(0.25, -0.02, d.y))));
+      // same height-falloff integral as fogNode, taken to infinity: rho0 * H / sin(elevation), so far
+      // mountains and the sky behind them end up equally fogged
+      const tauSky = U.fogDensity.mul(U.fogHeight).mul(exp(max(cameraPosition.y, 0).negate().div(U.fogHeight))).div(max(d.y, 0.01));
+      sky.assign(mix(sky, this.fogColor(d), float(1).sub(exp(tauSky.negate()))));
       return sky.add(vec3(U.lightning.mul(0.6)));
     })();
   }
@@ -309,7 +313,15 @@ export class Sky {
     const U = this.u;
     const mu = dot(d, U.sunDir);
     const sunScatter = vec3(U.sunColor).mul(SUN_E * 0.045).mul(phaseHG(mu, 0.55).mul(4).add(0.25));
-    return vec3(U.horizon).mul(0.9).add(sunScatter.mul(float(1).sub(U.coverage.mul(0.7))));
+    return mix(vec3(U.horizon).mul(0.9).add(sunScatter.mul(float(1).sub(U.coverage.mul(0.7)))), this.overcastColor(), this.overcast());
+  }
+
+  // Under a closed cloud deck the sun no longer lights the haze: fog, aerial perspective and the
+  // horizon all take the deck's diffuse light, so far mountains fade into a sky of the same grey.
+  overcast() { return smoothstep(0.55, 0.95, this.u.coverage); }
+  overcastColor() {
+    const U = this.u;
+    return mix(vec3(U.horizon), vec3(U.zenith), 0.5).mul(float(1).sub(U.cloudDark.mul(0.75)).mul(0.88)).add(U.lightning.mul(0.6));
   }
 
   // Aerial perspective on every lit surface: Rayleigh + aerosol haze + low ground fog.
@@ -333,7 +345,7 @@ export class Sky {
       const ff = select(abs(kf).lessThan(1e-3), float(1), float(1).sub(exp(kf.negate())).div(kf));
       const tauF = U.fogDensity.mul(exp(max(h0, 0).negate().div(U.fogHeight))).mul(dist).mul(ff);
       const T = exp(tauR.add(tauM).add(tauF).negate());
-      const skyCol = this.sampleSky(vec3(d.x, max(d.y, 0.02), d.z).normalize());
+      const skyCol = mix(this.sampleSky(vec3(d.x, max(d.y, 0.02), d.z).normalize()), this.overcastColor(), this.overcast());
       const fogFrac = tauF.div(max(tauF.add(tauM).add(tauR.y), 1e-6));
       const inscat = mix(skyCol, this.fogColor(d), saturate(fogFrac));
       return vec4(output.rgb.mul(T).add(inscat.mul(float(1).sub(T))), output.a);

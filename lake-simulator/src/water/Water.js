@@ -181,6 +181,7 @@ export class Water {
 
       // rain: expanding ring ripples in a jittered cell grid
       const rainSlope = vec2(0).toVar();
+      const rainNear = smoothstep(60, 10, dist); // resolved rings near the camera, their slope variance farther out
       const rp = p.mul(2.2);
       for (let l = 0; l < 2; l++) {
         const q = rp.add(l * 0.5).mul(1 + l * 0.37);
@@ -190,7 +191,7 @@ export class Water {
         const dv = f.sub(hsh.mul(0.6).add(0.2));
         const rr = length(dv);
         const ring = sin(rr.sub(tt.mul(0.45)).mul(60)).mul(smoothstep(0.08, 0, abs(rr.sub(tt.mul(0.45)))) ).mul(float(1).sub(tt));
-        rainSlope.addAssign(dv.div(max(rr, 1e-3)).mul(ring).mul(0.35).mul(U.rain).mul(smoothstep(60, 10, dist)));
+        rainSlope.addAssign(dv.div(max(rr, 1e-3)).mul(ring).mul(0.35).mul(U.rain).mul(rainNear));
       }
 
       // wake: slopes from the simulated height field, plus its foam
@@ -203,7 +204,7 @@ export class Water {
       const wakeFoam = this.wakeTex.sample(wq).z.mul(wf);
       const slope = vec2(sx, sz).div(max(float(1).sub(J), 0.25)).add(dSlope).add(rainSlope).add(wakeSlope);
       const N = normalize(vec3(slope.x.negate(), 1, slope.y.negate()));
-      const variance = dVar.add(lost).add(0.00012).add(U.rain.mul(0.004));
+      const variance = dVar.add(lost).add(0.00012).add(U.rain.mul(float(0.03).sub(rainNear.mul(0.026))));
 
       // ---- Fresnel (water n=1.333)
       const NdV = saturate(dot(N, V)).max(0.02);

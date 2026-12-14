@@ -6,6 +6,7 @@ import { Terrain } from './world/Terrain.js';
 import { loadTextureArray, makeNoiseTexture, TERRAIN_LAYERS } from './world/textures.js';
 import { Sky } from './sky/Sky.js';
 import { Environment } from './sky/Environment.js';
+import { Rain } from './sky/Rain.js';
 import { Water } from './water/Water.js';
 import { SunShadow } from './world/SunShadow.js';
 import { Boat } from './boat/Boat.js';
@@ -47,6 +48,8 @@ async function init() {
   scene.backgroundNode = sky.backgroundNode();
   scene.fogNode = sky.fogNode();
   const env = new Environment({ sky, sun, renderer, scene });
+  const rain = new Rain(sky);
+  scene.add(rain.mesh);
   env.hours = +(params.get('t') || 17.2);
   env.setWeather(params.get('w') || 'clear', true);
 
@@ -149,6 +152,7 @@ async function init() {
     terrain.uniforms.wetness.value = env.wetness;
     water.setWind(env.windSpeed);
     water.u.rain.value = env.rain;
+    rain.update(dt, env.rain, env.windDir, env.windSpeed, camera.position);
     wake.update(renderer, dt, boat.model.group, boat.phys, now);
     water.update(dt, camera, render ? renderer : null);
     sunShadow.update(renderer);
