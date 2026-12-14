@@ -82,7 +82,7 @@ export class Post {
     this.meterRT = new THREE.RenderTarget(MW, MH, { type: THREE.FloatType, depthBuffer: false });
     this.logExp = Math.log(fixedExposure ?? 0.45);
     this.target = this.logExp;
-    this.pending = false; this.frame = 0; this.lum = 0;
+    this.pending = false; this.frame = 0; this.lum = 0; this.measured = 0; this.applied = 0;
   }
 
   // dt <= 0 snaps exposure to the latest measurement (still captures)
@@ -104,6 +104,7 @@ export class Post {
     const k = dt <= 0 ? 1 : 1 - Math.exp(-dt / (this.target > this.logExp ? 1.4 : 0.7));
     this.logExp += (this.target - this.logExp) * k;
     this.renderer.toneMappingExposure = Math.exp(this.logExp);
+    this.applied = this.measured; // readings this frame's exposure has seen (still captures wait for one)
   }
 
   render() {
@@ -116,6 +117,7 @@ export class Post {
       this.pending = false;
       this.lum = meteredLogLum(px);
       this.target = exposureFor(this.lum) + this.ev * Math.LN2;
+      this.measured++;
     });
   }
 }
@@ -135,7 +137,7 @@ export function meteredLogLum(px) {
 // exposure (log) for a metered scene: mid-grey key, lowered for dim scenes so night stays night
 export function exposureFor(logLum) {
   const dim = THREE.MathUtils.smoothstep(logLum, Math.log(0.003), Math.log(0.25));
-  const key = 0.2 * (0.25 + 0.75 * dim);
+  const key = 0.2 * (0.12 + 0.88 * dim); // a moonlit night meters about 3 stops under day
   return THREE.MathUtils.clamp(Math.log(key) - logLum, Math.log(0.05), Math.log(60));
 }
 

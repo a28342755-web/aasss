@@ -188,9 +188,14 @@ async function init() {
   window.__frames = 0;
   let firstFrame = true;
   renderer.setAnimationLoop(() => {
-    if (window.__frames >= shotFrames) { renderer.setAnimationLoop(null); window.__shotDone = true; return; }
+    if (window.__frames >= shotFrames) {
+      // still captures end on a frame rendered with the metered exposure; while a reading is in flight, idle
+      // (software adapters only resolve the readback once the GPU queue drains)
+      if (post.fixed !== null || post.applied > 0) { renderer.setAnimationLoop(null); window.__shotDone = true; return; }
+      if (post.pending) return;
+    }
     frame(); window.__frames++; if (firstFrame) { firstFrame = false; console.log('first frame', ((performance.now() - t0) / 1000).toFixed(1)); } window.__stats = { ...renderer.info.render, nodes: terrain.selected, trees: forest.stats, props: props.map((p) => p.stats) }; });
-  Object.assign(window, { renderer, scene, camera, terrain, env, sky, water, boat, rig, forest, audio, spray });
+  Object.assign(window, { renderer, scene, camera, terrain, env, sky, water, boat, rig, forest, audio, spray, post });
 }
 
 init().catch((e) => { console.error(e); text.textContent = `Error: ${e.message}`; });

@@ -281,7 +281,7 @@ export class Sky {
       const h1 = hash(ci0.x.add(ci0.y.mul(1571)).add(ci0.z.mul(2711013)));
       const h2 = hash(ci0.x.mul(7).add(ci0.y.mul(3313)).add(ci0.z.mul(911077)).add(17));
       const sp = cell.add(vec3(h1, h2, fract(h1.add(h2).mul(7.3))));
-      const star = smoothstep(0.18, 0.0, length(q.sub(sp))).mul(step01(h1, 0.94)).mul(pow(h2, 6).mul(10).add(0.25));
+      const star = smoothstep(0.18, 0.0, length(q.sub(sp))).mul(step01(h1, 0.94)).mul(pow(h2, 8).mul(6).add(0.06)); // the moonlit sky drowns all but the bright ones
       const tw = sin(U.time.mul(h2.mul(5).add(2)).add(h1.mul(60))).mul(0.25).add(0.75);
       const band = pow(saturate(float(1).sub(abs(dot(sd, normalize(vec3(0.3, 0.55, -0.78)))).mul(3.2))), 2).mul(mx_noise_float(sd.mul(9)).mul(0.5).add(0.6));
       const nightSky = vec3(star.mul(tw)).mul(0.22).add(vec3(0.55, 0.6, 0.8).mul(band).mul(0.006)).add(vec3(0.004, 0.006, 0.012));
