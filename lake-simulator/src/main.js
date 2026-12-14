@@ -17,6 +17,8 @@ import { CameraRig } from './core/cameras.js';
 import { Forest, buildCanopy, canopyShadeNode } from './vegetation/Forest.js';
 import { createRocks, createReeds } from './vegetation/shoreProps.js';
 import { loadBark } from './vegetation/treeShading.js';
+import { SoundScape } from './audio/SoundScape.js';
+import { Hud } from './ui/Hud.js';
 
 const fill = document.getElementById('load-fill');
 const text = document.getElementById('load-text');
@@ -118,6 +120,10 @@ async function init() {
   // ?exp=<n> fixes the exposure (metering off), ?ev=<stops> compensates the metered one, ?q=low for the light chain
   const post = new Post(renderer, scene, camera, { quality: params.get('q') || 'high', fixedExposure: params.has('exp') ? +params.get('exp') : null, ev: +(params.get('ev') || 0) });
   const shotRT = params.has('shot') ? createShotTarget(renderer) : null;
+  const audio = new SoundScape();
+  env.onThunder = (delay) => audio.thunder(delay);
+  const hud = shotRT ? null : new Hud({ env, rig, post, renderer, audio, quality: params.get('q') || 'high' });
+  const enginePos = new THREE.Vector3();
   const clock = new THREE.Timer();
   const shotFrames = shotRT ? +(params.get('shot') || 8) : Infinity;
   // scripted throttle/steer for captures: ?thr=1&steer=0.3&sim=12 (seconds simulated before the shot)
@@ -142,8 +148,11 @@ async function init() {
     rig.update(dt, now);
     camera.updateMatrixWorld();
     camPos.value.copy(camera.position);
+    hud?.update(input, boat);
     input.endFrame();
     env.update(dt, camera.position);
+    const p = boat.phys;
+    audio.update(dt, { camera, boatPos: p.pos, boatVel: p.vel, enginePos: boat.model.outboard.getWorldPosition(enginePos), rpm: p.rpm, throttle: p.throttle, propDepth: p.propDepth, speed: boat.speed, wind: env.windSpeed, windDir: env.windDir, rain: env.rain, sunY: env.sunDir.y, shore: data.shoreDistance(camera.position.x, camera.position.z) });
     placeShadowCamera();
     sunColor.value.copy(sun.color).multiplyScalar(sun.intensity);
     env.refresh(camera.position);
@@ -175,7 +184,7 @@ async function init() {
   renderer.setAnimationLoop(() => {
     if (window.__frames >= shotFrames) { renderer.setAnimationLoop(null); window.__shotDone = true; return; }
     frame(); window.__frames++; if (firstFrame) { firstFrame = false; console.log('first frame', ((performance.now() - t0) / 1000).toFixed(1)); } window.__stats = { ...renderer.info.render, nodes: terrain.selected, trees: forest.stats, props: props.map((p) => p.stats) }; });
-  Object.assign(window, { renderer, scene, camera, terrain, env, sky, water, boat, rig, forest });
+  Object.assign(window, { renderer, scene, camera, terrain, env, sky, water, boat, rig, forest, audio });
 }
 
 init().catch((e) => { console.error(e); text.textContent = `Error: ${e.message}`; });
