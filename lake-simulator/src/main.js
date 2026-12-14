@@ -20,6 +20,7 @@ import { createRocks, createReeds } from './vegetation/shoreProps.js';
 import { loadBark } from './vegetation/treeShading.js';
 import { SoundScape } from './audio/SoundScape.js';
 import { Hud } from './ui/Hud.js';
+import { QUALITY } from './world/config.js';
 
 const fill = document.getElementById('load-fill');
 const text = document.getElementById('load-text');
@@ -27,10 +28,11 @@ const progress = (t, msg) => { fill.style.width = `${Math.round(t * 100)}%`; if 
 
 async function init() {
   const params = new URLSearchParams(location.search);
+  const qName = QUALITY[params.get('q')] ? params.get('q') : 'high', Q = QUALITY[qName];
   const adapter = navigator.gpu ? await navigator.gpu.requestAdapter().catch(() => null) : null;
   const webgpu = !!adapter && !params.has('webgl');
   const renderer = new THREE.WebGPURenderer({ antialias: false, forceWebGL: !webgpu, reversedDepthBuffer: webgpu, logarithmicDepthBuffer: !webgpu, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pixelRatio));
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = { agx: THREE.AgXToneMapping, neutral: THREE.NeutralToneMapping }[params.get('tm')] ?? THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
@@ -59,7 +61,7 @@ async function init() {
   const t0 = performance.now();
   progress(0.02, 'Generating terrain');
   const [data, albedo, normal, arm, bark] = await Promise.all([
-    loadTerrainData(1, progress),
+    loadTerrainData(Q.treeDensity, progress),
     loadTextureArray(TERRAIN_LAYERS.map((n) => `assets/tex/${n}_diff.jpg`), { srgb: true }),
     loadTextureArray(TERRAIN_LAYERS.map((n) => `assets/tex/${n}_nor.jpg`)),
     loadTextureArray(TERRAIN_LAYERS.map((n) => `assets/tex/${n}_arm.jpg`)),
@@ -80,7 +82,7 @@ async function init() {
   // shadow map for trees and the boat only; terrain self-shadowing comes from the heightfield march
   terrain.mesh.castShadow = false;
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(Q.shadowMap, Q.shadowMap);
   // depth range +-1500 m around the target covers receivers down to ~10 deg sun; bias is in that normalised depth (3e-5 ~ 9 cm)
   Object.assign(sun.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110, near: 1, far: 3000 });
   sun.shadow.bias = -0.00003; sun.shadow.normalBias = 0.04;
@@ -88,7 +90,7 @@ async function init() {
   const wake = new Wake();
   const spray = new Spray(sky, sunAt);
   scene.add(spray.mesh);
-  const water = new Water({ sky, sunColor, cloudShadow, sunShadow: shadowAt, sdfTex: terrain.sdfTex, noiseTex, data, windDir: env.windDir, wake });
+  const water = new Water({ sky, sunColor, cloudShadow, sunShadow: shadowAt, sdfTex: terrain.sdfTex, noiseTex, data, windDir: env.windDir, wake, reflectionScale: Q.reflection });
   scene.add(water.mesh);
   if (params.has('nowater')) water.mesh.visible = false;
   progress(0.9, 'Growing the forest');
@@ -120,12 +122,12 @@ async function init() {
   document.getElementById('loading').classList.add('done');
   if (params.has('shot')) document.getElementById('loading').style.display = 'none';
 
-  // ?exp=<n> fixes the exposure (metering off), ?ev=<stops> compensates the metered one, ?q=low for the light chain
-  const post = new Post(renderer, scene, camera, { quality: params.get('q') || 'high', fixedExposure: params.has('exp') ? +params.get('exp') : null, ev: +(params.get('ev') || 0) });
+  // ?exp=<n> fixes the exposure (metering off), ?ev=<stops> compensates the metered one
+  const post = new Post(renderer, scene, camera, { quality: Q.post, fixedExposure: params.has('exp') ? +params.get('exp') : null, ev: +(params.get('ev') || 0) });
   const shotRT = params.has('shot') ? createShotTarget(renderer) : null;
   const audio = new SoundScape();
   env.onThunder = (delay) => audio.thunder(delay);
-  const hud = shotRT ? null : new Hud({ env, rig, post, renderer, audio, quality: params.get('q') || 'high' });
+  const hud = shotRT ? null : new Hud({ env, rig, post, renderer, audio, quality: qName });
   const enginePos = new THREE.Vector3();
   const clock = new THREE.Timer();
   const shotFrames = shotRT ? +(params.get('shot') || 8) : Infinity;

@@ -28,9 +28,9 @@ export class Hud {
     this.weather = row('Weather', select(Object.keys(WEATHER).map((k) => [k, k[0].toUpperCase() + k.slice(1)]), env.weatherName, (v) => env.setWeather(v)));
     this.cam = row('Camera', select([['chase', 'Chase'], ['helm', 'Helm'], ['free', 'Free']], rig.mode, (v) => rig.setMode(v)));
     row('Exposure (EV)', range(-2, 2, 0.1, post.ev, (v) => { post.ev = v; }));
-    row('Render scale', range(0.5, 1.5, 0.05, renderer.getPixelRatio(), (v) => renderer.setPixelRatio(v)));
-    // the post chain is built once, so switching quality reloads with ?q=
-    row('Quality', select([['high', 'High (MSAA, motion blur, DoF)'], ['low', 'Low (FXAA)']], quality, (v) => { const p = new URLSearchParams(location.search); p.set('q', v); location.search = p; }));
+    row('Render scale', range(0.5, 2, 0.05, renderer.getPixelRatio(), (v) => renderer.setPixelRatio(v)));
+    // presets size the post chain, shadow map and forest at load time, so switching reloads with ?q=
+    row('Quality', select([['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], quality, (v) => { const p = new URLSearchParams(location.search); p.set('q', v); location.search = p; }));
     this.vol = row('Volume', range(0, 1, 0.05, audio.volume, (v) => audio.setVolume(v)));
   }
 
