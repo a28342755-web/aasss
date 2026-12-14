@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { pass, uniform, positionWorld, vec3, Fn } from 'three/tsl';
+import { uniform, positionWorld, vec3, Fn } from 'three/tsl';
 import { createShotTarget } from './core/capture.js';
 import { loadTerrainData } from './world/TerrainData.js';
 import { Terrain } from './world/Terrain.js';
@@ -7,6 +7,7 @@ import { loadTextureArray, makeNoiseTexture, TERRAIN_LAYERS } from './world/text
 import { Sky } from './sky/Sky.js';
 import { Environment } from './sky/Environment.js';
 import { Rain } from './sky/Rain.js';
+import { Post } from './core/post.js';
 import { Water } from './water/Water.js';
 import { SunShadow } from './world/SunShadow.js';
 import { Boat } from './boat/Boat.js';
@@ -29,7 +30,6 @@ async function init() {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = { agx: THREE.AgXToneMapping, neutral: THREE.NeutralToneMapping }[params.get('tm')] ?? THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = +(params.get('exp') || 1);
   renderer.shadowMap.enabled = true;
   document.getElementById('app').appendChild(renderer.domElement);
   await renderer.init();
@@ -115,8 +115,8 @@ async function init() {
   document.getElementById('loading').classList.add('done');
   if (params.has('shot')) document.getElementById('loading').style.display = 'none';
 
-  const pipeline = new THREE.RenderPipeline(renderer);
-  pipeline.outputNode = pass(scene, camera);
+  // ?exp=<n> fixes the exposure (metering off), ?ev=<stops> compensates the metered one, ?q=low for the light chain
+  const post = new Post(renderer, scene, camera, { quality: params.get('q') || 'high', fixedExposure: params.has('exp') ? +params.get('exp') : null, ev: +(params.get('ev') || 0) });
   const shotRT = params.has('shot') ? createShotTarget(renderer) : null;
   const clock = new THREE.Timer();
   const shotFrames = shotRT ? +(params.get('shot') || 8) : Infinity;
@@ -160,7 +160,9 @@ async function init() {
     for (const p of props) p.update(camera);
     if (!render) return;
     if (shotRT) renderer.setRenderTarget(shotRT);
-    pipeline.render();
+    const focus = rig.mode === 'chase' ? camera.position.distanceTo(boat.model.group.position) : rig.mode === 'helm' ? 30 : 80;
+    post.update(shotRT ? 0 : dt, focus, camera);
+    post.render();
     if (shotRT) renderer.setRenderTarget(null);
   };
   if (shotRT) for (let i = 0, n = +(params.get('sim') || 0) * 30; i < n; i++) step(1 / 30, false);

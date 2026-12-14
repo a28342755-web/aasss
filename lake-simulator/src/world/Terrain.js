@@ -7,6 +7,7 @@ import {
 import { DETAIL, FAR, SHORE } from './config.js';
 import { TerrainData } from './TerrainData.js';
 import { floatTexture, normalTexture } from './textures.js';
+import { withPrev } from '../core/post.js';
 
 const GRID = 64;          // quads per node edge
 const LEAF = 64;          // leaf node size (m)
@@ -192,7 +193,7 @@ export class Terrain {
     const cam = this.lodCamera;
     const U = this.uniforms;
 
-    m.positionNode = Fn(() => {
+    m.positionNode = withPrev(Fn(() => {
       const nd = attribute('nodeData', 'vec4');
       const g = positionLocal.xz;
       const p = nd.xy.add(g.mul(nd.z)).toVar();
@@ -203,7 +204,7 @@ export class Terrain {
       const fr = fract(g.mul(GRID * 0.5)).mul(2 / GRID);
       p.subAssign(fr.mul(nd.z).mul(k));
       return vec3(p.x, heightAt(p), p.y);
-    })();
+    })());
 
     const Surf = struct({ albedo: 'vec3', rough: 'float', normal: 'vec3', ao: 'float' });
     const noise = (uv) => texture(noiseTex, uv);

@@ -9,6 +9,7 @@ import {
 import { mulberry32 } from '../core/noise.js';
 import { Scatter } from './Scatter.js';
 import { ign } from './Forest.js';
+import { withPrev } from '../core/post.js';
 
 // dithered dissolve over the last 20% of the draw radius (distance from the main camera, also in the shadow pass)
 const fadeMask = (u, R) => ign().greaterThanEqual(smoothstep(R * 0.8, R, length(positionWorld.xz.sub(u.mainCam.xz))));
@@ -46,6 +47,7 @@ function rockMaterial(src, u, R) {
   m.colorNode = materialColor.mul(mix(1, 0.5, wet));
   m.roughnessNode = mix(materialRoughness, 0.2, wet.mul(0.8));
   m.maskNode = fadeMask(u, R);
+  m.positionNode = withPrev(positionLocal); // the instance list is rebuilt per frame: no valid previous matrices
   return m;
 }
 
@@ -67,7 +69,7 @@ function reedMaterial(u, R) {
   const y = positionGeometry.y, ph = dot(positionLocal.xz, vec2(0.37, 0.29));
   const sway = sin(u.time.mul(1.9).add(ph)).mul(0.6).add(sin(u.time.mul(0.7).add(ph.mul(0.3))).mul(0.4)).add(0.5);
   const k = u.windAmp.mul(13).min(0.1);
-  m.positionNode = positionLocal.add(vec3(u.windDir.x, 0, u.windDir.y).mul(y.mul(y).mul(k).mul(sway)));
+  m.positionNode = withPrev(positionLocal.add(vec3(u.windDir.x, 0, u.windDir.y).mul(y.mul(y).mul(k).mul(sway))));
   // soft clump normal (outward + up) on both faces, instead of flipping per blade side
   m.normalNode = normalize(cameraViewMatrix.mul(vec4(normalGeometry, 0)).xyz);
   m.maskNode = fadeMask(u, R);

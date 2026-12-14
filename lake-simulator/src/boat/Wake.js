@@ -66,15 +66,16 @@ export class Wake {
       const e = min(min(ij.x, ij.y), min(int(RES - 1).sub(ij.x), int(RES - 1).sub(ij.y)));
       const edge = smoothstep(0, 24, float(e));
       h = h.mul(mix(0.9, 1, edge)); v = v.mul(mix(0.9, 1, edge));
-      // foam: churned by the propeller, the hull's wetted edge at speed and steep sim waves; decays slowly
+      // foam: churned by the propeller, the hull's wetted edge at speed and steep sim waves; dense whitewater
+      // collapses within a second or two, thin lacy remnants linger
       const lp = this.boatInv.mul(vec4(wp.x, 0, wp.y, 1)).xyz;
       const prop = smoothstep(1.3, 0, length(vec2(lp.x.mul(0.9), lp.z.sub(HULL.transomZ - 0.7).mul(0.6)))).mul(abs(this.throttle));
       const edgeFoam = smoothstep(0.0, 0.04, abs(dNow.sub(dPrev))).mul(smoothstep(2, 9, this.speed));
-      const steep = smoothstep(0.25, 0.6, length(vec2(read(1, 0).x.sub(read(-1, 0).x), read(0, 1).x.sub(read(0, -1).x)).div(2 * CELL)));
+      const steep = smoothstep(0.35, 0.8, length(vec2(read(1, 0).x.sub(read(-1, 0).x), read(0, 1).x.sub(read(0, -1).x)).div(2 * CELL)));
       const jitter = fract(sin(dot(wp.floor(), vec2(12.9898, 78.233)).add(this.time.mul(3.1))).mul(43758.5453));
       // foam spreads sideways a little each step so the trail widens behind the boat
       const spread = read(1, 0).z.add(read(-1, 0).z).add(read(0, 1).z).add(read(0, -1).z).mul(0.25).sub(c0.z).mul(this.dt.mul(1.6));
-      const foam = clamp(c0.z.add(spread).mul(float(1).sub(this.dt.mul(0.16))).add(prop.mul(this.dt).mul(4).mul(jitter.add(0.5))).add(edgeFoam.mul(this.dt).mul(3)).add(steep.mul(this.dt).mul(1.5)), 0, 1);
+      const foam = clamp(c0.z.add(spread).mul(float(1).sub(this.dt.mul(c0.z.mul(c0.z).mul(1.3).add(0.2)))).add(prop.mul(this.dt).mul(4).mul(jitter.add(0.5))).add(edgeFoam.mul(this.dt).mul(3)).add(steep.mul(this.dt).mul(0.4)), 0, 1); // chop alone only keeps a thin lace alive
       // a little turbulence from the propeller keeps the wake surface broken
       v = v.add(prop.mul(jitter.sub(0.5)).mul(0.9).mul(this.dt).mul(this.speed.add(2)));
       return vec4(h.clamp(-1.5, 1.5), v.clamp(-6, 6), foam, 1);

@@ -13,6 +13,7 @@ import { MODELS, SPECIES_MODEL, buildModel } from './treeGen.js';
 import { createFoliageAtlas } from './foliageAtlas.js';
 import { barkAlbedo } from './treeShading.js';
 import { bakeImpostor, IMP } from './Impostors.js';
+import { withPrev } from '../core/post.js';
 
 const CELL = 128, NCX = DETAIL.size / CELL, NC = NCX * NCX;
 const ROW = 1024; // trees per data-texture row (2 RGBA32F texels each)
@@ -217,7 +218,7 @@ export class Forest {
   _barkMaterial(M, H, bark, albedo, lod) {
     const m = new THREE.MeshStandardNodeMaterial({ metalness: 0, alphaTest: 0.5 });
     const I = this._inst();
-    m.positionNode = this._meshPosition(I, H, false);
+    m.positionNode = withPrev(this._meshPosition(I, H, false));
     const vN = varying(rotY(normalGeometry, I.c, I.s), 'vBarkN');
     const vT = varying(rotY(attribute('tangent3', 'vec3'), I.c, I.s), 'vBarkT');
     const vI = varying(vec4(length(I.A.xyz.sub(this.u.mainCam)), I.B.w, positionGeometry.y.div(H), attribute('aux', 'vec2').x), 'vBarkI');
@@ -239,7 +240,7 @@ export class Forest {
     const m = new THREE.MeshPhysicalNodeMaterial({ metalness: 0, roughness: 0.8, side: THREE.DoubleSide, alphaTest: 0.5 });
     m.specularIntensityNode = float(0.2); // leaf clusters have no coherent Fresnel rim on the crown macro-normal
     const I = this._inst();
-    m.positionNode = this._meshPosition(I, H, true);
+    m.positionNode = withPrev(this._meshPosition(I, H, true));
     const vN = varying(rotY(normalGeometry, I.c, I.s), 'vLeafN');
     const vI = varying(vec4(length(I.A.xyz.sub(this.u.mainCam)), I.B.w, positionGeometry.y.div(H), attribute('aux', 'vec2').x), 'vLeafI');
     const vTint = varying(this._tint(I.B, M.kind === 'conifer'), 'vLeafTint');
@@ -280,7 +281,7 @@ export class Forest {
     const q = positionGeometry.xy;
     const off = rb.mul(q.x.mul(imp.hw).mul(s)).add(ub.mul(q.y.mul(imp.hh).mul(s)));
     const sw = this._sway(A, off.y.add(float(imp.cy).mul(s)), float(imp.cy * 2).mul(s));
-    m.positionNode = center.add(off).add(vec3(sw.x, 0, sw.y));
+    m.positionNode = withPrev(center.add(off).add(vec3(sw.x, 0, sw.y)));
     // where this billboard point lands in each of the three frames
     const offL = rotY(off, I.c, I.s.negate()).div(s);
     const frameUV = (fr) => {

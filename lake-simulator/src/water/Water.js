@@ -8,6 +8,7 @@ import {
 import { HULL } from '../boat/hull.js';
 import { Waves, NWAVES, GRAV } from './waves.js';
 import { SHORE } from '../world/config.js';
+import { withPrev } from '../core/post.js';
 
 // Camera-centred polar grid: spacing grows with distance so vertex density follows screen density.
 function radialGrid(seg, rMax, minStep) {
@@ -112,7 +113,7 @@ export class Water {
     const P0 = attribute('position', 'vec3'); // raw grid vertex (positionLocal gets replaced by positionNode)
     const rest = P0.xz.add(U.centre);
     const vRest = varying(rest, 'vRest');
-    mat.positionNode = Fn(() => {
+    mat.positionNode = withPrev(Fn(() => {
       const r = length(P0.xz);
       const spacing = max(0.12, r.mul((2 * Math.PI) / 320));
       const sdf = sdfAt(rest);
@@ -130,7 +131,7 @@ export class Water {
       const wq = wakeUV(rest);
       const wh = this.wakeTex.sample(wq).level(0).x.mul(wakeFade(wq));
       return vec3(rest.x.add(d.x), d.y.add(lap).add(wh), rest.y.add(d.z));
-    })();
+    })());
 
     // ---- reflection: planar mirror of the whole scene, half resolution, mip-mapped for rough water
     this.reflection = reflector({ resolutionScale: reflectionScale, generateMipmaps: true, bounces: false });
@@ -257,12 +258,14 @@ export class Water {
       const shoreFoam = smoothstep(3.5, 0.3, sdf.add(fn.mul(2.2))).mul(smoothstep(-0.3, 0.2, sdf)).mul(mix(0.06, 1, smoothstep(2.5, 10, U.wind))); // calm water laps without breaking
       const whitecap = smoothstep(0.5, 0.78, J.add(fn.mul(0.25))).mul(smoothstep(7, 12, U.wind));
       const foam = saturate(shoreFoam.add(whitecap)).mul(U.foamAmt).mul(smoothstep(0.9, 1.3, fn.mul(1.4).add(shoreFoam.mul(0.4)))).toVar();
-      // wake foam: dense near the boat, breaking up into lacy streaks as it decays
+      // wake foam: dense near the boat, breaking up into lacy streaks as it decays. Churned whitewater is never
+      // uniformly white: turbulent clots on top, a turquoise body of sub-surface bubbles around them
       const lace = noise(p.mul(1 / 4.3)).x.mul(0.55).add(noise(p.mul(1 / 1.3)).y.mul(0.3)).add(noise(p.mul(1 / 0.37)).w.mul(0.25));
-      foam.assign(max(foam, smoothstep(lace.mul(0.8).add(0.05), lace.mul(0.8).add(0.3), wakeFoam.mul(1.4)).mul(0.92)));
+      const churn = noise(p.mul(1 / 0.9).add(U.time.mul(0.35))).y.mul(0.6).add(noise(p.mul(1 / 0.28)).x.mul(0.4));
+      foam.assign(max(foam, smoothstep(lace.mul(0.8).add(0.05), lace.mul(0.8).add(0.3), wakeFoam.mul(1.4)).mul(mix(0.45, 0.95, churn))));
       const foamCol = vec3(sunColor).mul(cloud).mul(sunUp).mul(0.85 / Math.PI).add(vec3(sky.u.zenith).mul(2.4));
 
-      const col = mix(refr.add(sss), R, F).add(spec);
+      const col = mix(mix(refr.add(sss), R, F).add(spec), foamCol.mul(vec3(0.3, 0.5, 0.48)), saturate(wakeFoam.mul(1.6)).mul(0.55));
       const wdbg = this.wakeTex.sample(wq);
       return select(U.debug.greaterThan(0.5), vec4(wdbg.x.mul(8).add(0.5), wdbg.z, wdbg.x.mul(-8).add(0.5), 1), vec4(mix(col, foamCol, foam), 1));
     })();
