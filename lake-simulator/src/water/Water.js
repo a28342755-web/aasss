@@ -262,10 +262,10 @@ export class Water {
       // uniformly white: turbulent clots on top, a turquoise body of sub-surface bubbles around them
       const lace = noise(p.mul(1 / 4.3)).x.mul(0.55).add(noise(p.mul(1 / 1.3)).y.mul(0.3)).add(noise(p.mul(1 / 0.37)).w.mul(0.25));
       const churn = noise(p.mul(1 / 0.9).add(U.time.mul(0.35))).y.mul(0.6).add(noise(p.mul(1 / 0.28)).x.mul(0.4));
-      foam.assign(max(foam, smoothstep(lace.mul(0.8).add(0.05), lace.mul(0.8).add(0.3), wakeFoam.mul(1.4)).mul(mix(0.45, 0.95, churn))));
+      foam.assign(max(foam, smoothstep(lace.mul(0.8).add(0.05), lace.mul(0.8).add(0.3), wakeFoam).mul(mix(0.3, 1, churn.mul(churn)))));
       const foamCol = vec3(sunColor).mul(cloud).mul(sunUp).mul(0.85 / Math.PI).add(vec3(sky.u.zenith).mul(2.4));
 
-      const col = mix(mix(refr.add(sss), R, F).add(spec), foamCol.mul(vec3(0.3, 0.5, 0.48)), saturate(wakeFoam.mul(1.6)).mul(0.55));
+      const col = mix(mix(refr.add(sss), R, F).add(spec), foamCol.mul(vec3(0.3, 0.5, 0.48)), smoothstep(0.2, 0.75, wakeFoam).mul(0.55)); // bubbles only where churned hard; thin remnants are surface lace
       const wdbg = this.wakeTex.sample(wq);
       return select(U.debug.greaterThan(0.5), vec4(wdbg.x.mul(8).add(0.5), wdbg.z, wdbg.x.mul(-8).add(0.5), 1), vec4(mix(col, foamCol, foam), 1));
     })();

@@ -100,11 +100,17 @@ export class BoatPhysics {
       const k = wetLen / HULL.length;
       const drag = (0.5 * RHO * 0.0042 * 7.5 * vF * Math.abs(vF) + Math.sign(vF) * 2300 * Math.exp(-Math.pow((Math.abs(vF) - 4.6) / 2.1, 2))) * k;
       addForce(_f.copy(fwd).multiplyScalar(-drag), cgW);
-      const lat = 0.5 * RHO * 1.1 * 0.75 * vS * Math.abs(vS) * k + vS * 400;
+      // a running V-bottom is a low-aspect lifting surface: side force grows with speed x sideslip, so it carves
+      // with a few degrees of drift instead of skidding, and pays for the turn with induced drag
+      const lift = 700 * Math.abs(vF) * vS * k;
+      const lat = 0.5 * RHO * 1.1 * 0.75 * vS * Math.abs(vS) * k + vS * 400 + lift;
       this.toWorld(_v.set(0, -0.15, -1.35), Pw); // lateral resistance centre aft of the CG keeps the hull tracking
       addForce(_f.copy(side).multiplyScalar(-lat), Pw);
+      addForce(_f.copy(fwd).multiplyScalar(-Math.abs(lift * vS) / Math.max(1, Math.hypot(vF, vS)) * Math.sign(vF)), cgW);
       // V-hulls bank into turns
       T.addScaledVector(fwd, -this.angVel.dot(up) * Math.max(0, vF) * 260);
+      // the wetted length sweeping sideways as the hull yaws resists it harder the faster it runs
+      T.addScaledVector(up, -this.angVel.dot(up) * Math.abs(vF) * k * 500);
     }
 
     // ---- outboard: thrust along the (steered) leg, side force from the lower unit

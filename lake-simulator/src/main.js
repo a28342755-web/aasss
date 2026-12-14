@@ -12,6 +12,7 @@ import { Water } from './water/Water.js';
 import { SunShadow } from './world/SunShadow.js';
 import { Boat } from './boat/Boat.js';
 import { Wake } from './boat/Wake.js';
+import { Spray } from './boat/Spray.js';
 import { Input } from './core/input.js';
 import { CameraRig } from './core/cameras.js';
 import { Forest, buildCanopy, canopyShadeNode } from './vegetation/Forest.js';
@@ -85,6 +86,8 @@ async function init() {
   sun.shadow.bias = -0.00003; sun.shadow.normalBias = 0.04;
   sun.shadow.camera.updateProjectionMatrix();
   const wake = new Wake();
+  const spray = new Spray(sky, sunAt);
+  scene.add(spray.mesh);
   const water = new Water({ sky, sunColor, cloudShadow, sunShadow: shadowAt, sdfTex: terrain.sdfTex, noiseTex, data, windDir: env.windDir, wake });
   scene.add(water.mesh);
   if (params.has('nowater')) water.mesh.visible = false;
@@ -145,6 +148,7 @@ async function init() {
     now += dt;
     if (input.hit('KeyC')) rig.cycle();
     boat.update(dt, input, rig.mode !== 'free');
+    spray.update(dt, boat.phys, (x, z) => water.heightAt(x, z), env.windDir, env.windSpeed);
     rig.update(dt, now);
     camera.updateMatrixWorld();
     camPos.value.copy(camera.position);
@@ -184,7 +188,7 @@ async function init() {
   renderer.setAnimationLoop(() => {
     if (window.__frames >= shotFrames) { renderer.setAnimationLoop(null); window.__shotDone = true; return; }
     frame(); window.__frames++; if (firstFrame) { firstFrame = false; console.log('first frame', ((performance.now() - t0) / 1000).toFixed(1)); } window.__stats = { ...renderer.info.render, nodes: terrain.selected, trees: forest.stats, props: props.map((p) => p.stats) }; });
-  Object.assign(window, { renderer, scene, camera, terrain, env, sky, water, boat, rig, forest, audio });
+  Object.assign(window, { renderer, scene, camera, terrain, env, sky, water, boat, rig, forest, audio, spray });
 }
 
 init().catch((e) => { console.error(e); text.textContent = `Error: ${e.message}`; });
