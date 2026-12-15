@@ -466,6 +466,10 @@ async function boot(){
 // runs 3 to 7 times slower (the world it builds is the same either way)
 // every download now, alongside the ground's generation (each taken up where it is used)
 const EARLY={},EARLYIMG={};
+// the C++ core (valley-src/vtcore.cpp, built to WebAssembly by valley-src/build.sh: its bytes on the next line), compiled
+// while the ground is generated; null where the page may not compile WebAssembly (the JavaScript then bakes the sunlight)
+const VTC_WASM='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';
+let VTC=(async()=>{try{return (await WebAssembly.instantiate(Uint8Array.from(atob(VTC_WASM),c=>c.charCodeAt(0)))).instance.exports;}catch(e){console.warn('vtcore',e);return null;}})();
 (()=>{for(const u of['alps-roads.json','alps-h1.png','alps-hp.png','alps-a1.png','alps-b1.png','alps-ap.png','alps-bp.png','clouds-atlas.png'])EARLY[u]=fetch(u).catch(e=>{console.warn(u,e);return null;});})();
 (()=>{for(const k of['grass','dirt','dry','gravel','sand','grass_n','dirt_n','dry_n','gravel_n','sand_n','asph','asph_n','rock','rock_n']){const im=new Image();im.src=(window.__vtAssetURL&&window.__vtAssetURL('tex/'+k+'.jpg'))||'tex/'+k+'.jpg';EARLYIMG[k]=im;}})();
 // the vehicle's model too (the largest download by far: 13 to 18 MB), with its loaders and the mesh decoder. The page's
@@ -2488,19 +2492,30 @@ const TURB=[];(()=>{for(let k=0;k<6;k++){const t=0.06+k*0.176,a=WINDR[0],b=WINDR
 (()=>{for(const t of trees){if(!inValley(t.x,t.z))continue;const rad=3.6*t.s,ix0=Math.round((t.x+HALF)/CELL),iz0=Math.round((t.z+HALF)/CELL),n=Math.ceil(rad/CELL);
   for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++){const ix=ix0+i,iz=iz0+j;if(ix<0||iz<0||ix>SEG||iz>SEG)continue;const d=Math.hypot(i,j)*CELL/rad;if(d>=1)continue;
     const f=1-0.22*Math.pow(1-d,1.4),v=ix+iz*NV;COL[v*3]*=f;COL[v*3+1]*=f;COL[v*3+2]*=f;}}})();
-// baked sunlight: soft terrain self-shadowing (ray-marched toward the sun) and canopy shadows cast along the sun azimuth.
-// Used beyond the real-time shadow box so distant hills and forests keep their long shadows.
+// baked sunlight: terrain self-shadowing and canopy shadows cast along the sun azimuth. Used beyond the real-time shadow
+// box so distant hills and forests keep their long shadows.
 const SUNT=new Float32Array(NN),SUNV=new Float32Array(NN);
 const SUN_H=Math.hypot(sunDir.x,sunDir.z),SUN_SX=sunDir.x/SUN_H,SUN_SZ=sunDir.z/SUN_H,SUN_TAN=sunDir.y/SUN_H;
-const TMAX=(()=>{let m=-1e9;for(const A of[HT,OHT,FHT])for(let i=0;i<A.length;i++)if(A[i]>m)m=A[i];return m;})();
+// the C++ core bakes the ground's own shadow at every vertex of all three grids (1, 4 and 8 m): its horizon toward the
+// sun against the sun's disc, crisp at any distance (vtcore.cpp: sunvis). Without it the JavaScript further down
+// ray-marches a coarser grid (4, 8 and 16 m) with a softer edge
+const SUNC=await (async()=>{const X=await VTC;if(!X)return false;
+  try{X.reset();const A=[HT,OHT,FHT],P=A.map(a=>X.alloc(a.length*4)),O=A.map(a=>X.alloc(a.length*4)),n=Math.max(SEG,OSEG,FSEG)*(Math.abs(SUN_SX)+Math.abs(SUN_SZ))+3;
+    const pL=X.alloc(Math.ceil(n*n)*4),pW=X.alloc(4*32768*8);if(!pW)return false;
+    A.forEach((a,i)=>new Float32Array(X.memory.buffer,P[i],a.length).set(a));
+    X.grids(P[0],NV,HALF,CELL,P[1],ONV,OHM,OCELL,P[2],FNV,FX0,FCELL);
+    [[SUNT,NV,-HALF,CELL],[OSUNV,ONV,-OHM,OCELL],[FSUNV,FNV,FX0,FCELL]].forEach(([out,nv,x0,c],i)=>{X.sunvis(O[i],nv,x0,c,SUN_SX,SUN_SZ,SUN_TAN,0.006,pL,pW);out.set(new Float32Array(X.memory.buffer,O[i],out.length));});
+    return true;}catch(e){console.warn('vtcore sun',e);return false;}})();
+VTC=null;   // (its memory, some 30 MB, is let go)
+const TMAX=SUNC?0:(()=>{let m=-1e9;for(const A of[HT,OHT,FHT])for(let i=0;i<A.length;i++)if(A[i]>m)m=A[i];return m;})();
 (()=>{{
-  const EN=SEG/4+1,V=new Float32Array(EN*EN);
+  if(!SUNC){const EN=SEG/4+1,V=new Float32Array(EN*EN);
   for(let j=0;j<EN;j++)for(let i=0;i<EN;i++){const x=-HALF+i*4,z=-HALF+j*4,h0=HT[i*4+j*4*NV]+0.25;let vis=1;
     for(let t=2;t<460;t*=1.12){if((h0+t*SUN_TAN-TMAX)/(0.028*t+0.12)>=vis)break;const px=x+SUN_SX*t,pz=z+SUN_SZ*t;if(px<-HALF||pz<-HALF||px>HALF||pz>HALF)break;
       const d=h0+t*SUN_TAN-terrainH(px,pz);const v=d/(0.028*t+0.12);if(v<vis){vis=v;if(vis<-1)break;}}
     V[i+j*EN]=clamp(0.5+0.5*vis,0,1);}
   for(let iz=0;iz<NV;iz++)for(let ix=0;ix<NV;ix++){const gx=Math.min(ix/4,EN-1.001),gz=Math.min(iz/4,EN-1.001),i0=gx|0,j0=gz|0,u=gx-i0,v=gz-j0,k=i0+j0*EN;
-    SUNT[ix+iz*NV]=V[k]*(1-u)*(1-v)+V[k+1]*u*(1-v)+V[k+EN]*(1-u)*v+V[k+EN+1]*u*v;}
+    SUNT[ix+iz*NV]=V[k]*(1-u)*(1-v)+V[k+1]*u*(1-v)+V[k+EN]*(1-u)*v+V[k+EN+1]*u*v;}}
   const TS=new Float32Array(NN);
   const CON_L=[[1.6,2.5],[2.8,2.3],[4.0,2.0],[5.1,1.7],[6.2,1.35],[7.2,1.02],[8.1,0.7],[8.9,0.42],[9.6,0.22]],BRD_L=[[2.6,1.3],[3.5,2.0],[4.4,2.2],[5.3,1.7],[6.0,1.0]];
   for(const t of trees){if(!inValley(t.x,t.z))continue;
@@ -2510,8 +2525,8 @@ const TMAX=(()=>{let m=-1e9;for(const A of[HT,OHT,FHT])for(let i=0;i<A.length;i+
         const v=ix+iz*NV,s=0.8*Math.sqrt(Math.sqrt(1-d));if(s>TS[v])TS[v]=s;}}}
   for(let i=0;i<NN;i++)SUNV[i]=SUNT[i]*(1-TS[i]);
 }})();
-// outer land: terrain self-shadow only, ray-marched on an 8 m grid
-(()=>{{
+// (without the C++ core) outer land: terrain self-shadow only, ray-marched on an 8 m grid
+if(!SUNC)(()=>{{
   const EN=OSEG/2+1,V=new Float32Array(EN*EN).fill(1);
   for(let j=0;j<EN;j++)for(let i=0;i<EN;i++){const x=-OHM+i*8,z=-OHM+j*8;if(Math.max(Math.abs(x),Math.abs(z))<HALF-16)continue;
     const h0=terrainH(x,z)+0.25;let vis=1;
@@ -2521,8 +2536,8 @@ const TMAX=(()=>{let m=-1e9;for(const A of[HT,OHT,FHT])for(let i=0;i<A.length;i+
   for(let iz=0;iz<ONV;iz++)for(let ix=0;ix<ONV;ix++){const gx=Math.min(ix/2,EN-1.001),gz=Math.min(iz/2,EN-1.001),i0=gx|0,j0=gz|0,u=gx-i0,v=gz-j0,k=i0+j0*EN;
     OSUNV[ix+iz*ONV]=V[k]*(1-u)*(1-v)+V[k+1]*u*(1-v)+V[k+EN]*(1-u)*v+V[k+EN+1]*u*v;}
 }})();
-// the new ring: terrain self-shadow on a 16 m grid
-(()=>{{
+// (without the C++ core) the new ring: terrain self-shadow on a 16 m grid
+if(!SUNC)(()=>{{
   const EN=FSEG/2+1,V=new Float32Array(EN*EN).fill(1);
   for(let j=0;j<EN;j++)for(let i=0;i<EN;i++){const x=FX0+i*16,z=FX0+j*16;if(Math.max(Math.abs(x),Math.abs(z))<OHM-32)continue;
     const h0=terrainH(x,z)+0.25;let vis=1;
