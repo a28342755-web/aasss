@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D 유체역학 시뮬레이션</title>
+<meta name="claude:search" content="브라우저의 GPU(WebGPU)에서 실시간으로 계산하는 3차원 격자 볼츠만(D3Q19) 유체역학 시뮬레이션 풍동입니다. 구, 유한 날개, 정육면체 뒤에 생기는 3차원 와류를 Q-기준 등위면이나 유선 입자로 보고, 끌어서 시점을 돌리며 레이놀즈 수와 격자 해상도를 바꿀 수 있습니다. 짙은 청록 바탕에 얼음빛 흰색, 하늘색, 분홍색 소용돌이 관이 떠 있는 CFD 화면입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#06222e;--ink:#dff1f7;--dim:#a3c2cc;--acc:#ff2e7e;--line:rgba(223,241,247,.14);--fill:rgba(223,241,247,.07);--band:#041a23}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow:hidden}
+header,footer{display:flex;flex-wrap:wrap;gap:10px 12px;padding:12px 16px;background:var(--band)}
+header{align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+footer{align-items:flex-end;border-top:1px solid var(--line)}
+h1{margin:0;font-size:clamp(22px,2.4vw,32px);line-height:1.05;font-weight:600}
+header p{margin:4px 0 0;color:var(--dim);font-size:14px;font-variant-numeric:tabular-nums}
+#stats{color:var(--ink)}
+#legend{width:min(340px,100%)}
+#bar{height:10px;border-radius:5px}
+.scale{display:flex;justify-content:space-between;gap:8px;margin-top:4px;font-size:13px;color:var(--dim)}
+main{flex:1;position:relative;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.grp{display:grid;gap:4px}
+.grp>span,label{font-size:13px;color:var(--dim)}
+output{color:var(--ink);font-variant-numeric:tabular-nums}
+#opts{display:contents}
+#opts[hidden]{display:none}
+.seg{display:grid;grid-auto-flow:column;gap:3px;padding:3px;background:var(--fill);border-radius:11px}
+button,select{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:8px;background:transparent;cursor:pointer;padding:0 14px;font-size:15px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--acc);color:#fff;font-weight:600}
+.btns{margin-left:auto;display:flex;gap:8px}
+.btns button{background:var(--fill);border:1px solid var(--line)}
+#more{display:none}
+select{min-height:44px;font-size:16px;background:#0a2f3d;border:1px solid var(--line);border-radius:8px;padding:0 10px}
+input[type=range]{width:140px;height:44px;margin:0;accent-color:var(--acc)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+canvas:focus-visible{outline-offset:-4px}
+#err{position:fixed;left:16px;right:16px;top:40%;margin:0 auto;max-width:520px;padding:16px 20px;background:#2a0b18;border:1px solid var(--acc);border-radius:12px}
+@media(max-width:699px){
+ header,footer{padding:10px 12px}
+ #legend,footer>.grp,.btns{flex:1 1 100%}
+ .seg{grid-auto-columns:minmax(0,1fr)}
+ #opts .grp{flex:1 1 40%}
+ select,input[type=range]{width:100%}
+ .btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ #more{display:block}
+}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>3D 유체역학 시뮬레이션</h1>
+    <p>D3Q19 격자 볼츠만 + LES · <span id="stats">GPU 초기화 중…</span></p>
+  </div>
+  <div id="legend"><div id="bar"></div><div class="scale"><span id="s0"></span><span id="s1"></span></div></div>
+</header>
+<main><canvas id="c" tabindex="0" aria-label="3D 유체 시뮬레이션 화면. 끌거나 방향키로 시점을 돌리고, 휠·두 손가락·+/− 키로 확대합니다."></canvas></main>
+<footer>
+  <div class="grp"><span id="viewLab">보기</span>
+    <div class="seg" id="view" role="group" aria-labelledby="viewLab"><button data-v="vort">와류</button><button data-v="part">입자</button></div>
+  </div>
+  <div id="opts">
+    <div class="grp"><label for="preset">장면</label><select id="preset"><option value="sphere">구</option><option value="wing">날개</option><option value="cube">정육면체</option></select></div>
+    <div class="grp"><label for="re">레이놀즈 수 <output id="reOut"></output></label><input type="range" id="re" min="1.7" max="4.3" step="0.01"></div>
+    <div class="grp"><label for="res">격자</label><select id="res"></select></div>
+  </div>
+  <div class="btns"><button id="play">일시정지</button><button id="reset">초기화</button><button id="more" aria-controls="opts">설정</button></div>
+</footer>
+<p id="err" role="alert" hidden></p>
+<script>
+{
+const $ = id => document.getElementById(id);
+const cv = $('c'), statEl = $('stats');
+const fail = m => { $('err').textContent = m; $('err').hidden = false; };
+
+// Settings, remembered per browser. res = cells across the tunnel (the tunnel is 2:1:1).
+const RES = [64, 96, 128, 160, 192];
+const OPT = { preset: ['sphere', 'wing', 'cube'], view: ['vort', 'part'], res: RES };
+const DEF = { preset: 'sphere', view: 'vort', re: 1000, res: matchMedia('(pointer: coarse)').matches ? 64 : 96 };
+const S = { ...DEF };
+try { const o = JSON.parse(localStorage.getItem('fluid-sim-3d') || '{}'); for (const k in DEF) if (typeof o[k] === typeof DEF[k]) S[k] = o[k]; } catch (e) {}
+for (const k in OPT) if (!OPT[k].includes(S[k])) S[k] = DEF[k];
+S.re = Math.min(2e4, Math.max(50, S.re));
+const save = () => { try { localStorage.setItem('fluid-sim-3d', JSON.stringify(S)); } catch (e) {} };
+
+const U = 0.1, SMAG = 18 * 0.17 ** 2, NP = 1 << 19, FOV = 0.7, QTH = 1, WX = 1 / 3; // inlet speed, 18*Cs^2, particles, vertical fov, Q iso level and colour scale (in (U/L)^2 and U/L)
+const VIEWS = { vort: ['linear-gradient(90deg,#69cde8,#dff1f7,#ff2e7e)', '시계 방향 소용돌이', '반시계 방향 소용돌이'], part: ['linear-gradient(90deg,#ff2e7e,#69cde8 67%,#e6fbff)', '정지', '유입 속도의 1.5배'] };
+
+// ---- shaders -------------------------------------------------------------
+// D3Q19 populations are stored shifted (g = f - w) in 10 arrays of u32 (SoA):
+// word 0 = rest population (f32), word k+1 = pair k packed as two f16: f along +C[k] (.x) and along -C[k] (.y).
+const C = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 0], [1, -1, 0], [1, 0, 1], [1, 0, -1], [0, 1, 1], [0, 1, -1]];
+const each = f => C.map(f).join('\n');
+const sum = (f, v) => '0.' + C.map((c, k) => { const w = f(c); return w ? `${w > 0 ? '+' : '-'}${v}${k}` : ''; }).join(''); // signed sum over pairs
+const PULL = each((c, k) => { // pull streaming; a solid neighbour reflects the cell's own outgoing population (halfway bounce-back)
+  const o = `${k + 1}u*N`, v = `vec3i(${c})`;
+  return `var a${k}: f32; var b${k}: f32;
+  if ((m & ${1 << 2 * k}u) == 0u) { a${k} = unpack2x16float(src[${o} + ix(clamp(p - ${v}, lo, hi))]).x; } else { a${k} = unpack2x16float(src[${o} + i]).y; }
+  if ((m & ${2 << 2 * k}u) == 0u) { b${k} = unpack2x16float(src[${o} + ix(clamp(p + ${v}, lo, hi))]).y; } else { b${k} = unpack2x16float(src[${o} + i]).x; }
+  let s${k} = a${k} + b${k}; let d${k} = a${k} - b${k};`;
+});
+const COLL = each((c, k) => { // equilibrium + relaxation of deviatoric stress (c2), bulk (c3) and the rest (c1)
+  const w = k < 3 ? 1 / 18 : 1 / 36, x = 'xyz';
+  const cu = '0.' + c.map((v, a) => v ? `${v > 0 ? '+' : '-'}u.${x[a]}` : '').join('');
+  const pc = c.map((v, a) => v ? `+d${x[a]}${x[a]}` : '').join('') + [[0, 1], [0, 2], [1, 2]].map(([a, b]) => c[a] * c[b] ? `${c[a] * c[b] > 0 ? '+' : '-'}2.*${x[a]}${x[b]}` : '').join('');
+  return `{ let cu = ${cu}; let B = r + R*(4.5*cu*cu - uu); let e = ${w}*vec2f(B + 3.*R*cu, B - 3.*R*cu);
+    dst[${k + 1}u*N + i] = pack2x16float(e + c1*(vec2f(a${k}, b${k}) - e) + c2*${4.5 * w}*(0.${pc})${k < 3 ? '' : ` + c3*${1.5 * w}*tr`}); }`;
+});
+const SIM = `
+struct Prm { n: vec3u, N: u32, iw: vec3f, tau0: f32, U: f32, smag: f32, qs: f32, ws: f32, dt: f32, t: u32, rake: vec4f }
+@group(0) @binding(0) var<uniform> P: Prm;
+@group(0) @binding(1) var<storage, read> src: array<u32>;
+@group(0) @binding(2) var<storage, read_write> dst: array<u32>;
+@group(0) @binding(3) var<storage, read> fl: array<u32>; // bits 0-17: neighbour -C[k]/+C[k] is solid, 20-27: occupancy, 31: solid
+@group(0) @binding(4) var vel: texture_storage_3d<rgba16float, write>;
+@group(0) @binding(5) var velr: texture_3d<f32>;
+@group(0) @binding(6) var vis: texture_storage_3d<rgba16float, write>;
+@group(0) @binding(7) var<storage, read_write> pt: array<vec4f>;
+@group(0) @binding(8) var smp: sampler;
+@group(0) @binding(9) var visr: texture_3d<f32>;
+const CV = array<vec3f, 9>(${C.map(c => `vec3f(${c.join(',')})`).join(',')});
+fn ix(p: vec3i) -> u32 { return u32(p.x) + P.n.x*(u32(p.y) + P.n.y*u32(p.z)); }
+fn put_eq(i: u32, r: f32, u: vec3f) {
+  let R = 1. + r; let uu = 1.5*dot(u, u);
+  dst[i] = bitcast<u32>((r - R*uu)/3.);
+  for (var k = 0u; k < 9u; k++) {
+    let cu = dot(CV[k], u); let B = r + R*(4.5*cu*cu - uu);
+    dst[(k + 1u)*P.N + i] = pack2x16float(select(1./36., 1./18., k < 3u)*vec2f(B + 3.*R*cu, B - 3.*R*cu));
+  }
+}
+@compute @workgroup_size(64) fn init(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id >= P.n)) { return; }
+  let i = ix(vec3i(id));
+  if ((fl[i] >> 31u) != 0u) { for (var k = 0u; k < 10u; k++) { dst[k*P.N + i] = 0u; } return; }
+  put_eq(i, 0., vec3f(P.U, 0., 0.));
+}
+@compute @workgroup_size(64) fn lbm(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id >= P.n)) { return; }
+  let p = vec3i(id); let n = vec3i(P.n); let N = P.N; let i = ix(p); let m = fl[i];
+  if ((m >> 31u) != 0u) { return; }
+  if (p.x == 0) { put_eq(i, 0., vec3f(P.U, 0., 0.)); return; } // inlet: free stream
+  let q = clamp(p, vec3i(1), n - 2);
+  if (any(q != p)) { let j = ix(q); for (var k = 0u; k < 10u; k++) { dst[k*N + i] = src[k*N + j]; } return; } // open faces: copy for drawing only
+  let lo = vec3i(0, 1, 1); let hi = n - 2; // pulls from an open face read its interior neighbour instead: zero gradient without a step of lag
+  let g0 = bitcast<f32>(src[i]);
+  ${PULL}
+  let r = g0 + ${sum(() => 1, 's')};
+  if (!(abs(r) < .5)) { put_eq(i, 0., vec3f(P.U, 0., 0.)); return; } // blow-up guard: reseed with free stream
+  let R = 1. + r;
+  var u = vec3f(${sum(c => c[0], 'd')}, ${sum(c => c[1], 'd')}, ${sum(c => c[2], 'd')})/R;
+  let xx = ${sum(c => c[0] * c[0], 's')} - r/3. - R*u.x*u.x; let yy = ${sum(c => c[1] * c[1], 's')} - r/3. - R*u.y*u.y;
+  let zz = ${sum(c => c[2] * c[2], 's')} - r/3. - R*u.z*u.z; let xy = ${sum(c => c[0] * c[1], 's')} - R*u.x*u.y;
+  let xz = ${sum(c => c[0] * c[2], 's')} - R*u.x*u.z; let yz = ${sum(c => c[1] * c[2], 's')} - R*u.y*u.z;
+  // sponge: viscosity ramps up near the open faces so waves and vortices leave without reflecting
+  let e3 = vec3f(min(p, n - 1 - p))*P.iw;
+  let sp = clamp(1. - min(e3.x, min(e3.y, e3.z)), 0., 1.); let t0 = mix(P.tau0, 1., sp*sp);
+  let om = 2./(t0 + sqrt(t0*t0 + P.smag*sqrt(2.*(xx*xx + yy*yy + zz*zz + 2.*(xy*xy + xz*xz + yz*yz)))/R)); // Smagorinsky LES
+  let ul = length(u); if (ul > .3) { u *= .3/ul; }
+  let tr = xx + yy + zz; let dxx = xx - tr/3.; let dyy = yy - tr/3.; let dzz = zz - tr/3.;
+  // stress relaxes at om; bulk (1.64) and higher, non-hydrodynamic moments (1.9) at fixed rates: in a
+  // Re=20000 sphere wake this cut grid-scale noise to 0.6x of BGK, where 1.2 for both made it 5x worse
+  let c1 = 1. - 1.9; let c2 = 1.9 - om; let c3 = 1.9 - 1.64; let uu = 1.5*dot(u, u);
+  let e0 = (r - R*uu)/3.;
+  dst[i] = bitcast<u32>(e0 + c1*(g0 - e0) - .5*c3*tr);
+  ${COLL}
+}
+@compute @workgroup_size(64) fn velo(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id >= P.n)) { return; }
+  let i = ix(vec3i(id)); var u = vec3f(0.);
+  if ((fl[i] >> 31u) == 0u) {
+    var r = bitcast<f32>(src[i]); var j = vec3f(0.);
+    for (var k = 0u; k < 9u; k++) { let v = unpack2x16float(src[(k + 1u)*P.N + i]); r += v.x + v.y; j += CV[k]*(v.x - v.y); }
+    u = j/(1. + r);
+  }
+  textureStore(vel, id, vec4f(u, 0.));
+}
+@compute @workgroup_size(64) fn qcrit(@builtin(global_invocation_id) id: vec3u) { // vis = (Q, streamwise vorticity, speed, occupancy)
+  if (any(id >= P.n)) { return; }
+  let p = vec3i(id); let mx = vec3i(P.n) - 1;
+  let gx = .5*(textureLoad(velr, min(p + vec3i(1, 0, 0), mx), 0).xyz - textureLoad(velr, max(p - vec3i(1, 0, 0), vec3i(0)), 0).xyz);
+  let gy = .5*(textureLoad(velr, min(p + vec3i(0, 1, 0), mx), 0).xyz - textureLoad(velr, max(p - vec3i(0, 1, 0), vec3i(0)), 0).xyz);
+  let gz = .5*(textureLoad(velr, min(p + vec3i(0, 0, 1), mx), 0).xyz - textureLoad(velr, max(p - vec3i(0, 0, 1), vec3i(0)), 0).xyz);
+  let Q = -.5*(gx.x*gx.x + gy.y*gy.y + gz.z*gz.z) - gy.x*gx.y - gz.x*gx.z - gz.y*gy.z;
+  let u = textureLoad(velr, p, 0).xyz; let m = fl[ix(p)];
+  let nb = m | fl[ix(min(p + vec3i(1, 0, 0), mx))] | fl[ix(max(p - vec3i(1, 0, 0), vec3i(0)))] | fl[ix(min(p + vec3i(0, 1, 0), mx))]
+         | fl[ix(max(p - vec3i(0, 1, 0), vec3i(0)))] | fl[ix(min(p + vec3i(0, 0, 1), mx))] | fl[ix(max(p - vec3i(0, 0, 1), vec3i(0)))];
+  let wall = (nb & 0x8003ffffu) != 0u; // within 2 cells of a wall, under-resolved boundary-layer shear shows up as a false vortex skin
+  textureStore(vis, id, vec4f(select(Q*P.qs, 0., wall), (gy.z - gz.y)*P.ws, length(u)/P.U, f32((m >> 20u) & 255u)/255.));
+}
+fn hash(v: u32) -> u32 { let s = v*747796405u + 2891336453u; let w = ((s >> ((s >> 28u) + 4u)) ^ s)*277803737u; return (w >> 22u) ^ w; }
+@compute @workgroup_size(64) fn adv(@builtin(global_invocation_id) id: vec3u) { // particles: RK2 through the frame's steps, respawn on a 16x16 inlet rake facing the obstacle
+  let i = id.x; if (i >= arrayLength(&pt)) { return; }
+  let nf = vec3f(P.n); var p = pt[i].xyz; var v = vec3f(0.); let h = .25*P.dt;
+  for (var s = 0; s < 4; s++) {
+    let v1 = textureSampleLevel(velr, smp, p/nf, 0.).xyz;
+    v = textureSampleLevel(velr, smp, (p + .5*h*v1)/nf, 0.).xyz;
+    p += h*v;
+  }
+  if (P.dt < 0. || p.x > nf.x - 2. || any(p.yz < vec2f(1.)) || any(p.yz > nf.yz - 1.) || textureSampleLevel(visr, smp, p/nf, 0.).w > .5) {
+    let k = i % 256u; let r = f32(hash(i ^ (P.t*2654435769u)) >> 8u)/16777216.;
+    p = vec3f(select(1. + r*P.U*P.dt, 1. + r*(nf.x - 3.), P.dt < 0.), mix(P.rake.x, P.rake.y, (f32(k % 16u) + .5)/16.), mix(P.rake.z, P.rake.w, (f32(k/16u) + .5)/16.));
+  }
+  pt[i] = vec4f(p, length(v)/P.U);
+}`;
+const REN = `
+struct View { vp: mat4x4f, eye: vec4f, rx: vec4f, uy: vec4f, fw: vec4f, box: vec4f, prm: vec4f } // box = size, cell; prm = mode, Q level, pixel angle, colour scale
+@group(0) @binding(0) var<uniform> V: View;
+@group(0) @binding(1) var vis: texture_3d<f32>;
+@group(0) @binding(2) var smp: sampler;
+@group(0) @binding(3) var<storage, read> pt: array<vec4f>;
+const BG = vec3f(.024, .133, .18); const INK = vec3f(.87, .95, .97); const CYAN = vec3f(.41, .8, .91); const PINK = vec3f(1., .18, .49); const WALL = vec3f(.34, .4, .45); // darker than any vortex colour so the body never reads as a vortex
+struct VO { @builtin(position) pos: vec4f, @location(0) uv: vec2f }
+@vertex fn vs(@builtin(vertex_index) i: u32) -> VO { let p = vec2f(f32(i & 1u), f32(i >> 1u))*4. - 1.; return VO(vec4f(p, 0., 1.), p); }
+fn fld(p: vec3f, h: f32) -> f32 { let s = textureSampleLevel(vis, smp, p/V.box.xyz, 0.); return select(s.w - .5, s.x - V.prm.y, h > .5); }
+struct FO { @location(0) c: vec4f, @builtin(frag_depth) d: f32 }
+@fragment fn fs(v: VO) -> FO { // ray march: obstacle (occupancy 0.5) and vortex (Q) isosurfaces
+  let ro = V.eye.xyz; let rd = normalize(V.fw.xyz + v.uv.x*V.rx.xyz + v.uv.y*V.uy.xyz); let B = V.box.xyz;
+  let ta = -ro/rd; let tb = (B - ro)/rd; let t1 = min(ta, tb); let t2 = max(ta, tb);
+  let tn = max(max(t1.x, t1.y), max(t1.z, 0.)); let tf = min(t2.x, min(t2.y, t2.z));
+  if (tf <= tn) { return FO(vec4f(BG, 1.), 1.); }
+  let dt = V.box.w;
+  var t = tn + dt*fract(sin(dot(v.pos.xy, vec2f(12.9898, 78.233)))*43758.55);
+  var h = -1.;
+  loop {
+    if (t > tf) { break; }
+    let s = textureSampleLevel(vis, smp, (ro + rd*t)/B, 0.);
+    if (s.w > .5) { h = 0.; break; }
+    if (V.prm.x < .5 && s.x > V.prm.y) { h = 1.; break; }
+    t += dt;
+  }
+  if (h < 0.) { // tunnel walls behind: faint grid every 1/8 of the cross-section
+    let pe = ro + rd*tf; let g = fract(pe*8.); let d = min(g, 1. - g)/8.;
+    var l = 1. - smoothstep(vec3f(0.), vec3f(1.5*tf*V.prm.z), d);
+    if (t2.x <= t2.y && t2.x <= t2.z) { l.x = 0.; } else if (t2.y <= t2.z) { l.y = 0.; } else { l.z = 0.; }
+    return FO(vec4f(mix(BG, INK, .045 + .14*max(l.x, max(l.y, l.z))), 1.), 1.);
+  }
+  var a = t - dt; var b = t;
+  for (var k = 0; k < 5; k++) { let c = .5*(a + b); if (fld(ro + rd*c, h) > 0.) { b = c; } else { a = c; } }
+  let p = ro + rd*b; let e = .5*V.box.w;
+  var nr = -normalize(vec3f(fld(p + vec3f(e, 0., 0.), h) - fld(p - vec3f(e, 0., 0.), h), fld(p + vec3f(0., e, 0.), h) - fld(p - vec3f(0., e, 0.), h), fld(p + vec3f(0., 0., e), h) - fld(p - vec3f(0., 0., e), h)) + 1e-9);
+  if (dot(nr, rd) > 0.) { nr = -nr; }
+  var col = WALL;
+  if (h > .5) { let w = clamp(textureSampleLevel(vis, smp, p/B, 0.).y*V.prm.w, -1., 1.); col = mix(INK, select(CYAN, PINK, w > 0.), abs(w)); }
+  let L = normalize(vec3f(-.35, 1., .45));
+  col = col*(.3 + .7*max(dot(nr, L), 0.)) + .25*pow(max(dot(nr, normalize(L - rd)), 0.), 32.);
+  let c = V.vp*vec4f(p, 1.);
+  return FO(vec4f(col, 1.), clamp(c.z/c.w, 0., 1.));
+}
+struct PO { @builtin(position) pos: vec4f, @location(0) c: vec3f }
+@vertex fn pv(@builtin(vertex_index) i: u32) -> PO { // particle colour = speed: pink (still) - cyan (inlet speed) - white
+  let p = pt[i]; let t = clamp(p.w/1.5, 0., 1.);
+  let c = select(mix(CYAN, vec3f(.9, .98, 1.), t*3. - 2.), mix(PINK, CYAN, t*1.5), t < .667);
+  return PO(V.vp*vec4f(p.xyz*V.box.w, 1.), c*.22);
+}
+@fragment fn pf(v: PO) -> @location(0) vec4f { return vec4f(v.c, 1.); }`;
+
+// ---- scenes ------------------------------------------------------------------
+// inside(x, y, z) in cell units, box = where to look for it, L = length Re is based on.
+function scene(name, [X, Y, Z]) {
+  const cx = X * .25, cy = Y / 2 + .7, cz = Z / 2 + .4; // off-centre by a fraction of a cell so the wake can break symmetry
+  if (name === 'sphere') { const r = Y * .1; return { L: 2 * r, box: [cx - r, cy - r, cz - r, cx + r, cy + r, cz + r], inside: (x, y, z) => (x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2 < r * r }; }
+  if (name === 'cube') { const h = Y * .09; return { L: 2 * h, box: [cx - h, cy - h, cz - h, cx + h, cy + h, cz + h], inside: (x, y, z) => Math.abs(x - cx) < h && Math.abs(y - cy) < h && Math.abs(z - cz) < h }; }
+  // finite wing: NACA 2412 at 8° angle of attack, span along z, pivot at quarter chord
+  const c = Y * .4, s = Z * .3, a = 8 * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), px = X * .27, py = Y / 2;
+  return {
+    L: c, box: [px - .3 * c, py - .2 * c, Z / 2 - s, px + .8 * c, py + .2 * c, Z / 2 + s],
+    inside: (x, y, z) => {
+      const dx = x - px, dy = y - py, u = (dx * ca - dy * sa) / c + .25, v = (dx * sa + dy * ca) / c;
+      if (u < 0 || u > 1 || Math.abs(z - Z / 2) > s) return false;
+      const t = .6 * (.2969 * Math.sqrt(u) - .126 * u - .3516 * u * u + .2843 * u ** 3 - .1015 * u ** 4);
+      return Math.abs(v - (u < .4 ? .125 * (.8 * u - u * u) : .02 / .36 * (.2 + .8 * u - u * u))) <= t;
+    },
+  };
+}
+function flags(sc, [X, Y, Z]) { // occupancy from 27 sub-samples per cell, solid where more than half is inside
+  const f = new Uint32Array(X * Y * Z), solid = [], b = sc.box;
+  const lo = [0, 1, 2].map(a => Math.max(0, Math.floor(b[a]) - 1)), hi = [X, Y, Z].map((d, a) => Math.min(d - 1, Math.ceil(b[a + 3]) + 1));
+  for (let z = lo[2]; z <= hi[2]; z++) for (let y = lo[1]; y <= hi[1]; y++) for (let x = lo[0]; x <= hi[0]; x++) {
+    let k = 0;
+    for (const i of [1, 3, 5]) for (const j of [1, 3, 5]) for (const l of [1, 3, 5]) k += sc.inside(x + i / 6, y + j / 6, z + l / 6);
+    if (!k) continue;
+    const ci = x + X * (y + Y * z);
+    f[ci] |= Math.round(k * 255 / 27) << 20;
+    if (k > 13) { f[ci] |= 1 << 31; solid.push(x, y, z); }
+  }
+  for (let s = 0; s < solid.length; s += 3) C.forEach((c, k) => {
+    for (const g of [1, -1]) {
+      const x = solid[s] + g * c[0], y = solid[s + 1] + g * c[1], z = solid[s + 2] + g * c[2];
+      if (x >= 0 && y >= 0 && z >= 0 && x < X && y < Y && z < Z) f[x + X * (y + Y * z)] |= 1 << (2 * k + (g < 0));
+    }
+  });
+  return f;
+}
+
+// ---- GPU state -----------------------------------------------------------------
+const FMT = navigator.gpu && navigator.gpu.getPreferredCanvasFormat();
+const ctx = cv.getContext('webgpu');
+const GU = typeof GPUBufferUsage !== 'undefined' && GPUBufferUsage, GT = typeof GPUTextureUsage !== 'undefined' && GPUTextureUsage;
+let dev, PL, BG, UB, VB, PT, SMP, F, FL, VEL, VIS, depth, dims, N = 0, sc, cur = 0, ready = false, dirty = true, resetPts = true, lim = 0;
+const sim = new ArrayBuffer(80), su = new Uint32Array(sim), sf = new Float32Array(sim), view = new Float32Array(40);
+
+async function boot() {
+  ready = false;
+  const ad = navigator.gpu && await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+  if (!ad) return fail('이 브라우저에서는 WebGPU를 쓸 수 없습니다. 최신 Chrome·Edge·Safari에서 열거나 2D 버전을 이용하세요.');
+  const L = ad.limits;
+  dev = await ad.requestDevice({ requiredLimits: { maxStorageBufferBindingSize: L.maxStorageBufferBindingSize, maxBufferSize: L.maxBufferSize } });
+  lim = Math.min(L.maxStorageBufferBindingSize, L.maxBufferSize);
+  dev.lost.then(i => { if (i.reason === 'destroyed') return; console.warn('GPU device lost:', i.message); S.res = RES[Math.max(0, RES.indexOf(S.res) - 1)]; dims = null; boot(); }); // usually memory pressure: retry smaller
+  dev.addEventListener('uncapturederror', e => console.error(e.error.message));
+  ctx.configure({ device: dev, format: FMT, alphaMode: 'opaque' });
+  const sm = dev.createShaderModule({ code: SIM }), rm = dev.createShaderModule({ code: REN });
+  const comp = e => dev.createComputePipeline({ layout: 'auto', compute: { module: sm, entryPoint: e } });
+  const ds = (w, c) => ({ format: 'depth24plus', depthWriteEnabled: w, depthCompare: c });
+  const add = { srcFactor: 'one', dstFactor: 'one' };
+  PL = {
+    lbm: comp('lbm'), init: comp('init'), velo: comp('velo'), q: comp('qcrit'), adv: comp('adv'),
+    march: dev.createRenderPipeline({ layout: 'auto', vertex: { module: rm, entryPoint: 'vs' }, fragment: { module: rm, entryPoint: 'fs', targets: [{ format: FMT }] }, depthStencil: ds(true, 'always') }),
+    pts: dev.createRenderPipeline({ layout: 'auto', vertex: { module: rm, entryPoint: 'pv' }, fragment: { module: rm, entryPoint: 'pf', targets: [{ format: FMT, blend: { color: add, alpha: add } }] }, primitive: { topology: 'point-list' }, depthStencil: ds(false, 'less') }),
+  };
+  UB = dev.createBuffer({ size: 80, usage: GU.UNIFORM | GU.COPY_DST });
+  VB = dev.createBuffer({ size: 160, usage: GU.UNIFORM | GU.COPY_DST });
+  PT = dev.createBuffer({ size: 16 * NP, usage: GU.STORAGE });
+  SMP = dev.createSampler({ magFilter: 'linear', minFilter: 'linear' });
+  depth = null;
+  const ok = RES.filter(n => 80 * n ** 3 <= lim);
+  $('res').innerHTML = ok.map(n => `<option value="${n}">${2 * n}×${n}×${n} · ${Math.round(2 * n ** 3 / 1e4)}만 셀</option>`).join('');
+  if (!ok.includes(S.res)) S.res = ok.filter(n => n < S.res).pop() || ok[0];
+  await start();
+}
+
+const bg = (pl, ...e) => dev.createBindGroup({ layout: pl.getBindGroupLayout(0), entries: e.map(([binding, r]) => ({ binding, resource: r.size !== undefined ? { buffer: r } : r })) });
+async function alloc(d) {
+  if (dims && d.join() === dims.join()) return true;
+  for (const o of [F && F[0], F && F[1], FL, VEL, VIS]) if (o) o.destroy();
+  F = FL = VEL = VIS = null; dims = null;
+  const n = d[0] * d[1] * d[2];
+  if (40 * n > lim) return false;
+  dev.pushErrorScope('out-of-memory');
+  F = [0, 1].map(() => dev.createBuffer({ size: 40 * n, usage: GU.STORAGE }));
+  FL = dev.createBuffer({ size: 4 * n, usage: GU.STORAGE | GU.COPY_DST });
+  const t3 = () => dev.createTexture({ size: d, dimension: '3d', format: 'rgba16float', usage: GT.STORAGE_BINDING | GT.TEXTURE_BINDING | GT.COPY_SRC });
+  VEL = t3(); VIS = t3();
+  if (await dev.popErrorScope()) return false;
+  dims = d; N = n;
+  const vel = VEL.createView(), vis = VIS.createView();
+  BG = {
+    lbm: [0, 1].map(c => bg(PL.lbm, [0, UB], [1, F[c]], [2, F[1 - c]], [3, FL])),
+    init: bg(PL.init, [0, UB], [2, F[0]], [3, FL]),
+    velo: [0, 1].map(c => bg(PL.velo, [0, UB], [1, F[c]], [3, FL], [4, vel])),
+    q: bg(PL.q, [0, UB], [3, FL], [5, vel], [6, vis]),
+    adv: bg(PL.adv, [0, UB], [5, vel], [7, PT], [8, SMP], [9, vis]),
+    march: bg(PL.march, [0, VB], [1, vis], [2, SMP]),
+    pts: bg(PL.pts, [0, VB], [3, PT]),
+  };
+  return true;
+}
+// custom = { dims, L, inside, box } for tests; otherwise the selected scene and grid.
+async function start(custom) {
+  ready = false;
+  for (;;) {
+    const d = custom ? custom.dims : [2 * S.res, S.res, S.res];
+    if (await alloc(d)) break;
+    const i = RES.indexOf(S.res);
+    if (custom || i <= 0) { fail('GPU 메모리가 부족해 시뮬레이션을 만들 수 없습니다.'); throw new Error('out of GPU memory'); }
+    S.res = RES[i - 1];
+  }
+  $('res').value = S.res;
+  sc = custom || scene(S.preset, dims);
+  dev.queue.writeBuffer(FL, 0, flags(sc, dims));
+  writeSim(0);
+  const enc = dev.createCommandEncoder(), cp = enc.beginComputePass();
+  cp.setPipeline(PL.init); cp.setBindGroup(0, BG.init); cp.dispatchWorkgroups(Math.ceil(dims[0] / 64), dims[1], dims[2]);
+  cp.end(); dev.queue.submit([enc.finish()]);
+  cur = 0; dirty = resetPts = true; steps = 2; ema = best = 16.7;
+  ready = true;
+}
+function writeSim(dt) {
+  const [X, Y, Z] = dims, m = Math.max(Y, Z);
+  su.set([X, Y, Z, N]);
+  sf.set(dims.map(v => v < 32 ? 1e9 : 1 / (.06 * m)), 4); // sponge width per axis (none across a thin test slab)
+  sf.set([Math.max(.5 + 3 * U * sc.L / S.re, .5001), U, SMAG, (sc.L / U) ** 2, sc.L / U, dt], 7);
+  su[13] = tick;
+  const b = sc.box, g = .25 * sc.L;
+  sf.set([b[1] - g, b[4] + g, b[2] - g, b[5] + g].map((v, i) => clamp(v, 1.5, dims[1 + (i >> 1)] - 1.5)), 16); // particle rake: obstacle cross-section plus a margin
+  dev.queue.writeBuffer(UB, 0, sim);
+}
+const gx = () => Math.ceil(dims[0] / 64);
+function compute(enc, run) { // run LBM steps, then velocity, Q / vorticity for drawing, and particles
+  const adv = S.view === 'part' && (run > 0 || resetPts);
+  tick++; writeSim(resetPts ? -1 : run); if (adv) resetPts = false;
+  const cp = enc.beginComputePass();
+  cp.setPipeline(PL.lbm);
+  for (let s = 0; s < run; s++) { cp.setBindGroup(0, BG.lbm[cur]); cp.dispatchWorkgroups(gx(), dims[1], dims[2]); cur ^= 1; }
+  if (run || dirty || adv) {
+    cp.setPipeline(PL.velo); cp.setBindGroup(0, BG.velo[cur]); cp.dispatchWorkgroups(gx(), dims[1], dims[2]);
+    cp.setPipeline(PL.q); cp.setBindGroup(0, BG.q); cp.dispatchWorkgroups(gx(), dims[1], dims[2]);
+    if (adv) { cp.setPipeline(PL.adv); cp.setBindGroup(0, BG.adv); cp.dispatchWorkgroups(NP / 64); }
+    dirty = false;
+  }
+  cp.end();
+}
+
+// ---- camera ------------------------------------------------------------------
+const cam = { yaw: -.6, pitch: .38, dist: 0 };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const unit = a => { const l = Math.hypot(...a); return a.map(v => v / l); };
+function writeView(w, h) {
+  const cell = 1 / Math.max(dims[1], dims[2]), B = dims.map(v => v * cell), tgt = [B[0] * .42, B[1] / 2, B[2] / 2];
+  const cp = Math.cos(cam.pitch), f = [-cp * Math.sin(cam.yaw), -Math.sin(cam.pitch), -cp * Math.cos(cam.yaw)];
+  const eye = tgt.map((v, i) => v - f[i] * cam.dist), r = unit(cross(f, [0, 1, 0])), u = cross(r, f);
+  const th = Math.tan(FOV / 2), asp = w / h, near = .01, A = 50 / (near - 50);
+  const rows = [r, u, f.map(v => -v)].map(a => [...a, -dot(a, eye)]); // view matrix rows; projection with depth in 0..1
+  const vp = [rows[0].map(v => v / (th * asp)), rows[1].map(v => v / th), rows[2].map((v, i) => v * A + (i === 3 ? near * A : 0)), rows[2].map(v => -v)];
+  for (let c = 0; c < 4; c++) for (let k = 0; k < 4; k++) view[c * 4 + k] = vp[k][c];
+  view.set([...eye, 0, ...r.map(v => v * th * asp), 0, ...u.map(v => v * th), 0, ...f, 0, ...B, cell, S.view === 'vort' ? 0 : 1, QTH, 2 * th / h, WX], 16);
+  dev.queue.writeBuffer(VB, 0, view);
+}
+
+// ---- loop --------------------------------------------------------------------
+let steps = 2, ema = 16.7, best = 16.7, nf = 0, last = 0, acc = 0, frames = 0, tick = 0, shown = '';
+let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function resize() {
+  const d = Math.min(devicePixelRatio || 1, 1); // shortcut: ray marching at CSS pixel density, render-scale control if HiDPI looks soft
+  const w = Math.max(1, Math.round(cv.clientWidth * d)), h = Math.max(1, Math.round(cv.clientHeight * d));
+  if (cv.width !== w || cv.height !== h || !depth) {
+    cv.width = w; cv.height = h;
+    if (depth) depth.destroy();
+    depth = dev.createTexture({ size: [w, h], format: 'depth24plus', usage: GT.RENDER_ATTACHMENT });
+    if (!cam.dist) cam.dist = 2.2 / Math.min(1, w / h) ** .8;
+  }
+}
+function frame(t) {
+  requestAnimationFrame(frame);
+  if (!ready) return;
+  const dt = t - last; last = t;
+  if (!paused && dt > 0 && dt < 250) { // grow steps/frame until the GPU, not vsync, sets the frame time
+    ema += (dt - ema) * .1; best = dt < best ? dt : best + (dt - best) * .002;
+    if (++nf % 10 === 0) steps = ema < best * 1.2 ? Math.min(96, Math.ceil(steps * 1.15)) : ema > best * 1.5 ? Math.max(1, Math.floor(steps * .8)) : steps;
+  }
+  resize();
+  const run = paused ? 0 : steps, part = S.view === 'part', key = [cam.yaw, cam.pitch, cam.dist, cv.width, cv.height, S.view].join();
+  if (!run && !dirty && !(part && resetPts) && key === shown) return; // paused and nothing moved: leave the GPU idle
+  shown = key;
+  writeView(cv.width, cv.height);
+  const enc = dev.createCommandEncoder();
+  compute(enc, run);
+  const rp = enc.beginRenderPass({
+    colorAttachments: [{ view: ctx.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
+    depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'clear', depthStoreOp: 'discard', depthClearValue: 1 },
+  });
+  rp.setPipeline(PL.march); rp.setBindGroup(0, BG.march); rp.draw(3);
+  if (part) { rp.setPipeline(PL.pts); rp.setBindGroup(0, BG.pts); rp.draw(NP); }
+  rp.end();
+  dev.queue.submit([enc.finish()]);
+  frames++;
+  if (t - acc >= 500) {
+    const fps = frames * 1000 / (t - acc); acc = t; frames = 0;
+    const r = paused ? '일시정지' : `${Math.round(N * steps * fps / 1e6).toLocaleString('ko-KR')} MLUPS · ${steps} 스텝/프레임 · ${Math.round(fps)} fps`;
+    statEl.textContent = `${dims.join('×')} 격자 · ${r}`;
+  }
+}
+
+// ---- UI ----------------------------------------------------------------------
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const ptrs = new Map();
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); });
+cv.addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId); if (!p) return;
+  const q = [e.clientX, e.clientY], o = [...ptrs].find(([id]) => id !== e.pointerId);
+  if (o) cam.dist = clamp(cam.dist * Math.hypot(p[0] - o[1][0], p[1] - o[1][1]) / Math.max(1, Math.hypot(q[0] - o[1][0], q[1] - o[1][1])), .5, 8); // pinch
+  else { cam.yaw -= (q[0] - p[0]) * .008; cam.pitch = clamp(cam.pitch + (q[1] - p[1]) * .008, -1.5, 1.5); }
+  ptrs.set(e.pointerId, q);
+});
+for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, e => ptrs.delete(e.pointerId));
+cv.addEventListener('wheel', e => { e.preventDefault(); cam.dist = clamp(cam.dist * Math.exp(e.deltaY * .001), .5, 8); }, { passive: false });
+cv.addEventListener('keydown', e => {
+  const k = { ArrowLeft: [.08, 0, 1], ArrowRight: [-.08, 0, 1], ArrowUp: [0, -.08, 1], ArrowDown: [0, .08, 1], '+': [0, 0, .9], '=': [0, 0, .9], '-': [0, 0, 1.1] }[e.key];
+  if (!k) return;
+  e.preventDefault(); cam.yaw += k[0]; cam.pitch = clamp(cam.pitch + k[1], -1.5, 1.5); cam.dist = clamp(cam.dist * k[2], .5, 8);
+});
+
+function legend() { const [g, a, b] = VIEWS[S.view]; $('bar').style.background = g; $('s0').textContent = a; $('s1').textContent = b; }
+{
+  const box = $('view'), sync = () => box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.view));
+  box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.view = b.dataset.v; sync(); save(); legend(); });
+  sync();
+}
+const reLabel = () => { $('reOut').textContent = S.re.toLocaleString('ko-KR'); };
+const setPause = v => { paused = v; $('play').textContent = v ? '재생' : '일시정지'; if (v && dims) statEl.textContent = `${dims.join('×')} 격자 · 일시정지`; };
+let queue = Promise.resolve();
+const restart = () => { if (dev) queue = queue.then(() => start()).catch(e => console.error(e)); }; // one rebuild at a time
+$('preset').value = S.preset; $('re').value = Math.log10(S.re);
+$('preset').onchange = e => { S.preset = e.target.value; save(); restart(); };
+$('res').onchange = e => { S.res = +e.target.value; save(); restart(); };
+$('re').oninput = e => { S.re = +(10 ** e.target.value).toPrecision(2); reLabel(); save(); };
+$('play').onclick = () => setPause(!paused);
+$('reset').onclick = restart;
+const narrow = matchMedia('(max-width: 699px)'), showOpts = v => { $('opts').hidden = !v; $('more').setAttribute('aria-expanded', v); };
+$('more').onclick = () => showOpts($('opts').hidden);
+narrow.onchange = () => showOpts(!narrow.matches);
+showOpts(!narrow.matches);
+addEventListener('keydown', e => { if (e.code === 'Space' && !e.target.closest('button,select,input,summary')) { e.preventDefault(); setPause(!paused); } });
+legend(); reLabel(); setPause(paused);
+
+const h2f = h => (h >> 15 ? -1 : 1) * ((h >> 10 & 31) === 31 ? ((h & 1023) ? NaN : Infinity) : (h >> 10 & 31) ? 2 ** ((h >> 10 & 31) - 15) * (1 + (h & 1023) / 1024) : 2 ** -14 * (h & 1023) / 1024);
+async function readVel(o, s) { // velocity texels as floats (test hook)
+  const bpr = Math.ceil(s[0] * 8 / 256) * 256, b = dev.createBuffer({ size: bpr * s[1] * s[2], usage: GU.COPY_DST | GU.MAP_READ }), enc = dev.createCommandEncoder();
+  enc.copyTextureToBuffer({ texture: VEL, origin: o }, { buffer: b, bytesPerRow: bpr, rowsPerImage: s[1] }, s);
+  dev.queue.submit([enc.finish()]);
+  await b.mapAsync(GPUMapMode.READ);
+  const v = Float32Array.from(new Uint16Array(b.getMappedRange()), h2f); b.destroy(); return v;
+}
+// Hook for the headless test (test3d.js).
+window.fluid3d = {
+  S, start, pause: setPause, get dims() { return dims; },
+  async step(k) { // same work as frames of 20 steps
+    for (let d = 0; d < k; d += 20) { const enc = dev.createCommandEncoder(); compute(enc, Math.min(20, k - d)); dev.queue.submit([enc.finish()]); if (d % 400 === 380 || d + 20 >= k) await dev.queue.onSubmittedWorkDone(); }
+    shown = '';
+  },
+  probe: (x, y, z) => readVel([x, y, z], [1, 1, 1]).then(v => [...v]),
+  async field() { const v = await readVel([0, 0, 0], dims); let m = 0, ok = true; for (let i = 0; i < v.length; i += 4) { const s = Math.hypot(v[i], v[i + 1], v[i + 2]); ok = ok && Number.isFinite(s); m = Math.max(m, s); } return { finite: ok, umax: m }; },
+};
+if (!navigator.gpu) fail('이 브라우저에서는 WebGPU를 쓸 수 없습니다. 최신 Chrome·Edge·Safari에서 열거나 2D 버전을 이용하세요.');
+else boot().then(() => requestAnimationFrame(frame), e => { console.error(e); if ($('err').hidden) fail('GPU를 초기화하지 못했습니다: ' + e.message); });
+}
+</script>
+</body>
+</html>
