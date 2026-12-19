@@ -256,7 +256,7 @@
       for (const [s, k] of [['Left', -1], ['Right', 1]]) { B[s + 'Fingers1'].rotation.set(0, 0, k * 0.35); B[s + 'Fingers2'].rotation.set(0, 0, k * 0.45); B[s + 'Thumb1'].rotation.set(0.15, 0, k * 0.25); }
       const mixer = new THREE.AnimationMixer(obj), act = (n) => mixer.clipAction(gltf.animations.find((c) => c.name === n)).play();
       const root = new THREE.Group(); root.add(obj);
-      const body = { root, B, mesh: sk, mixer, idle: act('idle'), walk: act('walk'), run: act('run'), yaw: 0, phase: 0 };
+      const body = { root, B, mesh: sk, mixer, idle: act('idle'), walk: act('walk'), run: act('run'), yaw: 0, phase: 0, yawV: 0, goal: null, gw: 0, gr: 0, dir: 1 };
       body.walk.timeScale = body.run.timeScale = 0; body.speeds = [walkSpeed, runSpeed];
       // standing with a heading to hold (aiming): the feet stay where they landed (two-bone leg IK) while the hips turn over them, and
       // a foot steps, lifted and swung onto its place under the turned hips, once it is ~30 degrees or 12 cm off; the other pivots on
@@ -267,6 +267,9 @@
         return { s, l1: d1.length(), l2: d2.length(), d1: d1.normalize(), d2: d2.normalize(), h1: new V3().crossVectors(ZA, d1).normalize(), h2: new V3().crossVectors(ZA, d2).normalize(),
           p: new V3(), yaw: 0, t: -1, dur: 0.24, from: new V3(), fyaw: 0, home: new V3(), err: 0, late: 0 };
       });
+      // soft reach for two-bone IK: within the last 0.8% of full stretch the reach eases in, so a limb near straight (the idle legs are
+      // at 99.5%) bends smoothly as its target comes closer instead of the knee or elbow springing out in one frame
+      const reach = body.reach = (d, l1, l2) => { const L = l1 + l2, s = L * 0.008, a = L - s; d = Math.max(d, Math.abs(l1 - l2) + 1e-4); return d > a ? a + s * (1 - Math.exp((a - d) / s)) : d; };
       const clean = LEGS.map(() => new THREE.Quaternion()), last = new V3();
       const S = new V3(), K = new V3(), A = new V3(), n = new V3(), pp = new V3(), dU = new V3(), dF = new V3(), hU = new V3(), c0 = new V3(), c1 = new V3();
       const RU = new THREE.Quaternion(), RL = new THREE.Quaternion(), qF = new THREE.Quaternion(), qP = new THREE.Quaternion(), qy = new THREE.Quaternion(), m0 = new THREE.Matrix4(), m1 = new THREE.Matrix4();
@@ -278,7 +281,7 @@
         n.copy(A).sub(S).normalize(); pp.copy(K).sub(S); pp.addScaledVector(n, -pp.dot(n));
         if (pp.lengthSq() < 1e-8) pp.set(Math.sin(body.yaw), 0, Math.cos(body.yaw));
         pp.applyAxisAngle(YA, turn * 0.7);                               // the knee turns with the foot
-        n.copy(f.p).sub(S); const d = Math.min(Math.max(n.length(), Math.abs(l1 - l2) + 1e-4), l1 + l2 - 1e-4); n.normalize();
+        n.copy(f.p).sub(S); const d = reach(n.length(), l1, l2); n.normalize();
         pp.addScaledVector(n, -pp.dot(n)).normalize();
         const along = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - along * along));
         K.copy(S).addScaledVector(n, along).addScaledVector(pp, h); A.copy(S).addScaledVector(n, d);
@@ -304,38 +307,58 @@
         for (const f of feet) {
           const o = f === L ? R : L;
           if (f.t < 0 && ((o.t < 0 && f.err >= 1 && f.err >= o.err) || (o.t < 0 && f.late > 0 && f.err > 0.3) || f.err >= 2.6)) {
-            f.t = 0; f.from.copy(f.p); f.fyaw = f.yaw; f.dur = f.err > 1.6 ? 0.17 : 0.24;
+            f.t = 0; f.from.copy(f.p); f.fyaw = f.yaw; f.dur = f.err > 1.6 ? 0.19 : 0.27;
           }
           f.late = Math.max(0, f.late - dt);
         }
-        for (const f of feet) if (f.t >= 0) {                              // a step: an arc onto the spot as it moves with the hips
-          f.t = Math.min(1, f.t + dt / f.dur); const u = f.t * f.t * (3 - 2 * f.t);
-          f.p.lerpVectors(f.from, f.home, u); f.p.y += Math.sin(Math.PI * f.t) * 0.06; f.yaw = f.fyaw + ang(body.yaw - f.fyaw) * u;
+        for (const f of feet) if (f.t >= 0) {                              // a step: an arc onto the spot as it moves with the hips, lifted
+          f.t = Math.min(1, f.t + dt / f.dur); const t = f.t, u = t * t * t * (t * (t * 6 - 15) + 10), s = Math.sin(Math.PI * t);   // and set down gently
+          f.p.lerpVectors(f.from, f.home, u); f.p.y += s * s * 0.06; f.yaw = f.fyaw + ang(body.yaw - f.fyaw) * u;
           if (f.t === 1) { f.t = -1; (f === L ? R : L).late = 0.35; }
         }
         for (const f of feet) leg(f, w);
       }
       body.plantW = 0;
-      // the run clip twists the shoulders ~40 degrees and rolls the hips with every stride: only part of that sway is kept (less still
-      // while a gun is up: body.steady, set by __gun), the forward lean untouched
-      const SWAY = ['Hips', 'Spine', 'Spine1', 'Spine2'], swayClean = SWAY.map(() => new THREE.Quaternion()), swE = new THREE.Euler();
+      // the run clip twists the shoulders ~40 degrees and rolls them with every stride: only part of that sway is kept (less still while
+      // a gun is up: body.steady, set by __gun), the forward lean untouched. The chest is turned back over the spine, a third per joint;
+      // the hips swing as the clip has them, since the legs hang from them and the feet would slide
+      const SWAY = ['Spine', 'Spine1', 'Spine2'], swayClean = SWAY.map(() => new THREE.Quaternion()), swE = new THREE.Euler();
+      const qR = new THREE.Quaternion(), qC = new THREE.Quaternion(), qD = new THREE.Quaternion(), qI = new THREE.Quaternion();
       body.steady = 0;
       body.pose = (dt, vx, vz, ground = 1, face) => {                  // ground < 1: the caller blends its own clips over these
         const sp = Math.hypot(vx, vz), wd = body.walk.getClip().duration, rd = body.run.getClip().duration;   // face: hold that heading (aiming)
         const want = face ?? (sp > 0.2 ? Math.atan2(vx, vz) : null);
-        if (want !== null) { const a = want - body.yaw; body.yaw += Math.max(-9 * dt, Math.min(9 * dt, Math.atan2(Math.sin(a), Math.cos(a)))); }
-        root.rotation.y = body.yaw;
-        const w = Math.min(1, sp / (walkSpeed * 0.85)), r = Math.max(0, Math.min(1, (sp - walkSpeed * 1.1) / Math.max(0.3, runSpeed - walkSpeed * 1.1)));
+        // the heading eases into a turn and out of it (a critically damped spring, 0.15 s, at most 8 rad/s) and a turn begun on the
+        // move is finished after a stop; a heading set from outside (first person, the climb) is taken as it is
+        if (body.yaw !== body.yawSet) { body.goal = null; body.yawV = 0; }
+        if (want !== null) body.goal = want;
+        if (body.goal !== null) {
+          const om = 2 / 0.15, x = om * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+          const c = Math.max(-8 * 0.15, Math.min(8 * 0.15, ang(body.yaw - body.goal))), tmp = (body.yawV + om * c) * dt;
+          body.yawV = (body.yawV - om * tmp) * e; body.yaw += (c + tmp) * e - c;
+        }
+        root.rotation.y = body.yawSet = body.yaw;
+        // the gait follows the speed eased over ~0.1 s, so a sudden change (a reversal) shifts from run to walk instead of jumping; moving
+        // behind the heading the cycle runs backwards, slowing through a stop as the motion swings past the side rather than flipping
+        const kg = 1 - Math.exp(-dt * 10), fwd = sp > 0.2 ? (vx * Math.sin(body.yaw) + vz * Math.cos(body.yaw)) / sp : body.dir;
+        body.gw += (Math.min(1, sp / (walkSpeed * 0.85)) - body.gw) * kg;
+        body.gr += (Math.max(0, Math.min(1, (sp - walkSpeed * 1.1) / Math.max(0.3, runSpeed - walkSpeed * 1.1))) - body.gr) * kg;
+        body.dir += (Math.max(-1, Math.min(1, fwd / 0.35)) - body.dir) * Math.min(1, kg * 1.3);
+        const w = body.gw, r = body.gr;
         body.idle.setEffectiveWeight((1 - w) * ground); body.walk.setEffectiveWeight(w * (1 - r) * ground); body.run.setEffectiveWeight(w * r * ground);
-        const back = sp > 0.2 && vx * Math.sin(body.yaw) + vz * Math.cos(body.yaw) < 0 ? -1 : 1;   // moving behind the heading: the cycle runs backwards
-        body.phase = (body.phase + back * dt * Math.max(sp, 0.6) * ((1 - r) / (1.37 * wd) + r / (2.97 * rd)) + 1) % 1;   // 1.37 / 2.97 m/s: each clip's ground speed
+        body.phase = (body.phase + body.dir * dt * Math.max(sp, 0.6) * ((1 - r) / (1.37 * wd) + r / (3.2 * rd)) + 1) % 1;   // 1.37 / 3.2 m/s: each clip's ground speed (the least foot slide)
         body.walk.time = body.phase * wd; body.run.time = body.phase * rd;
         if (body.legsIK) LEGS.forEach((b, i) => B[b].quaternion.copy(clean[i]));   // the mixer skips a bone whose value did not change
         if (body.swayed) SWAY.forEach((b, i) => B[b].quaternion.copy(swayClean[i]));
         mixer.update(dt);
         LEGS.forEach((b, i) => clean[i].copy(B[b].quaternion)); SWAY.forEach((b, i) => swayClean[i].copy(B[b].quaternion));
         const k = (1 - w * r * 0.55 * ground) * (1 - 0.5 * body.steady); body.swayed = k < 0.999;
-        if (body.swayed) for (const b of SWAY) { swE.setFromQuaternion(B[b].quaternion, 'YXZ'); swE.y *= k; swE.z *= k; B[b].quaternion.setFromEuler(swE); }
+        if (body.swayed) {
+          root.updateWorldMatrix(true, true); root.getWorldQuaternion(qR); B.Spine2.getWorldQuaternion(qC);
+          swE.setFromQuaternion(qD.copy(qR).invert().multiply(qC), 'YXZ'); swE.y *= k; swE.z *= k;
+          qD.setFromEuler(swE).premultiply(qR).multiply(qC.invert()).slerp(qI, 2 / 3);   // a third of the turn the chest needs, in world space
+          for (const b of SWAY) { B[b].parent.getWorldQuaternion(qC); B[b].quaternion.premultiply(qR.copy(qC).invert().multiply(qD).multiply(qC)); B[b].updateWorldMatrix(false, false); }
+        }
         // planted feet fade in when standing still with a heading, out when walking off; a jump (teleport, first-person viewmodel) resets them
         const jump = root.position.distanceTo(last) > 0.5 || root.scale.x !== 1; last.copy(root.position);
         body.plantW = jump ? 0 : body.plantW + ((face !== undefined && sp < 0.3 && ground >= 1 ? 1 : 0) - body.plantW) * Math.min(1, dt * 10);
@@ -439,7 +462,7 @@
       function arm(s, wrist, handQ, pole) {
         const b = bind[s], up = B[s + 'Arm'];
         up.updateWorldMatrix(true, false); up.getWorldPosition(S); const sc = up.getWorldScale(_v).x, l1 = b.l1 * sc, l2 = b.l2 * sc;
-        n.copy(wrist).sub(S); const d = Math.min(Math.max(n.length(), Math.abs(l1 - l2) + 1e-4), l1 + l2 - 1e-4); n.normalize();
+        n.copy(wrist).sub(S); const d = body.reach(n.length(), l1, l2); n.normalize();
         const along = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - along * along));
         pp.copy(pole).addScaledVector(n, -pole.dot(n)).normalize();
         E.copy(S).addScaledVector(n, along).addScaledVector(pp, h); Wp.copy(S).addScaledVector(n, d);
@@ -463,41 +486,108 @@
         if (f.body) { B.Spine2.localToWorld(P.copy(f.P)); B.Spine2.getWorldQuaternion(Qo).multiply(f.Qt); }
         else { P.copy(f.P).applyQuaternion(qGun).multiplyScalar(sc3.x).add(pGun); Qo.copy(qGun).multiply(f.Qt); }
       };
+      // ---- the draw in third person (first person keeps a plain rise from below the view): u = st.w from 0 (stowed) to 1 (aimed), and
+      // putting the gun away plays it backwards. The gun travels through waypoints, each an ease over its own window and the windows
+      // overlapping, so it flows from one into the next: the pistol straight up out of the holster (lift), its muzzle rocked forward low
+      // at the chest (the run carry) and punched out to the aim; the rifle swung off the back round the right hip (side), to the low
+      // carry and up into the shoulder. The right hand reaches the stowed gun first (the pistol's grip in the holster; the rifle's
+      // handguard at the right hip, sliding up to the grip while the rifle hangs at the side, so it pivots up on the grip, never held
+      // out of reach) and the left comes up to meet it.
+      // t: seconds to draw and to put away; reach, left, regrip: windows of u; side: the rifle beside the right hip (root frame)
+      const DRAW = {
+        pistol: { t: [0.6, 0.5], reach: 0.3, left: [0.55, 0.88], pole: V().set(-0.55, -0.35, -0.75), path: [['lift', 0.26, 0.44], ['carry', 0.38, 0.7], ['aim', 0.64, 1]] },
+        rifle: { t: [1, 0.85], reach: 0.24, left: [0.48, 0.68], regrip: [0.36, 0.52], pole: V().set(-0.7, -0.2, -0.7), path: [['swing', 0.18, 0.5], ['carry', 0.42, 0.7], ['aim', 0.72, 1]],
+          grab: H([0.054, 0.0852, -0.36], [0.7071, 0.7071, 0, 0], 0.7, [0.034, -0.02, 0.12], 0.1),
+          side: { p: V().set(-0.3, 1.25, -0.08), q: basis([-1, 0, 0], [0, 0.6, 0.8], [0, 0.8, -0.6]) } },
+      };
+      // the rifle's swing off the back (root frame): its stock end slides across the upper back while its muzzle end comes round the right
+      // hip on an arc, the right flank kept facing out from the body (the roll eased from the stowed pose's to the side pose's)
+      const BORE = [V().set(0, 0.08, 0.3), V().set(0, 0.08, -0.5)], S0 = V(), M0 = V(), S1 = V(), M1 = V(), swX = V(), swY = V(), swZ = V(), swA = V(), swM = new THREE.Matrix4(), swQ = Q();
+      function swingFrame(S, M, out) {                                   // the bore from M to S, the flank facing out from the body's axis
+        swZ.subVectors(S, M).normalize(); swX.addVectors(S, M).multiplyScalar(0.5).setY(0); swX.z += 0.03; swX.addScaledVector(swZ, -swX.dot(swZ)).normalize();
+        swY.crossVectors(swZ, swX); return out.setFromRotationMatrix(swM.makeBasis(swX, swY, swZ));
+      }
+      const roll = (q, S, M) => { swingFrame(S, M, swQ); swA.set(1, 0, 0).applyQuaternion(q); return Math.atan2(swY.dot(swA), swX.dot(swA)); };   // q's flank off that frame's, about the bore
+      function swing(s, P, Qo) {                                         // P, Qo: the stowed rifle (root frame) in, the swung rifle out
+        const D_SIDE = DRAW.rifle.side, Qs = D_SIDE.q;
+        S0.copy(BORE[0]).applyQuaternion(Qo).add(P); M0.copy(BORE[1]).applyQuaternion(Qo).add(P);
+        S1.copy(BORE[0]).applyQuaternion(Qs).add(D_SIDE.p); M1.copy(BORE[1]).applyQuaternion(Qs).add(D_SIDE.p);
+        const r0 = roll(Qo, S0, M0), r1 = r0 + ang(roll(Qs, S1, M1) - r0);
+        const a0 = Math.atan2(M0.x, M0.z + 0.03), a1 = a0 + ang(Math.atan2(M1.x, M1.z + 0.03) - a0), a = a0 + (a1 - a0) * s;
+        const rr = Math.hypot(M0.x, M0.z + 0.03) * (1 - s) + Math.hypot(M1.x, M1.z + 0.03) * s + 0.04 * Math.sin(Math.PI * s), y = M0.y + (M1.y - M0.y) * s;
+        S0.lerp(S1, s); M0.set(rr * Math.sin(a), y, rr * Math.cos(a) - 0.03);
+        swingFrame(S0, M0, Qo); Qo.multiply(swQ.setFromAxisAngle(Z, r0 + (r1 - r0) * s));
+        P.copy(S0).sub(_s.copy(BORE[0]).applyQuaternion(Qo));
+      }
+      const TORSO = ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head'], gP = V(), gQ = Q(), pl = V(), plq = Q(), _s = V();
+      function place(ct, P, Qo) {                                        // the gun down the aim, ct of the way into the run carry; a shot kicks it
+        const k = st.cur, C = K[k], g = GUN[k], rifle = k === 'rifle', r = st.rec;   // back and up, a reload tips it toward the left hand
+        const rt = st.reload >= 0 ? sm(st.reload / 0.25) * sm((C.reload - st.reload) / 0.35) : 0;
+        Qo.copy(qRoot).multiply(qAim).multiply(plq.setFromEuler(_e.set(C.kick[1] * r + (rifle ? -0.18 : 0.35) * rt + C.carry[0] * ct, C.carry[1] * ct, (rifle ? -0.45 : -0.3) * rt + C.carry[2] * ct)));
+        if (rifle) { B.Spine2.localToWorld(P.copy(POCKET)); P.sub(pl.copy(g.stock.position).applyQuaternion(Qo).multiplyScalar(sc3.x)); }
+        else { B.Spine2.localToWorld(P.copy(PIVOT)); P.add(pl.copy(PISTOL_AT).applyQuaternion(plq.copy(qRoot).multiply(qAim)).multiplyScalar(sc3.x)); }
+        P.add(pl.set(0, -0.06 * rt, (rifle ? 0.06 : 0.16) * rt + C.kick[0] * r).applyQuaternion(Qo).multiplyScalar(sc3.x));
+        P.add(pl.set(0, C.carry[4] * ct, C.carry[3] * ct).applyQuaternion(plq.copy(qRoot).multiply(qAim)).multiplyScalar(sc3.x));
+      }
       // the upper body over the mixer's pose: chest bladed and bent to the aim, head along it, the gun placed, both hands on it
-      function stance(w, low = 1) {                                      // low: how far the run carry goes (less in first person)
-        const k = st.cur, C = K[k], g = GUN[k];
+      function stance(w, low = 1, path = false) {                        // low: how far the run carry goes (less in first person); path: the draw
+        const k = st.cur, C = K[k], g = GUN[k], D = DRAW[k];
         for (const b of UP) keep[b].copy(B[b].quaternion);
         body.root.updateWorldMatrix(true, true); body.root.getWorldQuaternion(qRoot); body.root.getWorldScale(sc3);
+        path = path && w < 1;
         aimL.set(Math.sin(st.yaw) * Math.cos(st.pitch), Math.sin(st.pitch), Math.cos(st.yaw) * Math.cos(st.pitch)).applyQuaternion(_q.copy(qRoot).invert());
         const yaw = Math.atan2(aimL.x, aimL.z), pitch = Math.asin(Math.max(-1, Math.min(1, aimL.y))), rifle = k === 'rifle';
         const ct = sm(st.carry) * low, bl = C.blade * (1 - 0.7 * ct), sight = 1 - ct;   // running: the gun carried low, the chest squared, the head up off the sights
         for (const [b, f] of [['Spine', 0.2], ['Spine1', 0.4], ['Spine2', 0.4]]) B[b].quaternion.premultiply(_q.setFromAxisAngle(Y, (yaw + bl) * f)).multiply(_r.setFromAxisAngle(X, (C.lean - pitch * 0.35) * f));
         B.Neck.quaternion.multiply(_q.setFromEuler(_e.set(0.05 - pitch * 0.25, -bl * 0.45, (rifle ? -0.05 : 0) * sight, 'YXZ')));
         B.Head.quaternion.multiply(_q.setFromEuler(_e.set((rifle ? 0.12 : 0.04) * sight - pitch * 0.3, -bl * 0.55, (rifle ? -0.08 : 0) * sight, 'YXZ')));
+        if (path) for (const b of TORSO) B[b].quaternion.copy(keep[b].slerp(_q.copy(B[b].quaternion), sm(w)));   // drawing: the chest turns to the aim as it comes
         B.Spine2.updateWorldMatrix(true, true);
-        // the gun down the aim; a shot kicks it back and up, a reload tips it toward the left hand
-        const r = st.rec, rt = st.reload >= 0 ? sm(st.reload / 0.25) * sm((C.reload - st.reload) / 0.35) : 0;
         qAim.setFromEuler(_e.set(pitch, yaw + Math.PI, 0, 'YXZ'));
-        qGun.copy(qRoot).multiply(qAim).multiply(_q.setFromEuler(_e.set(C.kick[1] * r + (rifle ? -0.18 : 0.35) * rt + C.carry[0] * ct, C.carry[1] * ct, (rifle ? -0.45 : -0.3) * rt + C.carry[2] * ct)));
-        if (rifle) { B.Spine2.localToWorld(pGun.copy(POCKET)); pGun.sub(_v.copy(g.stock.position).applyQuaternion(qGun).multiplyScalar(sc3.x)); }
-        else { B.Spine2.localToWorld(pGun.copy(PIVOT)); pGun.add(_v.copy(PISTOL_AT).applyQuaternion(_q.copy(qRoot).multiply(qAim)).multiplyScalar(sc3.x)); }
-        pGun.add(_v.set(0, -0.06 * rt, (rifle ? 0.06 : 0.16) * rt + C.kick[0] * r).applyQuaternion(qGun).multiplyScalar(sc3.x));
-        pGun.add(_v.set(0, C.carry[4] * ct, C.carry[3] * ct).applyQuaternion(_q.copy(qRoot).multiply(qAim)).multiplyScalar(sc3.x));
+        place(ct, pGun, qGun);
+        if (path) {                                                      // along the draw: from the holster / the back through the waypoints
+          const hb = B[C.hold.bone]; hb.updateWorldMatrix(true, false); gP.copy(C.hold.p).applyMatrix4(hb.matrixWorld); hb.getWorldQuaternion(gQ).multiply(C.hold.q);
+          for (const [n, a, b] of D.path) {
+            const s = sm((w - a) / (b - a)); if (s <= 0) break;
+            if (n === 'swing') {                                         // worked out in the root frame (unscaled), then put back in the world
+              body.root.worldToLocal(gP).divideScalar(sc3.x); gQ.premultiply(_r.copy(qRoot).invert());
+              swing(s, gP, gQ); body.root.localToWorld(gP.multiplyScalar(sc3.x)); gQ.premultiply(qRoot); continue;
+            }
+            if (n === 'aim') { _w.copy(pGun); _r.copy(qGun); } else if (n === 'carry') place(1, _w, _r);
+            else { _r.copy(gQ); _w.copy(gP).addScaledVector(_v.set(0, 0, 1).applyQuaternion(gQ), 0.13 * sc3.x); }   // lift
+            gP.lerp(_w, s); gQ.slerp(_r, s);
+          }
+          pGun.copy(gP); qGun.copy(gQ);
+        }
         // hands: the right on the grip; the left on the handguard / round the right hand, or on its way round a reload
         poseAt(C.R, wR, qR);
         if (st.reload >= 0) {
           const ks = RL[k], t = st.reload; let i = 0; while (i < ks.length - 2 && ks[i + 1][0] <= t) i++;
           const u = sm((t - ks[i][0]) / Math.max(1e-3, ks[i + 1][0] - ks[i][0])); poseAt(ks[i][1], wL, qL); poseAt(ks[i + 1][1], _w, _r); wL.lerp(_w, u); qL.slerp(_r, u);
         } else poseAt(C.L, wL, qL);
-        arm('Right', wR, qR, pole.copy(C.pole.R).applyQuaternion(qRoot).normalize());
+        let gr = 1, gl = 1, rh = C.R, rc = 1;                              // how far each hand has come from the clip's pose; the right hand's grip and curl
+        if (path) {
+          if (D.grab) {                                                  // the rifle: held by the handguard until the regrip, which bows out under the gun
+            const s = sm((w - D.regrip[0]) / (D.regrip[1] - D.regrip[0])); poseAt(D.grab, _w, _r);
+            _s.set(0.06, -0.05, 0).applyQuaternion(qGun).multiplyScalar(sc3.x * Math.sin(Math.PI * s));
+            wR.copy(_w.lerp(wR, s)).add(_s); qR.copy(_r.slerp(qR, s)); if (s < 0.5) rh = D.grab; rc = 1 - 0.8 * Math.sin(Math.PI * s);
+          }
+          gr = sm(w / D.reach); gl = sm((w - D.left[0]) / (D.left[1] - D.left[0]));
+          pole.copy(D.pole).lerp(C.pole.R, sm(w)).applyQuaternion(qRoot).normalize();
+        } else pole.copy(C.pole.R).applyQuaternion(qRoot).normalize();
+        arm('Right', wR, qR, pole);
         arm('Left', wL, qL, pole.copy(C.pole.L).applyQuaternion(qRoot).normalize());
-        if (w < 1) for (const b of UP) B[b].quaternion.copy(keep[b].slerp(_q.copy(B[b].quaternion), sm(w)));   // drawing: part way from the mixer's pose
-        hand('Right', C.R, sm(w * 1.6)); hand('Left', st.reload > 0.2 && st.reload < C.reload - 0.3 ? { ...C.L, curl: 0.75 } : C.L, sm(w * 1.6 - 0.6));
-        // the gun follows the right hand (exactly the placed gun once drawn); while drawing it travels out of the holster / off the back
-        B.RightHand.updateWorldMatrix(true, false); B.RightHand.matrixWorld.decompose(wR, qR, _v);
-        qR.multiply(_q.copy(C.R.Qt).invert()); wR.sub(_w.copy(C.R.P).applyQuaternion(qR).multiplyScalar(_v.x));
+        if (path) for (const [s, a] of [['Right', gr], ['Left', gl]]) if (a < 1) for (const b of ['Arm', 'ForeArm', 'Hand']) B[s + b].quaternion.copy(keep[s + b].slerp(_q.copy(B[s + b].quaternion), a));   // reaching: from the clip's arm into the IK's, joint by joint
+        if (w < 1 && !path) for (const b of UP) B[b].quaternion.copy(keep[b].slerp(_q.copy(B[b].quaternion), sm(w)));   // first person: part way from the mixer's pose
+        const fr = path ? sm(gr * 2.5 - 1.5) * rc : sm(w * 1.6), fl = path ? sm(gl * 2.5 - 1.5) : sm(w * 1.6 - 0.6);   // the fingers close as each hand arrives
+        hand('Right', rh, fr); hand('Left', st.reload > 0.2 && st.reload < C.reload - 0.3 ? { ...C.L, curl: 0.75 } : C.L, fl);
+        // the gun: along its path while drawn in third person; otherwise it follows the right hand (exactly the placed gun once drawn),
+        // in first person coming out of the holster / off the back as the viewmodel rises
         const obj = g.obj, f = sm(w / 0.35);
         if (obj.parent !== scene) scene.attach(obj);
+        if (path) { obj.position.copy(pGun); obj.quaternion.copy(qGun); obj.scale.setScalar(sc3.x); return; }
+        B.RightHand.updateWorldMatrix(true, false); B.RightHand.matrixWorld.decompose(wR, qR, _v);
+        qR.multiply(_q.copy(C.R.Qt).invert()); wR.sub(_w.copy(C.R.P).applyQuaternion(qR).multiplyScalar(_v.x));
         if (f < 1) { const hb = B[C.hold.bone]; hb.updateWorldMatrix(true, false); _w.copy(C.hold.p).applyMatrix4(hb.matrixWorld); hb.getWorldQuaternion(_r).multiply(C.hold.q); wR.lerp(_w, 1 - f); qR.slerp(_r, 1 - f); }
         obj.position.copy(wR); obj.quaternion.copy(qR); obj.scale.setScalar(_v.x);
       }
@@ -510,7 +600,7 @@
         pose0(dt, vx, vz, ground, on ? (sp > 0.3 ? (twist(m) > twist(m + Math.PI) + 0.36 ? m + Math.PI : m) : st.yaw) : undefined);
         const out = 1 - sm(st.w); settle();                                // the arms hang a little out, the right clear of the holster on the hip
         B.RightArm.quaternion.premultiply(_q.setFromAxisAngle(Z, -0.2 * out)); B.LeftArm.quaternion.premultiply(_q.setFromAxisAngle(Z, 0.08 * out));
-        if (on) stance(st.w); else if (st.wasOn) { hand('Right', K.pistol.R, 0); hand('Left', K.pistol.L, 0); }
+        if (on) stance(st.w, 1, true); else if (st.wasOn) { hand('Right', K.pistol.R, 0); hand('Left', K.pistol.L, 0); }
         st.wasOn = on; strapUpdate();
       };
       // ---- first person: the body glued to the camera, clipped in front of the eye
@@ -558,27 +648,27 @@
       function strapUpdate() {
         strap.visible = slider.visible = body.root.visible;
         if (!strap.visible) return;
-        const gun = GUN.rifle.obj, f = st.cur === 'rifle' ? sm(st.w / 0.35) : 0;
+        // the drawing rifle's strap leaves the loop's run down the back for one across the upper back to the stock before it swings
+        // round, and takes the run over both shoulders as it comes up
+        const gun = GUN.rifle.obj, w = st.cur === 'rifle' ? st.w : 0, g = sm(w / 0.18), f = sm((w - 0.62) / 0.3);
         body.root.updateMatrixWorld(true); gun.updateMatrixWorld(true);
         gun.localToWorld(slF.fromArray(SLX.front)); gun.localToWorld(slR.fromArray(SLX.rear)); gun.getWorldQuaternion(_q); slSide.set(-1, 0, 0).applyQuaternion(_q);   // flat on the rifle's left flank
-        const kink = (a, b, end) => _v.subVectors(b.p, a.p).dot(_w.subVectors(a.p, end.p)) < 0;   // an end anchor back past its swivel
-        if (f < 1) {                                                     // on the back: the loop's run over the shoulder
+        const kink = (a, b, end) => _v.subVectors(b.p, a.p).dot(_w.subVectors(a.p, end.p)) <= 0;   // an end anchor back past its swivel (or on the one before it)
+        const trim = (run, n) => { while (run.length > n && kink(run[0], run[1], endF)) run.shift(); while (run.length > n && kink(run.at(-1), run.at(-2), endR)) run.pop(); return run; };
+        const mix = (a) => { for (let i = 0; i < SN; i++) { slS[0][i].lerp(slS[1][i], a); slO[0][i].lerp(slO[1][i], a).normalize(); } };
+        if (g > 0 || f > 0) skinAnchors(SLA.drawn);
+        const loop = (across, i) => {                                    // on the back: the loop's run over the shoulder (anchor 0)
           const L = SLA.stowed; skinAnchors(L); let iF = 0, iR = 0;
           for (let k = 1; k < L.length; k++) { if (L[k].p.distanceToSquared(slF) < L[iF].p.distanceToSquared(slF)) iF = k; if (L[k].p.distanceToSquared(slR) < L[iR].p.distanceToSquared(slR)) iR = k; }
-          const dir = iR < iF || iF === 0 ? 1 : -1, run = [];
-          for (let k = iF; ; k = (k + dir + L.length) % L.length) { run.push(L[k]); if (k === iR) break; }
-          while (run.length > 1 && kink(run[0], run[1], endF)) run.shift();
-          while (run.length > 1 && kink(run.at(-1), run.at(-2), endR)) run.pop();
-          samplePath([endF, ...run, endR], slS[0], slO[0]);
-        }
-        if (f > 0) {                                                     // in the hands: over both shoulders, across the upper back
-          const run = SLA.drawn.slice(); skinAnchors(run);
-          while (run.length > 2 && kink(run[0], run[1], endF)) run.shift();
-          while (run.length > 2 && kink(run.at(-1), run.at(-2), endR)) run.pop();
-          samplePath([endF, ...run, endR], slS[1], slO[1]);
-        }
-        const P = slS[f > 0 && f < 1 ? 0 : f >= 1 ? 1 : 0], O = slO[f >= 1 ? 1 : 0];
-        if (f > 0 && f < 1) for (let i = 0; i < SN; i++) { slS[0][i].lerp(slS[1][i], f); slO[0][i].lerp(slO[1][i], f).normalize(); }
+          const dir = across || !(iR < iF || iF === 0) ? -1 : 1, run = [];
+          for (let k = iF; ; k = (k + dir + L.length) % L.length) { run.push(L[k]); if (k === (across ? 0 : iR)) break; }
+          if (across) run.push(...SLA.drawn.slice(12, 33));             // on from the shoulder across the upper back (the drawn run's back half)
+          samplePath([endF, ...trim(run, 1), endR], slS[i], slO[i]);
+        };
+        if (f < 1) { if (g < 1) loop(false, 0); if (g > 0) loop(true, g < 1 ? 1 : 0); if (g > 0 && g < 1) mix(g); }
+        if (f > 0) samplePath([endF, ...trim(SLA.drawn.slice(), 2), endR], slS[1], slO[1]);   // in the hands: over both shoulders, across the upper back
+        const P = slS[f >= 1 ? 1 : 0], O = slO[f >= 1 ? 1 : 0];
+        if (f > 0 && f < 1) mix(f);
         const sc = body.root.getWorldScale(_v).x, hw = SLX.width / 2 * sc, ht = SLX.thick / 2 * sc;
         slLen[0] = 0; for (let i = 1; i < SN; i++) slLen[i] = slLen[i - 1] + P[i].distanceTo(P[i - 1]);
         const frame = (i) => {                                           // tangent, face normal (the suit's outward normal off the tangent), across
@@ -768,8 +858,9 @@
           st.carry += (low - st.carry) * Math.min(1, dt * (low < st.carry ? 14 : 5));
           if (st.pend && (st.carry < 0.3 || !st.cur)) { st.pend = false; if (st.cur) api.fire(); }
           const want = busy ? null : st.want;
-          if (st.cur !== want) { st.w = Math.max(0, st.w - dt / 0.25); if (st.w === 0) { cancelReload(); if (st.cur) stowGun(st.cur); st.cur = want; } }   // lower one gun before raising another
-          else if (st.cur) st.w = Math.min(1, st.w + dt / 0.35);
+          const tw = (i) => third ? DRAW[st.cur].t[i] : [0.35, 0.25][i];   // the third-person draw takes its time; first person keeps its quick rise
+          if (st.cur !== want) { st.w = st.cur ? Math.max(0, st.w - dt / tw(1)) : 0; if (st.w === 0) { cancelReload(); if (st.cur) stowGun(st.cur); st.cur = want; } }   // put one gun away before drawing another
+          else if (st.cur) st.w = Math.min(1, st.w + dt / tw(0));
           if (st.reload >= 0 && st.cur) {
             const k = st.cur, g = GUN[k], r0 = st.reload; st.reload += dt;
             for (const [tm, , ev] of RL[k]) if (ev && r0 <= tm && st.reload > tm) {
