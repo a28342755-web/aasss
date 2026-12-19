@@ -103,6 +103,7 @@ O.net = (function () {
       c.on('open', function () { self.ready = true; self.queue.forEach(function (m) { c.send(JSON.stringify(m)); }); self.queue = []; onState('open'); });
       c.on('data', function (d) { if (typeof d !== 'string') return; try { self.inbox.push(JSON.parse(d)); } catch (e) { /* ignore malformed */ } });
       c.on('close', function () { self.ready = false; onState('close'); });
+      c.on('error', function () { if (!self.ready) onState('error'); }); // found the room but no direct or relayed route opened
     });
     peer.on('error', function (e) { onState(e.type === 'peer-unavailable' ? 'missing' : 'error'); });
   }
