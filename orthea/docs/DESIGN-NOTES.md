@@ -9,7 +9,10 @@ status combos), v2.64 (formulas, frame data, aggro, errata). Rule from v2.64: **
 - `game/js/shared/data/*` generated (tools/) or authored data. `shared/rules/*` pure formulas.
   `shared/sim/*` headless map simulation (tile maps, physics, monsters, skills). `game/js/server/*` WorldServer
   (authoritative state; runs in-browser for offline or in Node for online). `game/js/client/*` render/input/UI.
-- Transport: LocalTransport (offline, same process) or WebSocket (online `orthea/server`). Same message protocol.
+- Transport: LocalTransport (offline, same process), WebSocket (online `orthea/server`) or Room (a player's page hosts its
+  world: `Local.host()` opens a PeerJS peer `orthea-<code>`, friends join with `Room` over a WebRTC data channel, signalling
+  via the free PeerJS cloud). Same message protocol, JSON text both ways; the host applies the server's guards (64 KB,
+  120 msg/s, no timewarp) and caps a room at 8 players. Hosting flips the world to online semantics (snapshots, no timewarp).
 - Units: meters in sim, PX_PER_M = 16 at native 480x270, nearest-neighbour upscale.
 - Android: Gradle `:orthea` module at `orthea/android`, assets srcDir `../game`.
 
@@ -23,7 +26,10 @@ status combos), v2.64 (formulas, frame data, aggro, errata). Rule from v2.64: **
 - Sage of Orthea gets [패시브 2] 아페이론의 관측자 (moved from Chaos Waker).
 
 ## Server protocol (client {op} -> server; server {t} -> client)
-- ops: hello, create{name,look}, join{id}, pos{x,y,vx,vy,f,g,gd}, act{a:{type:attack|skill|dodge|guardOn|guardOff,id,startX}},
+- Ownership: hello{key} carries a random key per server/room (`orthea.keys` in localStorage). Remote sessions see, join and
+  delete only characters whose `owner` is their key; the page's own (local) session owns the unowned characters of its home
+  world; on a server an unowned character from before keys goes to whoever joins it first. Client ids are own-property checked.
+- ops: hello{key}, create{name,look}, join{id}, pos{x,y,vx,vy,f,g,gd}, act{a:{type:attack|skill|dodge|guardOn|guardOff,id,startX}},
   fall{dist}, hazard, fellOut, portal{idx}, respawn, teleport{to}, alloc{stat,n}, equip{idx,main}, unequip{slot}, use{idx},
   discard{idx,n}, hotbar{slots}, interact{kind:npc|station|node|corpse,id}, dlg{npc,opt,sub2}, buy{npc,item,n}, shopStation,
   sell{npc,idx,n}, steal{npc}, craft{recipe}, repair{slot|idx}, modify, bank{do,amount}, house{do,idx}, rest, chooseJob{job,inherit},

@@ -43,7 +43,8 @@ O.ui = (function () {
     var env = (G.envList || []).map(function (p) { return '<span class="env">' + p.name + ' ' + p.level + '단계</span>'; }).join('');
     $('hud-right').innerHTML = '<div class="clock">' + esc(O.time.label(sub.realm, clock)) + ' · ' + esc(O.time.realmSeason(sub.realm, clock)) + '</div>' +
       '<div class="loc">' + esc(regById[sub.region].name) + ' › ' + esc(sub.name) + ' <small>' + T.depth[sub.depth].name.split(' ')[0] + (sub.grade ? ' · G' + sub.grade : '') + (sub.kind === 'safe' ? ' · 안전지대' : '') + '</small></div>' +
-      '<div>' + ev.join('') + env + '</div>';
+      '<div>' + ev.join('') + env + '</div>' +
+      (G.net && G.net.code ? '<div class="room" data-cmd="share">방 ' + G.net.code + ' · ' + (G.net.status || (G.net.peers + 1) + '명') + ' · <u>공유</u></div>' : '');
     // skill bar
     var skills = ch.skillsActive || [];
     var html = '';
@@ -278,7 +279,7 @@ O.ui = (function () {
     var h = '<h3>파티 (6인) / 레이드 (8인)</h3>';
     (ch.companions || []).forEach(function (c) { h += '<div class="card small">' + esc(c.name) + ' — ' + esc(jobById[c.job].name) + ' Lv ' + c.level + ' ' + B('party', '해고', { do: 'dismiss', id: c.id }) + '</div>'; });
     if (!(ch.companions || []).length) h += '<p class="dim">동료가 없다. 마을 여관에서 모험가를 고용할 수 있다 (오프라인 파티).</p>';
-    if (!G.offline) h += '<div class="row"><input id="invname" placeholder="플레이어 이름">' + B('invite', '초대') + B('party', '파티 탈퇴', { do: 'leave' }) + '</div>';
+    if (!G.offline || G.net.code) h += '<div class="row"><input id="invname" placeholder="플레이어 이름">' + B('invite', '초대') + B('party', '파티 탈퇴', { do: 'leave' }) + '</div>';
     return h;
   }
   function tabSettings(ch) {
@@ -289,8 +290,8 @@ O.ui = (function () {
       '<h3>그래픽 품질</h3><div class="row">' + B('gfx', '고품질 (블룸·색보정)', 'high', O.render.quality() === 'high' ? 'on' : '') + B('gfx', '저사양', 'low', O.render.quality() === 'low' ? 'on' : '') + '</div>' +
       '<p class="small dim">기기가 버벅이면 저사양을 고르세요. 고품질은 WebGL 후처리를 씁니다.</p>';
     h += '<div class="row">' + B('sound', O.audio.isOn() ? '효과음 끄기' : '효과음 켜기') + B('save', '저장') + B('export', '세이브 내보내기') + B('import', '세이브 가져오기') + '</div>';
-    if (G.offline) h += '<h3>시간 (오프라인 테스트)</h3><div class="row">' + B('warp', '+1시간', 1) + B('warp', '+6시간', 6) + B('warp', '+1일', 24) + B('warp', '+1계절', 24 * 16 * 30) + '</div><p class="small dim">인게임 1일 = 현실 90분, 1계절 = 현실 30일. 월식·유성우·공허의 밤·마을 습격 확인용.</p>';
-    h += '<h3>모드</h3><p class="small">' + (G.offline ? '오프라인 (이 기기에 저장)' : '온라인 서버 접속 중') + '</p>' + B('title', '타이틀로');
+    if (G.offline && !G.net.code) h += '<h3>시간 (오프라인 테스트)</h3><div class="row">' + B('warp', '+1시간', 1) + B('warp', '+6시간', 6) + B('warp', '+1일', 24) + B('warp', '+1계절', 24 * 16 * 30) + '</div><p class="small dim">인게임 1일 = 현실 90분, 1계절 = 현실 30일. 월식·유성우·공허의 밤·마을 습격 확인용.</p>';
+    h += '<h3>모드</h3><p class="small">' + (G.net.code ? '방장 — 방 ' + G.net.code + ' (월드는 이 기기에 저장)' : G.offline ? '오프라인 (이 기기에 저장)' : '온라인 접속 중') + '</p>' + B('title', '타이틀로');
     return h;
   }
 
@@ -476,6 +477,7 @@ O.ui = (function () {
       case 'import': G.importSave(); break;
       case 'warp': send({ op: 'timewarp', hours: a }); break;
       case 'title': G.toTitle(); break;
+      case 'share': G.shareRoom(); break;
     }
   }
   return { init: init, hud: hud, toast: toast, log: log, openPanel: openPanel, closePanel: closePanel, renderPanel: renderPanel, dialog: dialog, service: service,

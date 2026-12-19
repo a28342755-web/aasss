@@ -29,7 +29,11 @@ O.World = (function () {
   var P = World.prototype;
 
   // ---------- sessions ----------
-  P.connect = function (send) { var sid = 's' + (this.sidSeq++); this.sessions[sid] = { id: sid, send: send, charId: null }; return sid; };
+  // local = this page's own player (offline or the room host); remote sessions prove ownership with the key sent in hello
+  P.connect = function (send, local) { var sid = 's' + (this.sidSeq++); this.sessions[sid] = { id: sid, send: send, charId: null, local: !!local, key: 'anon:' + sid }; return sid; };
+  // the device hosting a world owns its unowned characters; on a server, a character from before keys is claimed by whoever joins it first
+  P.charById = function (id) { return Object.prototype.hasOwnProperty.call(this.state.chars, id) ? this.state.chars[id] : null; }; // ids come from clients: never Object.prototype
+  P.mine = function (s, ch) { return s.local ? !ch.owner : ch.owner === s.key || (!ch.owner && !this.opts.home); };
   P.disconnect = function (sid) {
     var s = this.sessions[sid]; if (!s) return;
     if (s.charId) this.leaveMap(s.charId, true);
@@ -45,10 +49,10 @@ O.World = (function () {
   P.handle = function (sid, msg) {
     var s = this.sessions[sid]; if (!s || !msg || !msg.op) return;
     try {
-      if (msg.op === 'hello') return s.send({ t: 'chars', list: this.charList() });
+      if (msg.op === 'hello') { if (!s.local && typeof msg.key === 'string' && msg.key.length >= 16) s.key = msg.key.slice(0, 64); return s.send({ t: 'chars', list: this.charList(s) }); }
       if (msg.op === 'create') return this.createChar(s, msg);
       if (msg.op === 'join') return this.join(s, msg.id);
-      if (msg.op === 'deleteChar') { delete this.state.chars[msg.id]; this.save(); return s.send({ t: 'chars', list: this.charList() }); }
+      if (msg.op === 'deleteChar') { var dc = this.charById(msg.id); if (dc && this.mine(s, dc)) { delete this.state.chars[msg.id]; this.save(); } return s.send({ t: 'chars', list: this.charList(s) }); }
       var ch = s.charId && this.state.chars[s.charId];
       if (!ch) return;
       var h = O.handlers[msg.op];
@@ -58,9 +62,9 @@ O.World = (function () {
       s.send({ t: 'msg', text: '서버 오류: ' + (e && e.message), kind: 'error' });
     }
   };
-  P.charList = function () {
+  P.charList = function (s) {
     var out = [];
-    for (var id in this.state.chars) { var c = this.state.chars[id]; out.push({ id: id, name: c.name, level: c.level, job: c.job ? jobById[c.job].name : '모험가', sub: subById[c.sub].name }); }
+    for (var id in this.state.chars) { var c = this.state.chars[id]; if (this.mine(s, c)) out.push({ id: id, name: c.name, level: c.level, job: c.job ? jobById[c.job].name : '모험가', sub: subById[c.sub].name }); }
     return out;
   };
 
@@ -84,12 +88,14 @@ O.World = (function () {
   };
   P.createChar = function (s, msg) {
     var ch = this.newChar(msg.name, msg.look);
+    if (!s.local) ch.owner = s.key;
     this.state.chars[ch.id] = ch;
     this.join(s, ch.id);
     this.save();
   };
   P.join = function (s, id) {
-    var ch = this.state.chars[id]; if (!ch) return s.send({ t: 'msg', text: '캐릭터 없음', kind: 'error' });
+    var ch = this.charById(id); if (!ch || !this.mine(s, ch)) return s.send({ t: 'msg', text: '캐릭터 없음', kind: 'error' });
+    if (!s.local && !ch.owner) ch.owner = s.key;
     var other = this.sessionOf(id); if (other && other !== s) { this.leaveMap(id, true); other.charId = null; }
     s.charId = id;
     this.enterMap(ch, ch.sub, ch.x != null ? { x: ch.x, y: ch.y } : null);
