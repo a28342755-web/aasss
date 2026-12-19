@@ -1,0 +1,9 @@
+{
+  "name": "aasss",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-11-01",
+  // the page (public/index.html) is served as static assets; /ws is handled by the Worker
+  "assets": { "directory": "./public" },
+  "durable_objects": { "bindings": [{ "name": "WORLD", "class_name": "OrtheaWorld" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OrtheaWorld"] }]
+}
