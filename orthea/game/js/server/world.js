@@ -55,7 +55,7 @@ O.World = (function () {
       if (msg.op === 'deleteChar') { var dc = this.charById(msg.id); if (dc && this.mine(s, dc)) { delete this.state.chars[msg.id]; this.save(); } return s.send({ t: 'chars', list: this.charList(s) }); }
       var ch = s.charId && this.state.chars[s.charId];
       if (!ch) return;
-      var h = O.handlers[msg.op];
+      var op = String(msg.op), h = op.charAt(0) !== '_' && Object.prototype.hasOwnProperty.call(O.handlers, op) ? O.handlers[op] : null; // '_' helpers are internal (a client naming _reward would finish a quest)
       if (h) h.call(this, ch, msg, s);
     } catch (e) {
       if (typeof console !== 'undefined') console.error('handler error', msg.op, e);

@@ -23,6 +23,11 @@ w.handle(b, { op: 'hello', key: KB }); assert.strictEqual(names(ib), '비');
 w.handle(a, { op: 'hello', key: KA }); assert.strictEqual(names(ia), '옛날');
 const anon = w.connect(() => {}); w.handle(anon, { op: 'hello' });
 assert.strictEqual(w.charList(w.sessions[anon]).length, 0, 'a keyless client sees nobody\'s characters');
+// internal helpers ('_' names) and inherited names are not messages: _reward would count a finished quest on every call
+const counters = () => JSON.stringify(w.state.chars.cold.counters);
+const c0 = counters();
+w.handle(a, { op: '_reward', name: 'x', title: '촌장' }); w.handle(a, { op: '_questKill', name: 'x' }); w.handle(a, { op: 'constructor' }); w.handle(a, { op: '__proto__' });
+assert.strictEqual(counters(), c0, 'internal helpers are not ops');
 
 // --- hosted room: the host (local) keeps its own; a friend sees only theirs
 const h = new O.World({ offline: true, home: true });
