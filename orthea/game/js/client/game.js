@@ -41,13 +41,13 @@ O.game = (function () {
       (site ? '<div class="row"><input id="aid" maxlength="16" placeholder="아이디" autocomplete="username" value="' + (saved.id || '') + '"><input id="apw" type="password" maxlength="64" placeholder="' + (saved.token ? '비밀번호 (저장된 로그인은 비워 둬도 됨)' : '비밀번호') + '" autocomplete="current-password"><button class="btn" id="b-pw" aria-label="비밀번호 보기">보기</button></div>' +
         '<div class="row"><button class="btn big" id="b-login">로그인</button><button class="btn" id="b-signup">새 계정 만들기</button></div>' : '') +
       '<div class="row"><button class="btn big" id="b-off">오프라인 플레이</button><button class="btn big" id="b-host">방 만들기</button></div>' +
-      '<div class="row"><input id="code" maxlength="5" placeholder="친구의 방 코드" value="' + code + '"><button class="btn big" id="b-join">방 참가</button></div>' +
+      (site ? '' : '<div class="row"><input id="code" maxlength="5" placeholder="친구의 방 코드" value="' + code + '"><button class="btn big" id="b-join">방 참가</button></div>') + // the site is https, so friends join a room by its invite link; builds without a link (APK) still need the code box
       (site ? '' : '<div class="row"><input id="srv" placeholder="ws://서버주소:8080" value="' + url + '"><button class="btn" id="b-on">서버 접속</button></div>') +
       '<p id="tmsg" class="small"></p>' +
-      '<p class="small dim">' + (site ? '로그인: 캐릭터가 서버에 저장되어 어느 브라우저·기기에서든 이어서 한다. ' : '') + '방 만들기: 내 월드를 열고 코드를 친구에게 보내면 끝 (설치·서버 필요 없음, 방장은 게임 화면을 켜 둔다). 방 참가: 친구에게 받은 코드를 넣는다. 오프라인: 이 기기에 월드가 저장되고, 여관에서 AI 모험가를 고용해 파티를 꾸릴 수 있다.' + (site ? '' : ' 서버 접속: orthea/server를 실행한 서버.') + '</p></div>';
+      '<p class="small dim">' + (site ? '로그인: 캐릭터가 서버에 저장되어 어느 브라우저·기기에서든 이어서 한다. ' : '') + '방 만들기: 내 월드를 열고 ' + (site ? '초대 링크' : '코드') + '를 친구에게 보내면 끝 (설치·서버 필요 없음, 방장은 게임 화면을 켜 둔다). ' + (site ? '' : '방 참가: 친구에게 받은 코드를 넣는다. ') + '오프라인: 이 기기에 월드가 저장되고, 여관에서 AI 모험가를 고용해 파티를 꾸릴 수 있다.' + (site ? '' : ' 서버 접속: orthea/server를 실행한 서버.') + '</p></div>';
     document.getElementById('b-off').onclick = function () { connect(new O.net.Local()); };
     document.getElementById('b-host').onclick = function () { var net = new O.net.Local(); connect(net); net.host(roomState); };
-    document.getElementById('b-join').onclick = function () { join(document.getElementById('code').value); };
+    if (!site) document.getElementById('b-join').onclick = function () { join(document.getElementById('code').value); };
     if (site) {
       document.getElementById('b-login').onclick = function () { login(false); };
       document.getElementById('b-signup').onclick = function () { login(true); };
