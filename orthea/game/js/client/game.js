@@ -221,7 +221,8 @@ O.game = (function () {
       case 'rhythm': if (e.ids.indexOf(meId) >= 0) { G.rhythm = { t0: G.t, period: e.period, until: G.t + e.dur }; UI.toast('리듬 신호: 링이 닫히는 순간 기폭하면 공명!', 'good'); } break;
       case 'fx':
         R.fxAlpha = e.id && e.id !== meId && /^(aoe|zone|slash|power)$/.test(e.k) ? G.settings.partyFx / 100 : 1;
-        if (e.k === 'aoe' || e.k === 'zone') R.ring(e.x, e.y, e.r, R.EL_COL[e.el] || '#ffe0a0');
+        if (/^(aoe|zone|slash|slam)$/.test(e.k) && O.skillfx.event(e, R.fxAlpha, weaponOf(e.id))) { if (e.k === 'slam') R.shake(3, 0.25); } // pixel-art skill effects
+        else if (e.k === 'aoe' || e.k === 'zone') R.ring(e.x, e.y, e.r, R.EL_COL[e.el] || '#ffe0a0');
         else if (e.k === 'slash') R.slash(e.x, e.y, e.dir, Math.min(6, e.r || 2), R.EL_COL[e.el] || '#ffffff');
         else if (e.k === 'slam') { R.ring(e.x, e.y, e.r, '#ff6040'); R.dust(e.x, e.y, 10); R.shake(3, 0.25); }
         else if (e.k === 'wipe') { R.shake(5, 0.45); R.ring(e.x, e.y, 12, '#ff2020'); document.body.classList.add('flash'); setTimeout(function () { document.body.classList.remove('flash'); }, 200); }
@@ -238,7 +239,10 @@ O.game = (function () {
       case 'tele': if (e.k === 'wipe') UI.toast('⚠ 전멸기 전조! 회피(무적 프레임)·보호막을 준비하라!', 'bad'); break;
       case 'cast': { // the skill's own motion: cast phases over the sim's cast time, release + recovery after it
         var sc = { skill: e.skill, t0: G.t, cast: e.dur || 0, rec: recOf(e.skill) }; sc.until = G.t + sc.cast + sc.rec;
-        if (e.id === meId) { G.poses.cast = G.t + Math.max(0.25, e.dur || 0.25); G.poses.skill = sc; } else G.avAnim[e.id] = sc; break;
+        if (e.id === meId) { G.poses.cast = G.t + Math.max(0.25, e.dur || 0.25); G.poses.skill = sc; } else G.avAnim[e.id] = sc;
+        var ca = e.id === meId ? G.me : avRaw(e.id); // charge-up, magic circle and release effects
+        if (ca) O.skillfx.cast({ id: e.id, skill: e.skill, dur: e.dur || 0, weapon: weaponOf(e.id), mine: e.id === meId, al: e.id === meId ? 1 : G.settings.partyFx / 100, x: ca.x, y: ca.y, dir: ca.facing || ca.f || 1 });
+        break;
       }
       case 'dodge': if (e.id !== meId) G.avAnim[e.id] = { anim: O.rig.dodgeAnim(famOf(e.id)), t0: G.t, until: G.t + 0.4, dur: 0.4 }; break;
       case 'swing': { // the whole weapon period: windup 25 %, strike 20 %, recovery 55 % (v2.64)
@@ -449,8 +453,13 @@ O.game = (function () {
     UI.hud(G.char, avStats, clock, G.map.sub, env);
   }
   // job family of another avatar (stance and signature moves)
+  function avRaw(id) { return G.inst ? G.inst.avatars[id] : (G.mirror && (G.mirror.avs || []).find(function (v) { return v.id === id; })); } // another avatar, offline sim or online snapshot
+  function weaponOf(id) { // the weapon an avatar's motions are composed for (the same key the frame uses)
+    if (G.char && id === G.char.id) { var w = G.char.equip.weapon; return w ? (w.onlyOne || w.wtype) : null; }
+    var a = id && avRaw(id); return a ? (a.weaponId || a.w || (a.st && a.st.wtype) || null) : null;
+  }
   function jobOf(id, job) {
-    if (!job) { var src = G.inst ? G.inst.avatars[id] : (G.mirror && (G.mirror.avs || []).find(function (v) { return v.id === id; })); job = src && src.job; }
+    if (!job) { var src = avRaw(id); job = src && src.job; }
     return (job && O.prog.jobById[job]) || {};
   }
   function famOf(id, job) { return jobOf(id, job).family || null; }

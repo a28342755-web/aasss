@@ -247,7 +247,7 @@ O.sim = (function () {
       if (now >= u.until || (u.end && av.end < u.end * dt) || (u.mp && av.mp < u.mp * dt)) { av.upkeep = null; }
       else { av.end -= (u.end || 0) * dt; av.mp -= (u.mp || 0) * dt; }
     }
-    if (av.pendingCast && now >= av.castUntil) { var pc = av.pendingCast; av.pendingCast = null; execSkill(inst, av, pc.skill, pc.fx, pc.opt); }
+    if (av.pendingCast && now >= av.pendingCast.at) { var pc = av.pendingCast; av.pendingCast = null; execSkill(inst, av, pc.skill, pc.fx, pc.opt); }
     (av.periodic || []).forEach(function (p) { if (now >= (p.next || 0)) { p.next = now + p.fx.every; proc(inst, av, 'periodic', { only: p }); } });
   }
   function condPassive(inst, av, p, dt) {
@@ -391,7 +391,8 @@ O.sim = (function () {
     var cast = fx.cast * (1 + (st.castMod || 0)) * (1 - Math.min(0.5, st.castSpd || 0)) * Math.max(0.3, 1 + C.modSum(av, 'cast', now) / 100);
     av.castUntil = now + cast + (fx.recovery || 0) * 0.5;
     var opt = { startX: a.startX != null ? a.startX : av.x, aim: a.aim };
-    if (cast > 0.05) av.pendingCast = { skill: skill, fx: fx, opt: opt }; else execSkill(inst, av, skill, fx, opt);
+    // lands on the motion's strike key (0.15 into the visual recovery, as motion.js plays it), never after castUntil (a next skill would replace it)
+    if (cast > 0.05) av.pendingCast = { skill: skill, fx: fx, opt: opt, at: Math.min(av.castUntil, now + cast + 0.15 * Math.max(0.3, fx.recovery || 0.35)) }; else execSkill(inst, av, skill, fx, opt);
     if (fx.invuln) av.invulnUntil = now + fx.invuln;
     inst.emit({ t: 'cast', id: av.id, skill: skill.id, dur: cast, name: skill.name });
     inst.hooks.onCast && inst.hooks.onCast(inst, av, skill, fx);
@@ -439,7 +440,7 @@ O.sim = (function () {
       var cx = radius && fx.range ? av.x + dir * Math.min(range, radius + 2) : av.x;
       if (radius) {
         inst.monsters.forEach(function (m) { if (!m.dead && Math.abs(m.x - cx) <= radius + m.w / 2 && Math.abs((m.y - m.h / 2) - (av.y - 0.9)) <= radius + m.h / 2) { C.hitMonster(inst, av, m, h); targetsHit++; applyDebuffs(m); } });
-        inst.emit({ t: 'fx', k: 'aoe', x: cx, y: av.y, r: radius, el: fx.element, id: av.id });
+        inst.emit({ t: 'fx', k: 'aoe', x: cx, y: av.y, r: radius, el: fx.element, id: av.id, sk: skill.id });
       } else {
         var x0 = opt.startX != null && fx.dash ? Math.min(opt.startX, av.x) : av.x;
         var span = fx.dash ? Math.abs(av.x - (opt.startX != null ? opt.startX : av.x)) + 1.5 : range;
@@ -449,7 +450,7 @@ O.sim = (function () {
           var dx = (m.x - start) * dir;
           if (dx >= -m.w / 2 - 0.4 && dx <= span + m.w / 2 && Math.abs((m.y - m.h / 2) - (av.y - 0.9)) < 1.6 + m.h / 2) { C.hitMonster(inst, av, m, h); targetsHit++; applyDebuffs(m); }
         });
-        inst.emit({ t: 'fx', k: 'slash', x: av.x, y: av.y, dir: dir, r: span, el: fx.element, id: av.id });
+        inst.emit({ t: 'fx', k: 'slash', x: av.x, y: av.y, dir: dir, r: span, el: fx.element, id: av.id, sk: skill.id });
       }
     }
     function applyDebuffs(m) {
@@ -498,7 +499,7 @@ O.sim = (function () {
       var zx = fx.range && radius ? av.x + dir * Math.min(fx.range, radius + 2) : av.x;
       inst.zones.push({ id: 'z' + (inst.seq++), owner: av.id, x: zx, y: av.y, r: radius || 4, until: now + (fx.dur || 6), next: now, S: S > 0 ? S / Math.max(1, fx.dur || 6) : 0,
         hit: hit, buffs: fx.party ? selfBuffs : [], el: fx.element, name: skill.name });
-      if (S > 0) inst.emit({ t: 'fx', k: 'zone', x: zx, y: av.y, r: radius || 4, dur: fx.dur || 6, el: fx.element });
+      if (S > 0) inst.emit({ t: 'fx', k: 'zone', x: zx, y: av.y, r: radius || 4, dur: fx.dur || 6, el: fx.element, id: av.id, sk: skill.id });
     }
     if (fx.utility && inst.hooks.onUtility) inst.hooks.onUtility(inst, av, skill, fx);
     if (inst.hooks.onSkillDone) inst.hooks.onSkillDone(inst, av, skill, fx, targetsHit);
@@ -520,7 +521,7 @@ O.sim = (function () {
           p.hitSet[m.id] = 1;
           if (p.explode) {
             inst.monsters.forEach(function (o) { if (!o.dead && Math.abs(o.x - p.x) <= p.explode && Math.abs((o.y - o.h / 2) - p.y) <= p.explode) C.hitMonster(inst, av, o, p.hit); });
-            inst.emit({ t: 'fx', k: 'aoe', x: p.x, y: p.y + 0.5, r: p.explode, el: p.hit.element });
+            inst.emit({ t: 'fx', k: 'aoe', x: p.x, y: p.y + 0.5, r: p.explode, el: p.hit.element, id: p.owner, sk: p.hit.skill });
             return true;
           }
           for (var k = 0; k < (p.multi || 1); k++) C.hitMonster(inst, av, m, p.hit);

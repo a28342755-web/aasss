@@ -87,6 +87,7 @@ O.render = (function () {
     for (var fx = 2; fx < map.w * 1.2; fx += 5 + r() * 7) fgProps.push({ x: fx, k: Math.floor(r() * 3), s: 0.7 + r() * 0.6 });
     fogTex = fogTexture(theme);
     particles = []; texts = []; weather = []; motes = []; mfx = {}; ghosts = []; meTrail = []; cloth = {};
+    if (O.skillfx) O.skillfx.clear();
   }
   function fogTexture(theme) {
     var c = document.createElement('canvas'); c.width = 1440; c.height = 120; var x = c.getContext('2d'), r = O.util.rng(O.util.hash(theme + 'fog'));
@@ -157,7 +158,7 @@ O.render = (function () {
     });
     if (st.reveal) st.reveal.forEach(function (rv) { cx.strokeStyle = 'rgba(255,255,120,0.85)'; cx.lineWidth = 2; cx.strokeRect(sx(rv.x) - 14, sy(rv.y) - 27, 28, 28); cx.lineWidth = 1; });
     vinesStep(st, dt); drawVines(false);
-    (st.zones || []).forEach(function (z) { drawZone(z, st); });
+    if (!(O.skillfx && O.skillfx.back(cx, st))) (st.zones || []).forEach(function (z) { drawZone(z, st); }); // skill effects: ground layer (client/skillfx.js)
     (st.npcs || []).forEach(function (n) { drawNpc(n, st); });
     (st.drops || []).forEach(function (d) {
       var x = sx(d.x), y = sy(d.y), bob = Math.round(Math.sin(st.time * 4 + d.x) * 2);
@@ -183,7 +184,7 @@ O.render = (function () {
     (st.avatars || []).forEach(function (a) { drawAvatar(a, st, false); });
     drawAvatar(st.me, st, true);
     drawVines(true);
-    (st.projectiles || []).forEach(function (p) { drawProjectile(p, st); });
+    if (!(O.skillfx && O.skillfx.on())) (st.projectiles || []).forEach(function (p) { drawProjectile(p, st); });
     updateParticles(st, dt, false);
     drawForeground(st);
     framing(st);
@@ -191,6 +192,7 @@ O.render = (function () {
     var amb = lightMap(st);
     cx.globalCompositeOperation = 'destination-over'; cx.drawImage(bgCv, 0, 0); cx.globalCompositeOperation = 'source-over';
     glowPass(st, amb);
+    if (O.skillfx) O.skillfx.front(cx, st); // skill effects: emissive layer, after the light map so they stay bright
     updateParticles(st, dt, true); // additive particles after lighting so they stay bright
     var ph = st.clock && st.clock.phase;
     if (!usePost) { if (ph === 'dawn' || ph === 'dusk') { cx.fillStyle = ph === 'dawn' ? 'rgba(255,170,100,0.10)' : 'rgba(255,110,150,0.12)'; cx.fillRect(0, 0, VW, VH); } cx.drawImage(S.vignette(VW, VH), 0, 0); }
@@ -336,6 +338,7 @@ O.render = (function () {
     (st.monsters || []).forEach(function (m) { if (m.dead || m.d) return; var cls = m.cls || O.monsters.classify(m.name || m.n); if (/fire|holy|crystal|dark/.test(cls.element) || cls.body === 'ghost' || cls.body === 'core') L(cls.palette[1], Math.max(40, m.w * PX * 1.6), sx(m.x), sy(m.y) - m.h * PX * 0.5, 0.55); });
     particles.forEach(function (p) { if (p.add && p.lit !== false && p.t !== 'mote') L(p.c, (p.t === 'flash' ? 70 : 26) * (p.life / p.max), sx(p.x), sy(p.y), 0.5); });
     (st.lights || []).forEach(function (q) { L('#a0d8ff', q.r * PX, sx(q.x), sy(q.y)); });
+    if (O.skillfx) O.skillfx.lights(L); // spells light up their surroundings
     lx.globalAlpha = 1; lx.globalCompositeOperation = 'source-over';
     mk.clearRect(0, 0, VW, VH); mk.drawImage(cx.canvas, 0, 0); // world coverage before the multiply makes every pixel opaque
     cx.globalCompositeOperation = 'multiply'; cx.drawImage(light, 0, 0);
@@ -743,6 +746,6 @@ O.render = (function () {
   function toWorld(px, py) { return { x: (px + cam.x) / PX, y: (py + cam.y) / PX }; }
   var api = { init: init, resize: resize, setMap: setMap, draw: draw, title: title, burst: burst, slash: slash, ring: ring, text: text, impact: impact, toScreen: toScreen, toWorld: toWorld,
     hit: hit, kill: kill, shake: shake, punch: punch, ink: ink, cutin: cutin, dust: dust, shk: shk, cam: cam, setQuality: setQuality, quality: function () { return quality; },
-    PRIMER_COL: PRIMER_COL, EL_COL: EL_COL, VW: VW, VH: VH, PX: PX, fxAlpha: 1 };
+    PRIMER_COL: PRIMER_COL, EL_COL: EL_COL, VW: VW, VH: VH, PX: PX, fxAlpha: 1, ground: function (x, y) { return mapRef ? mapRef.surfBelow(x, y) : y; } };
   return api;
 })();
