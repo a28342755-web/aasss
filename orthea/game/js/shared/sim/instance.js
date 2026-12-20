@@ -320,7 +320,7 @@ O.sim = (function () {
     if ((a.type === 'dodge' || a.type === 'guardOn' || a.type === 'skill') && now < (av.cancelOkAt || 0) - 0.06) return { ok: false, why: '' };
     if (a.type === 'dodge') {
       var d = F.dodge;
-      if (now < av.dodgeCdUntil || av.end < d.end * (av.st.endCostMul || 1)) return { ok: false, why: av.end < d.end ? 'END 부족' : '' };
+      if (now < (av.dodgeCdUntil || 0) - 0.06 || av.end < d.end * (av.st.endCostMul || 1)) return { ok: false, why: av.end < d.end ? 'END 부족' : '' };
       av.end -= d.end * (av.st.endCostMul || 1);
       av.dodgeUntil = now + d.startup + d.iframe + (av.st.iframe || 0);
       av.dodgeCdUntil = now + d.cd;

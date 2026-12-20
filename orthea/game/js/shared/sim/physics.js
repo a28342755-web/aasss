@@ -9,9 +9,11 @@ O.physics = (function () {
   function solidAt(map, x, y) { return map.get(Math.floor(x), Math.floor(y)) === MG.SOLID; }
   function tileAt(map, x, y) { return map.get(Math.floor(x), Math.floor(y)); }
 
+  // the plank a rope hangs from is the rope's top rung, so a climber reaches the plank instead of letting go a tile under it
+  function ladderAt(map, x, y) { var t = map.get(x, y); return t === MG.LADDER || (t === MG.PLAT && map.get(x, y + 1) === MG.LADDER); }
   function overlapLadder(map, b) {
     var x = Math.floor(b.x), y0 = Math.floor(b.y - b.h * 0.9), y1 = Math.floor(b.y - 0.05);
-    for (var y = y0; y <= y1; y++) if (map.get(x, y) === MG.LADDER) return true;
+    for (var y = y0; y <= y1; y++) if (ladderAt(map, x, y)) return true;
     return false;
   }
 
@@ -39,9 +41,14 @@ O.physics = (function () {
     } else if (b.dashTime > 0) { b.dashTime -= dt; b.vx = b.dashVx; }
     else b.vx *= 0.8;
     // ladder grab
-    if (!b.onLadder && (input.up || (input.down && !b.onGround)) && overlapLadder(map, b) && !input.lock) { b.onLadder = true; b.x = Math.floor(b.x) + 0.5; }
+    var downTop = input.down && b.onGround && !input.jump && ladderAt(map, Math.floor(b.x), Math.floor(b.y + 0.05)); // down on a rope's plank climbs down it
+    if (!b.onLadder && !input.lock && (downTop || (input.up || (input.down && !b.onGround)) && overlapLadder(map, b))) { b.onLadder = true; b.x = Math.floor(b.x) + 0.5; if (downTop) { b.y += 0.1; b.onGround = false; } }
     if (b.onLadder) {
-      if (!overlapLadder(map, b) || input.jump) { b.onLadder = false; if (input.jump) b.vy = -JUMP_V * 0.7; }
+      if (!overlapLadder(map, b) || input.jump) {
+        b.onLadder = false;
+        if (input.jump) b.vy = -JUMP_V * 0.7;
+        else if (tileAt(map, b.x, b.y + 0.2) === MG.PLAT) { b.y = Math.floor(b.y + 0.2); b.vy = 0; } // off the top rung: stand on the plank, not a hair under its top
+      }
       else {
         b.vy = (input.up ? -3.5 : input.down ? 3.5 : 0);
         b.vx = (input.left || input.right) ? b.vx * 0.3 : 0;
@@ -56,7 +63,7 @@ O.physics = (function () {
         b.vy = Math.max(-6, Math.min(2.8, b.vy)); b.vx *= 0.98;
       } else {
         if (input.jump && (b.onGround || b.coyote > 0) && !input.lock) {
-          if (input.down && b.onPlatform) { b.dropUntil = now + 0.25; b.onGround = false; }
+          if (input.down && b.onPlatform) { b.dropUntil = now + 0.25; b.onGround = false; b.coyote = 0; } // no coyote time, or the still-buffered jump fires next frame and the drop turns into a jump
           else if (!b.jumpAt) { b.jumpAt = now + F.jumpStart; b.jumpMul = input.jumpMul || 1; } // v2.64: a 30 ms crouch before take-off
         }
         if (b.jumpAt && now >= b.jumpAt) { b.vy = -JUMP_V * b.jumpMul; b.onGround = false; b.coyote = 0; b.fallStartY = b.y; b.jumpAt = 0; }
@@ -85,7 +92,7 @@ O.physics = (function () {
       for (var ty = Math.max(0, tyStart); ty <= tyEnd; ty++) {
         var tl = map.get(Math.floor(footL), ty), tr = map.get(Math.floor(footR), ty), tc = map.get(Math.floor(b.x), ty);
         var solid = tl === MG.SOLID || tr === MG.SOLID || tc === MG.SOLID || tl === MG.HAZARD || tr === MG.HAZARD || tc === MG.HAZARD;
-        var plat = (tl === MG.PLAT || tr === MG.PLAT || tc === MG.PLAT) && b.y <= ty + EPS && !(b.dropUntil > now) && !b.onLadder;
+        var plat = (tl === MG.PLAT || tr === MG.PLAT || tc === MG.PLAT) && b.y <= ty + EPS && !(b.dropUntil > now) && !(b.onLadder && ladderAt(map, Math.floor(b.x), ty)); // a climber passes only the plank its rope runs through, and stops on one the rope ends at
         if (solid || plat) {
           ny = ty; b.vy = 0; b.onGround = true; b.onPlatform = !solid && plat;
           if (tl === MG.HAZARD || tr === MG.HAZARD || tc === MG.HAZARD) ev.hazard = 1;

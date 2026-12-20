@@ -150,7 +150,7 @@ O.World = (function () {
     var v = U.clone(ch);
     v.sheet = { A: Math.round(st.A), R: Math.round(st.R), maxHP: st.maxHP, maxMP: st.maxMP, maxEND: st.maxEND, crit: st.crit, critDmg: st.critDmg,
       evade: st.evade, acc: st.acc, atkSpd: st.atkSpd, moveSpd: st.moveSpd, wtype: st.wtype, range: st.range, ranged: st.ranged, hitTime: st.hitTime,
-      statusRes: st.statusRes, E: st.E, resist: st.resist, life: st.life };
+      statusRes: st.statusRes, E: st.E, resist: st.resist, life: st.life, endCostMul: st.endCostMul };
     v.skillsActive = O.derive.activeSkills(ch);
     v.offer = O.prog.offers(ch);
     var self = this; v.secretOk = O.mapgen.build(ch.sub).portals.map(function (p) { return !p.secret || O.handlers._secretOk.call(self, ch, p); });

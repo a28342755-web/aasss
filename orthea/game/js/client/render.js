@@ -68,6 +68,7 @@ O.render = (function () {
     var P = S.THEME[theme] || S.THEME.plains;
     tileLayer = O.terrain.paint(map, P, theme); // the ground at full resolution with organic edges (client/terrain.js)
     var t = tileLayer.getContext('2d'), surf = tileLayer.surf;
+    for (var ly = 0; ly < map.h - 1; ly++) for (var lx = 0; lx < map.w; lx++) if (map.get(lx, ly) === MG.PLAT && map.get(lx, ly + 1) === MG.LADDER) t.drawImage(S.tile(theme, 'ladder', 0), lx * PX, ly * PX); // the rope's top rung sits behind its plank, so it no longer hangs a tile short
     O.terrain.planks(t, map, P, theme);
     function solid(x, y) { return map.get(x, y) === MG.SOLID; }
     emitters = [];

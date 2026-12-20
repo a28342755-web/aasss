@@ -315,7 +315,10 @@ O.game = (function () {
         if (p.dodge) G.buf.dodge = G.t + 0.4;
         ['s1', 's2', 's3', 's4', 's5', 's6'].forEach(function (k, i) { if (p[k] && skills[i]) G.buf.skill = { id: skills[i], until: G.t + 0.4 }; });
         if (G.t >= (G.cancelOkAt || 0)) {
-          if (G.buf.dodge > G.t) { if (!av || av.end >= T.frames.dodge.end) { me.dashTime = 0.26; me.dashVx = me.facing * T.frames.dodge.dist / 0.26; me.dodgeUntil = G.t + 0.28; if (me.onGround) R.dust(me.x, me.y, 6); } G.send({ op: 'act', a: { type: 'dodge' } }); }
+          if (G.buf.dodge > G.t && G.t >= (G.dodgeCdUntil || 0)) { // the server refuses a dodge inside its cooldown without spending END, so the local dash must wait too (else it is free and endless)
+            if ((av ? av.end : G.meStats ? G.meStats.end : 0) >= T.frames.dodge.end * (sheet.endCostMul || 1)) { G.dodgeCdUntil = G.t + T.frames.dodge.cd; me.dashTime = 0.26; me.dashVx = me.facing * T.frames.dodge.dist / 0.26; me.dodgeUntil = G.t + 0.28; if (me.onGround) R.dust(me.x, me.y, 6); }
+            G.send({ op: 'act', a: { type: 'dodge' } });
+          }
           if (G.buf.skill && G.buf.skill.until > G.t) G.useSkill(G.buf.skill.id);
           G.buf.dodge = 0; G.buf.skill = null;
         }

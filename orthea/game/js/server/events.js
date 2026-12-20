@@ -225,14 +225,16 @@ O.worldEvents = (function () {
     world.checkDiscovery(ch); world.pushChar(ch);
   }
   function livestock(world, ch, inst, n) {
-    var av = world.avatarOf(ch);
-    if (n.type === 'livestock_wild' || !(ch.flags['touched:' + n.id + '@' + dayKey()])) {
-      ch.flags['touched:' + n.id + '@' + dayKey()] = 1;
+    var av = world.avatarOf(ch), touched = 'touched:' + n.id + '@' + dayKey();
+    if (!ch.flags[touched]) {
+      for (var f in ch.flags) if (f.indexOf('touched:' + n.id + '@') === 0) delete ch.flags[f]; // yesterday's mark for this beast, so flags don't pile up per day
+      ch.flags[touched] = 1;
       world.addCounter(ch, 'touch_beast', 1);
       world.addProf(ch, 'husbandry', T.profGain.lifeGather, 1);
       O.prog.addAS(ch, 'T07', 'commune', inst.time);
       world.toast(ch.id, '온순한 생물과 교감했다.', 'info');
-    } else {
+    } else if (n.type === 'livestock_wild') return world.toast(ch.id, '오늘은 이미 교감했다. 내일 다시 오자.', 'info'); // wild beasts have no herd to guide, and rewarding every press made 교감 endless
+    else {
       if (av.end < 8) return world.toast(ch.id, '지구력이 부족하다.', 'bad');
       av.end -= 8;
       world.addCounter(ch, 'guide_livestock', 1);
