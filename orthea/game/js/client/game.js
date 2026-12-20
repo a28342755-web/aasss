@@ -38,7 +38,7 @@ O.game = (function () {
     document.getElementById('title').className = 'open';
     document.getElementById('title').innerHTML = '<div class="tbox"><h1>오르테아 <small>Orthea — A World Beyond Limits</small></h1>' +
       '<p class="sub">정해진 정답이 없는 자유도 중심의 2D 횡스크롤 MMORPG</p>' +
-      (site ? '<div class="row"><input id="aid" maxlength="16" placeholder="아이디" autocomplete="username" value="' + (saved.id || '') + '"><input id="apw" type="password" maxlength="64" placeholder="' + (saved.token ? '비밀번호 (저장된 로그인은 비워 둬도 됨)' : '비밀번호') + '" autocomplete="current-password"></div>' +
+      (site ? '<div class="row"><input id="aid" maxlength="16" placeholder="아이디" autocomplete="username" value="' + (saved.id || '') + '"><input id="apw" type="password" maxlength="64" placeholder="' + (saved.token ? '비밀번호 (저장된 로그인은 비워 둬도 됨)' : '비밀번호') + '" autocomplete="current-password"><button class="btn" id="b-pw" aria-label="비밀번호 보기">보기</button></div>' +
         '<div class="row"><button class="btn big" id="b-login">로그인</button><button class="btn" id="b-signup">새 계정 만들기</button></div>' : '') +
       '<div class="row"><button class="btn big" id="b-off">오프라인 플레이</button><button class="btn big" id="b-host">방 만들기</button></div>' +
       '<div class="row"><input id="code" maxlength="5" placeholder="친구의 방 코드" value="' + code + '"><button class="btn big" id="b-join">방 참가</button></div>' +
@@ -52,6 +52,10 @@ O.game = (function () {
       document.getElementById('b-login').onclick = function () { login(false); };
       document.getElementById('b-signup').onclick = function () { login(true); };
       document.getElementById('apw').onkeydown = function (e) { if (e.key === 'Enter') login(false); };
+      document.getElementById('b-pw').onclick = function () { // show the typed password so a phone typo can be checked before logging in
+        var i = document.getElementById('apw'), show = i.type === 'password';
+        i.type = show ? 'text' : 'password'; this.textContent = show ? '숨기기' : '보기'; this.setAttribute('aria-label', show ? '비밀번호 숨기기' : '비밀번호 보기');
+      };
     } else document.getElementById('b-on').onclick = function () {
       var u = document.getElementById('srv').value.trim(), net; if (!u) return;
       try { localStorage.setItem('orthea.server', u); } catch (e) { /* no storage */ }
