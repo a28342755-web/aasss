@@ -14,9 +14,10 @@ const LOGIN_TRIES = 5;     // password attempts per connection
 const LOCK_FAILS = 10, LOCK_MS = 10 * 60000; // an account locks for 10 min after 10 wrong passwords in a row
 const SESSION_MS = 30 * 86400000;            // "remember me" token lifetime
 const ID_RE = /^[0-9a-z가-힣_]{3,16}$/;
-// admin: the ADMIN_KEY secret (wrangler secret put ADMIN_KEY) lets its holder give any item, Or, levels or EXP to any character, or set its job
+// admin: the ADMIN_KEY secret (wrangler secret put ADMIN_KEY) lets its holder change any character or account (see admin() below)
 const ADMIN_TRIES = 5;     // key attempts per connection; the key is long and random, so this only caps wasted work
 const GIVE_MAX = 1e9;      // most of one thing per give (keeps saves finite)
+const BANNED = 8.64e15;    // acct.lock of an account the admin blocked: the last moment a Date can hold, so it never runs out
 const enc = new TextEncoder();
 const hex = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
 const rand = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
@@ -92,6 +93,7 @@ export class OrtheaWorld extends DurableObject {
       try { ws.close(); } catch { /* already closed */ }
       if (!this.conns.size) this.stop();
     };
+    c.drop = drop; // the admin can close it
     ws.addEventListener('close', drop);
     ws.addEventListener('error', drop);
     this.start();
@@ -123,7 +125,7 @@ export class OrtheaWorld extends DurableObject {
         sql.exec('INSERT INTO acct (id, salt, hash, key, fails, lock, created) VALUES (?, ?, ?, ?, 0, 0, ?)', id, salt, hash, row.key, now);
       } else {
         if (!row) return reply({ ok: false, why: '없는 아이디예요. 처음이면 "새 계정 만들기"를 눌러 주세요' });
-        if (row.lock > now) return reply({ ok: false, why: '비밀번호를 여러 번 틀려 10분간 잠겼어요' });
+        if (row.lock > now) return reply({ ok: false, why: row.lock >= BANNED ? '관리자가 막은 계정이에요' : '비밀번호를 여러 번 틀려 10분간 잠겼어요' });
         if (!same(await pbkdf2(pw, row.salt), row.hash)) {
           const f = (sql.exec('SELECT fails FROM acct WHERE id = ?', id).one().fails || 0) + 1, lock = f >= LOCK_FAILS;
           sql.exec('UPDATE acct SET fails = ?, lock = ? WHERE id = ?', lock ? 0 : f, lock ? now + LOCK_MS : 0, id);
@@ -142,10 +144,12 @@ export class OrtheaWorld extends DurableObject {
     this.world.handle(c.sid, { op: 'hello', key: row.key });
   }
 
-  // admin: the first message carries the key; after that this connection may list characters and give (do: 'give', char, item, n).
-  // item is an item id, 'or' (money), 'level' (levels to add), 'exp' or 'job:<job id>'. Replies carry the character list so the form stays current.
+  // admin: the first message carries the key; after that each message names an action (do) and, for most, a character (char):
+  //   info · notice(text) · give/take(item: an item id, 'or', 'points', 'level', 'exp' or 'job:<id>'; n) · stat(stat, n) · rep(fac, n) · prof(prof, n)
+  //   rename(name) · title/untitle(text) · heal · move(sub) · kick · delete · pw(pw) · ban · unban
+  // Every reply carries the character list and one character in full (the named one, else the first), so the forms stay current.
   async admin(c, m, reply) {
-    const w = this.world;
+    const w = this.world, T = O.DATA.T, sql = this.ctx.storage.sql;
     if (!c.admin) {
       const key = typeof this.env.ADMIN_KEY === 'string' ? this.env.ADMIN_KEY.trim() : '';
       if (key.length < 16) return reply({ ok: false, why: '서버에 관리자 키가 아직 없어요' });
@@ -153,57 +157,170 @@ export class OrtheaWorld extends DurableObject {
       if (typeof m.key !== 'string' || !same(await sha(m.key.trim()), await sha(key))) return reply({ ok: false, why: '관리자 키가 맞지 않아요' });
       c.admin = true;
     }
-    if (m.do !== 'give') return reply({ ok: true, chars: this.adminChars() });
-    const ch = typeof m.char === 'string' ? w.charById(m.char) : null, job = typeof m.item === 'string' && m.item.startsWith('job:') ? m.item.slice(4) : null;
-    let n = job !== null ? 1 : Number(m.n); // a job ignores the amount
-    if (!ch) return reply({ ok: false, why: '그 캐릭터가 없어요' });
-    if (!Number.isInteger(n) || n < 1 || n > GIVE_MAX) return reply({ ok: false, why: '수량은 1~' + GIVE_MAX.toLocaleString() + ' 사이 숫자예요' });
-    let what, got = n;
-    if (job !== null) { // the game's own job switch (skills, history, avatar), from any job to any job, without fee or cooldown
-      const def = O.DATA.jobs.jobs.find((j) => j.id === job);
-      if (!def) return reply({ ok: false, why: '없는 직업이에요' });
-      if (ch.job === job) return reply({ ok: false, why: ch.name + '은(는) 이미 ' + def.name + '이에요' });
-      ch.unlocked[job] = 1; // stays in the player's list, so they can switch back to it later
-      O.handlers._switchJob.call(w, ch, job, 'admin');
-      what = '직업 「' + def.name + '」';
-    } else if (m.item === 'or') { ch.or += n; what = n.toLocaleString() + ' Or'; } else if (m.item === 'level' || m.item === 'exp') {
-      // through the game's own level-up (stat points, job offers, a full heal when online)
-      const max = O.DATA.T.maxLevel, lv = ch.level;
-      if (lv >= max) return reply({ ok: false, why: ch.name + '은(는) 이미 최고 레벨(' + max + ')이에요' });
-      let exp = n;
-      if (m.item === 'level') { exp = 0; for (let L = lv; L < Math.min(max, lv + n); L++) exp += O.stats.expToNext(L); } // progress toward the next level is kept
-      w.addExp(ch, exp, '관리자 선물', true);
-      what = (m.item === 'level' ? '레벨 +' + (ch.level - lv) : '경험치 ' + n.toLocaleString()) + (ch.level > lv ? ' (Lv ' + lv + ' → ' + ch.level + ')' : '');
-    } else {
-      const items = O.content.items, d = typeof m.item === 'string' && Object.prototype.hasOwnProperty.call(items, m.item) ? items[m.item] : null;
-      if (!d) return reply({ ok: false, why: '없는 아이템이에요' });
-      if (d.onlyOne) { // one per server: allowed only while nobody holds it, then registered like a find
-        const e = w.state.registry.onlyOne[d.onlyOne], holder = e && e.holder && w.charById(e.holder);
-        if (!e || holder) return reply({ ok: false, why: '서버에 하나뿐인 아이템이에요' + (holder ? '. 지금 ' + holder.name + '이(가) 가지고 있어요' : '') });
-        n = 1; got = w.give(ch, m.item, 1) ? 1 : 0;
-        if (got) {
-          e.holder = ch.id; e.since = Date.now(); e.respawnAt = 0;
-          const inst = w.instances[e.origin]; // its find spot on the map goes away
-          if (inst && inst.extraNodes) { inst.extraNodes = inst.extraNodes.filter((x) => x.oo !== d.onlyOne); O.worldEvents.pushNodes(w, inst); }
-        }
-      } else if (d.stack) got = w.give(ch, m.item, n) ? n : 0;
-      else { got = 0; while (got < n && w.give(ch, m.item, 1)) got++; } // one bag slot each, so count what fit
-      if (!got) return reply({ ok: false, why: ch.name + '의 가방이 가득 찼어요' });
-      what = d.name + ' ' + got.toLocaleString() + '개';
+    const ch = typeof m.char === 'string' ? w.charById(m.char) : null;
+    const send = (r) => {
+      const chars = this.adminChars(), cur = ch && w.state.chars[ch.id] === ch ? ch : chars.length ? w.charById(chars[0].id) : null;
+      reply({ ...r, chars, info: cur ? this.adminInfo(cur) : null });
+    };
+    const fail = (why) => send({ ok: false, why });
+    if (!m.do || m.do === 'info') return send({ ok: true });
+    if (m.do === 'notice') { // everyone playing now: a toast and a journal line
+      const text = typeof m.text === 'string' ? m.text.trim().slice(0, 200) : '';
+      if (!text) return fail('공지 내용을 써 주세요');
+      let k = 0;
+      for (const s of Object.values(w.sessions)) { const pc = s.charId && w.state.chars[s.charId]; if (pc) { w.log(pc, '공지: ' + text); s.send({ t: 'msg', text: '[공지] ' + text, kind: 'rare' }); k++; } }
+      w.save();
+      return send({ ok: true, msg: '공지를 ' + k + '명에게 보냈어요' });
     }
-    w.log(ch, '관리자 지급: ' + what);
-    w.toast(ch.id, '관리자 선물: ' + what, 'good');
+    if (!ch) return fail('그 캐릭터가 없어요');
+    const num = (lo, hi) => { const v = Number(m.n); return Number.isInteger(v) && v >= lo && v <= hi ? v : null; };
+    let what, msg;
+    if (m.do === 'give' || m.do === 'take') {
+      const take = m.do === 'take', job = !take && typeof m.item === 'string' && m.item.startsWith('job:') ? m.item.slice(4) : null;
+      let n = job !== null ? 1 : num(1, GIVE_MAX); // a job ignores the amount
+      if (n === null) return fail('수량은 1~' + GIVE_MAX.toLocaleString() + ' 사이 숫자예요');
+      let got = n;
+      if (job !== null) { // the game's own job switch (skills, history, avatar), from any job to any job, without fee or cooldown
+        const def = O.DATA.jobs.jobs.find((j) => j.id === job);
+        if (!def) return fail('없는 직업이에요');
+        if (ch.job === job) return fail(ch.name + '은(는) 이미 ' + def.name + '이에요');
+        ch.unlocked[job] = 1; // stays in the player's list, so they can switch back to it later
+        O.handlers._switchJob.call(w, ch, job, 'admin');
+        what = '직업 「' + def.name + '」';
+      } else if (m.item === 'or' || m.item === 'points') { // money, or unspent stat points
+        if (take) { got = Math.min(n, ch[m.item]); if (!got) return fail(ch.name + '에게 ' + (m.item === 'or' ? 'Or가' : '스탯 포인트가') + ' 없어요'); ch[m.item] -= got; }
+        else ch[m.item] += n;
+        what = got.toLocaleString() + (m.item === 'or' ? ' Or' : ' 스탯 포인트');
+      } else if (m.item === 'level' && take) { // straight down: stats, points and skills stay as they are
+        const lv = ch.level;
+        if (lv <= 1) return fail(ch.name + '은(는) 이미 레벨 1이에요');
+        ch.level = Math.max(1, lv - n); ch.exp = 0; got = lv - ch.level;
+        w.refresh(ch);
+        what = '레벨 -' + got + ' (Lv ' + lv + ' → ' + ch.level + ')'; msg = ch.name + ' — ' + what;
+      } else if (!take && (m.item === 'level' || m.item === 'exp')) {
+        // through the game's own level-up (stat points, job offers, a full heal when online)
+        const max = T.maxLevel, lv = ch.level;
+        if (lv >= max) return fail(ch.name + '은(는) 이미 최고 레벨(' + max + ')이에요');
+        let exp = n;
+        if (m.item === 'level') { exp = 0; for (let L = lv; L < Math.min(max, lv + n); L++) exp += O.stats.expToNext(L); } // progress toward the next level is kept
+        w.addExp(ch, exp, '관리자 선물', true);
+        what = (m.item === 'level' ? '레벨 +' + (ch.level - lv) : '경험치 ' + n.toLocaleString()) + (ch.level > lv ? ' (Lv ' + lv + ' → ' + ch.level + ')' : '');
+      } else {
+        const items = O.content.items, d = typeof m.item === 'string' && Object.prototype.hasOwnProperty.call(items, m.item) ? items[m.item] : null;
+        if (!d) return fail('없는 아이템이에요');
+        if (take) { // from the bag; worn gear stays
+          const before = w.countItem(ch, m.item);
+          w.take(ch, m.item, n); got = before - w.countItem(ch, m.item);
+          if (!got) return fail(ch.name + '의 가방에 ' + d.name + '이(가) 없어요');
+          if (d.onlyOne) O.worldEvents.releaseOnlyOne(w, d.onlyOne); // back to its find spot after the usual wait, as on a death
+        } else if (d.onlyOne) { // one per server: allowed only while nobody holds it, then registered like a find
+          const e = w.state.registry.onlyOne[d.onlyOne], holder = e && e.holder && w.charById(e.holder);
+          if (!e || holder) return fail('서버에 하나뿐인 아이템이에요' + (holder ? '. 지금 ' + holder.name + '이(가) 가지고 있어요' : ''));
+          n = 1; got = w.give(ch, m.item, 1) ? 1 : 0;
+          if (got) {
+            e.holder = ch.id; e.since = Date.now(); e.respawnAt = 0;
+            const inst = w.instances[e.origin]; // its find spot on the map goes away
+            if (inst && inst.extraNodes) { inst.extraNodes = inst.extraNodes.filter((x) => x.oo !== d.onlyOne); O.worldEvents.pushNodes(w, inst); }
+          }
+        } else if (d.stack) got = w.give(ch, m.item, n) ? n : 0;
+        else { got = 0; while (got < n && w.give(ch, m.item, 1)) got++; } // one bag slot each, so count what fit
+        if (!got) return fail(ch.name + '의 가방이 가득 찼어요');
+        what = d.name + ' ' + got.toLocaleString() + '개';
+      }
+      msg = msg || ch.name + (take ? '에게서 ' + what + ' 회수' + (got < n ? ' (가진 만큼만)' : '') : '에게 ' + what + ' 지급' + (got < n ? ' (가방이 차서 ' + (n - got).toLocaleString() + '개는 못 줌)' : ''));
+    } else if (m.do === 'stat') { // a base stat, set outright
+      if (!T.stats.includes(m.stat)) return fail('없는 능력치예요');
+      const v = num(T.statStart, T.statCap); if (v === null) return fail('능력치는 ' + T.statStart + '~' + T.statCap + ' 사이 숫자예요');
+      ch.stats[m.stat] = v; w.refresh(ch); w.checkDiscovery(ch);
+      what = T.statNames[m.stat] + ' ' + v;
+    } else if (m.do === 'rep') { // set outright, so the rival faction's zero-sum share does not apply
+      const f = O.DATA.world.factions.find((x) => x.id === m.fac);
+      if (!f) return fail('없는 세력이에요');
+      const v = num(-10000, 10000); if (v === null) return fail('평판은 -10,000~10,000 사이 숫자예요');
+      O.rep.change(ch, { fac: f.id }, v - O.rep.fac(ch, f.id), { noZeroSum: true });
+      O.worldEvents.checkGuardian(w, ch); w.checkDiscovery(ch);
+      what = f.name + ' 평판 ' + v.toLocaleString() + ' (' + O.rep.stageInfo(O.rep.stageOf(v)).name + ')';
+    } else if (m.do === 'prof') { // a proficiency level, set outright
+      if (!Object.prototype.hasOwnProperty.call(T.profs, m.prof)) return fail('없는 숙련도예요');
+      const v = num(0, T.profMax); if (v === null) return fail('숙련도는 0~' + T.profMax + ' 사이 숫자예요');
+      ch.profs[m.prof] = O.prog.cum(v); w.refresh(ch); w.checkDiscovery(ch);
+      what = T.profs[m.prof] + ' 숙련도 Lv ' + v;
+    } else if (m.do === 'rename') {
+      const name = typeof m.name === 'string' ? m.name.trim().slice(0, 12) : ''; // the game's own name length
+      if (!name) return fail('새 이름을 써 주세요');
+      what = '이름 「' + ch.name + '」 → 「' + name + '」'; ch.name = name; w.refresh(ch);
+    } else if (m.do === 'title' || m.do === 'untitle') { // the first title is the one shown over the head
+      const t = typeof m.text === 'string' ? m.text.trim().slice(0, 16) : '';
+      if (!t) return fail('칭호를 써 주세요');
+      if (m.do === 'untitle' && !ch.titles.includes(t)) return fail(ch.name + '에게 「' + t + '」 칭호가 없어요');
+      ch.titles = (m.do === 'title' ? [t] : []).concat(ch.titles.filter((x) => x !== t)); w.refresh(ch);
+      what = '칭호 「' + t + '」 ' + (m.do === 'title' ? '줌' : '지움');
+    } else if (m.do === 'heal') {
+      const av = w.avatarOf(ch), dead = !!(av && av.dead);
+      if (dead) O.handlers.respawn.call(w, ch); // as if they pressed 부활: back at their last town, full
+      else { const st = O.derive.sheet(ch); ch.hp = st.maxHP; ch.mp = st.maxMP; ch.end = st.maxEND; if (av) { av.hp = av.st.maxHP; av.mp = av.st.maxMP; av.end = av.st.maxEND; } }
+      what = dead ? '부활' : 'HP·MP·지구력 회복';
+    } else if (m.do === 'move') {
+      const sub = O.DATA.world.subregions.find((x) => x.id === m.sub);
+      if (!sub) return fail('없는 장소예요');
+      if (w.avatarOf(ch)) w.changeMap(ch, sub.id); else { ch.sub = sub.id; ch.x = ch.y = null; } // offline: starts there next time
+      what = '이동 → ' + sub.name;
+    } else if (m.do === 'kick') {
+      if (!this.adminKick((s) => s.charId === ch.id, '관리자가 접속을 끊었어요')) return fail(ch.name + '은(는) 지금 접속해 있지 않아요');
+      what = '접속 끊음';
+    } else if (m.do === 'delete') {
+      this.adminKick((s) => s.charId === ch.id, '관리자가 이 캐릭터를 지웠어요');
+      w.removeChar(ch);
+      return send({ ok: true, msg: ch.name + ' 캐릭터를 지웠어요' });
+    } else if (m.do === 'pw' || m.do === 'ban' || m.do === 'unban') { // the account that owns the character
+      const acct = ch.owner && sql.exec('SELECT id, key FROM acct WHERE key = ?', ch.owner).toArray()[0];
+      if (!acct) return fail(ch.name + '은(는) 계정 없이 만든 캐릭터예요');
+      if (m.do === 'pw') { // they log in with this from now on; remembered logins end
+        const pw = typeof m.pw === 'string' ? m.pw : '';
+        if (pw.length < 4 || pw.length > 64) return fail('비밀번호는 4~64자예요');
+        const salt = rand(16), hash = await pbkdf2(pw, salt);
+        sql.exec('UPDATE acct SET salt = ?, hash = ?, fails = 0, lock = CASE WHEN lock >= ? THEN lock ELSE 0 END WHERE id = ?', salt, hash, BANNED, acct.id);
+        sql.exec('DELETE FROM sess WHERE id = ?', acct.id);
+        msg = '계정 ' + acct.id + '의 비밀번호를 바꿨어요';
+      } else if (m.do === 'ban') { // no login, no remembered login, and whoever is on now is sent off
+        if (w.sessions[c.sid] && w.sessions[c.sid].key === acct.key) return fail('지금 로그인한 내 계정은 막을 수 없어요'); // it would lock the admin out of the admin tab
+        sql.exec('UPDATE acct SET lock = ? WHERE id = ?', BANNED, acct.id);
+        sql.exec('DELETE FROM sess WHERE id = ?', acct.id);
+        this.adminKick((s) => s.key === acct.key, '관리자가 이 계정을 막았어요');
+        msg = '계정 ' + acct.id + '을(를) 막았어요';
+      } else { sql.exec('UPDATE acct SET lock = 0, fails = 0 WHERE id = ?', acct.id); msg = '계정 ' + acct.id + '의 막기를 풀었어요'; }
+      return send({ ok: true, msg });
+    } else return fail('모르는 관리자 명령이에요');
+    const word = { give: ['관리자 지급: ', '관리자 선물: ', 'good'], take: ['관리자 회수: ', '관리자가 가져감: ', 'bad'] }[m.do] || ['관리자: ', '관리자: ', 'info'];
+    w.log(ch, word[0] + what);
+    w.toast(ch.id, word[1] + what, word[2]);
     w.pushChar(ch);
     w.save();
-    reply({ ok: true, msg: ch.name + '에게 ' + what + ' 지급' + (got < n ? ' (가방이 차서 ' + (n - got).toLocaleString() + '개는 못 줌)' : ''), chars: this.adminChars() });
+    send({ ok: true, msg: msg || ch.name + ' — ' + what });
+  }
+  // closes every connection whose world session matches, after telling it why; returns how many
+  adminKick(match, why) {
+    let k = 0;
+    for (const c of [...this.conns.values()]) { const s = this.world.sessions[c.sid]; if (s && match(s)) { s.send({ t: 'msg', text: why, kind: 'bad' }); c.drop(); k++; } }
+    return k;
   }
   // shortcut: sends every character to the admin form; switch to a server-side name search past a few thousand characters
   adminChars() {
-    const acct = {}, on = new Set();
-    for (const r of this.ctx.storage.sql.exec('SELECT id, key FROM acct')) acct[r.key] = r.id;
+    const acct = new Map(), on = new Set();
+    for (const r of this.ctx.storage.sql.exec('SELECT id, key, lock FROM acct')) acct.set(r.key, r);
     for (const s of Object.values(this.world.sessions)) if (s.charId) on.add(s.charId);
-    return Object.entries(this.world.state.chars).map(([id, ch]) => ({ id, name: ch.name, level: ch.level, acct: acct[ch.owner] || '', on: on.has(id) }))
+    return Object.entries(this.world.state.chars).map(([id, ch]) => { const a = acct.get(ch.owner); return { id, name: ch.name, level: ch.level, acct: a ? a.id : '', ban: !!a && a.lock >= BANNED, on: on.has(id) }; })
       .sort((a, b) => b.on - a.on || a.name.localeCompare(b.name));
+  }
+  // one character in full, for the admin forms
+  adminInfo(ch) {
+    const w = this.world, av = w.avatarOf(ch), bag = {}, profs = {};
+    const a = ch.owner && this.ctx.storage.sql.exec('SELECT id, lock FROM acct WHERE key = ?', ch.owner).toArray()[0];
+    for (const it of ch.inv) bag[it.id] = (bag[it.id] || 0) + it.n;
+    for (const k in O.DATA.T.profs) { const p = O.prog.profLevel(ch, k); if (p) profs[k] = p; }
+    return { id: ch.id, name: ch.name, level: ch.level, exp: ch.exp, next: O.stats.expToNext(ch.level), job: ch.job, or: ch.or, points: ch.points,
+      stats: ch.stats, rep: (ch.rep && ch.rep.fac) || {}, profs, sub: ch.sub, titles: ch.titles, bag, slots: ch.inv.length, invMax: ch.invMax,
+      on: !!w.sessionOf(ch.id), dead: !!(av && av.dead), acct: a ? a.id : '', ban: !!a && a.lock >= BANNED };
   }
 
   // the world only ticks while someone is connected; the object then goes idle and is evicted, its state already saved

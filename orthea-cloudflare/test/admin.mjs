@@ -1,6 +1,7 @@
 // Usage: ADMIN_KEY=<the server's key> node test/admin.mjs     (WS_URL overrides ws://127.0.0.1:8787/ws)
 // Local server with a key: npx wrangler dev --var ADMIN_KEY:<key>
-// Admin: the key unlocks a connection, which then gives Or, levels, EXP, a job or any item to any character, online or not;
+// Admin: the key unlocks a connection, which then gives or takes Or, levels, EXP, points, jobs and items, sets stats, reputation and
+// proficiency, renames, titles, heals, moves, kicks and deletes characters, resets passwords, blocks accounts and sends notices;
 // wrong keys, the per-connection try cap, bad input, full bags and one-per-server items are refused.
 import assert from 'node:assert/strict';
 
@@ -28,7 +29,8 @@ const count = (ch, id) => ch.inv.filter((it) => it.id === id).reduce((s, it) => 
 
 // a player with an account, online
 const id = 't' + rnd(4), p = await browser();
-p.send({ op: 'login', id, pw: 'pw-' + rnd(4), create: true }); await p.next('account'); await p.next('chars');
+const pw0 = 'pw-' + rnd(4);
+p.send({ op: 'login', id, pw: pw0, create: true }); const tok = (await p.next('account')).token; await p.next('chars');
 p.send({ op: 'create', name: '받는이' });
 const w = await p.next('welcome'), cid = w.char.id, or0 = w.char.or;
 
@@ -120,6 +122,8 @@ a.send({ op: 'admin' });
 assert.equal((await a.next('admin')).chars.find((c) => c.id === qid).on, false, 'shown offline');
 assert.ok((await give('or', 77, qid)).ok);
 assert.ok((await give('job:squire', 1, qid)).ok);
+a.send({ op: 'admin', do: 'move', char: qid, sub: 'r2_6' });
+assert.equal((await a.next('admin')).info.sub, 'r2_6', 'offline move');
 
 // one per server: only while nobody holds it, and then it is registered as held
 const oo = Object.keys(qw.registry.onlyOne).find((k) => !qw.registry.onlyOne[k].held);
@@ -134,10 +138,126 @@ q2.send({ op: 'join', id: qid });
 const bw = await q2.next('welcome'), back = bw.char;
 assert.equal(back.or, qw.char.or + 77, 'offline Or kept');
 assert.equal(back.job, 'squire', 'offline job kept');
+assert.equal(back.sub, 'r2_6', 'offline move kept');
 assert.ok(back.journal.some((j) => /관리자 지급: 77 Or/.test(j.text)), 'journal says so');
 if (oo) {
   assert.equal(count(back, 'oo_' + oo), 1, 'exactly one copy');
   assert.equal(bw.registry.onlyOne[oo].held, true, 'registered as held');
 }
-for (const b of [p, x, a, q2]) b.ws.close();
+// every reply carries the list and one character in full: the named one, else the first
+const act = async (m, char = cid) => { a.send({ op: 'admin', char, ...m }); return a.next('admin'); };
+r = await act({ do: 'info' });
+assert.deepEqual([r.info.id, r.info.acct, r.info.on, r.info.ban], [cid, id, true, false], JSON.stringify(r.info));
+assert.ok((await act({ do: 'info' }, 'nope')).info.id, 'an unknown character shows the first one');
+assert.match((await act({ do: 'nope' })).why, /모르는 관리자 명령/);
+
+// take: only what they have
+r = await act({ do: 'take', item: 'or', n: 100 });
+assert.ok(r.ok && r.msg.includes('100 Or 회수'), r.msg);
+assert.match((await p.next('msg', (m) => /관리자가 가져감/.test(m.text))).text, /100 Or/, 'the player is told');
+r = await act({ do: 'take', item: 'or', n: 1e9 });
+assert.ok(r.ok && r.msg.includes('가진 만큼만') && r.info.or === 0, r.msg);
+const pt = r.info.points, hide = r.info.bag.mat_hide;
+assert.match((await act({ do: 'take', item: 'or', n: 1 })).why, /Or가 없어요/);
+assert.equal((await act({ do: 'give', item: 'points', n: 5 })).info.points, pt + 5);
+assert.equal((await act({ do: 'take', item: 'points', n: 7 })).info.points, pt - 2);
+assert.equal((await act({ do: 'take', item: 'mat_hide', n: 50 })).info.bag.mat_hide, hide - 50);
+r = await act({ do: 'take', item: 'mat_hide', n: 1e9 });
+assert.ok(r.ok && !r.info.bag.mat_hide && r.msg.includes('가진 만큼만'), r.msg);
+assert.match((await act({ do: 'take', item: 'mat_hide', n: 1 })).why, /가방에 몬스터 가죽이\(가\) 없어요/);
+assert.match((await act({ do: 'take', item: 'exp', n: 1 })).why, /없는 아이템/, 'EXP is not taken');
+r = await act({ do: 'take', item: 'level', n: 10 });
+assert.ok(r.ok && r.msg.includes(`(Lv ${maxLevel} → ${maxLevel - 10})`) && r.info.level === maxLevel - 10, r.msg);
+assert.equal((await act({ do: 'take', item: 'level', n: 5000 })).info.level, 1);
+assert.match((await act({ do: 'take', item: 'level', n: 1 })).why, /이미 레벨 1/);
+
+// stats, reputation and proficiency are set outright
+r = await act({ do: 'stat', stat: 'STR', n: 500 });
+assert.ok(r.ok && r.info.stats.STR === 500, r.msg);
+await p.next('char', (m) => m.char.stats.STR === 500);
+const rival = globalThis.O.DATA.world.factions.find((f) => f.id === 'union').rival, rv = r.info.rep[rival] || 0;
+r = await act({ do: 'rep', fac: 'union', n: 6000 });
+assert.ok(r.ok && r.info.rep.union === 6000 && (r.info.rep[rival] || 0) === rv, 'no zero-sum hit on the rival');
+assert.equal((await act({ do: 'rep', fac: 'union', n: -20 })).info.rep.union, -20);
+assert.equal((await act({ do: 'prof', prof: 'mining', n: 40 })).info.profs.mining, 40);
+assert.equal((await act({ do: 'prof', prof: 'mining', n: 0 })).info.profs.mining, undefined);
+for (const [m, why] of [[{ do: 'stat', stat: 'NOPE', n: 5 }, /없는 능력치/], [{ do: 'stat', stat: '__proto__', n: 5 }, /없는 능력치/], [{ do: 'stat', stat: 'STR', n: 0 }, /1~999/],
+  [{ do: 'stat', stat: 'STR', n: 2.5 }, /1~999/], [{ do: 'rep', fac: 'nope', n: 1 }, /없는 세력/], [{ do: 'rep', fac: 'union', n: 10001 }, /-10,000~10,000/],
+  [{ do: 'prof', prof: 'toString', n: 1 }, /없는 숙련도/], [{ do: 'prof', prof: 'sword', n: 101 }, /0~100/]]) assert.match((await act(m)).why, why, JSON.stringify(m));
+
+// name, title, heal, move
+r = await act({ do: 'rename', name: '  새이름12345678901 ' });
+assert.equal(r.info.name, '새이름123456789', 'trimmed to the game\'s 12 characters');
+assert.match((await act({ do: 'rename', name: '   ' })).why, /새 이름/);
+assert.equal((await act({ do: 'title', text: '시험 칭호' })).info.titles[0], '시험 칭호');
+assert.equal((await p.next('char', (m) => m.char.titles[0] === '시험 칭호')).char.name, '새이름123456789', 'the player sees both');
+assert.ok(!(await act({ do: 'untitle', text: '시험 칭호' })).info.titles.includes('시험 칭호'));
+assert.match((await act({ do: 'untitle', text: '없는 칭호' })).why, /칭호가 없어요/);
+r = await act({ do: 'heal' });
+assert.ok(r.ok && r.msg.includes('회복'), r.msg);
+const to = r.info.sub === 'r1_4' ? 'r1_3' : 'r1_4';
+assert.equal((await act({ do: 'move', sub: to })).info.sub, to);
+await p.next('map', (m) => m.sub === to);
+assert.match((await act({ do: 'move', sub: 'nope' })).why, /없는 장소/);
+
+// a notice reaches everyone playing
+r = await act({ do: 'notice', text: '  서버 점검 예정  ' });
+assert.ok(r.ok && /공지를 \d+명에게/.test(r.msg), r.msg);
+assert.equal((await p.next('msg', (m) => m.text.startsWith('[공지]'))).text, '[공지] 서버 점검 예정');
+assert.match((await act({ do: 'notice', text: ' ' })).why, /공지 내용/);
+
+// accounts: a new password ends remembered logins; a block stops logins and sends the account off; unblocking lets it back
+assert.match((await act({ do: 'pw', pw: 'x' })).why, /4~64자/);
+assert.match((await act({ do: 'ban' }, qid)).why, /계정 없이 만든/, 'a browser-key character has no account');
+r = await act({ do: 'pw', pw: 'new-pass-1' });
+assert.ok(r.ok && r.msg.includes('비밀번호를 바꿨어요'), r.msg);
+const l1 = await browser();
+l1.send({ op: 'resume', token: tok });
+assert.match((await l1.next('account')).why, /만료/, 'remembered logins end');
+l1.send({ op: 'login', id, pw: pw0 });
+assert.match((await l1.next('account')).why, /비밀번호가 맞지 않아요/, 'the old password is gone');
+l1.send({ op: 'login', id, pw: 'new-pass-1' });
+assert.ok((await l1.next('account')).ok, 'the new one works');
+await l1.next('chars');
+r = await act({ do: 'ban' });
+assert.ok(r.ok && r.info.ban && r.chars.find((c) => c.id === cid).ban, r.msg);
+await l1.next('msg', (m) => /계정을 막았어요/.test(m.text));
+await p.next('msg', (m) => /계정을 막았어요/.test(m.text));
+const l2 = await browser();
+l2.send({ op: 'login', id, pw: 'new-pass-1' });
+assert.equal((await l2.next('account')).why, '관리자가 막은 계정이에요');
+assert.ok(!(await act({ do: 'unban' })).info.ban);
+const me = await browser(); // an admin logged in as that same account cannot block it
+me.send({ op: 'login', id, pw: 'new-pass-1' }); await me.next('account'); await me.next('chars');
+me.send({ op: 'admin', key }); await me.next('admin');
+me.send({ op: 'admin', do: 'ban', char: cid });
+assert.match((await me.next('admin')).why, /내 계정은 막을 수 없어요/);
+me.ws.close();
+l2.send({ op: 'login', id, pw: 'new-pass-1' });
+assert.ok((await l2.next('account')).ok, 'can log in again');
+await l2.next('chars');
+
+// kick: only someone online, and their socket closes
+l2.send({ op: 'join', id: cid }); await l2.next('welcome');
+r = await act({ do: 'kick' });
+assert.ok(r.ok && !r.info.on, r.msg);
+await l2.next('msg', (m) => /접속을 끊었어요/.test(m.text));
+await new Promise((res) => (l2.ws.readyState === 3 ? res() : l2.ws.addEventListener('close', res)));
+assert.match((await act({ do: 'kick' })).why, /접속해 있지 않아요/);
+
+// delete: gone from the list (the player is sent off), and its one-of-a-kind item is free again
+r = await act({ do: 'delete' }, qid);
+assert.ok(r.ok && !r.chars.some((c) => c.id === qid) && r.info.id !== qid, r.msg);
+await q2.next('msg', (m) => /캐릭터를 지웠어요/.test(m.text));
+assert.match((await act({ do: 'heal' }, qid)).why, /캐릭터가 없어요/);
+if (oo) {
+  assert.ok((await give('oo_' + oo, 1, cid)).ok, 'free again after its holder was deleted');
+  assert.ok((await act({ do: 'take', item: 'oo_' + oo, n: 1 })).ok);
+  const v = await browser();
+  v.send({ op: 'login', id, pw: 'new-pass-1' }); await v.next('account'); await v.next('chars');
+  v.send({ op: 'join', id: cid });
+  assert.equal((await v.next('welcome')).registry.onlyOne[oo].held, false, 'taken back from the bag: back to the world');
+  v.ws.close();
+}
+for (const b of [p, x, a, q2, l1, l2]) b.ws.close();
 console.log('admin ok');

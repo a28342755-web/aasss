@@ -52,7 +52,7 @@ O.World = (function () {
       if (msg.op === 'hello') { if (!s.local && typeof msg.key === 'string' && msg.key.length >= 16) s.key = msg.key.slice(0, 64); return s.send({ t: 'chars', list: this.charList(s) }); }
       if (msg.op === 'create') return this.createChar(s, msg);
       if (msg.op === 'join') return this.join(s, msg.id);
-      if (msg.op === 'deleteChar') { var dc = this.charById(msg.id); if (dc && this.mine(s, dc)) { delete this.state.chars[msg.id]; this.save(); } return s.send({ t: 'chars', list: this.charList(s) }); }
+      if (msg.op === 'deleteChar') { var dc = this.charById(msg.id); if (dc && this.mine(s, dc)) this.removeChar(dc); return s.send({ t: 'chars', list: this.charList(s) }); }
       var ch = s.charId && this.state.chars[s.charId];
       if (!ch) return;
       var op = String(msg.op), h = op.charAt(0) !== '_' && Object.prototype.hasOwnProperty.call(O.handlers, op) ? O.handlers[op] : null; // '_' helpers are internal (a client naming _reward would finish a quest)
@@ -91,6 +91,15 @@ O.World = (function () {
     if (!s.local) ch.owner = s.key;
     this.state.chars[ch.id] = ch;
     this.join(s, ch.id);
+    this.save();
+  };
+  // gone for good: off its map, any session playing it detached, and its one-of-a-kind items back to their find spots (else they stay 'held' forever)
+  P.removeChar = function (ch) {
+    var self = this, s = this.sessionOf(ch.id);
+    this.leaveMap(ch.id);
+    if (s) s.charId = null;
+    [ch.equip.weapon, ch.equip.offhand].concat(ch.inv).forEach(function (it) { if (it && it.onlyOne) O.worldEvents.releaseOnlyOne(self, it.onlyOne); });
+    delete this.state.chars[ch.id];
     this.save();
   };
   P.join = function (s, id) {

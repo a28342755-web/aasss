@@ -82,4 +82,14 @@ assert(dmg > 0, 'combo fired');
 assert(av.mp >= mp0 + 8 || av.mp === av.st.maxMP, 'bard refund');
 assert(m.debuffs.some(d => d.src === 'analysis'), 'analysis R break');
 console.log('catalysts OK combo dmg', Math.round(dmg));
+// deleting a character hands its one-of-a-kind items back to the world (they stayed 'held' by nobody before)
+{
+  const oo = O.DATA.T.onlyOne[0], reg = w.state.registry.onlyOne[oo.id];
+  ch.inv = []; ch.equip.weapon = null; w.give(ch, 'oo_' + oo.id, 1); reg.holder = ch.id;
+  w.handle(sid, { op: 'deleteChar', id: ch.id });
+  assert.strictEqual(w.state.chars[ch.id], undefined, 'deleted');
+  assert.strictEqual(reg.holder, null, 'released');
+  assert(reg.respawnAt > Date.now(), 'comes back after the usual wait');
+  assert(!Object.values(w.instances).some(inst => inst.avatars[ch.id]), 'off the map');
+}
 console.log('ALL OK');

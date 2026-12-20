@@ -5,7 +5,7 @@ var O = globalThis.O || (globalThis.O = {});
 O.ui = (function () {
   var T = O.DATA.T, W = O.DATA.world, C = O.content, U = O.util;
   var jobById = U.byId(O.DATA.jobs.jobs), skillById = U.byId(O.DATA.skills), subById = U.byId(W.subregions), regById = U.byId(W.regions);
-  var npcById = U.byId(W.npcs), facById = U.byId(W.factions), famById = U.byId(O.DATA.jobs.families);
+  var npcById = U.byId(W.npcs), facById = U.byId(W.factions), famById = U.byId(O.DATA.jobs.families), realmById = U.byId(W.realms);
   var G = null, $ = function (id) { return document.getElementById(id); };
   var panelOpen = false, curTab = 'char', modalStack = [], selInv = null, shopCtx = null, lastHud = 0;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -25,7 +25,16 @@ O.ui = (function () {
       var arg = b.getAttribute('data-arg'); O.audio.play('ui');
       cmd(b.getAttribute('data-cmd'), arg ? JSON.parse(arg) : undefined, b);
     });
-    document.body.addEventListener('input', function (e) { if (e.target.id === 'admq') $('admitem').innerHTML = admItems(e.target.value); });
+    function admField(e) { // the admin forms remember what is typed, so a redraw (a reply, a section switch) keeps it
+      var t = e.target, f = G.admin && G.admin.form, sel = t.tagName === 'SELECT';
+      if (!f || !t.id || t.id.indexOf('adm') !== 0 || t.id === 'admkey' || (sel ? e.type !== 'change' : e.type !== 'input')) return;
+      f[t.id] = t.value;
+      if (t.id === 'admchar') { delete f.admname; delete f.admtitle; delete f.admpw; delete f.admreg; G.send({ op: 'admin', do: 'info', char: t.value }); }
+      else if (t.id === 'admq') $('admitem').innerHTML = admItemOpts(f); // in place: a redraw would close the phone keyboard
+      else if (/^adm(cat|grp|fam|reg)$/.test(t.id)) { if (t.id === 'admcat') f.admgrp = '0'; renderPanel(); } // the list under it changes
+    }
+    document.body.addEventListener('input', admField);
+    document.body.addEventListener('change', admField);
   }
   // ---------------- HUD ----------------
   function hud(ch, av, clock, sub, envFx) {
@@ -90,7 +99,9 @@ O.ui = (function () {
     var ch = G.char; if (!ch) return;
     var tabs = TABS.concat(G.account ? [['admin', '관리자']] : []).map(function (t) { return '<button class="tab' + (t[0] === curTab ? ' on' : '') + '" data-cmd="tab" data-arg=\'"' + t[0] + '"\'>' + t[1] + '</button>'; }).join('');
     var body = ({ char: tabChar, skills: tabSkills, job: tabJob, bag: tabBag, journal: tabJournal, map: tabMap, lore: tabLore, rep: tabRep, party: tabParty, settings: tabSettings, admin: tabAdmin }[curTab] || tabChar)(ch);
-    $('panel').innerHTML = '<div class="phead">' + tabs + B('close', '✕', undefined, 'x') + '</div><div class="pbody">' + body + '</div>';
+    var pb = $('panel').querySelector('.pbody'), keep = pb && pb.getAttribute('data-tab') === curTab ? pb.scrollTop : 0; // a redraw of the same tab stays where it was scrolled
+    $('panel').innerHTML = '<div class="phead">' + tabs + B('close', '✕', undefined, 'x') + '</div><div class="pbody" data-tab="' + curTab + '">' + body + '</div>';
+    if (keep) $('panel').querySelector('.pbody').scrollTop = keep;
   }
   function tabChar(ch) {
     var sh = ch.sheet, h = '<div class="cols"><div><h3>기본 능력치 <small>(시작 ' + T.statStart.toFixed(1) + ' · 상한 ' + T.statCap.toFixed(1) + ' · 포인트당 +' + T.statPerPoint.toFixed(1) + ' · 남은 포인트 ' + ch.points + ')</small></h3><table class="stats">';
@@ -283,31 +294,104 @@ O.ui = (function () {
     if (!G.offline || G.net.code) h += '<div class="row"><input id="invname" placeholder="플레이어 이름">' + B('invite', '초대') + B('party', '파티 탈퇴', { do: 'leave' }) + '</div>';
     return h;
   }
-  // ---------------- admin: give any item or Or to any character (the server checks the key; this only draws the form) ----------------
-  var CAT = { mat: '재료', con: '소모품', tool: '도구', trade: '교역품', key: '증서', book: '책', wpn: '무기', shd: '방패', art: '장신구', fas: '패션', oo: '온리원' };
-  var ADM_EXTRA = [['or', 'Or (돈)', 'Or 돈 골드'], ['level', '레벨 (올릴 만큼)', '레벨 렙'], ['exp', '경험치 (EXP)', '경험치 EXP exp']]; // [value, label, words that find it]
-  function admItems(q, sel) {
-    q = (q || '').trim();
-    var h = ADM_EXTRA.filter(function (e) { return !q || e[2].indexOf(q) >= 0; }).map(function (e) { return '<option value="' + e[0] + '"' + (e[0] === sel ? ' selected' : '') + '>' + e[1] + '</option>'; }).join('');
-    O.DATA.jobs.jobs.forEach(function (j) { // "직업" lists them all; a family name finds its line
-      var fam = famById[j.family], v = 'job:' + j.id;
-      if (!q || ('직업 ' + j.name + ' ' + (fam ? fam.name : '')).indexOf(q) >= 0) h += '<option value="' + v + '"' + (v === sel ? ' selected' : '') + '>직업: ' + esc(j.name) + ' · ' + (fam ? esc(fam.name) + ' ' : '') + j.tier + '차</option>';
-    });
-    for (var id in C.items) if (!q || C.items[id].name.indexOf(q) >= 0) h += '<option value="' + id + '"' + (id === sel ? ' selected' : '') + '>' + esc(C.items[id].name) + ' · ' + (CAT[C.items[id].cat] || C.items[id].cat) + '</option>';
-    return h;
+  // ---------------- admin: the site owner's tools, one section at a time (the server checks the key; this only draws the forms) ----------------
+  var ADM_SECS = [['item', '아이템'], ['grow', '돈·레벨'], ['job', '직업'], ['stat', '능력치'], ['char', '캐릭터'], ['acct', '계정'], ['notice', '공지']];
+  var ADM_CATS = [['con', '소모품'], ['wpn', '무기'], ['shd', '방패'], ['art', '장신구'], ['fas', '패션'], ['tool', '도구'], ['trade', '교역품'], ['key', '증서'], ['book', '책'],
+    ['oo', '온리원'], ['node', '채집 재료'], ['mob', '몬스터 재료'], ['mat', '기타 재료']];
+  var ADM_KIND = { field: '사냥터', safe: '마을', dungeon: '던전', raid: '레이드', boss: '보스' };
+  var admTree = null; // category -> [[group name, [item ids]]]: gathered materials by node, monster drops by the region the monster lives in
+  function admItemTree() {
+    if (admTree) return admTree;
+    var mobReg = {}, nodeName = {}, idx = {};
+    admTree = {};
+    W.subregions.forEach(function (s) { (s.monsters || []).concat(s.raid || []).forEach(function (m) { if (!mobReg[m]) mobReg[m] = regById[s.region].name; }); });
+    for (var id in C.items) {
+      var d = C.items[id], cat = d.cat !== 'mat' ? d.cat : d.node ? 'node' : d.mob ? 'mob' : 'mat';
+      var g = cat === 'node' ? (nodeName[d.node] = nodeName[d.node] || d.name + ' 계열') : cat === 'mob' ? mobReg[d.mob] || '기타' : '', k = cat + '|' + g;
+      if (!idx[k]) { idx[k] = [g, []]; (admTree[cat] = admTree[cat] || []).push(idx[k]); }
+      idx[k][1].push(id);
+    }
+    return admTree;
   }
+  function opt(v, label, sel) { return '<option value="' + esc(v) + '"' + (v === sel ? ' selected' : '') + '>' + esc(label) + '</option>'; }
+  function admSel(id, opts) { return '<select id="' + id + '">' + opts + '</select>'; }
+  function admNum(id, f, lo, hi) { return '<input id="' + id + '" type="number" min="' + lo + '" max="' + hi + '"' + (lo < 0 ? '' : ' inputmode="numeric"') + ' value="' + esc(f[id] != null ? f[id] : 1) + '">'; } // minus sign: no numeric pad
+  function admText(id, f, max, val, ph) { return '<input id="' + id + '" maxlength="' + max + '" autocomplete="off"' + (ph ? ' placeholder="' + ph + '"' : '') + ' value="' + esc(f[id] != null ? f[id] : val || '') + '">'; }
+  function admRow(label, inner) { return '<p class="small">' + label + '</p><div class="row">' + inner + '</div>'; }
+  function admItemOpts(f) {
+    var q = (f.admq || '').trim(), h = '', gs = admItemTree()[f.admcat || ADM_CATS[0][0]] || [], g = gs[+f.admgrp || 0] || gs[0];
+    if (q) { for (var id in C.items) if (C.items[id].name.indexOf(q) >= 0) h += opt(id, C.items[id].name, f.admitem); } // a name search looks in every category
+    else if (g) g[1].forEach(function (id) { h += opt(id, C.items[id].name, f.admitem); });
+    return h || '<option value="">(없음)</option>';
+  }
+  var ADM_BODY = {
+    item: function (i, f) {
+      var tree = admItemTree(), cat = f.admcat || ADM_CATS[0][0], gs = tree[cat] || [], ids = Object.keys(i.bag);
+      return admRow('종류', admSel('admcat', ADM_CATS.map(function (c) { return opt(c[0], c[1] + ' (' + (tree[c[0]] || []).reduce(function (n, g) { return n + g[1].length; }, 0) + ')', cat); }).join('')) +
+        (gs.length > 1 ? admSel('admgrp', gs.map(function (g, k) { return opt(String(k), g[0] + ' (' + g[1].length + ')', String(f.admgrp || 0)); }).join('')) : '')) +
+        admRow('아이템 <span class="dim">(이름으로 찾으면 모든 종류에서 찾아요)</span>', admText('admq', f, 20, '', '예: 포션') + admSel('admitem', admItemOpts(f))) +
+        admRow('개수', admNum('admn_item', f, 1, 1e9) + B('adm', '주기', { do: 'give', item: '#admitem', n: '#admn_item' }) + B('adm', '빼앗기', { do: 'take', item: '#admitem', n: '#admn_item' })) +
+        '<h4>' + esc(i.name) + '의 가방 <small>' + i.slots + '/' + i.invMax + '칸 · 장착한 장비는 빠져요</small></h4>' +
+        (ids.length ? '<table class="stats">' + ids.map(function (id) {
+          return '<tr><td>' + esc(C.items[id] ? C.items[id].name : id) + '</td><td>×' + i.bag[id].toLocaleString() + '</td><td>' + B('adm', '모두 빼앗기', { do: 'take', item: id, n: i.bag[id] }, 'tiny') + '</td></tr>';
+        }).join('') + '</table>' : '<p class="small dim">가방이 비었어요.</p>');
+    },
+    grow: function (i, f) {
+      return admRow('Or (지금 ' + i.or.toLocaleString() + ')', admNum('admn_or', f, 1, 1e9) + B('adm', '주기', { do: 'give', item: 'or', n: '#admn_or' }) + B('adm', '빼앗기', { do: 'take', item: 'or', n: '#admn_or' })) +
+        admRow('레벨 (지금 ' + i.level + ' · 올리면 스탯 포인트도 받고, 내리면 능력치·포인트는 그대로예요)', admNum('admn_lv', f, 1, T.maxLevel) + B('adm', '올리기', { do: 'give', item: 'level', n: '#admn_lv' }) + B('adm', '내리기', { do: 'take', item: 'level', n: '#admn_lv' })) +
+        admRow('경험치 (지금 ' + Math.floor(i.exp).toLocaleString() + ' / ' + i.next.toLocaleString() + ')', admNum('admn_exp', f, 1, 1e9) + B('adm', '주기', { do: 'give', item: 'exp', n: '#admn_exp' })) +
+        admRow('스탯 포인트 (지금 ' + i.points + ')', admNum('admn_pt', f, 1, 1e9) + B('adm', '주기', { do: 'give', item: 'points', n: '#admn_pt' }) + B('adm', '빼앗기', { do: 'take', item: 'points', n: '#admn_pt' }));
+    },
+    job: function (i, f) {
+      var fams = O.DATA.jobs.families, now = jobById[i.job], fam = f.admfam || (now ? now.family : fams[0].id);
+      var jobs = O.DATA.jobs.jobs.filter(function (j) { return j.family === fam; }).sort(function (x, y) { return x.tier - y.tier; });
+      return admRow('계열', admSel('admfam', fams.map(function (m) { return opt(m.id, m.name + (m.kind === 'combat' ? ' · 전투' : ' · 특수'), fam); }).join(''))) +
+        admRow('직업 (지금 ' + (now ? esc(now.name) : '모험가') + ')', admSel('admjob', jobs.map(function (j) { return opt('job:' + j.id, j.tier + '차 · ' + j.name, f.admjob); }).join('')) +
+          B('adm', '이 직업으로 바꾸기', { do: 'give', item: '#admjob', n: 1 })) +
+        '<p class="small dim">수수료·대기 시간 없이 바로 바뀌어요. 바꾼 직업은 그 플레이어의 직업 목록에도 남아요.</p>';
+    },
+    stat: function (i, f) {
+      var profs = Object.keys(T.profs);
+      return admRow('능력치 (1~' + T.statCap + '로 정하기)', admSel('admstat', T.stats.map(function (s) { return opt(s, T.statNames[s] + ' · 지금 ' + Math.round(i.stats[s] * 100) / 100, f.admstat); }).join('')) +
+          admNum('admn_stat', f, 1, T.statCap) + B('adm', '정하기', { do: 'stat', stat: '#admstat', n: '#admn_stat' })) +
+        admRow('세력 평판 (-10,000~10,000로 정하기)', admSel('admfac', W.factions.map(function (x) { return opt(x.id, x.name + ' · 지금 ' + Math.round(i.rep[x.id] || 0), f.admfac); }).join('')) +
+          admNum('admn_rep', f, -10000, 10000) + B('adm', '정하기', { do: 'rep', fac: '#admfac', n: '#admn_rep' })) +
+        admRow('숙련도 (0~' + T.profMax + ' 레벨로 정하기)', admSel('admprof', profs.map(function (k) { return opt(k, T.profs[k] + ' · 지금 Lv ' + (i.profs[k] || 0), f.admprof); }).join('')) +
+          admNum('admn_prof', f, 0, T.profMax) + B('adm', '정하기', { do: 'prof', prof: '#admprof', n: '#admn_prof' }));
+    },
+    char: function (i, f) {
+      var here = subById[i.sub], reg = f.admreg || here.region;
+      return admRow('이름 (12자까지)', admText('admname', f, 12, i.name) + B('adm', '바꾸기', { do: 'rename', name: '#admname' })) +
+        admRow('칭호 (맨 앞 칭호가 머리 위에 보여요 · 지금: ' + (i.titles.length ? esc(i.titles.join(', ')) : '없음') + ')', admText('admtitle', f, 16, '', '예: 전설의 용사') +
+          B('adm', '주기', { do: 'title', text: '#admtitle' }) + B('adm', '지우기', { do: 'untitle', text: '#admtitle' })) +
+        admRow('보내기 (지금 ' + esc(here.name) + ')', admSel('admreg', W.regions.map(function (r) { return opt(r.id, realmById[r.realm].name + ' · ' + r.name, reg); }).join('')) +
+          admSel('admsub', regById[reg].subregions.map(function (id) { return opt(id, subById[id].name + ' · ' + (ADM_KIND[subById[id].kind] || subById[id].kind), f.admsub); }).join('')) +
+          B('adm', '보내기', { do: 'move', sub: '#admsub' })) +
+        admRow('그 밖에', B('adm', i.dead ? '부활시키기' : 'HP·MP·지구력 채우기', { do: 'heal' }) + B('adm', '접속 끊기', { do: 'kick' }) +
+          B('adm', '캐릭터 지우기', { do: 'delete', ask: i.name + ' 캐릭터를 정말 지울까요? 되돌릴 수 없어요.' }, 'warn'));
+    },
+    acct: function (i, f) {
+      if (!i.acct) return '<p class="small">' + esc(i.name) + '은(는) 계정 없이 만든 캐릭터라 계정 기능을 쓸 수 없어요.</p>';
+      return '<p class="small">계정 아이디: <b>' + esc(i.acct) + '</b>' + (i.ban ? ' <b class="bad">(막힘)</b>' : '') + '</p>' +
+        admRow('새 비밀번호 (4~64자 · 바꾸면 그 계정의 자동 로그인이 풀려요)', admText('admpw', f, 64, '', '새 비밀번호') + B('adm', '비밀번호 바꾸기', { do: 'pw', pw: '#admpw' })) +
+        admRow('막기', i.ban ? B('adm', '막기 풀기', { do: 'unban' }) : B('adm', '계정 막기', { do: 'ban', ask: i.acct + ' 계정을 막을까요? 로그인할 수 없게 되고, 지금 접속 중이면 끊겨요.' }, 'warn'));
+    },
+    notice: function (i, f) {
+      return admRow('지금 접속한 모두에게 (200자까지 · 화면 알림과 일지에 남아요)', admText('admnotice', f, 200, '', '예: 오늘 밤 10시에 점검해요') + B('adm', '보내기', { do: 'notice', text: '#admnotice' }));
+    }
+  };
   function tabAdmin() {
     if (!G.account) return '<p class="small">관리자 기능은 사이트 서버에 로그인했을 때만 써요.</p>';
-    var a = G.admin || {}, f = a.form || {}, note = a.why ? '<p class="small bad">' + esc(a.why) + '</p>' : a.msg ? '<p class="small good">' + esc(a.msg) + '</p>' : '';
-    if (!a.chars) return '<h3>관리자</h3><p class="small">관리자 키를 넣으면 아무 캐릭터에게나 아이템·돈(Or)·레벨·경험치를 원하는 만큼 주고, 직업도 바꿀 수 있어요.</p>' + note +
+    var a = G.admin || {}, f = a.form || {}, i = a.info, sec = f.admsec || 'item', note = a.why ? '<p class="small bad">' + esc(a.why) + '</p>' : a.msg ? '<p class="small good">' + esc(a.msg) + '</p>' : '';
+    if (!a.chars) return '<h3>관리자</h3><p class="small">관리자 키를 넣으면 아무 캐릭터의 아이템·돈·레벨·직업·능력치·이름·위치·계정을 바꾸고 공지를 보낼 수 있어요.</p>' + note +
       '<div class="row"><input id="admkey" type="password" autocomplete="off" placeholder="관리자 키">' + B('admKey', '확인') + '</div>';
-    return '<h3>관리자 — 아이템·돈·레벨·직업</h3>' + note +
-      '<p class="small">받을 캐릭터 (● 접속 중)</p><div class="row"><select id="admchar">' + a.chars.map(function (c) {
-        return '<option value="' + esc(c.id) + '"' + (c.id === f.char ? ' selected' : '') + '>' + (c.on ? '● ' : '') + esc(c.name) + ' · Lv' + c.level + (c.acct ? ' · ' + esc(c.acct) : '') + '</option>';
-      }).join('') + '</select>' + B('admList', '새로고침') + '</div>' +
-      '<p class="small">줄 것 (이름 일부를 치면 목록이 줄어요)</p><div class="row"><input id="admq" placeholder="예: 포션" value="' + esc(f.q || '') + '"><select id="admitem">' + admItems(f.q, f.item) + '</select></div>' +
-      '<p class="small">개수 (돈은 금액, 레벨은 올릴 만큼, 직업은 안 씀)</p><div class="row"><input id="admn" type="number" min="1" max="1000000000" inputmode="numeric" value="' + esc(f.n || 1) + '">' + B('admGive', '주기') + '</div>' +
-      '<p class="small dim">접속하지 않은 캐릭터에게도 줄 수 있어요. 다음 접속 때 가방·일지에 보여요.</p>';
+    var here = i && subById[i.sub], job = i && jobById[i.job];
+    return '<h3>관리자</h3>' + note +
+      admRow('캐릭터 (● 접속 중)', admSel('admchar', a.chars.map(function (c) { return opt(c.id, (c.on ? '● ' : '') + c.name + ' · Lv' + c.level + (c.acct ? ' · ' + c.acct : '') + (c.ban ? ' · 막힘' : ''), i && i.id); }).join('')) + B('admList', '새로고침')) +
+      (i ? '<p class="small">' + (i.on ? '<b class="good">접속 중</b>' : '접속 안 함') + (i.dead ? ' · <b class="bad">쓰러짐</b>' : '') + ' · Lv ' + i.level + ' · ' + (job ? esc(job.name) : '모험가') + ' · ' +
+        i.or.toLocaleString() + ' Or · ' + (here ? esc(here.name) : '') + ' · ' + (i.acct ? '계정 ' + esc(i.acct) + (i.ban ? ' (막힘)' : '') : '계정 없음') + '</p>' : '<p class="small dim">캐릭터가 아직 없어요.</p>') +
+      '<div class="row">' + ADM_SECS.map(function (s) { return '<button class="tab' + (s[0] === sec ? ' on' : '') + '" data-cmd="admSec" data-arg=\'"' + s[0] + '"\'>' + s[1] + '</button>'; }).join('') + '</div>' +
+      (i || sec === 'notice' ? ADM_BODY[sec](i, f) : '');
   }
   function tabSettings(ch) {
     var h = '<h3>조작</h3><p class="small">이동 ←→↑↓/WASD · 점프 Space · 공격 J/Z · 회피 K/X · 가드 L/C(누르기) · 스킬 1~5 · 상호작용 F/E · 포션 Q · 권능 G · 온리원 기믹 H · 메뉴 Esc · 가방 Tab · 지도 M</p>';
@@ -506,9 +590,13 @@ O.ui = (function () {
       case 'title': G.toTitle(); break;
       case 'share': G.shareRoom(); break;
       case 'admKey': send({ op: 'admin', key: $('admkey').value }); break;
-      case 'admList': send({ op: 'admin' }); break;
-      case 'admGive': var af = G.admin.form = { char: $('admchar').value, q: $('admq').value, item: $('admitem').value, n: $('admn').value };
-        send({ op: 'admin', do: 'give', char: af.char, item: af.item, n: +af.n }); break;
+      case 'admList': send({ op: 'admin', do: 'info', char: G.admin.form.admchar }); break;
+      case 'admSec': G.admin.form.admsec = a; renderPanel(); break;
+      case 'adm': // a is the message to send, with '#id' standing for that field's value
+        if (a.ask && !confirm(a.ask)) break;
+        var am = { op: 'admin', char: G.admin.form.admchar };
+        for (var ak in a) if (ak !== 'ask') am[ak] = typeof a[ak] === 'string' && a[ak].charAt(0) === '#' ? $(a[ak].slice(1)).value : a[ak];
+        send(am); break;
     }
   }
   return { init: init, hud: hud, toast: toast, log: log, openPanel: openPanel, closePanel: closePanel, renderPanel: renderPanel, dialog: dialog, service: service,
