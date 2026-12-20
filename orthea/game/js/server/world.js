@@ -148,6 +148,7 @@ O.World = (function () {
   P.charView = function (ch) {
     var st = O.derive.sheet(ch, this.sheetExtra(ch));
     var v = U.clone(ch);
+    delete v.owner; // the owner key is what logs a session in (an account's never leaves the server); the page doesn't use it
     v.sheet = { A: Math.round(st.A), R: Math.round(st.R), maxHP: st.maxHP, maxMP: st.maxMP, maxEND: st.maxEND, crit: st.crit, critDmg: st.critDmg,
       evade: st.evade, acc: st.acc, atkSpd: st.atkSpd, moveSpd: st.moveSpd, wtype: st.wtype, range: st.range, ranged: st.ranged, hitTime: st.hitTime,
       statusRes: st.statusRes, E: st.E, resist: st.resist, life: st.life, endCostMul: st.endCostMul };

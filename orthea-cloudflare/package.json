@@ -1,0 +1,14 @@
+{
+  "name": "orthea-cloudflare",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node ../orthea/tools/make_preview.js .wrangler/page.html && node build.mjs .wrangler/page.html",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node test/smoke.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

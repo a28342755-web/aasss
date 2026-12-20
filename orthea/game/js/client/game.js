@@ -33,25 +33,54 @@ O.game = (function () {
   function title() {
     G.running = false;
     var url = '', code = '', q = /[?&]room=([A-Za-z2-9]{5})/.exec(location.search); // an invite link joins straight away
+    var site = O.siteServer, saved = session(); // site: this page's own server (Cloudflare build), where an account follows the player to any browser
     try { url = localStorage.getItem('orthea.server') || ''; code = localStorage.getItem('orthea.lastRoom') || ''; } catch (e) { /* no storage */ }
     document.getElementById('title').className = 'open';
     document.getElementById('title').innerHTML = '<div class="tbox"><h1>오르테아 <small>Orthea — A World Beyond Limits</small></h1>' +
       '<p class="sub">정해진 정답이 없는 자유도 중심의 2D 횡스크롤 MMORPG</p>' +
+      (site ? '<div class="row"><input id="aid" maxlength="16" placeholder="아이디" autocomplete="username" value="' + (saved.id || '') + '"><input id="apw" type="password" maxlength="64" placeholder="' + (saved.token ? '비밀번호 (저장된 로그인은 비워 둬도 됨)' : '비밀번호') + '" autocomplete="current-password"></div>' +
+        '<div class="row"><button class="btn big" id="b-login">로그인</button><button class="btn" id="b-signup">새 계정 만들기</button></div>' : '') +
       '<div class="row"><button class="btn big" id="b-off">오프라인 플레이</button><button class="btn big" id="b-host">방 만들기</button></div>' +
       '<div class="row"><input id="code" maxlength="5" placeholder="친구의 방 코드" value="' + code + '"><button class="btn big" id="b-join">방 참가</button></div>' +
-      '<div class="row"><input id="srv" placeholder="ws://서버주소:8080" value="' + url + '"><button class="btn" id="b-on">서버 접속</button></div>' +
+      (site ? '' : '<div class="row"><input id="srv" placeholder="ws://서버주소:8080" value="' + url + '"><button class="btn" id="b-on">서버 접속</button></div>') +
       '<p id="tmsg" class="small"></p>' +
-      '<p class="small dim">방 만들기: 내 월드를 열고 코드를 친구에게 보내면 끝 (설치·서버 필요 없음, 방장은 게임 화면을 켜 둔다). 방 참가: 친구에게 받은 코드를 넣는다. 오프라인: 이 기기에 월드가 저장되고, 여관에서 AI 모험가를 고용해 파티를 꾸릴 수 있다. 서버 접속: orthea/server를 실행한 서버.</p></div>';
+      '<p class="small dim">' + (site ? '로그인: 캐릭터가 서버에 저장되어 어느 브라우저·기기에서든 이어서 한다. ' : '') + '방 만들기: 내 월드를 열고 코드를 친구에게 보내면 끝 (설치·서버 필요 없음, 방장은 게임 화면을 켜 둔다). 방 참가: 친구에게 받은 코드를 넣는다. 오프라인: 이 기기에 월드가 저장되고, 여관에서 AI 모험가를 고용해 파티를 꾸릴 수 있다.' + (site ? '' : ' 서버 접속: orthea/server를 실행한 서버.') + '</p></div>';
     document.getElementById('b-off').onclick = function () { connect(new O.net.Local()); };
     document.getElementById('b-host').onclick = function () { var net = new O.net.Local(); connect(net); net.host(roomState); };
     document.getElementById('b-join').onclick = function () { join(document.getElementById('code').value); };
-    document.getElementById('b-on').onclick = function () {
+    if (site) {
+      document.getElementById('b-login').onclick = function () { login(false); };
+      document.getElementById('b-signup').onclick = function () { login(true); };
+      document.getElementById('apw').onkeydown = function (e) { if (e.key === 'Enter') login(false); };
+    } else document.getElementById('b-on').onclick = function () {
       var u = document.getElementById('srv').value.trim(), net; if (!u) return;
       try { localStorage.setItem('orthea.server', u); } catch (e) { /* no storage */ }
       try { net = new O.net.Remote(u, function (s) { if (G.net === net && (s === 'close' || s === 'error')) note('서버 연결 ' + (s === 'close' ? '종료' : '오류'), 'bad'); }); } catch (e) { return note('주소 형식: ws://서버주소:8080', 'bad'); }
       connect(net);
     };
     if (q && !title.invited) { title.invited = true; join(q[1]); }
+    else if (site && saved.token && !title.resumed) { title.resumed = true; account({ op: 'resume', token: saved.token }); } // remembered login, once per page load so 뒤로 still reaches this screen
+  }
+  // ---- site accounts: the server checks the id and password, then lists that account's characters
+  function session() { try { return JSON.parse(localStorage.getItem('orthea.session')) || {}; } catch (e) { return {}; } }
+  function login(create) {
+    var id = document.getElementById('aid').value.trim(), pw = document.getElementById('apw').value, s = session();
+    if (!pw && !create && s.token && id === s.id) return account({ op: 'resume', token: s.token });
+    if (!/^[0-9A-Za-z가-힣_]{3,16}$/.test(id)) return note('아이디는 한글·영문·숫자 3~16자예요', 'bad');
+    if (pw.length < 4) return note('비밀번호는 4자 이상이에요', 'bad');
+    account({ op: 'login', id: id, pw: pw, create: create });
+  }
+  function account(first) {
+    var net;
+    try { net = new O.net.Remote(O.siteServer, function (s) { if (G.net === net && (s === 'close' || s === 'error')) note('서버 연결 ' + (s === 'close' ? '종료' : '오류') + ' — 다시 로그인해 주세요', 'bad'); }); } catch (e) { return note('서버 연결 오류', 'bad'); }
+    first.old = net.key; // this browser's characters from before accounts move into the account
+    note(first.create ? '계정 만드는 중…' : '로그인 중…');
+    connect(net, first);
+  }
+  function onAccount(m) {
+    try { if (m.ok) localStorage.setItem('orthea.session', JSON.stringify({ id: m.id, token: m.token })); else if (m.drop) localStorage.removeItem('orthea.session'); } catch (e) { /* no storage: log in each visit */ }
+    G.account = m.ok ? m.id : null;
+    if (m.why) note(m.why, 'bad');
   }
   // connection trouble shows where the player is looking: in the title box while it is open (the HUD is hidden then)
   function note(text, kind) {
@@ -75,14 +104,15 @@ O.game = (function () {
     else if (s === 'leave') UI.toast('친구가 나갔다', 'info');
     else if (s === 'error') note('방 열기 실패 (' + why + ') — 인터넷 연결 확인. 혼자서는 계속 할 수 있다', 'bad');
   }
-  function connect(net) {
+  function connect(net, first) {
     if (G.net) G.net.close();
-    G.net = net; G.offline = net.offline;
-    G.send({ op: 'hello', key: net.key });
+    G.net = net; G.offline = net.offline; G.account = null;
+    G.send(first || { op: 'hello', key: net.key });
     G.awaitChars = true;
   }
   function charSelect(list) {
-    var h = '<div class="tbox"><h2>캐릭터 선택</h2>' + (G.net && G.net.code ? '<p class="gold">방 코드 <b>' + G.net.code + '</b> — 친구에게 알려 주면 바로 들어온다</p>' : '') + '<p id="tmsg" class="small"></p>';
+    var h = '<div class="tbox"><h2>캐릭터 선택</h2>' + (G.net && G.net.code ? '<p class="gold">방 코드 <b>' + G.net.code + '</b> — 친구에게 알려 주면 바로 들어온다</p>' : '') +
+      (G.account ? '<p class="small">계정 <b>' + G.account + '</b> · 어느 브라우저에서든 이 아이디로 로그인하면 같은 캐릭터 <button class="btn tiny" id="b-logout">로그아웃</button></p>' : '') + '<p id="tmsg" class="small"></p>';
     list.forEach(function (c) { h += '<div class="li"><span><b>' + c.name + '</b> Lv ' + c.level + ' · ' + c.job + ' · ' + c.sub + '</span><button class="btn" data-join="' + c.id + '">입장</button><button class="btn warn tiny" data-del="' + c.id + '">삭제</button></div>'; });
     h += '<h3>새 모험가</h3><div class="row"><input id="cname" maxlength="12" placeholder="이름"><select id="cskin"><option value="0">피부 1</option><option value="1">피부 2</option><option value="2">피부 3</option><option value="3">피부 4</option></select>' +
       '<select id="chair"><option value="0">흑발</option><option value="1">갈색</option><option value="2">금발</option><option value="3">은발</option><option value="4">적발</option><option value="5">청발</option></select>' +
@@ -96,6 +126,7 @@ O.game = (function () {
       G.send({ op: 'create', name: n, look: { skin: +document.getElementById('cskin').value, hair: +document.getElementById('chair').value, color: Math.floor(Math.random() * 8) } });
     };
     document.getElementById('b-back').onclick = G.toTitle; // also closes the room or connection
+    if (G.account) document.getElementById('b-logout').onclick = function () { G.send({ op: 'logout' }); onAccount({ drop: true }); G.toTitle(); };
   }
   G.toTitle = function () { UI.closePanel(); UI.closeModal(); if (G.net) G.net.close(); G.net = null; G.char = null; title(); };
   // invite: a one-tap link where the game has a public https address, otherwise just the code
@@ -111,6 +142,7 @@ O.game = (function () {
   function handle(m) {
     switch (m.t) {
       case 'chars': if (G.awaitChars || !G.running) charSelect(m.list); break;
+      case 'account': onAccount(m); break;
       case 'welcome': G.char = m.char; G.registry = m.registry; G.awaitChars = false; G.running = true; document.getElementById('title').className = ''; UI.toast(G.net.code ? '방 ' + G.net.code + ' 열림 — 오른쪽 위를 눌러 친구에게 공유' : G.offline ? '오프라인 월드에 입장했다.' : '온라인 월드에 입장했다.', 'good'); break;
       case 'char': var off = G.char && G.char.offer; G.char = m.char; if (!off && m.char.offer && !UI.isOpen()) UI.offer(m.char.offer); UI.refresh(); break;
       case 'map': enterMap(m); break;
