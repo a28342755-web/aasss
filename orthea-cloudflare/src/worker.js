@@ -14,7 +14,7 @@ const LOGIN_TRIES = 5;     // password attempts per connection
 const LOCK_FAILS = 10, LOCK_MS = 10 * 60000; // an account locks for 10 min after 10 wrong passwords in a row
 const SESSION_MS = 30 * 86400000;            // "remember me" token lifetime
 const ID_RE = /^[0-9a-z가-힣_]{3,16}$/;
-// admin: the ADMIN_KEY secret (wrangler secret put ADMIN_KEY) lets its holder give any item or Or to any character
+// admin: the ADMIN_KEY secret (wrangler secret put ADMIN_KEY) lets its holder give any item, Or, levels or EXP to any character
 const ADMIN_TRIES = 5;     // key attempts per connection; the key is long and random, so this only caps wasted work
 const GIVE_MAX = 1e9;      // most of one thing per give (keeps saves finite)
 const enc = new TextEncoder();
@@ -143,7 +143,7 @@ export class OrtheaWorld extends DurableObject {
   }
 
   // admin: the first message carries the key; after that this connection may list characters and give (do: 'give', char, item, n).
-  // item is an item id or 'or' (money). Replies carry the character list so the form stays current.
+  // item is an item id, 'or' (money), 'level' (levels to add) or 'exp'. Replies carry the character list so the form stays current.
   async admin(c, m, reply) {
     const w = this.world;
     if (!c.admin) {
@@ -159,7 +159,15 @@ export class OrtheaWorld extends DurableObject {
     if (!ch) return reply({ ok: false, why: '그 캐릭터가 없어요' });
     if (!Number.isInteger(n) || n < 1 || n > GIVE_MAX) return reply({ ok: false, why: '수량은 1~' + GIVE_MAX.toLocaleString() + ' 사이 숫자예요' });
     let what, got = n;
-    if (m.item === 'or') { ch.or += n; what = n.toLocaleString() + ' Or'; } else {
+    if (m.item === 'or') { ch.or += n; what = n.toLocaleString() + ' Or'; } else if (m.item === 'level' || m.item === 'exp') {
+      // through the game's own level-up (stat points, job offers, a full heal when online)
+      const max = O.DATA.T.maxLevel, lv = ch.level;
+      if (lv >= max) return reply({ ok: false, why: ch.name + '은(는) 이미 최고 레벨(' + max + ')이에요' });
+      let exp = n;
+      if (m.item === 'level') { exp = 0; for (let L = lv; L < Math.min(max, lv + n); L++) exp += O.stats.expToNext(L); } // progress toward the next level is kept
+      w.addExp(ch, exp, '관리자 선물', true);
+      what = (m.item === 'level' ? '레벨 +' + (ch.level - lv) : '경험치 ' + n.toLocaleString()) + (ch.level > lv ? ' (Lv ' + lv + ' → ' + ch.level + ')' : '');
+    } else {
       const items = O.content.items, d = typeof m.item === 'string' && Object.prototype.hasOwnProperty.call(items, m.item) ? items[m.item] : null;
       if (!d) return reply({ ok: false, why: '없는 아이템이에요' });
       if (d.onlyOne) { // one per server: allowed only while nobody holds it, then registered like a find

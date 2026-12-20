@@ -285,23 +285,24 @@ O.ui = (function () {
   }
   // ---------------- admin: give any item or Or to any character (the server checks the key; this only draws the form) ----------------
   var CAT = { mat: '재료', con: '소모품', tool: '도구', trade: '교역품', key: '증서', book: '책', wpn: '무기', shd: '방패', art: '장신구', fas: '패션', oo: '온리원' };
+  var ADM_EXTRA = [['or', 'Or (돈)', 'Or 돈 골드'], ['level', '레벨 (올릴 만큼)', '레벨 렙'], ['exp', '경험치 (EXP)', '경험치 EXP exp']]; // [value, label, words that find it]
   function admItems(q, sel) {
     q = (q || '').trim();
-    var h = !q || 'Or 돈 골드'.indexOf(q) >= 0 ? '<option value="or">Or (돈)</option>' : '';
+    var h = ADM_EXTRA.filter(function (e) { return !q || e[2].indexOf(q) >= 0; }).map(function (e) { return '<option value="' + e[0] + '"' + (e[0] === sel ? ' selected' : '') + '>' + e[1] + '</option>'; }).join('');
     for (var id in C.items) if (!q || C.items[id].name.indexOf(q) >= 0) h += '<option value="' + id + '"' + (id === sel ? ' selected' : '') + '>' + esc(C.items[id].name) + ' · ' + (CAT[C.items[id].cat] || C.items[id].cat) + '</option>';
     return h;
   }
   function tabAdmin() {
     if (!G.account) return '<p class="small">관리자 기능은 사이트 서버에 로그인했을 때만 써요.</p>';
     var a = G.admin || {}, f = a.form || {}, note = a.why ? '<p class="small bad">' + esc(a.why) + '</p>' : a.msg ? '<p class="small good">' + esc(a.msg) + '</p>' : '';
-    if (!a.chars) return '<h3>관리자</h3><p class="small">관리자 키를 넣으면 아무 캐릭터에게나 아이템·돈(Or)을 원하는 만큼 줄 수 있어요.</p>' + note +
+    if (!a.chars) return '<h3>관리자</h3><p class="small">관리자 키를 넣으면 아무 캐릭터에게나 아이템·돈(Or)·레벨·경험치를 원하는 만큼 줄 수 있어요.</p>' + note +
       '<div class="row"><input id="admkey" type="password" autocomplete="off" placeholder="관리자 키">' + B('admKey', '확인') + '</div>';
-    return '<h3>관리자 — 아이템·돈 주기</h3>' + note +
+    return '<h3>관리자 — 아이템·돈·레벨 주기</h3>' + note +
       '<p class="small">받을 캐릭터 (● 접속 중)</p><div class="row"><select id="admchar">' + a.chars.map(function (c) {
         return '<option value="' + esc(c.id) + '"' + (c.id === f.char ? ' selected' : '') + '>' + (c.on ? '● ' : '') + esc(c.name) + ' · Lv' + c.level + (c.acct ? ' · ' + esc(c.acct) : '') + '</option>';
       }).join('') + '</select>' + B('admList', '새로고침') + '</div>' +
       '<p class="small">줄 것 (이름 일부를 치면 목록이 줄어요)</p><div class="row"><input id="admq" placeholder="예: 포션" value="' + esc(f.q || '') + '"><select id="admitem">' + admItems(f.q, f.item) + '</select></div>' +
-      '<p class="small">개수 (돈이면 금액)</p><div class="row"><input id="admn" type="number" min="1" max="1000000000" inputmode="numeric" value="' + esc(f.n || 1) + '">' + B('admGive', '주기') + '</div>' +
+      '<p class="small">개수 (돈은 금액, 레벨은 올릴 만큼)</p><div class="row"><input id="admn" type="number" min="1" max="1000000000" inputmode="numeric" value="' + esc(f.n || 1) + '">' + B('admGive', '주기') + '</div>' +
       '<p class="small dim">접속하지 않은 캐릭터에게도 줄 수 있어요. 다음 접속 때 가방·일지에 보여요.</p>';
   }
   function tabSettings(ch) {

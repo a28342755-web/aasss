@@ -251,10 +251,9 @@ O.World = (function () {
 
   // ---------- progression glue ----------
   P.addCounter = function (ch, key, n) { ch.counters[key] = (ch.counters[key] || 0) + (n || 1); };
-  P.addExp = function (ch, amount, why) {
+  P.addExp = function (ch, amount, why, exact) { // exact: no life-skill EXP bonus (admin gifts give what was typed)
     if (amount <= 0) return;
-    var st = O.derive.sheet(ch);
-    amount = Math.round(amount * (1 + (st.life.exp || 0) / 100));
+    if (!exact) amount = Math.round(amount * (1 + (O.derive.sheet(ch).life.exp || 0) / 100));
     var ups = O.prog.addExp(ch, amount);
     this.send(ch.id, { t: 'exp', v: amount, why: why });
     if (ups) {

@@ -1,6 +1,6 @@
 // Usage: ADMIN_KEY=<the server's key> node test/admin.mjs     (WS_URL overrides ws://127.0.0.1:8787/ws)
 // Local server with a key: npx wrangler dev --var ADMIN_KEY:<key>
-// Admin: the key unlocks a connection, which then gives Or or any item to any character, online or not;
+// Admin: the key unlocks a connection, which then gives Or, levels, EXP or any item to any character, online or not;
 // wrong keys, the per-connection try cap, bad input, full bags and one-per-server items are refused.
 import assert from 'node:assert/strict';
 
@@ -52,7 +52,28 @@ const give = async (item, n, char = cid) => { a.send({ op: 'admin', do: 'give', 
 let r = await give('or', 1500);
 assert.ok(r.ok && /1,500 Or/.test(r.msg), JSON.stringify(r));
 assert.match((await p.next('msg', (m) => /관리자 선물/.test(m.text))).text, /1,500 Or/, 'the player is told');
-assert.equal((await p.next('char', (m) => m.char.or === or0 + 1500)).char.or, or0 + 1500, 'Or arrives online');
+const c1 = (await p.next('char', (m) => m.char.or === or0 + 1500)).char;
+
+// EXP and levels: exact amounts, through the game's own level-up (stat points), capped at the game's max level
+await import('../src/sim.js'); // the game's rules; npm run build makes it
+const { maxLevel, pointsPerLevel } = globalThis.O.DATA.T, toNext = globalThis.O.stats.expToNext;
+const L = c1.level, grew = (pred) => p.next('char', (m) => pred(m.char)).then((m) => m.char);
+r = await give('exp', 1);
+assert.ok(r.ok && /경험치 1 지급$/.test(r.msg), JSON.stringify(r));
+assert.equal((await p.next('exp', (m) => m.why === '관리자 선물')).v, 1, 'exact EXP, no bonus');
+await grew((c) => c.exp === c1.exp + 1 && c.level === L);
+r = await give('exp', toNext(L) - c1.exp - 1); // exactly one level
+assert.ok(r.ok && r.msg.includes(`(Lv ${L} → ${L + 1})`), JSON.stringify(r));
+await grew((c) => c.level === L + 1 && c.exp === 0 && c.points === c1.points + pointsPerLevel);
+await give('exp', 5);
+r = await give('level', 3);
+assert.ok(r.ok && r.msg.includes(`레벨 +3 (Lv ${L + 1} → ${L + 4})`), JSON.stringify(r));
+await grew((c) => c.level === L + 4 && c.exp === 5 && c.points === c1.points + 4 * pointsPerLevel); // progress kept
+r = await give('level', 5000);
+assert.ok(r.ok && r.msg.includes(`레벨 +${maxLevel - L - 4} (Lv ${L + 4} → ${maxLevel})`), JSON.stringify(r));
+await grew((c) => c.level === maxLevel && c.exp === 0 && c.points === c1.points + (maxLevel - L) * pointsPerLevel);
+assert.match((await give('level', 1)).why, /이미 최고 레벨\(999\)/, 'no level past the cap');
+assert.match((await give('exp', 5)).why, /이미 최고 레벨/, 'no EXP at the cap');
 
 r = await give('mat_hide', 250);
 assert.ok(r.ok, JSON.stringify(r));
