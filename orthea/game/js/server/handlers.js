@@ -630,7 +630,7 @@ O.handlers = (function () {
   H._switchJob = function (ch, jid, how) {
     var job = jobById[jid], cur = ch.job ? jobById[ch.job] : null;
     var promotion = job.prereq && ch.job && job.prereq.indexOf(ch.job) >= 0;
-    var free = promotion || ch.freeReclass && ch.level < T.freeReclassBefore || !ch.job;
+    var free = how === 'admin' || promotion || ch.freeReclass && ch.level < T.freeReclassBefore || !ch.job; // admin: no fee, cooldown or frozen skills
     if (!free) {
       var wait = ch.lastReclass + T.econ.reclassCooldownH * 3600000 - Date.now();
       if (wait > 0) return this.toast(ch.id, '재전향 쿨다운: ' + Math.ceil(wait / 3600000) + '시간 남음', 'bad');
@@ -648,7 +648,7 @@ O.handlers = (function () {
     if (ch.job) ch.jobHistory.push(ch.job);
     ch.job = jid; ch.inherited = keep; ch.freeReclass = false; ch.evoLv = ch.level;
     if (job.kind === 'combat' && job.tier === 1) ch.offerShown = 0;
-    this.log(ch, (how === 'discovery' ? '전향: ' : '재전향: ') + job.name);
+    this.log(ch, ({ discovery: '전향: ', admin: '관리자 전향: ' }[how] || '재전향: ') + job.name);
     this.toast(ch.id, job.name + '(으)로 전향했다.', 'level');
     this.refresh(ch); this.checkDiscovery(ch);
   };

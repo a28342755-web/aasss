@@ -1,6 +1,6 @@
 // Usage: ADMIN_KEY=<the server's key> node test/admin.mjs     (WS_URL overrides ws://127.0.0.1:8787/ws)
 // Local server with a key: npx wrangler dev --var ADMIN_KEY:<key>
-// Admin: the key unlocks a connection, which then gives Or, levels, EXP or any item to any character, online or not;
+// Admin: the key unlocks a connection, which then gives Or, levels, EXP, a job or any item to any character, online or not;
 // wrong keys, the per-connection try cap, bad input, full bags and one-per-server items are refused.
 import assert from 'node:assert/strict';
 
@@ -75,6 +75,22 @@ await grew((c) => c.level === maxLevel && c.exp === 0 && c.points === c1.points 
 assert.match((await give('level', 1)).why, /이미 최고 레벨\(999\)/, 'no level past the cap');
 assert.match((await give('exp', 5)).why, /이미 최고 레벨/, 'no EXP at the cap');
 
+// jobs: the game's own switch, any job from any job, without fee or cooldown; kept in the player's unlocked list
+const special = globalThis.O.DATA.jobs.jobs.find((j) => j.kind === 'special' && j.tier === 3);
+r = await give('job:squire', 999); // the amount is ignored
+assert.ok(r.ok && r.msg.includes('직업 「스콰이어」'), JSON.stringify(r));
+let cj = await grew((c) => c.job === 'squire');
+assert.equal(cj.unlocked.squire, 1, 'unlocked, so the player can come back to it');
+const orBefore = cj.or;
+assert.ok((await give('job:' + special.id)).ok, 'a third-tier special job straight from a first-tier one');
+await grew((c) => c.job === special.id);
+assert.ok((await give('job:guardian')).ok, 'again right away: no cooldown');
+cj = await grew((c) => c.job === 'guardian');
+assert.equal(cj.or, orBefore, 'no fee');
+assert.deepEqual(cj.jobHistory.slice(-2), ['squire', special.id], 'history kept');
+assert.match((await give('job:guardian')).why, /이미 가디언/, 'same job refused');
+for (const bad of ['job:nope', 'job:__proto__', 'job:']) assert.match((await give(bad)).why, /없는 직업/, bad);
+
 r = await give('mat_hide', 250);
 assert.ok(r.ok, JSON.stringify(r));
 let ch = (await p.next('char', (m) => count(m.char, 'mat_hide') === 250)).char;
@@ -103,6 +119,7 @@ await new Promise((res) => setTimeout(res, 300));
 a.send({ op: 'admin' });
 assert.equal((await a.next('admin')).chars.find((c) => c.id === qid).on, false, 'shown offline');
 assert.ok((await give('or', 77, qid)).ok);
+assert.ok((await give('job:squire', 1, qid)).ok);
 
 // one per server: only while nobody holds it, and then it is registered as held
 const oo = Object.keys(qw.registry.onlyOne).find((k) => !qw.registry.onlyOne[k].held);
@@ -116,7 +133,8 @@ q2.send({ op: 'hello', key: qKey }); await q2.next('chars');
 q2.send({ op: 'join', id: qid });
 const bw = await q2.next('welcome'), back = bw.char;
 assert.equal(back.or, qw.char.or + 77, 'offline Or kept');
-assert.match(back.journal[0].text, /관리자 지급/, 'journal says so');
+assert.equal(back.job, 'squire', 'offline job kept');
+assert.ok(back.journal.some((j) => /관리자 지급: 77 Or/.test(j.text)), 'journal says so');
 if (oo) {
   assert.equal(count(back, 'oo_' + oo), 1, 'exactly one copy');
   assert.equal(bw.registry.onlyOne[oo].held, true, 'registered as held');

@@ -14,7 +14,7 @@ const LOGIN_TRIES = 5;     // password attempts per connection
 const LOCK_FAILS = 10, LOCK_MS = 10 * 60000; // an account locks for 10 min after 10 wrong passwords in a row
 const SESSION_MS = 30 * 86400000;            // "remember me" token lifetime
 const ID_RE = /^[0-9a-z가-힣_]{3,16}$/;
-// admin: the ADMIN_KEY secret (wrangler secret put ADMIN_KEY) lets its holder give any item, Or, levels or EXP to any character
+// admin: the ADMIN_KEY secret (wrangler secret put ADMIN_KEY) lets its holder give any item, Or, levels or EXP to any character, or set its job
 const ADMIN_TRIES = 5;     // key attempts per connection; the key is long and random, so this only caps wasted work
 const GIVE_MAX = 1e9;      // most of one thing per give (keeps saves finite)
 const enc = new TextEncoder();
@@ -143,7 +143,7 @@ export class OrtheaWorld extends DurableObject {
   }
 
   // admin: the first message carries the key; after that this connection may list characters and give (do: 'give', char, item, n).
-  // item is an item id, 'or' (money), 'level' (levels to add) or 'exp'. Replies carry the character list so the form stays current.
+  // item is an item id, 'or' (money), 'level' (levels to add), 'exp' or 'job:<job id>'. Replies carry the character list so the form stays current.
   async admin(c, m, reply) {
     const w = this.world;
     if (!c.admin) {
@@ -154,12 +154,19 @@ export class OrtheaWorld extends DurableObject {
       c.admin = true;
     }
     if (m.do !== 'give') return reply({ ok: true, chars: this.adminChars() });
-    const ch = typeof m.char === 'string' ? w.charById(m.char) : null;
-    let n = Number(m.n);
+    const ch = typeof m.char === 'string' ? w.charById(m.char) : null, job = typeof m.item === 'string' && m.item.startsWith('job:') ? m.item.slice(4) : null;
+    let n = job !== null ? 1 : Number(m.n); // a job ignores the amount
     if (!ch) return reply({ ok: false, why: '그 캐릭터가 없어요' });
     if (!Number.isInteger(n) || n < 1 || n > GIVE_MAX) return reply({ ok: false, why: '수량은 1~' + GIVE_MAX.toLocaleString() + ' 사이 숫자예요' });
     let what, got = n;
-    if (m.item === 'or') { ch.or += n; what = n.toLocaleString() + ' Or'; } else if (m.item === 'level' || m.item === 'exp') {
+    if (job !== null) { // the game's own job switch (skills, history, avatar), from any job to any job, without fee or cooldown
+      const def = O.DATA.jobs.jobs.find((j) => j.id === job);
+      if (!def) return reply({ ok: false, why: '없는 직업이에요' });
+      if (ch.job === job) return reply({ ok: false, why: ch.name + '은(는) 이미 ' + def.name + '이에요' });
+      ch.unlocked[job] = 1; // stays in the player's list, so they can switch back to it later
+      O.handlers._switchJob.call(w, ch, job, 'admin');
+      what = '직업 「' + def.name + '」';
+    } else if (m.item === 'or') { ch.or += n; what = n.toLocaleString() + ' Or'; } else if (m.item === 'level' || m.item === 'exp') {
       // through the game's own level-up (stat points, job offers, a full heal when online)
       const max = O.DATA.T.maxLevel, lv = ch.level;
       if (lv >= max) return reply({ ok: false, why: ch.name + '은(는) 이미 최고 레벨(' + max + ')이에요' });
