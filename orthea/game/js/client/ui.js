@@ -1,4 +1,4 @@
-// DOM UI: HUD, menu tabs (character/skills/job/bag/journal/map/reputation/party/settings), NPC dialogue, service windows
+// DOM UI: HUD, menu tabs (character/skills/job/bag/journal/map/reputation/party/settings, admin for the site owner), NPC dialogue, service windows
 // (request, special quest, shop, repair, house, inn, bank, altar, craft, auction, gamble, stage), job offer / unlock / death.
 var O = globalThis.O || (globalThis.O = {});
 
@@ -25,6 +25,7 @@ O.ui = (function () {
       var arg = b.getAttribute('data-arg'); O.audio.play('ui');
       cmd(b.getAttribute('data-cmd'), arg ? JSON.parse(arg) : undefined, b);
     });
+    document.body.addEventListener('input', function (e) { if (e.target.id === 'admq') $('admitem').innerHTML = admItems(e.target.value); });
   }
   // ---------------- HUD ----------------
   function hud(ch, av, clock, sub, envFx) {
@@ -87,8 +88,8 @@ O.ui = (function () {
   function closePanel() { panelOpen = false; $('panel').classList.remove('open'); O.input.setEnabled(true); shopCtx = null; }
   function renderPanel() {
     var ch = G.char; if (!ch) return;
-    var tabs = TABS.map(function (t) { return '<button class="tab' + (t[0] === curTab ? ' on' : '') + '" data-cmd="tab" data-arg=\'"' + t[0] + '"\'>' + t[1] + '</button>'; }).join('');
-    var body = ({ char: tabChar, skills: tabSkills, job: tabJob, bag: tabBag, journal: tabJournal, map: tabMap, lore: tabLore, rep: tabRep, party: tabParty, settings: tabSettings }[curTab] || tabChar)(ch);
+    var tabs = TABS.concat(G.account ? [['admin', '관리자']] : []).map(function (t) { return '<button class="tab' + (t[0] === curTab ? ' on' : '') + '" data-cmd="tab" data-arg=\'"' + t[0] + '"\'>' + t[1] + '</button>'; }).join('');
+    var body = ({ char: tabChar, skills: tabSkills, job: tabJob, bag: tabBag, journal: tabJournal, map: tabMap, lore: tabLore, rep: tabRep, party: tabParty, settings: tabSettings, admin: tabAdmin }[curTab] || tabChar)(ch);
     $('panel').innerHTML = '<div class="phead">' + tabs + B('close', '✕', undefined, 'x') + '</div><div class="pbody">' + body + '</div>';
   }
   function tabChar(ch) {
@@ -281,6 +282,27 @@ O.ui = (function () {
     if (!(ch.companions || []).length) h += '<p class="dim">동료가 없다. 마을 여관에서 모험가를 고용할 수 있다 (오프라인 파티).</p>';
     if (!G.offline || G.net.code) h += '<div class="row"><input id="invname" placeholder="플레이어 이름">' + B('invite', '초대') + B('party', '파티 탈퇴', { do: 'leave' }) + '</div>';
     return h;
+  }
+  // ---------------- admin: give any item or Or to any character (the server checks the key; this only draws the form) ----------------
+  var CAT = { mat: '재료', con: '소모품', tool: '도구', trade: '교역품', key: '증서', book: '책', wpn: '무기', shd: '방패', art: '장신구', fas: '패션', oo: '온리원' };
+  function admItems(q, sel) {
+    q = (q || '').trim();
+    var h = !q || 'Or 돈 골드'.indexOf(q) >= 0 ? '<option value="or">Or (돈)</option>' : '';
+    for (var id in C.items) if (!q || C.items[id].name.indexOf(q) >= 0) h += '<option value="' + id + '"' + (id === sel ? ' selected' : '') + '>' + esc(C.items[id].name) + ' · ' + (CAT[C.items[id].cat] || C.items[id].cat) + '</option>';
+    return h;
+  }
+  function tabAdmin() {
+    if (!G.account) return '<p class="small">관리자 기능은 사이트 서버에 로그인했을 때만 써요.</p>';
+    var a = G.admin || {}, f = a.form || {}, note = a.why ? '<p class="small bad">' + esc(a.why) + '</p>' : a.msg ? '<p class="small good">' + esc(a.msg) + '</p>' : '';
+    if (!a.chars) return '<h3>관리자</h3><p class="small">관리자 키를 넣으면 아무 캐릭터에게나 아이템·돈(Or)을 원하는 만큼 줄 수 있어요.</p>' + note +
+      '<div class="row"><input id="admkey" type="password" autocomplete="off" placeholder="관리자 키">' + B('admKey', '확인') + '</div>';
+    return '<h3>관리자 — 아이템·돈 주기</h3>' + note +
+      '<p class="small">받을 캐릭터 (● 접속 중)</p><div class="row"><select id="admchar">' + a.chars.map(function (c) {
+        return '<option value="' + esc(c.id) + '"' + (c.id === f.char ? ' selected' : '') + '>' + (c.on ? '● ' : '') + esc(c.name) + ' · Lv' + c.level + (c.acct ? ' · ' + esc(c.acct) : '') + '</option>';
+      }).join('') + '</select>' + B('admList', '새로고침') + '</div>' +
+      '<p class="small">줄 것 (이름 일부를 치면 목록이 줄어요)</p><div class="row"><input id="admq" placeholder="예: 포션" value="' + esc(f.q || '') + '"><select id="admitem">' + admItems(f.q, f.item) + '</select></div>' +
+      '<p class="small">개수 (돈이면 금액)</p><div class="row"><input id="admn" type="number" min="1" max="1000000000" inputmode="numeric" value="' + esc(f.n || 1) + '">' + B('admGive', '주기') + '</div>' +
+      '<p class="small dim">접속하지 않은 캐릭터에게도 줄 수 있어요. 다음 접속 때 가방·일지에 보여요.</p>';
   }
   function tabSettings(ch) {
     var h = '<h3>조작</h3><p class="small">이동 ←→↑↓/WASD · 점프 Space · 공격 J/Z · 회피 K/X · 가드 L/C(누르기) · 스킬 1~5 · 상호작용 F/E · 포션 Q · 권능 G · 온리원 기믹 H · 메뉴 Esc · 가방 Tab · 지도 M</p>';
@@ -478,9 +500,13 @@ O.ui = (function () {
       case 'warp': send({ op: 'timewarp', hours: a }); break;
       case 'title': G.toTitle(); break;
       case 'share': G.shareRoom(); break;
+      case 'admKey': send({ op: 'admin', key: $('admkey').value }); break;
+      case 'admList': send({ op: 'admin' }); break;
+      case 'admGive': var af = G.admin.form = { char: $('admchar').value, q: $('admq').value, item: $('admitem').value, n: $('admn').value };
+        send({ op: 'admin', do: 'give', char: af.char, item: af.item, n: +af.n }); break;
     }
   }
   return { init: init, hud: hud, toast: toast, log: log, openPanel: openPanel, closePanel: closePanel, renderPanel: renderPanel, dialog: dialog, service: service,
     offer: offer, unlock: unlock, dead: dead, modal: modal, closeModal: closeModal, isOpen: function () { return panelOpen || !!$('modal').className; }, cmd: cmd,
-    refresh: function () { if (panelOpen) renderPanel(); } };
+    refresh: function () { if (panelOpen && curTab !== 'admin') renderPanel(); } }; // the admin form keeps what is typed while the character updates
 })();

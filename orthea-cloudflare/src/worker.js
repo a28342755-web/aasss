@@ -14,6 +14,9 @@ const LOGIN_TRIES = 5;     // password attempts per connection
 const LOCK_FAILS = 10, LOCK_MS = 10 * 60000; // an account locks for 10 min after 10 wrong passwords in a row
 const SESSION_MS = 30 * 86400000;            // "remember me" token lifetime
 const ID_RE = /^[0-9a-z가-힣_]{3,16}$/;
+// admin: the ADMIN_KEY secret (wrangler secret put ADMIN_KEY) lets its holder give any item or Or to any character
+const ADMIN_TRIES = 5;     // key attempts per connection; the key is long and random, so this only caps wasted work
+const GIVE_MAX = 1e9;      // most of one thing per give (keeps saves finite)
 const enc = new TextEncoder();
 const hex = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
 const rand = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
@@ -69,13 +72,17 @@ export class OrtheaWorld extends DurableObject {
     const [client, ws] = Object.values(new WebSocketPair());
     ws.accept();
     const sid = this.world.connect((m) => { try { ws.send(JSON.stringify(m)); } catch { /* socket already gone */ } });
-    const c = { sid, budget: MSG_PER_SEC, tries: 0, token: null };
+    const c = { sid, budget: MSG_PER_SEC, tries: 0, token: null, adminTries: 0, admin: false };
     this.conns.set(ws, c);
     ws.addEventListener('message', (e) => {
       if (--c.budget < 0 || typeof e.data !== 'string' || e.data.length > MAX_MSG) return;
       let m; try { m = JSON.parse(e.data); } catch { return; }
       if (!m || typeof m.op !== 'string' || m.op === 'timewarp') return; // timewarp is offline-only
       if (m.op === 'login' || m.op === 'resume' || m.op === 'logout') return this.account(c, m, (r) => { try { ws.send(JSON.stringify({ t: 'account', ...r })); } catch { /* gone */ } });
+      if (m.op === 'admin') {
+        const reply = (r) => { try { ws.send(JSON.stringify({ t: 'admin', ...r })); } catch { /* gone */ } };
+        return this.admin(c, m, reply).catch((err) => { console.error('admin failed', err); reply({ ok: false, why: '서버 오류: ' + err.message }); });
+      }
       if (m.op === 'hello' && typeof m.key === 'string' && m.key.startsWith('acct:')) return; // account keys are granted by login only
       this.world.handle(sid, m);
     });
@@ -133,6 +140,55 @@ export class OrtheaWorld extends DurableObject {
     }
     reply({ ok: true, id: row.id, token });
     this.world.handle(c.sid, { op: 'hello', key: row.key });
+  }
+
+  // admin: the first message carries the key; after that this connection may list characters and give (do: 'give', char, item, n).
+  // item is an item id or 'or' (money). Replies carry the character list so the form stays current.
+  async admin(c, m, reply) {
+    const w = this.world;
+    if (!c.admin) {
+      const key = typeof this.env.ADMIN_KEY === 'string' ? this.env.ADMIN_KEY.trim() : '';
+      if (key.length < 16) return reply({ ok: false, why: '서버에 관리자 키가 아직 없어요' });
+      if (++c.adminTries > ADMIN_TRIES) return reply({ ok: false, why: '시도가 너무 많아요. 새로고침한 뒤 다시 해 주세요' });
+      if (typeof m.key !== 'string' || !same(await sha(m.key.trim()), await sha(key))) return reply({ ok: false, why: '관리자 키가 맞지 않아요' });
+      c.admin = true;
+    }
+    if (m.do !== 'give') return reply({ ok: true, chars: this.adminChars() });
+    const ch = typeof m.char === 'string' ? w.charById(m.char) : null;
+    let n = Number(m.n);
+    if (!ch) return reply({ ok: false, why: '그 캐릭터가 없어요' });
+    if (!Number.isInteger(n) || n < 1 || n > GIVE_MAX) return reply({ ok: false, why: '수량은 1~' + GIVE_MAX.toLocaleString() + ' 사이 숫자예요' });
+    let what, got = n;
+    if (m.item === 'or') { ch.or += n; what = n.toLocaleString() + ' Or'; } else {
+      const items = O.content.items, d = typeof m.item === 'string' && Object.prototype.hasOwnProperty.call(items, m.item) ? items[m.item] : null;
+      if (!d) return reply({ ok: false, why: '없는 아이템이에요' });
+      if (d.onlyOne) { // one per server: allowed only while nobody holds it, then registered like a find
+        const e = w.state.registry.onlyOne[d.onlyOne], holder = e && e.holder && w.charById(e.holder);
+        if (!e || holder) return reply({ ok: false, why: '서버에 하나뿐인 아이템이에요' + (holder ? '. 지금 ' + holder.name + '이(가) 가지고 있어요' : '') });
+        n = 1; got = w.give(ch, m.item, 1) ? 1 : 0;
+        if (got) {
+          e.holder = ch.id; e.since = Date.now(); e.respawnAt = 0;
+          const inst = w.instances[e.origin]; // its find spot on the map goes away
+          if (inst && inst.extraNodes) { inst.extraNodes = inst.extraNodes.filter((x) => x.oo !== d.onlyOne); O.worldEvents.pushNodes(w, inst); }
+        }
+      } else if (d.stack) got = w.give(ch, m.item, n) ? n : 0;
+      else { got = 0; while (got < n && w.give(ch, m.item, 1)) got++; } // one bag slot each, so count what fit
+      if (!got) return reply({ ok: false, why: ch.name + '의 가방이 가득 찼어요' });
+      what = d.name + ' ' + got.toLocaleString() + '개';
+    }
+    w.log(ch, '관리자 지급: ' + what);
+    w.toast(ch.id, '관리자 선물: ' + what, 'good');
+    w.pushChar(ch);
+    w.save();
+    reply({ ok: true, msg: ch.name + '에게 ' + what + ' 지급' + (got < n ? ' (가방이 차서 ' + (n - got).toLocaleString() + '개는 못 줌)' : ''), chars: this.adminChars() });
+  }
+  // shortcut: sends every character to the admin form; switch to a server-side name search past a few thousand characters
+  adminChars() {
+    const acct = {}, on = new Set();
+    for (const r of this.ctx.storage.sql.exec('SELECT id, key FROM acct')) acct[r.key] = r.id;
+    for (const s of Object.values(this.world.sessions)) if (s.charId) on.add(s.charId);
+    return Object.entries(this.world.state.chars).map(([id, ch]) => ({ id, name: ch.name, level: ch.level, acct: acct[ch.owner] || '', on: on.has(id) }))
+      .sort((a, b) => b.on - a.on || a.name.localeCompare(b.name));
   }
 
   // the world only ticks while someone is connected; the object then goes idle and is evicted, its state already saved
