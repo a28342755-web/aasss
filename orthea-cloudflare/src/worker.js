@@ -26,6 +26,9 @@ async function pbkdf2(pw, salt) {
   const k = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
   return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: PBKDF2_ITER }, k, 256));
 }
+// the skills whose proficiency the admin can set: the job's active ones and the ones kept from earlier jobs
+const profSkills = (ch) => { const inh = ch.inherited || []; return O.DATA.skills.filter((s) => (s.job === ch.job && s.slot[0] === 'a') || inh.includes(s.id)).map((s) => s.id); };
+const PROF_GROUPS = { weapon: '무기·전투', life: '생활', skill: '스킬', job: '직업', all: '모든' };
 function same(a, b) { let d = a.length ^ b.length; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i % (b.length || 1)); return d === 0; } // constant time
 
 export class OrtheaWorld extends DurableObject {
@@ -145,7 +148,8 @@ export class OrtheaWorld extends DurableObject {
   }
 
   // admin: the first message carries the key; after that each message names an action (do) and, for most, a character (char):
-  //   info · notice(text) · give/take(item: an item id, 'or', 'points', 'level', 'exp' or 'job:<id>'; n) · stat(stat, n) · rep(fac, n) · prof(prof or 'job:<id>', n)
+  //   info · notice(text) · give/take(item: an item id, 'or', 'points', 'level', 'exp' or 'job:<id>'; n) · stat(stat, n) · rep(fac, n)
+  //   prof(prof: a proficiency, 'job:<id>', 'skill:<id>' or 'all:<weapon|life|skill|job|all>'; n) · bot(job, n) · unbot(id, or none for all)
   //   rename(name) · title/untitle(text) · guardian(g: a guardian id, or '' to take it away) · heal · move(sub) · kick · delete · pw(pw) · ban · unban
   // Every reply carries the character list and one character in full (the named one, else the first), so the forms stay current.
   async admin(c, m, reply) {
@@ -240,12 +244,36 @@ export class OrtheaWorld extends DurableObject {
       O.rep.change(ch, { fac: f.id }, v - O.rep.fac(ch, f.id), { noZeroSum: true });
       O.worldEvents.checkGuardian(w, ch); w.checkDiscovery(ch);
       what = f.name + ' 평판 ' + v.toLocaleString() + ' (' + O.rep.stageInfo(O.rep.stageOf(v)).name + ')';
-    } else if (m.do === 'prof') { // a proficiency level, set outright; 'job:<id>' is that job's own proficiency (the next job tier asks for it)
-      const jd = typeof m.prof === 'string' && m.prof.startsWith('job:') ? O.DATA.jobs.jobs.find((j) => j.id === m.prof.slice(4)) : null;
-      if (!jd && !Object.prototype.hasOwnProperty.call(T.profs, m.prof)) return fail('없는 숙련도예요');
+    } else if (m.do === 'prof') { // proficiency levels, set outright: one, or a whole group at once ('all:<group>')
+      // one is a game proficiency, 'job:<id>' (a job's own; the next job tier asks for it) or 'skill:<id>' (a skill's own; 70 keeps it through a job change)
+      const p = typeof m.prof === 'string' ? m.prof : '', jobs = O.DATA.jobs.jobs, my = ch.job && jobs.find((j) => j.id === ch.job);
+      const nameOf = (k) => { const j = k.startsWith('job:') && jobs.find((x) => x.id === k.slice(4)), s = k.startsWith('skill:') && O.DATA.skills.find((x) => x.id === k.slice(6));
+        return j ? j.name + ' 직업' : s ? s.name + ' 스킬' : Object.prototype.hasOwnProperty.call(T.profs, k) ? T.profs[k] : null; };
+      const groups = { weapon: T.profsCombat, life: Object.keys(T.profs).filter((k) => !T.profsCombat.includes(k)), skill: profSkills(ch).map((id) => 'skill:' + id),
+        job: my ? jobs.filter((j) => j.family === my.family).map((j) => 'job:' + j.id) : [] };
+      groups.all = [].concat(groups.weapon, groups.life, groups.skill, groups.job);
+      const g = p.startsWith('all:') ? p.slice(4) : null;
+      if (g !== null ? !Object.prototype.hasOwnProperty.call(groups, g) : !nameOf(p)) return fail('없는 숙련도예요');
+      const keys = g !== null ? groups[g] : [p];
+      if (!keys.length) return fail(ch.name + '은(는) 직업이 없어서 ' + PROF_GROUPS[g] + ' 숙련도가 없어요');
       const v = num(0, T.profMax); if (v === null) return fail('숙련도는 0~' + T.profMax + ' 사이 숫자예요');
-      ch.profs[m.prof] = O.prog.cum(v); w.refresh(ch); w.checkDiscovery(ch);
-      what = (jd ? jd.name + ' 직업' : T.profs[m.prof]) + ' 숙련도 Lv ' + v;
+      for (const k of keys) if (k.startsWith('skill:')) (ch.skillProf = ch.skillProf || {})[k.slice(6)] = v; else ch.profs[k] = O.prog.cum(v);
+      w.refresh(ch); w.checkDiscovery(ch);
+      what = (g !== null ? PROF_GROUPS[g] + ' 숙련도 ' + keys.length + '개' : nameOf(p) + ' 숙련도') + ' Lv ' + v;
+    } else if (m.do === 'bot') { // AI party members (the inns' hired adventurers) of any combat job, free and anywhere; their level follows the character's
+      const jd = typeof m.job === 'string' && O.DATA.jobs.jobs.find((j) => j.id === m.job);
+      if (!jd || jd.kind !== 'combat') return fail('봇 동료는 전투 직업만 돼요');
+      const room = O.companions.CAP - (ch.companions || []).length;
+      if (room < 1) return fail(ch.name + '의 파티가 가득 찼어요 (봇 동료는 ' + O.companions.CAP + '명까지)');
+      const n = num(1, room); if (n === null) return fail('봇 동료는 1~' + room + '명 더 넣을 수 있어요');
+      const names = []; for (let k = 0; k < n; k++) names.push(O.companions.add(w, ch, jd).name);
+      w.refresh(ch);
+      what = '봇 동료 ' + jd.name + ' ' + n + '명 (' + names.join(', ') + ')';
+    } else if (m.do === 'unbot') { // one by id, or all of them; a newbie being escorted stays (their quest needs it)
+      const out = (ch.companions || []).filter((x) => !x.escort && (!m.id || x.id === m.id));
+      if (!out.length) return fail(m.id ? '그 봇 동료가 없어요' : ch.name + '에게 봇 동료가 없어요');
+      for (const x of out) O.companions.dismiss(w, ch, x.id);
+      what = '봇 동료 ' + (m.id ? out[0].name : out.length + '명') + ' 뺌';
     } else if (m.do === 'rename') {
       const name = typeof m.name === 'string' ? m.name.trim().slice(0, 12) : ''; // the game's own name length
       if (!name) return fail('새 이름을 써 주세요');
@@ -343,6 +371,7 @@ export class OrtheaWorld extends DurableObject {
     return { id: ch.id, name: ch.name, level: ch.level, exp: ch.exp, next: O.stats.expToNext(ch.level), job: ch.job, or: ch.or, points: ch.points,
       stats: ch.stats, rep: (ch.rep && ch.rep.fac) || {}, profs, sub: ch.sub, titles: ch.titles, bag, slots: ch.inv.length, invMax: ch.invMax,
       guardian: (O.DATA.world.guardians.find((g) => reg[g.id] === ch.id) || { id: '' }).id, gd,
+      skills: profSkills(ch), skillProf: ch.skillProf || {}, bots: (ch.companions || []).map((x) => ({ id: x.id, name: x.name, job: x.job, escort: !!x.escort })), botMax: O.companions.CAP,
       on: !!w.sessionOf(ch.id), dead: !!(av && av.dead), acct: a ? a.id : '', ban: !!a && a.lock >= BANNED };
   }
 

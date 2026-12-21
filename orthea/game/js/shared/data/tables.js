@@ -357,5 +357,6 @@ O.DATA.T = {
     smithing: '대장간 제작', alchemy: '약초 조합', jewelcraft: '보석 세공', tanning: '가죽 가공', woodwork: '목공', cooking: '요리',
     tinkering: '태엽 공작', architecture: '건축', tailoring: '재단·염색', research: '분석·발굴', performance: '연주', art: '예술',
     firstaid: '응급 처치', husbandry: '사육·유도'
-  }
+  },
+  profsCombat: ['sword', 'axe', 'spear', 'bow', 'staff', 'dagger', 'book', 'shield', 'unarmed', 'defense', 'magic'] // the weapon and combat ones above; the rest are life skills
 };

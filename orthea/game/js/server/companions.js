@@ -19,11 +19,17 @@ O.companions = (function () {
       job: cp.job, profs: profs, buffs: [], resists: [], or: 0, inherited: [], activesLost: false, skillProf: {} };
     return { st: O.derive.sheet(pseudo), skills: O.derive.activeSkills(pseudo) };
   }
+  var CAP = 5, seq = 0; // members besides the player: a party of 6
+  function add(world, ch, job) { // a new member of this job; it joins ch's map now when ch is in one, else when ch next enters a map
+    var cp = { id: ch.id + ':cp' + Date.now().toString(36) + (seq++).toString(36), name: NAMES[Math.floor(Math.random() * NAMES.length)], family: job.family, job: job.id, level: ch.level };
+    ch.companions = ch.companions || []; ch.companions.push(cp); ch.party = ch.party || ch.id;
+    var inst = world.instances[ch.sub]; if (inst && inst.avatars[ch.id]) place(world, inst, ch, cp);
+    return cp;
+  }
   function hire(world, ch, m) {
     var sub = O.DATA.world.subregions.find(function (s) { return s.id === ch.sub; });
     if (sub.kind !== 'safe') return world.toast(ch.id, '용병은 마을 여관에서만 고용할 수 있다.', 'bad');
-    var cap = 5;
-    if ((ch.companions || []).length >= cap) return world.toast(ch.id, '파티 정원(6인)이 가득 찼다. 레이드(8인)는 궁극 보스 지역에서 확장된다.', 'bad');
+    if ((ch.companions || []).length >= CAP) return world.toast(ch.id, '파티 정원(6인)이 가득 찼다. 레이드(8인)는 궁극 보스 지역에서 확장된다.', 'bad');
     var cost = 20 + ch.level * 2;
     if (ch.or < cost) return world.toast(ch.id, '고용비 ' + cost + ' Or 필요', 'bad');
     ch.or -= cost;
@@ -32,12 +38,7 @@ O.companions = (function () {
     var tier = ch.level >= 300 ? 3 : ch.level >= 100 ? 2 : 1;
     var cands = J.jobs.filter(function (j) { return j.family === fam.id && j.tier === tier; });
     var job = cands[Math.floor(Math.random() * cands.length)];
-    var cp = { id: ch.id + ':cp' + Date.now().toString(36), name: NAMES[Math.floor(Math.random() * NAMES.length)], family: fam.id, job: job.id, level: ch.level };
-    ch.companions = ch.companions || [];
-    ch.companions.push(cp);
-    ch.party = ch.party || ch.id;
-    var inst = world.instances[ch.sub];
-    if (inst) place(world, inst, ch, cp);
+    var cp = add(world, ch, job);
     world.toast(ch.id, cp.name + ' (' + job.name + ', Lv ' + cp.level + ') 고용! (−' + cost + ' Or)', 'good');
     world.refresh(ch);
   }
@@ -52,7 +53,7 @@ O.companions = (function () {
     var s = sheetFor(cp);
     var av = { id: cp.id, name: cp.name, companion: true, owner: ch.id, job: cp.job, look: { skin: U.hash(cp.id) % 4, hair: U.hash(cp.name) % 6, color: U.hash(cp.job) % 8 },
       x: (ch.x || inst.map.entry.x) - 1.5, y: (ch.y || inst.map.entry.y), facing: 1, vx: 0, vy: 0, st: s.st, hp: s.st.maxHP, mp: s.st.maxMP, end: s.st.maxEND,
-      skills: s.skills, passives: s.st.passives, party: ch.party || ch.id, w: 0.65, h: 1.65, level: cp.level };
+      skills: s.skills, passives: s.st.passives, party: ch.party || ch.id, w: 0.65, h: 1.65, level: cp.level, slot: Math.max(0, (ch.companions || []).indexOf(cp)) };
     O.sim.addAvatar(inst, av);
   }
   function died(world, inst, av) {
@@ -80,7 +81,7 @@ O.companions = (function () {
         }
         av.combatUntil = inst.time + 3;
       } else {
-        var fx = owner.x - av.x - owner.facing * 1.6;
+        var fx = owner.x - av.x - owner.facing * (1.6 + (av.slot || 0) * 0.9); // each member keeps its own spot behind the owner, so a party does not stack into one
         if (Math.abs(fx) > 1.2) { input.right = fx > 0; input.left = fx < 0; }
         if (owner.y < av.y - 1.5 && av.onGround && Math.random() < 0.05) input.jump = true;
         if (Math.abs(owner.x - av.x) > 25 || Math.abs(owner.y - av.y) > 12) { av.x = owner.x - owner.facing; av.y = owner.y; av.vx = av.vy = 0; }
@@ -92,5 +93,5 @@ O.companions = (function () {
       if (/cleric|priest|saint|oracle|paladin/.test(av.job) && owner.hp < owner.st.maxHP * 0.5 && Math.random() < 0.02) O.combat.healAvatar(inst, owner, owner.st.maxHP * 0.15, av);
     }
   }
-  return { hire: hire, dismiss: dismiss, place: place, died: died, tick: tick };
+  return { CAP: CAP, add: add, hire: hire, dismiss: dismiss, place: place, died: died, tick: tick };
 })();

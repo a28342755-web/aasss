@@ -31,7 +31,7 @@ O.ui = (function () {
       f[t.id] = t.value;
       if (t.id === 'admchar') { delete f.admname; delete f.admtitle; delete f.admpw; delete f.admreg; delete f.admgd; delete f.admjobp; G.send({ op: 'admin', do: 'info', char: t.value }); }
       else if (t.id === 'admq') $('admitem').innerHTML = admItemOpts(f); // in place: a redraw would close the phone keyboard
-      else if (/^adm(cat|grp|fam|reg)$/.test(t.id)) { if (t.id === 'admcat') f.admgrp = '0'; renderPanel(); } // the list under it changes
+      else if (/^adm(cat|grp|fam|reg|bfam)$/.test(t.id)) { if (t.id === 'admcat') f.admgrp = '0'; renderPanel(); } // the list under it changes
     }
     document.body.addEventListener('input', admField);
     document.body.addEventListener('change', admField);
@@ -297,7 +297,7 @@ O.ui = (function () {
     return h;
   }
   // ---------------- admin: the site owner's tools, one section at a time (the server checks the key; this only draws the forms) ----------------
-  var ADM_SECS = [['item', '아이템'], ['grow', '돈·레벨'], ['job', '직업'], ['stat', '능력치'], ['char', '캐릭터'], ['acct', '계정'], ['notice', '공지']];
+  var ADM_SECS = [['item', '아이템'], ['grow', '돈·레벨'], ['job', '직업'], ['stat', '능력치'], ['prof', '숙련도'], ['char', '캐릭터'], ['party', '봇 파티'], ['acct', '계정'], ['notice', '공지']];
   var ADM_CATS = [['con', '소모품'], ['wpn', '무기'], ['shd', '방패'], ['art', '장신구'], ['fas', '패션'], ['tool', '도구'], ['trade', '교역품'], ['key', '증서'], ['book', '책'],
     ['oo', '온리원'], ['node', '채집 재료'], ['mob', '몬스터 재료'], ['mat', '기타 재료']];
   var ADM_KIND = { field: '사냥터', safe: '마을', dungeon: '던전', raid: '레이드', boss: '보스' };
@@ -355,13 +355,34 @@ O.ui = (function () {
           admNum('admn_jobp', f, 0, T.profMax) + B('adm', '정하기', { do: 'prof', prof: '#admjobp', n: '#admn_jobp' }));
     },
     stat: function (i, f) {
-      var profs = Object.keys(T.profs);
       return admRow('능력치 (1~' + T.statCap + '로 정하기)', admSel('admstat', T.stats.map(function (s) { return opt(s, T.statNames[s] + ' · 지금 ' + Math.round(i.stats[s] * 100) / 100, f.admstat); }).join('')) +
           admNum('admn_stat', f, 1, T.statCap) + B('adm', '정하기', { do: 'stat', stat: '#admstat', n: '#admn_stat' })) +
         admRow('세력 평판 (-10,000~10,000로 정하기)', admSel('admfac', W.factions.map(function (x) { return opt(x.id, x.name + ' · 지금 ' + Math.round(i.rep[x.id] || 0), f.admfac); }).join('')) +
-          admNum('admn_rep', f, -10000, 10000) + B('adm', '정하기', { do: 'rep', fac: '#admfac', n: '#admn_rep' })) +
-        admRow('숙련도 (0~' + T.profMax + ' 레벨로 정하기)', admSel('admprof', profs.map(function (k) { return opt(k, T.profs[k] + ' · 지금 Lv ' + (i.profs[k] || 0), f.admprof); }).join('')) +
-          admNum('admn_prof', f, 0, T.profMax) + B('adm', '정하기', { do: 'prof', prof: '#admprof', n: '#admn_prof' }));
+          admNum('admn_rep', f, -10000, 10000) + B('adm', '정하기', { do: 'rep', fac: '#admfac', n: '#admn_rep' }));
+    },
+    prof: function (i, f) { // one proficiency (weapon and combat, life, skill), or a whole group at once
+      var life = Object.keys(T.profs).filter(function (k) { return T.profsCombat.indexOf(k) < 0; }), now = jobById[i.job];
+      var fjobs = now ? O.DATA.jobs.jobs.filter(function (j) { return j.family === now.family; }).length : 0;
+      function one(k) { return opt(k, T.profs[k] + ' · 지금 Lv ' + (i.profs[k] || 0), f.admprof); }
+      function grp(label, inner) { return inner ? '<optgroup label="' + label + '">' + inner + '</optgroup>' : ''; }
+      return admRow('숙련도 하나씩 (0~' + T.profMax + ' 레벨로 정하기)', admSel('admprof', grp('무기·전투', T.profsCombat.map(one).join('')) + grp('생활', life.map(one).join('')) +
+          grp('스킬 (70 이상이면 전직할 때 물려받을 수 있어요)', i.skills.map(function (id) { return opt('skill:' + id, skillById[id].name + ' · 지금 Lv ' + Math.floor(i.skillProf[id] || 0), f.admprof); }).join(''))) +
+          admNum('admn_prof', f, 0, T.profMax) + B('adm', '정하기', { do: 'prof', prof: '#admprof', n: '#admn_prof' })) +
+        admRow('한꺼번에 정하기', admSel('admprofall', [['weapon', '무기·전투 전부 (' + T.profsCombat.length + '개)'], ['life', '생활 전부 (' + life.length + '개)'],
+          ['skill', '스킬 전부 (' + i.skills.length + '개)'], ['job', (now ? famById[now.family].name : '지금 계열') + ' 직업 전부 (' + fjobs + '개)'], ['all', '위의 것 모두']].map(function (g) {
+          return opt('all:' + g[0], g[1], f.admprofall); }).join('')) + admNum('admn_profall', f, 0, T.profMax) + B('adm', '정하기', { do: 'prof', prof: '#admprofall', n: '#admn_profall' })) +
+        '<p class="small dim">직업 숙련도는 직업 탭에서 하나씩도 정할 수 있어요.</p>';
+    },
+    party: function (i, f) { // AI party members (the inns' hired adventurers): any combat job, free and anywhere
+      var fams = O.DATA.jobs.families.filter(function (x) { return x.kind === 'combat'; }), fam = f.admbfam || fams[0].id;
+      var jobs = O.DATA.jobs.jobs.filter(function (j) { return j.family === fam; }).sort(function (x, y) { return x.tier - y.tier; });
+      var mine = i.bots.filter(function (b) { return !b.escort; }).length;
+      return admRow('봇 동료 넣기 (전투 직업 · 레벨은 ' + esc(i.name) + '을(를) 따라가요 · 지금 ' + i.bots.length + '/' + i.botMax + '명)',
+          admSel('admbfam', fams.map(function (x) { return opt(x.id, x.name, fam); }).join('')) + admSel('admbjob', jobs.map(function (j) { return opt(j.id, j.tier + '차 · ' + j.name, f.admbjob); }).join('')) +
+          admNum('admn_bot', f, 1, i.botMax) + B('adm', '넣기', { do: 'bot', job: '#admbjob', n: '#admn_bot' })) +
+        '<h4>' + esc(i.name) + '의 파티</h4>' + (i.bots.length ? i.bots.map(function (b) {
+          return '<div class="card small">' + esc(b.name) + ' — ' + esc(jobById[b.job].name) + ' ' + (b.escort ? '<span class="dim">(안내 중인 초보 모험가)</span>' : B('adm', '빼기', { do: 'unbot', id: b.id }, 'tiny')) + '</div>';
+        }).join('') + (mine > 1 ? B('adm', '모두 빼기', { do: 'unbot' }) : '') : '<p class="small dim">봇 동료가 없어요.</p>');
     },
     char: function (i, f) {
       var here = subById[i.sub], reg = f.admreg || here.region;

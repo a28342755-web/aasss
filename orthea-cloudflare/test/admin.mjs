@@ -1,7 +1,7 @@
 // Usage: ADMIN_KEY=<the server's key> node test/admin.mjs     (WS_URL overrides ws://127.0.0.1:8787/ws)
 // Local server with a key: npx wrangler dev --var ADMIN_KEY:<key>
 // Admin: the key unlocks a connection, which then gives or takes Or, levels, EXP, points, jobs and items, sets stats, reputation and
-// proficiency (a job's own too), makes guardian agents, renames, titles, heals, moves, kicks and deletes characters, resets passwords, blocks accounts and sends notices;
+// proficiency (weapon, life, skill and job ones, one or a group at once), makes guardian agents, adds and removes bot party members, renames, titles, heals, moves, kicks and deletes characters, resets passwords, blocks accounts and sends notices;
 // wrong keys, the per-connection try cap, bad input, full bags and one-per-server items are refused.
 import assert from 'node:assert/strict';
 
@@ -189,6 +189,29 @@ for (const [m, why] of [[{ do: 'stat', stat: 'NOPE', n: 5 }, /없는 능력치/]
 r = await act({ do: 'prof', prof: 'job:squire', n: 30 });
 assert.ok(r.ok && r.info.profs['job:squire'] === 30 && /직업 숙련도 Lv 30/.test(r.msg), r.msg);
 assert.equal(globalThis.O.prog.profLevel((await p.next('char', (m) => m.char.profs['job:squire'] > 0)).char, 'job:squire'), 30, 'the player has it');
+// every proficiency: weapon and combat, life and skill ones (70 lets a skill be kept on a job change) one at a time, or a whole group at once
+const TT = globalThis.O.DATA.T, nProf = Object.keys(TT.profs).length, knight = globalThis.O.DATA.jobs.jobs.filter((j) => j.family === 'knight');
+r = await act({ do: 'prof', prof: 'all:weapon', n: 100 });
+assert.ok(r.ok && TT.profsCombat.every((k) => r.info.profs[k] === 100) && !r.info.profs.mining && r.msg.includes('무기·전투 숙련도 11개 Lv 100'), r.msg);
+const sk = r.info.skills; // the job's (가디언) active skills
+assert.deepEqual(sk, ['guardian.a1', 'guardian.a2', 'guardian.a3']);
+r = await act({ do: 'prof', prof: 'skill:' + sk[0], n: 70 });
+assert.ok(r.ok && r.info.skillProf[sk[0]] === 70 && / 스킬 숙련도 Lv 70$/.test(r.msg), r.msg);
+assert.deepEqual(globalThis.O.prog.inheritable((await p.next('char', (m) => m.char.skillProf[sk[0]] === 70)).char), [sk[0]], 'the game lets the player keep it on a job change');
+r = await act({ do: 'prof', prof: 'all:all', n: 100 });
+assert.ok(r.ok && r.msg.includes('모든 숙련도 ' + (nProf + sk.length + knight.length) + '개'), r.msg);
+assert.ok(Object.keys(TT.profs).every((k) => r.info.profs[k] === 100) && sk.every((x) => r.info.skillProf[x] === 100) && knight.every((j) => r.info.profs['job:' + j.id] === 100), JSON.stringify(r.info.profs));
+r = await act({ do: 'prof', prof: 'all:life', n: 0 });
+assert.ok(r.ok && !r.info.profs.mining && r.info.profs.sword === 100, 'only that group');
+for (const [m, why] of [[{ do: 'prof', prof: 'all:nope', n: 1 }, /없는 숙련도/], [{ do: 'prof', prof: 'all:__proto__', n: 1 }, /없는 숙련도/],
+  [{ do: 'prof', prof: 'skill:nope', n: 1 }, /없는 숙련도/], [{ do: 'prof', prof: 'all:weapon', n: 101 }, /0~100/]]) assert.match((await act(m)).why, why, JSON.stringify(m));
+// a character with no job yet has no skill or job proficiency to set; the rest works
+const z = await browser();
+z.send({ op: 'login', id: 'z' + rnd(4), pw: 'pw-' + rnd(4), create: true }); await z.next('account'); await z.next('chars');
+z.send({ op: 'create', name: '무직' }); const zid = (await z.next('welcome')).char.id;
+for (const g of ['skill', 'job']) assert.match((await act({ do: 'prof', prof: 'all:' + g, n: 1 }, zid)).why, /직업이 없어서/, g);
+assert.ok((await act({ do: 'prof', prof: 'all:all', n: 5 }, zid)).msg.includes('모든 숙련도 ' + nProf + '개'));
+z.ws.close();
 
 // a guardian deity's agent right away: the power and title, the deity's faction lifted to Exalted, one per server, '' takes it away
 const deer = globalThis.O.DATA.world.guardians.find((g) => g.id === 'deer');
@@ -206,6 +229,25 @@ r = await act({ do: 'guardian', g: 'fox' }, qid); // one power per character: th
 assert.ok(r.ok && r.info.guardian === 'fox' && r.info.gd.deer === '' && !r.info.titles.includes(deer.title), JSON.stringify(r.info));
 assert.equal((await act({ do: 'guardian', g: '' }, qid)).info.guardian, '', 'taken away');
 assert.match((await act({ do: 'guardian', g: '' }, qid)).why, /대리인이 아니에요/);
+
+// bot party members: any combat job, free and anywhere, up to the inns' cap (a party of 6); they join the map at once; one or all can be taken out
+const farmer = globalThis.O.DATA.jobs.jobs.find((j) => j.kind !== 'combat').id;
+r = await act({ do: 'bot', job: 'squire', n: 2 });
+assert.ok(r.ok && r.info.bots.length === 2 && r.info.bots.every((b) => b.job === 'squire' && !b.escort) && r.info.botMax === 5 && r.msg.includes('봇 동료 스콰이어 2명'), r.msg);
+assert.equal((await p.next('char', (m) => m.char.companions.length === 2)).char.party, cid, 'the character leads the party');
+await p.next('snap', (m) => m.snap.avs.filter((x) => x.cp).length === 2); // both stand in the map
+for (const [m, why] of [[{ do: 'bot', job: 'nope', n: 1 }, /전투 직업만/], [{ do: 'bot', job: farmer, n: 1 }, /전투 직업만/], [{ do: 'bot', job: '__proto__', n: 1 }, /전투 직업만/],
+  [{ do: 'bot', job: 'squire', n: 4 }, /1~3명/], [{ do: 'bot', job: 'squire', n: 0 }, /1~3명/], [{ do: 'unbot', id: 'nope' }, /그 봇 동료가 없어요/]]) assert.match((await act(m)).why, why, JSON.stringify(m));
+r = await act({ do: 'bot', job: 'ironwall', n: 3 }); // a third-tier job
+assert.ok(r.ok && r.info.bots.length === 5, r.msg);
+assert.match((await act({ do: 'bot', job: 'squire', n: 1 })).why, /가득/);
+r = await act({ do: 'unbot', id: r.info.bots[0].id });
+assert.ok(r.ok && r.info.bots.length === 4 && r.msg.endsWith(' 뺌'), r.msg);
+r = await act({ do: 'unbot' });
+assert.ok(r.ok && r.info.bots.length === 0 && r.msg.includes('봇 동료 4명 뺌'), r.msg);
+assert.equal((await p.next('char', (m) => m.char.companions.length === 0 && m.char.party !== undefined)).char.party, null, 'no party left'); // (older pushes had no party at all)
+assert.match((await act({ do: 'unbot' })).why, /봇 동료가 없어요/);
+assert.equal((await act({ do: 'bot', job: 'squire', n: 1 }, qid)).info.bots.length, 1, 'an offline character gets one too (it joins on the next visit)');
 
 // name, title, heal, move
 r = await act({ do: 'rename', name: '  새이름12345678901 ' });
