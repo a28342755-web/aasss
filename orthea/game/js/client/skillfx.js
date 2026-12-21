@@ -529,6 +529,7 @@ O.skillfx = (function () {
     if (e.mine && p >= 3) { R.shake(2.5, 0.3); R.punch(0.03, 0.5, 0.18); } else if (e.mine && p >= 2) R.shake(1, 0.12);
     if (pd && (pd.m === 'rel' || pd.m === 'hand')) { delete PEND[pk]; if (pd.m === 'hand') finish(I, hx + dir * 0.8, hy, dir, e.al, e.mine, 0.7); else finish(I, x + dir * (wk ? 0.9 : 0.2), y - 1.1, dir, e.al, e.mine, 1); }
     if (wk) return workFx(I, hx, hy, x, gy, dir);
+    if (O.pfx) O.pfx.cast(I, e.id, x, y, gy, dir, e.al); // pixelfx: a summon's portal, a vanish's smoke, a roar's shockwave
     switch (ar) {
       case 'heal':
         add({ f: fxPillar, x: x, y: gy, d: 0.8, w: 5 + 2 * p, h: 70 + 16 * p, I: I });
@@ -551,6 +552,7 @@ O.skillfx = (function () {
         break;
       case 'blink': {
         var d = I.fx.dash ? Math.min(12, I.fx.dash) : 5, sx0 = x - (I.fx.back ? -dir : dir) * d;
+        if (!e.mine && O.pfx) O.pfx.blink(sx0, x, y, e.id); // my own jump is drawn by the game's blink()
         for (i = 0; i < 18 + 4 * p; i++) part('px', sx0 + rnd(-0.35, 0.35), y - rnd(0.1, 1.8), rnd(-1, 1), -rnd(1, 3), rnd(0.3, 0.6), Math.random() < 0.4 ? 2 : 1, ru, { c0: 1, cs: 4, dg: 1 });
         for (i = 0; i < 16; i++) { var an = Math.random() * 6.2832, dd = rnd(0.8, 1.4); part('mo', x + Math.cos(an) * dd, y - 0.9 + Math.sin(an) * dd, -Math.cos(an) * dd / 0.22, -Math.sin(an) * dd / 0.22, 0.22, 2, ru, { c0: 2, cs: -2 }); }
         add({ f: fxGRing, x: x, y: gy, d: 0.4, r: 34, I: I });
@@ -1247,13 +1249,14 @@ O.skillfx = (function () {
       var gy = gnd(e.x, y), ar = I.arch;
       if (again) { add({ f: fxGRing, x: e.x, y: gy, d: 0.35, r: Math.min(e.r * PX, 120), I: I, al: al }); for (var i = 0; i < 4; i++) flavour(I.el, e.x + rnd(-1, 1), y - rnd(0.3, 1.3), 3); return true; }
       if (/^(heal|ward|rally|roar|vanish|blink|hook|place|dash)$/.test(ar)) { add({ f: fxGRing, x: e.x, y: gy, d: 0.5, r: Math.min(e.r * PX, 160), I: I, al: al }); for (var j2 = 0; j2 < 5; j2++) flavour(I.el, e.x + rnd(-1, 1) * Math.min(e.r, 4), gy - rnd(0.1, 1), 2); return true; }
-      if (ar === 'whirl') { var Rw = Math.min(3.2, Math.max(1.4, e.r * 0.5)) * PX * I.sc; add({ f: fxSpin, x: e.x, y: y - 0.9, R: Rw, T: Rw * 0.3, d: 0.42, dir: dir, ru: I.ru, rh: I.rh, al: al }); impactLite(e.x, gy, I, al); return true; }
-      if (ar === 'slam' || ar === 'leap' || (ar === 'power' && /^(smash|punch)$/.test(I.base))) { impact(e.x, gy, I, Math.min(e.r * PX, 200), al); blast(e.x, gy - 0.6, e.r, I, al, false); return true; }
-      blast(e.x, Math.min(gy - 0.6, y - 0.4), e.r, I, al, true);
+      if (ar === 'whirl') { var Rw = Math.min(3.2, Math.max(1.4, e.r * 0.5)) * PX * I.sc; if (!(O.pfx && O.pfx.slash(I, { x: e.x, y: y, dir: dir, r: e.r, id: e.id }, n, al))) add({ f: fxSpin, x: e.x, y: y - 0.9, R: Rw, T: Rw * 0.3, d: 0.42, dir: dir, ru: I.ru, rh: I.rh, al: al }); impactLite(e.x, gy, I, al); return true; }
+      if (ar === 'slam' || ar === 'leap' || (ar === 'power' && /^(smash|punch)$/.test(I.base))) { impact(e.x, gy, I, Math.min(e.r * PX, 200), al); if (!(O.pfx && O.pfx.blast(I, e.x, gy, e.r, al))) blast(e.x, gy - 0.6, e.r, I, al, false); return true; }
+      if (!(O.pfx && O.pfx.blast(I, e.x, gy, e.r, al))) blast(e.x, Math.min(gy - 0.6, y - 0.4), e.r, I, al, true); // pixelfx draws the elements it has an effect for
       return true;
     }
     if (e.k !== 'slash') return false;
     var span = e.r || 2, b = I.base, ar2 = I.arch, cy = y - 1.0;
+    if (O.pfx && !/^(shoot|bolt|tome)$/.test(b) && !/^(dash|blink|hook)$/.test(ar2) && O.pfx.slash(I, e, n, al)) return true; // a melee swing: pixelfx, in the skill's element
     if (ar2 === 'dash' || ar2 === 'blink') { add({ f: fxThrust, x: e.x - dir * Math.min(span, 8), y: cy, dir: dir, L: Math.min(span, 8) * PX + 16, w: 3 + I.p, d: 0.3, ru: I.ru, rh: I.rh, ac: acc(I), p: I.p, al: al }); slashFx(e.x + dir * 0.5, y - 0.95, dir, I, 'power', 1.3 * I.sc, n % 2, al); return true; }
     if (ar2 === 'hook') { add({ f: fxChain, x: e.x + dir * 0.4, y: cy, dir: dir, d: 0.4, len: Math.min(span, 6), I: I, al: al }); return true; }
     if (b === 'stab' || b === 'thrust') { add({ f: fxThrust, x: e.x + dir * 0.3, y: cy - (n % 2 ? 0.25 : 0) + (n % 3 === 2 ? 0.3 : 0), dir: dir, L: Math.min(span, 4.5) * PX, w: 2.5 + I.p, d: 0.24, ru: I.ru, rh: I.rh, ac: acc(I), p: I.p, al: al }); return true; }

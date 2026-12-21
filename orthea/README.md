@@ -95,6 +95,16 @@ node orthea/server/selftest.js
 레이어 구성과 색 단계는 [Sprite Fusion](https://www.spritefusion.com) 픽셀 아트 VFX 레시피(MIT, © 2026 Hugo Duprez)의 구조를 참고해 코드를 새로 썼습니다.
 스프라이트·타일은 61색 공용 팔레트에 맞추고, 캐릭터·몬스터의 빛 쪽 외곽선은 장면의 빛 색(햇빛·노을·달빛·해저·수정 동굴)으로 물듭니다.
 
+닿는 순간의 이펙트는 [pixelfx](https://github.com/patch-gg/pixelfx) 0.3.1(MIT)로 그립니다: 타격 불꽃과 치명타, 몬스터의 죽음(산산조각·불타 사라짐·얼어 부서짐), 몸에 걸린 상태이상, 회피 잔상, 가드, 땅을 차는 먼지,
+포털·모닥불·코인·전리품 빛기둥, 몬스터 공격 예고선, 그리고 스킬이 닿는 순간(불·암흑·피·대지의 폭발과 번개·신성·얼음·허공·마력·독·물의 보강, 근접 스킬의 속성색 베기, 소환의 포털, 은신의 연기, 포효와 고무의 충격파).
+스킬 이펙트의 시전 연출(마법진·기운·플래시·직업 문양)은 그대로 `skillfx.js`가 그립니다. pixelfx는 꾸미는 용도뿐이라 규칙을 건드리지 않고, 렌더러·`skillfx.js`의 모든 호출에는 옛 그림이 대신 남아 있어 오류가 나면 스스로 꺼집니다(콘솔에 `pfx off:` 한 번).
+접착 코드(`pixelfx/pfx.js`)와 자체 이펙트(`pixelfx/own.js`)를 라이브러리와 함께 한 파일로 묶어 `game/js/lib/pfx.js`에 두고(맨 앞에 라이선스 전문), 게임은 `O.pfx`로 부릅니다. 이 묶음은 PeerJS처럼 ES5가 아니라 ES2017입니다. 다시 만들려면:
+
+```bash
+git clone https://github.com/patch-gg/pixelfx /tmp/pixelfx && git -C /tmp/pixelfx checkout 5294518ce7c72e48b6100a744596e0acf57f2826
+node orthea/tools/build_pfx.js /tmp/pixelfx   # esbuild는 orthea-cloudflare/node_modules의 것 -> orthea/game/js/lib/pfx.js
+```
+
 서버 없이 열어 볼 수 있는 단일 파일 미리보기(스크립트·스타일·폰트·초상화를 모두 넣은 HTML)는 아래로 만듭니다.
 
 ```bash
@@ -122,6 +132,8 @@ python3 orthea/tools/gen_art.py npc
 
 방 연결은 [PeerJS](https://peerjs.com) 1.5.5(MIT, `game/js/lib/`)를 씁니다.
 
+이펙트는 [pixelfx](https://github.com/patch-gg/pixelfx) 0.3.1(MIT, © 2026 Patch, © 2026 Hugo Duprez, 일부 © 2026 rehan-remade)을 씁니다. 라이선스와 NOTICE 전문은 `pixelfx/LICENSE-pixelfx`에 있고 `game/js/lib/pfx.js` 맨 앞에도 붙어 있습니다.
+
 UI와 게임 안 글자는 도트 폰트 [갈무리 Galmuri11](https://github.com/quiple/galmuri)(SIL OFL 1.1, `game/css/fonts/`)을 씁니다.
 
 ## 구조
@@ -133,6 +145,8 @@ UI와 게임 안 글자는 도트 폰트 [갈무리 Galmuri11](https://github.co
 | `game/js/shared/sim/` | 맵 생성, 물리, 몬스터, 전투·상태이상 연계, 온리원 기믹, 인스턴스 시뮬레이션 |
 | `game/js/server/` | 권위 월드 서버: 상태, 핸들러, 이벤트, 동료, 해금 행동(검거·호위·중재·선거) |
 | `game/js/client/` | 픽셀 렌더러, 캐릭터 리그·크리처 리그, 입력, HUD와 메뉴, 오디오 |
+| `game/js/lib/` | 묶음 라이브러리: PeerJS, pixelfx(`pfx.js`, `tools/build_pfx.js`로 만듦) |
+| `pixelfx/` | pixelfx를 게임에 잇는 코드(`pfx.js`), 자체 이펙트(`own.js`), 라이선스 |
 | `server/` | Node 온라인 서버, 로더, 셀프테스트 |
 | `game/assets/` | 생성 아트: NPC 초상화 이미지 팩(`pack/*.js`)과 목록(`index.js`) |
 | `android/` | Gradle `:orthea` 모듈 (assets = `../game`) |

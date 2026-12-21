@@ -54,6 +54,8 @@ npm run build          # ../orthea/tools/make_preview.js → src/sim.js + public
 CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... npx wrangler deploy
 ```
 
+페이지에는 이펙트 라이브러리 묶음(`orthea/game/js/lib/pfx.js`, pixelfx)도 들어갑니다. PeerJS 뒤에 놓여 있어야 `build.mjs`가 서버용 `src/sim.js`에 섞지 않습니다.
+
 토큰 권한: 계정 → Workers Scripts → 편집. 기존 Worker에 올릴 때는 먼저 그 Worker의 Durable Object 클래스 이름과 마이그레이션 태그가 `wrangler.jsonc`와 같은지 확인하세요(다르면 저장된 월드를 잃을 수 있음).
 
 ## 로컬 테스트
