@@ -139,9 +139,13 @@ O.figure = (function () {
     var dx = an[0] - kn[0], dy = an[1] - kn[1], l = Math.sqrt(dx * dx + dy * dy) || 1, grounded = !p.air && !p.rot && dy > l * 0.5;
     var fx = grounded ? 1 : dy / l * 0.86 + dx / l * 0.5, fy = grounded ? 0 : -dx / l * 0.86 + dy / l * 0.5; // flat on the ground, toe pointed in the air
     if (L.talon) { for (var k = -1; k <= 1; k++) { var e = off(an, fx * 4.5 + k * 0.6, fy * 4.5 + k * 1.1 + 0.4); tube(an, e, 1.8, 1.2, M); dot(e, WHITE); } tube(an, off(an, -3, 1), 1.6, 1, M); return; }
-    tube(off(an, -0.7 * fx, 0), off(an, 4.1 * fx, 4.1 * fy + (grounded ? 0.5 : 0)), 3.6, 2.6, M);
-    if (grounded) dot(off(an, -2, 1), far ? INK : M.dk, 8, 1);
+    var s = L.shoe, toe = off(an, (s === 'curl' ? 5 : 4.1) * fx, 4.1 * fy + (grounded ? 0.5 : 0)); if (s === 'bare' || s === 'sandal') M = far ? back(SK) : SK;
+    tube(off(an, -0.7 * fx, 0), toe, 3.6, s === 'heel' || s === 'curl' ? 1.8 : 2.6, M);
+    if (s === 'curl') { tube(toe, off(toe, 1.8, -3.4), 1.6, 1.1, M); dot(off(toe, 1.6, -5), GOLD, 2, 2); }
+    if (s === 'cap') ball(off(toe, -0.2, -0.3), 2.3, 1.9, ramp(far ? '#6f7e96' : '#b0bccb'));
+    if (grounded) { dot(off(an, -2, 1), s === 'sandal' ? BT.b : s === 'bare' ? M.dk : far ? INK : M.dk, 8, 1); if (s === 'sandal') { dot(off(an, 1, -1), BT.b, 1, 2); dot(off(an, 3, 0), BT.b, 1, 1); } if (s === 'heel') dot(off(an, 1, 1), far ? '#141a26' : INK, 2, 1); }
   }
+  var LOWSHOE = { sandal: 1, bare: 1, curl: 1, heel: 1, spat: 1, low: 1 };
   function leg(near) {
     var s = B.hp * 0.26, w = Math.max(0, B.hp - 4.6) * (near ? 0.75 : -0.75), h = near ? at(1, s + w * 0.6) : at(1, -s + w * 0.6), kn = off(near ? j.knF : j.knB, w, 0), an = off(near ? j.anF : j.anB, w, 0), k = B.limb;
     var baggy = style === 'gi' || L.pants === 'baggy', trunks = L.pants === 'trunks', M = near ? PA : back(PA), metal = L.greave || (style === 'plate' && !L.boots), S1 = metal ? (near ? MT : back(MT)) : M, BM = metal && !L.boot ? S1 : near ? BT : back(BT);
@@ -152,10 +156,14 @@ O.figure = (function () {
     else {
       if (trunks) M = near ? SK : back(SK);
       if (baggy) { tube(kn, mid(kn, an, 0.62), 6.8 * k, 6.2 * k, M); tube(mid(kn, an, 0.6), mid(kn, an, 0.72), 4.6 * k, 4.6 * k, M); } else { tube(kn, an, 4.7 * k, 3.6 * k, M); ball(off(mid(kn, an, 0.3), -0.7, 0), 2.3 * k, 3, M); } // calf
-      var top = mid(kn, an, L.boots ? 0.2 : baggy ? 0.72 : 0.58);
-      if (L.wraps && !L.boots) { tube(top, an, 4 * k, 3.4, near ? ramp('#d6dee7') : ramp(STEEL)); dot(off(mid(top, an, 0.5), -1.5, 0), STEEL, 3, 1); }
+      var low = !L.boots && LOWSHOE[L.shoe], top = mid(kn, an, L.boots ? 0.2 : low ? 0.86 : baggy ? 0.72 : 0.58);
+      if (L.pants === 'short') { var SX = near ? ramp(L.sock || L.skin) : back(ramp(L.sock || L.skin)); tube(mid(kn, an, 0.2), an, 4.2 * k, 3, SX); tube(mid(kn, an, 0.1), mid(kn, an, 0.2), 5.2 * k, 5.2 * k, near ? ramp(sh(PA.b, 0.2)) : back(PA)); } // knee breeches over stockings or a bare shin
+      if (low && L.shoe !== 'spat') { if (L.shoe === 'sandal') { tube(mid(kn, an, 0.62), mid(kn, an, 0.7), 4, 4, near ? BT : back(BT)); tube(mid(kn, an, 0.84), mid(kn, an, 0.92), 3.8, 3.8, near ? BT : back(BT)); } else if (L.shoe !== 'bare') tube(top, an, 3.6 * k, 3.6, BM); }
+      else if (L.shoe === 'spat') { tube(mid(kn, an, 0.66), an, 4.6 * k, 4.4, near ? ramp(WHITE) : ramp(STEEL)); if (near) dot(off(mid(kn, an, 0.8), 1, 0), INK, 1, 2); }
+      else if (L.wraps && !L.boots) { tube(top, an, 4 * k, 3.4, near ? ramp('#d6dee7') : ramp(STEEL)); dot(off(mid(top, an, 0.5), -1.5, 0), STEEL, 3, 1); }
       else { tube(top, an, 4.7 * k, 4, BM); tube(off(top, -2 * k, 0), off(top, 2 * k, 0.2), 2.2, 2.2, near ? ramp(sh(BT.b, 0.22)) : back(BT)); }
       if (L.kneepad && near) slab(off(kn, 0.8, 0), 2.4, 2.4, ramp(STEEL));
+      if (L.shoe === 'fur') { K.tex(ramp(BONE), 1); ball(off(top, 0, 0.4), 3.4 * k, 2.4, near ? ramp(BONE) : back(ramp(BONE))); } // fleece turned over the boot top
     }
     foot(an, kn, BM, !near);
   }
@@ -304,17 +312,41 @@ O.figure = (function () {
     var e = L.glowEye || L.eye || '#3f80e0';
     if (L.bones) { dot(hd(0, -0.6), INK, 2, 3); dot(hd(3, -0.6), INK, 2, 3); dot(hd(4, 2.4), INK); dot(hd(1, 4), INK, 1, 2); dot(hd(3, 4), INK, 1, 2); if (L.glowEye) { dot(hd(1, 0.4), L.glowEye); dot(hd(3, 0.4), L.glowEye); } return; }
     if (p.wince) { dot(hd(0, 0.4), INK, 3, 1); dot(hd(4, 0.4), INK, 1, 1); dot(hd(2, 3.4), WHITE, 2, 1); return; }
-    if (p.blink) { dot(hd(0, 0.8), SK.dk, 3, 1); dot(hd(4, 0.8), SK.dk, 1, 1); }
-    else if (L.glowEye) { dot(hd(0, 0), e, 3, 1); dot(hd(1, 0), WHITE); dot(hd(4, 0), e, 1, 1); }
+    var f = L.face, bc = f === 'old' ? HR.li : HR.dk;
+    if (p.blink || (f === 'gentle' && !L.glowEye)) { dot(hd(-1, 0.8), SK.dk); dot(hd(0, p.blink ? 0.8 : -0.2), SK.dk, 2, 1); if (!p.blink) dot(hd(2, 0.8), SK.dk); dot(hd(4, p.blink ? 0.8 : -0.2), SK.dk, 1, 1); } // smiling eyes arch upward
+    else if (L.glowEye) { dot(hd(0, 0), e, 3, 1); dot(hd(1, 0), WHITE); dot(hd(4, 0), e, 1, 1); if (f === 'fierce') dot(hd(-1, -1), e); }
+    else if (f === 'cute') { dot(hd(0, -1.4), INK, 2, 3); dot(hd(0, 0.6), e, 2, 1); dot(hd(0, -1.4), WHITE); dot(hd(4, -1.4), INK, 1, 3); }
+    else if (f === 'sly' || f === 'tired') { dot(hd(-1, -0.6), SK.sd, 3, 1); dot(hd(0, 0.4), INK, 2, 1); dot(hd(1, 0.4), e); dot(hd(4, 0.4), INK); if (f === 'tired') { dot(hd(0, 1.6), SK.sd, 2, 1); dot(hd(4, 1.6), SK.sd); } }
     else { dot(hd(0, -0.4), INK, 2, 2); dot(hd(0, 0.6), e); dot(hd(0, -0.4), WHITE); dot(hd(4, -0.4), INK, 1, 2); }
-    dot(hd(-1, -2), HR.dk, 3, 1); dot(hd(4, -2), HR.dk, 1, 1); // brows
+    if (f === 'stern' || f === 'fierce') { dot(hd(-1, -3), bc, 2, 1); dot(hd(1, -2), bc, 2, 1); dot(hd(4, -2), bc, 1, 1); if (f === 'fierce') dot(hd(-1, -2), bc, 1, 1); } // brows drawn down to the nose
+    else if (f === 'sly') { dot(hd(-1, -2), bc, 2, 1); dot(hd(1, -3), bc, 1, 1); dot(hd(4, -3), bc, 1, 1); }
+    else if (f === 'old') { dot(hd(-2, -2), bc, 4, 2); dot(hd(4, -2), bc, 2, 1); }
+    else { dot(hd(-1, f === 'cute' ? -3 : -2), bc, 3, 1); dot(hd(4, f === 'cute' ? -3 : -2), bc, 1, 1); }
+    if (f === 'old') { dot(hd(-2, 1.4), SK.sd, 1, 2); dot(hd(1, 2), SK.sd); }
+    if (f === 'cute' || f === 'gentle') { dot(hd(-1, 2), '#e8786a', 2, 1); dot(hd(4, 2), '#e8786a'); }
+    if (L.freckles) { dot(hd(-1, 1.8), SK.sd); dot(hd(1, 1.8), SK.sd); dot(hd(4, 1.8), SK.sd); }
+    if (L.scar) { dot(hd(1, -4), '#e0705f'); dot(hd(1, -3), '#e0705f'); dot(hd(0, 1.4), '#e0705f'); dot(hd(0, 2.4), '#e0705f'); }
+    if (L.tattoo) { dot(hd(-2, 0.6), L.tattoo, 1, 3); dot(hd(-1, 2.6), L.tattoo, 2, 1); dot(hd(4, 1.6), L.tattoo, 1, 2); }
     if (L.paint) { dot(hd(0, 2), L.paint, 2, 1); dot(hd(4, 2), L.paint, 1, 1); }
     if (L.mask) return;
-    if (p.smear) dot(hd(2, 3), '#561424', 2, 2); else dot(hd(3, 3.2), SK.dk, 2, 1); // mouth: a shout on the strike
+    if (L.stubble) { dot(hd(-1, 3.6), SK.sd, 2, 1); dot(hd(0, 4.8), SK.sd, 4, 1); dot(hd(4, 4), SK.sd); }
+    if (p.smear) { dot(hd(2, 3), '#561424', 2, 2); return; } // a shout on the strike
+    if (L.lips) dot(hd(2, 3.2), '#c4323a', 3, 1); else if (f === 'fierce') { dot(hd(1, 3), INK, 4, 1); dot(hd(2, 3), WHITE, 2, 1); } else if (f === 'sly') { dot(hd(2, 3.6), SK.dk, 2, 1); dot(hd(4, 2.8), SK.dk); }
+    else if (f === 'gentle' || f === 'cute') { dot(hd(2, 3.4), '#a0403c', 2, 1); dot(hd(1, 2.8), SK.dk); } else dot(hd(f === 'stern' ? 2 : 3, 3.2), SK.dk, f === 'stern' ? 3 : 2, 1);
+    if (L.mustache) { tube(hd(1, 2), hd(5, 2), 1.5, 1.5, HR); dot(hd(-1, 1.4), HR.b); dot(hd(6, 1.4), HR.b); }
   }
   function hairBack() {
     var hs = L.hs || 0; ball(hd(-1.6, -0.9), 5.3, 5.4, HR);
     if (hs === 2) { ball(hd(-2.6, 1.8), 3.8, 4.4, HR); tube(hd(-4, 2), hd(-3.6, 6.2), 3.4, 1.6, HR); }
+    var sw = Math.sin(ph) * 0.8, k;
+    if (hs === 4) { chain([hd(-4, 1), hd(-6.4, 5), hd(-6.6 + sw * 0.4, 9.4), hd(-7.4 + sw, 14)], 3.6, 1.6, HR); for (k = 0; k < 4; k++) dot(hd(-7 + sw * k * 0.25, 4 + k * 2.6), HR.sd, 3, 1); dot(hd(-8 + sw, 13), L.trim ? TR : '#c4323a', 3, 2); }
+    if (hs === 5) { ball(hd(-2, 1.6), 5.4, 5, HR); tube(hd(-4.4, 0), hd(-4.2, 5), 4, 4.6, HR); }
+    if (hs === 6) { tube(hd(-2, -4), hd(-8.4, -2.4), 6, 1.6, HR); tube(hd(-3, -1), hd(-8, 2), 5, 1.4, HR); }
+    if (hs === 7) { for (k = 0; k < 7; k++) ball(hd(-1.4 + Math.cos((150 - k * 44) * D) * 5.8, -2.2 - Math.sin((150 - k * 44) * D) * 5), 3.3, 3.2, HR); ball(hd(-5.4, 3), 3, 3, HR); }
+    if (hs === 8) { chain([hd(-4, -4), hd(-9, -5), hd(-11.4 + sw * 0.5, 0), hd(-11 + sw, 8)], 3.6, 1.2, HR); dot(hd(-6, -6), L.trim ? TR : '#ff6fc8', 2, 3); }
+    if (hs === 9) for (k = 0; k < 6; k++) { var a = (124 + k * 26) * D; tube(hd(-2, -0.6), hd(-2 + Math.cos(a) * 11.4, -0.6 - Math.sin(a) * 10 + (k > 3 ? 2 : 0)), 5.6, 1, HR); }
+    if (hs === 11) { ball(hd(-5.6, -5.4), 3.2, 3, HR); dot(hd(-6, -5), HR.sd, 2, 1); tube(hd(-8.6, -8), hd(-2.6, -3.4), 1.1, 1.1, ramp(L.trim ? TR : GOLD)); }
+    if (hs === 12) for (k = 0; k < 5; k++) { chain([hd(-1 - k * 1.1, -3 + k), hd(-4.6 - k * 0.7, 2 + k * 0.6), hd(-4.8 - k * 0.8 + sw * 0.6, 8 + k * 0.4)], 2, 1.6, HR); dot(hd(-5.4 - k * 0.8 + sw * 0.6, 6.6 + k * 0.4), k % 2 ? GOLD : BONE, 2, 1); }
     if (hs === 3 && !L.long) { tube(hd(-3.6, -1), hd(-5.4, 6), 5, 4.4, HR); tube(hd(-5.2, 5), hd(-6.6, 13), 4.2, 1.6, HR); tube(hd(-3.4, 4), hd(-3.8, 11), 3, 1.4, HR); }
     if (L.ponytail) { var b = Math.sin(ph) * 0.8; chain([hd(-4.6, -3.6), hd(-8.6, -3.4), hd(-10.6 + b * 0.4, 1), hd(-10.4 + b, 6)], 2.8, 1.2, HR); dot(hd(-6.4, -4.6), L.trim ? TR : '#c4323a', 2, 3); }
     if (L.topknot) { ball(hd(-2.4, -7.6), 2.2, 2, HR); dot(hd(-3, -6), L.trim ? TR : '#c4323a', 3, 1); }
@@ -322,7 +354,16 @@ O.figure = (function () {
   function hairFront() {
     var hs = L.hs || 0, k;
     if (L.mohawk) { for (k = 0; k < 6; k++) { var a = (-150 + k * 26) * D; tube(hd(Math.cos(a) * 4, -1 + Math.sin(a) * 4), hd(Math.cos(a) * 9.4 - 1.4, -1 + Math.sin(a) * 9.4), 3, 1, HR); } return; }
-    ball(hd(-0.9, -3.4), 5.4, 3, HR); tube(hd(-2.4, -2.4), hd(-1.8, 1.8), 2.8, 1.2, HR); // crown, sideburn
+    ball(hd(-0.9, -3.4), 5.4, 3, HR); if (hs !== 13) tube(hd(-2.4, -2.4), hd(-1.8, 1.8), 2.8, 1.2, HR); // crown, sideburn
+    if (hs === 4 || hs === 11) { tube(hd(1, -5.6), hd(4.8, -2.6), 2.8, 1.4, HR); tube(hd(0, -5.4), hd(-3, -1), 3, 2, HR); return; } // parted and drawn back
+    if (hs === 5 || hs === 14) { for (k = 0; k < 5; k++) strip(hd(-2.6 + k * 1.9, -5), hd(-2.8 + k * 2, hs === 14 ? -1.9 : -1.5 - (k % 2) * 0.6), 2.6, 2.4, HR); tube(hd(-3, -2), hd(-2.6, hs === 14 ? 0.6 : 5), 3.2, 2.6, HR); return; }
+    if (hs === 6) { tube(hd(4.4, -4.4), hd(-4, -6), 3.2, 3.4, HR); tube(hd(3.4, -3.4), hd(-3, -4), 1.8, 2.6, HR); dot(hd(1, -6), HR.hi, 3, 1); return; }
+    if (hs === 7) { for (k = 0; k < 5; k++) ball(hd(-4 + k * 2.1, -4.8 - (k % 2) * 1.6), 2.3, 2.2, HR); ball(hd(4.4, -3.2), 1.7, 1.6, HR); return; }
+    if (hs === 8) { chain([hd(2.6, -5), hd(6, -7), hd(8.6, -2), hd(7.6, 4)], 2.6, 1, back(HR)); tube(hd(1.6, -5.6), hd(4.6, -1.8), 2.8, 1, HR); tube(hd(0, -5.6), hd(-0.6, -1.6), 2.8, 1.2, HR); return; }
+    if (hs === 9) { for (k = 0; k < 4; k++) tube(hd(-1.6 + k * 1.6, -4.6), hd(-0.6 + k * 1.9, -0.8 - (k % 2) * 1.4), 2.8, 0.8, HR); tube(hd(-2.6, -2), hd(-2, 6), 3.4, 1, HR); return; }
+    if (hs === 10) { tube(hd(-1, -5.6), hd(4.8, -4.4), 3.4, 2.4, HR); tube(hd(3.6, -4.8), hd(3.6, 2.6), 3, 1, HR); tube(hd(1.6, -5), hd(1.8, 0), 2.6, 1, HR); return; }
+    if (hs === 12) { for (k = 0; k < 3; k++) tube(hd(0 + k * 1.7, -5), hd(1 + k * 2, -1.8), 1.8, 1.4, HR); return; }
+    if (hs === 13) { chain([hd(-4.6, -5.4), hd(0, -7.8), hd(4.6, -7), hd(6.4, -4.4)], 3, 2.4, HR); dot(hd(-3, -1.8), HR.sd, 2, 1); dot(hd(-2, 0), HR.sd, 1, 1); return; }
     if (hs === 0) { // spiky
       for (k = 0; k < 5; k++) { var s = (-172 + k * 32) * D; tube(hd(-0.8 + Math.cos(s) * 3.6, -2.4 + Math.sin(s) * 2.6), hd(-1.4 + Math.cos(s) * 8.2, -2.6 + Math.sin(s) * 6.8), 3.4, 0.8, HR); }
       tube(hd(0, -5), hd(1.4, -1.6), 2.8, 0.9, HR); tube(hd(2.4, -4.8), hd(4.6, -2), 2.8, 0.9, HR);
@@ -432,6 +473,72 @@ O.figure = (function () {
     if (L.quillear) tube(hd(-2, 0), hd(-8, -8), 1, 3, ramp(WHITE));
   }
 
+  // ---------------- the free hand: a tool of the trade, held up where the body does not hide it ----------------
+  var PROP = {
+    mace: function (h) { tube(off(h, -1, 4), off(h, 2, -11), 2, 2, ramp(WOOD)); for (var k = 0; k < 6; k++) tube(off(h, 2.6, -13.6), off(h, 2.6 + Math.cos(k * 60 * D) * 4.4, -13.6 + Math.sin(k * 60 * D) * 4.4), 2.6, 1.2, ramp('#d6dee7')); ball(off(h, 2.6, -13.6), 2.8, 2.8, ramp(GOLD)); },
+    censer: function (h) { var s = Math.sin(ph) * 3.4, q = off(h, s, 11), k; line(h, off(q, 0, -3), '#d6dee7'); ball(q, 3.4, 2.8, ramp(GOLD)); tube(off(q, 0, -2), off(q, 0, -4.4), 3.4, 1, ramp(GOLD)); dot(off(q, -1, 0), '#ef5a45', 3, 1); for (k = 0; k < 3; k++) dot(off(q, 2 + k * 1.6 - s * 0.4, -5 - k * 3), '#d6dee7', 2, 1); },
+    cross: function (h) { tube(off(h, 0, 5), off(h, 1.6, -13), 2.6, 2.6, ramp('#d6dee7')); tube(off(h, -4, -7), off(h, 6, -8), 2.6, 2.6, ramp('#d6dee7')); dot(off(h, 1, -8), GOLD, 2, 2); },
+    torch: function (h) { tube(off(h, -1, 4), off(h, 1, -7), 2, 2.8, ramp(WOOD)); tube(off(h, 1, -8), off(h, 1 + Math.sin(ph) * 1.4, -17), 5.6, 1, ramp('#ef5a45')); tube(off(h, 1, -8), off(h, 1, -13), 3.4, 0.8, ramp(GOLD)); },
+    ball: function (h) { var q = off(h, 1, -5), c = L.gem || L.orb || '#7ab8ff'; ball(q, 4.2, 4.2, ramp(c)); dot(off(q, -2, -3), WHITE, 2, 1); dot(off(q, 1, 1), sh(c, 0.5), 2, 1); tube(off(h, -3, -1), off(h, 4, -1), 2, 2, ramp(GOLD)); },
+    saber: function (h) { chain([off(h, 0, -1), off(h, 3, -8), off(h, 4.4, -15), off(h, 3.6, -22)], 2.4, 0.9, ramp('#d6dee7')); tube(off(h, -3, -1.4), off(h, 3.4, -2.6), 1.8, 1.8, ramp(GOLD)); },
+    fan: function (h) { for (var k = 0; k < 6; k++) { var a = (-150 + k * 24) * D; tube(h, off(h, Math.cos(a) * 11, Math.sin(a) * 11), 1.4, 3.6, ramp(k % 2 ? WHITE : L.trim || '#c4323a')); } },
+    wrench: function (h) { tube(off(h, 0, 4), off(h, 2, -9), 2.6, 2.4, ramp('#b0bccb')); chain([off(h, 2, -9), off(h, -0.6, -12.6), off(h, 1, -15.6)], 2.8, 2, ramp('#b0bccb')); chain([off(h, 2, -9), off(h, 5.6, -11.8), off(h, 5.4, -15)], 2.8, 2, ramp('#b0bccb')); },
+    plan: function (h) { panel([off(h, -3, -12), off(h, 9, -10), off(h, 8, 1), off(h, -4, 0)], '#2654b0'); line(off(h, -1, -9), off(h, 6, -8), '#bff8ff'); line(off(h, 0, -6), off(h, 0, -2), '#bff8ff'); line(off(h, 0, -2), off(h, 5, -2), '#bff8ff'); line(off(h, 5, -2), off(h, 5, -6), '#bff8ff'); tube(off(h, -4, -12), off(h, -4.6, 1), 2.6, 2.6, ramp('#d6dee7')); },
+    remote: function (h) { slab(off(h, 1, -4), 3.4, 4.4, ramp('#425068')); dot(off(h, 0, -6), ph < 3.1 ? '#ef5a45' : '#8a1f2e', 2, 2); dot(off(h, 0, -3), GOLD, 1, 1); dot(off(h, 2, -3), '#6fe4dc', 1, 1); tube(off(h, 3, -8), off(h, 5, -15), 1.1, 1.1, ramp('#b0bccb')); dot(off(h, 5, -16), '#ef5a45', 2, 2); },
+    lens: function (h) { tube(off(h, -1, 3), off(h, 2, -4), 2.4, 2.4, ramp(WOOD)); disc(off(h, 4.4, -8.6), 5.4, 5.4, GOLD); disc(off(h, 4.4, -8.6), 3.8, 3.8, '#bff8ff'); dot(off(h, 2, -11), WHITE, 2, 2); },
+    cards: function (h) { for (var k = 0; k < 4; k++) { var a = (-128 + k * 26) * D, c = off(h, Math.cos(a) * 7.4, Math.sin(a) * 7.4); slab(c, 2.3, 3.6, ramp(WHITE), a + 1.57); dot(c, k % 2 ? '#c4323a' : '#141a26', 1, 2); } },
+    quill: function (h) { chain([off(h, -1, 2), off(h, 2, -5), off(h, 6, -13)], 1, 1, ramp(BONE)); chain([off(h, 1.6, -4), off(h, 5.6, -8), off(h, 8, -15)], 3.6, 0.9, ramp(L.feather || WHITE)); },
+    ring: function (h) { var k; disc(off(h, 2, -8), 6.6, 6.6, GOLD); disc(off(h, 2, -8), 5, 5, '#1c2433'); for (k = 0; k < 10; k++) dot(off(h, 2 + Math.cos(k * 36 * D + ph) * 3.8, -8 + Math.sin(k * 36 * D + ph) * 1.8), GOLD); tube(off(h, 2, -13), off(h, 2, -3), 1.1, 1.1, ramp(GOLD)); dot(off(h, 1, -9), '#7ab8ff', 2, 2); }, // astrolabe
+    compass: function (h) { disc(off(h, 1.6, -5), 5.4, 5, GOLD); disc(off(h, 1.6, -5), 4, 3.8, WHITE); line(off(h, 1.6, -5), off(h, 1.6 + Math.cos(ph) * 3, -5 + Math.sin(ph) * 2.6), '#c4323a'); dot(off(h, 1, -11), GOLD, 2, 2); },
+    pick: function (h) { tube(off(h, -1, 5), off(h, 2, -11), 2, 2, ramp(WOOD)); chain([off(h, -5, -8), off(h, 1, -12.4), off(h, 8, -10)], 1.4, 1.4, ramp('#b0bccb')); tube(off(h, -1, -12), off(h, 5, -12), 3.2, 3.2, ramp('#b0bccb')); },
+    can: function (h) { slab(off(h, 1, 4), 4.2, 3.8, ramp('#6f7e96')); chain([off(h, 4, 5), off(h, 9, 1), off(h, 11, -1)], 2, 2.8, ramp('#6f7e96')); chain([off(h, -2, 1), h, off(h, 4, 1)], 1.5, 1.5, ramp('#b0bccb')); for (var k = 0; k < 4; k++) dot(off(h, 11 + k, 1 + (k * 5 + ph * 2) % 9), '#7ab8ff', 1, 2); },
+    sprout: function (h) { panel([off(h, -3, -4), off(h, 5, -4), off(h, 4, 2), off(h, -2, 2)], '#c2662f'); tube(off(h, 1, -4), off(h, 1, -11), 1.4, 1.2, ramp('#5c9e56')); ball(off(h, -2, -11), 3, 1.8, ramp('#86bf68')); ball(off(h, 4, -13), 3, 1.8, ramp('#5c9e56')); },
+    tongs: function (h) { tube(off(h, -2, 3), off(h, 4, -8), 1.6, 1.6, ramp('#56657e')); tube(off(h, 1, 4), off(h, 7, -7), 1.6, 1.6, ramp('#56657e')); slab(off(h, 7, -11), 4, 2.4, ramp('#ff8a3d'), -0.4); dot(off(h, 6, -12), '#fff0a8', 3, 1); },
+    helmet: function (h) { ball(off(h, 1, -5), 5, 5, ramp('#b0bccb'), 0.5); tube(off(h, -4, -3), off(h, 6, -3), 1.9, 1.9, ramp('#d6dee7')); dot(off(h, 3, -3), INK, 3, 1); chain([off(h, 0, -10), off(h, -4, -13), off(h, -8, -10)], 2.6, 1.2, ramp('#c4323a')); },
+    flask: function (h) { ball(off(h, 1, -4), 4, 4, ramp(L.orb || '#86bf68')); tube(off(h, 1, -7), off(h, 1, -11), 2.4, 2.4, ramp('#d6dee7')); dot(off(h, 0, -13), '#b98a68', 3, 2); dot(off(h, -1, -6), WHITE, 1, 2); dot(off(h, 3, -14 - (ph * 1.3) % 6), L.orb || '#bfe08e', 2, 2); },
+    gem: function (h) { var c = L.gem || '#ff6fc8', q = off(h, 1.4, -8); panel([off(q, -5, -2), off(q, -2, -5), off(q, 3, -5), off(q, 6, -2), off(q, 0.5, 5)], c); line(off(q, -4, -2), off(q, 5, -2), sh(c, 0.6)); dot(off(q, -1, -4), WHITE, 2, 1); dot(off(q, 5, -7), WHITE, 1, 3); dot(off(q, 4, -6), WHITE, 3, 1); },
+    knife: function (h) { tube(off(h, -1, 3), off(h, 0, -1), 2.4, 2.4, ramp('#624034')); panel([off(h, -1.4, -1), off(h, 1.6, -2), off(h, 5, -10), off(h, 1, -8)], '#d6dee7'); },
+    saw: function (h) { tube(off(h, -2, 2), off(h, 1, -2), 3.4, 3, ramp(WOOD)); panel([off(h, 0, -2), off(h, 3, -4), off(h, 10, -14), off(h, 6, -13)], '#d6dee7'); for (var k = 0; k < 4; k++) dot(off(h, 1 + k * 2, -4 - k * 3), INK); },
+    pan: function (h) { tube(off(h, -1, 1), off(h, 5, -3), 1.9, 1.9, ramp('#24181a')); ball(off(h, 9, -5), 5, 2.4, ramp('#425068')); ball(off(h, 9, -9 - Math.abs(Math.sin(ph)) * 5), 3.2, 1.6, ramp('#ffb24a')); dot(off(h, 8, -9 - Math.abs(Math.sin(ph)) * 5), WHITE, 3, 1); },
+    toy: function (h) { var q = off(h, 1.4, -5); tube(off(q, 0, 0), off(q, 0, 5), 4, 3.6, ramp('#3f80e0')); ball(off(q, 0, -3), 2.8, 2.6, ramp(BONE)); dot(off(q, 0, -4), INK); dot(off(q, 2, -4), INK); tube(off(q, -1, 5), off(q, -2, 9), 1.8, 1.8, ramp('#c4323a')); tube(off(q, 1, 5), off(q, 2, 9), 1.8, 1.8, ramp('#c4323a')); tube(off(q, -2, 1), off(q, -5, 1), 1.4, 1.4, ramp(GOLD)); dot(off(q, -7, 0), GOLD, 2, 3); },
+    rule: function (h) { strip(off(h, 0, 5), off(h, 3, -14), 2.6, 2.6, ramp('#ffd36b')); strip(off(h, -4, -13), off(h, 9, -15.4), 2.8, 2.8, ramp('#ffd36b')); for (var k = 0; k < 5; k++) dot(off(h, 0.6 + k * 0.5, 2 - k * 3), WOOD, 1, 1); },
+    purse: function (h) { ball(off(h, 1, 5), 4.2, 4.2, ramp('#d8ae88')); tube(h, off(h, 1, 2), 3.4, 2, ramp('#d8ae88')); tube(off(h, -1.6, 1), off(h, 3.4, 1), 1.6, 1.6, ramp('#c4323a')); dot(off(h, 0, 4), GOLD, 3, 3); },
+    basket: function (h) { chain([off(h, -4, 4), off(h, -2, -1), off(h, 3, -1), off(h, 6, 4)], 1.5, 1.5, ramp(WOOD)); slab(off(h, 1, 6), 5.6, 3, ramp('#b98a68')); ball(off(h, -2, 3), 2, 2, ramp('#c4323a')); ball(off(h, 1.6, 2), 2.1, 2, ramp('#ffb24a')); ball(off(h, 5, 3), 2, 2, ramp('#86bf68')); },
+    gavel: function (h) { var s = Math.max(0, Math.sin(ph)) * 0.5; tube(off(h, -1, 3), off(h, 4 + s * 4, -8), 1.9, 1.9, ramp(WOOD)); slab(off(h, 5 + s * 4, -10), 5, 2.8, ramp('#9a6c52'), 0.5 + s); dot(off(h, 2, -11), GOLD, 1, 3); },
+    contract: function (h) { panel([off(h, -2, -12), off(h, 7, -11), off(h, 6, 1), off(h, -3, 0)], '#fff0c8'); for (var k = 0; k < 3; k++) line(off(h, 0, -9 + k * 2.6), off(h, 4, -8.6 + k * 2.6), WOOD); ball(off(h, 4, -1.4), 1.8, 1.8, ramp('#c4323a')); },
+    stone: function (h) { slab(off(h, 1, -3), 4.6, 2.2, ramp('#6f7e96'), -0.2); dot(off(h, -2, -6), GOLD, 1, 1); dot(off(h, 3 + (ph * 2) % 4, -8), '#fff0a8', 1, 2); dot(off(h, 6, -6 - (ph * 2) % 3), GOLD); },
+    tray: function (h) { ball(off(h, 2, -2), 7, 1.4, ramp('#d6dee7')); slab(off(h, 0, -5), 2, 2.4, ramp(WHITE)); dot(off(h, 2, -6), WHITE, 1, 2); ball(off(h, 5.4, -4.6), 2.4, 1.8, ramp('#ffb24a')); dot(off(h, 0, -9 - ph % 2), '#d6dee7', 1, 2); },
+    cane: function (h) { tube(off(h, 0, -1), off(h, 1, 17), 1.8, 1.6, ramp('#24181a')); ball(off(h, 0, -2.6), 2.4, 2.4, ramp(GOLD)); dot(off(h, 0, -4), WHITE); },
+    palette: function (h) { ball(off(h, 2, -3), 6, 4.6, ramp('#d8ae88')); ['#c4323a', '#ffd36b', '#3f804c', '#2654b0', '#ff6fc8'].forEach(function (c, k) { dot(off(h, -2 + k * 2, -6 + (k % 2) * 3), c, 2, 2); }); dot(off(h, 3, -1), INK, 2, 1); },
+    chisel: function (h) { tube(off(h, -1, 3), off(h, 1, -3), 2.8, 2.6, ramp('#c2662f')); tube(off(h, 1, -3), off(h, 3, -11), 1.9, 2.4, ramp('#d6dee7')); dot(off(h, 5, -13), WHITE); dot(off(h, 7, -10), WHITE); },
+    mask: function (h) { ball(off(h, 2, -6), 4.8, 5.2, ramp(WHITE)); dot(off(h, 0, -8), INK, 2, 1); dot(off(h, 4, -8), INK, 2, 1); chain([off(h, 0, -4), off(h, 2, -2.6), off(h, 4.4, -4)], 1, 1, ramp('#c4323a')); tube(h, off(h, 0, 5), 1.4, 1.4, ramp(GOLD)); },
+    scissors: function (h) { var o = Math.abs(Math.sin(ph)) * 2.4; tube(h, off(h, 4 - o, -12), 2, 0.9, ramp('#d6dee7')); tube(h, off(h, 5 + o, -11), 2, 0.9, ramp('#b0bccb')); disc(off(h, -2, 3), 2.6, 2.6, '#c4323a'); disc(off(h, 3, 4), 2.6, 2.6, '#c4323a'); },
+    baton: function (h) { tube(h, off(h, 7 + Math.sin(ph) * 3, -10 + Math.cos(ph) * 3), 1.4, 0.8, ramp(WHITE)); ball(off(h, -0.6, 1), 1.6, 1.6, ramp(WOOD)); },
+    marshal: function (h) { tube(off(h, -3, 3), off(h, 4, -9), 3, 3, ramp('#c4323a')); ball(off(h, 4.6, -10), 2.2, 2.2, ramp(GOLD)); ball(off(h, -3.6, 4), 2, 2, ramp(GOLD)); dot(off(h, 0, -3), GOLD, 1, 1); dot(off(h, 2, -6), GOLD, 1, 1); },
+    rose: function (h) { chain([off(h, 0, 4), off(h, 1, -4), off(h, 2, -9)], 1.2, 1.2, ramp('#3f804c')); ball(off(h, 2.4, -11), 3, 2.8, ramp('#c4323a')); dot(off(h, 2, -12), '#ef5a45', 2, 1); ball(off(h, -1, -3), 1.8, 1, ramp('#5c9e56')); },
+    stamp: function (h) { slab(off(h, 1, 3), 3.4, 1.6, ramp('#8a1f2e')); tube(off(h, 1, 2), off(h, 1, -3), 2, 3, ramp(WOOD)); ball(off(h, 1, -4), 2.2, 2, ramp(WOOD)); },
+    cuffs: function (h) { disc(off(h, -1, 5), 3.8, 3.8, '#b0bccb'); disc(off(h, -1, 5), 2.2, 2.2, '#263042'); disc(off(h, 6, 7), 3.8, 3.8, '#b0bccb'); disc(off(h, 6, 7), 2.2, 2.2, '#263042'); dot(off(h, 2, 5), '#d6dee7', 2, 1); },
+    syringe: function (h) { tube(off(h, 0, 2), off(h, 2, -6), 4, 4, ramp('#d6dee7')); tube(off(h, 0.6, 0), off(h, 1.8, -5), 2.2, 2.2, ramp('#6fe4dc')); line(off(h, 2, -8), off(h, 4, -14), WHITE); tube(off(h, -2, 3), off(h, 2, 4), 1.6, 1.6, ramp('#c4323a')); },
+    nozzle: function (h) { tube(off(h, -5, 3), off(h, 4, -1), 3.4, 3.4, ramp('#c4323a')); tube(off(h, 4, -1), off(h, 9, -3), 3, 4.2, ramp(GOLD)); for (var k = 0; k < 6; k++) dot(off(h, 11 + k * 2.4, -4 + (k * k) * 0.16 + Math.sin(ph * 2 + k) * 1.2), k % 2 ? '#bff8ff' : '#7ab8ff', 2, 2); },
+    letter: function (h) { slab(off(h, 2, -5), 5.4, 3.8, ramp(WHITE), -0.15); line(off(h, -3, -8), off(h, 2, -4), STEEL); line(off(h, 2, -4), off(h, 7, -9), STEEL); dot(off(h, 1, -5), '#c4323a', 2, 2); },
+    bucket: function (h) { chain([off(h, -3, 4), off(h, 0.4, -1), off(h, 5, 4)], 1.2, 1.2, ramp('#b0bccb')); panel([off(h, -4, 4), off(h, 6, 4), off(h, 5, 12), off(h, -3, 12)], '#7ab8ff'); ball(off(h, 1, 4), 5, 1.6, ramp(WHITE)); dot(off(h, 4, 0), WHITE, 2, 2); },
+    lantern: function (h) { line(h, off(h, 0, 3), '#8d9bb0'); slab(off(h, 0, 7), 3, 3.8, ramp(GOLD)); dot(off(h, -1, 5), WHITE, 2, 3); slab(off(h, 0, 3), 2.6, 1, ramp('#56657e')); },
+    flag: function (h) { tube(off(h, 0, 5), off(h, 1, -16), 1.4, 1.4, ramp('#d8ae88')); panel([off(h, 1, -16), off(h, 13, -13 + Math.sin(ph) * 1.6), off(h, 1.4, -8)], TR); dot(off(h, 4, -13), WHITE, 3, 2); },
+    tea: function (h) { ball(off(h, 1, 0), 4, 1, ramp(WHITE)); slab(off(h, 1, -3), 3, 2.4, ramp(WHITE)); chain([off(h, 4, -4), off(h, 6.4, -3), off(h, 4, -1.6)], 1.2, 1.2, ramp(WHITE)); dot(off(h, -1, -5), '#c2662f', 5, 1); dot(off(h, 0 + Math.sin(ph) * 1.2, -9), '#d6dee7', 1, 3); dot(off(h, 2 - Math.sin(ph), -11), '#d6dee7', 1, 2); },
+    scepter: function (h) { tube(off(h, -1, 6), off(h, 2, -12), 2, 2, ramp(GOLD)); ball(off(h, 2.4, -14), 3, 3, ramp('#c4323a')); tube(off(h, 2.4, -17), off(h, 2.4, -20), 1.4, 1.4, ramp(GOLD)); dot(off(h, 1, -19), GOLD, 4, 1); },
+    dice: function (h) { [[0, -6, 0.4], [7, -10, -0.3]].forEach(function (d, k) { var q = off(h, d[0], d[1] - Math.abs(Math.sin(ph + k)) * 4); slab(q, 2.8, 2.8, ramp(WHITE), d[2]); dot(off(q, -1, -1), '#c4323a'); dot(off(q, 1, 1), '#c4323a'); }); },
+    spyglass: function (h) { tube(off(h, -3, 0), off(h, 3, -1), 2.6, 2.8, ramp(GOLD)); tube(off(h, 3, -1), off(h, 9, -2), 3.4, 3.6, ramp('#c2662f')); tube(off(h, 9, -2), off(h, 11, -2.3), 4.6, 4.6, ramp(GOLD)); dot(off(h, 12, -3), '#6fe4dc', 1, 2); },
+    horn: function (h) { chain([off(h, -4, -2), off(h, 1, 1), off(h, 6, -1), off(h, 9, -7)], 1.6, 6, ramp(BONE)); tube(off(h, 0, 0.6), off(h, 2, 1), 3, 3, ramp(GOLD)); dot(off(h, 8, -10), INK, 3, 1); },
+    trap: function (h) { chain([off(h, -5, 4), off(h, 0, 7), off(h, 7, 4)], 2, 2, ramp('#8d9bb0')); for (var k = 0; k < 5; k++) tube(off(h, -4 + k * 2.6, 5.6 - Math.abs(k - 2)), off(h, -4 + k * 2.6, 1.4 - Math.abs(k - 2)), 1.8, 0.7, ramp('#d6dee7')); line(h, off(h, 1, 6), '#56657e'); },
+    bell: function (h) { var s = Math.sin(ph * 2) * 1.4; tube(h, off(h, s * 0.4, 2), 1.8, 1.8, ramp(WOOD)); ball(off(h, s, 5), 3.6, 3.4, ramp(GOLD), 0.5); tube(off(h, s - 4, 7), off(h, s + 4, 7), 1.8, 1.8, ramp(GOLD)); dot(off(h, s * 1.8, 9), '#c2662f', 2, 2); },
+    sickle: function (h) { tube(off(h, -1, 4), off(h, 1, -5), 2.2, 2.2, ramp(WOOD)); chain([off(h, 1, -6), off(h, 6, -10), off(h, 11, -8), off(h, 13, -2)], 3, 0.8, ramp('#d6dee7')); for (var k = 0; k < 7; k++) dot(off(h, -1 + Math.sin(ph + k * 0.7) * 1.6, 5 + k * 2), k % 2 ? '#b0bccb' : '#56657e', k % 2 ? 1 : 2, 2); },
+    bone: function (h) { tube(off(h, -3, 3), off(h, 4, -9), 2.4, 2.4, ramp(BONE)); ball(off(h, 3, -11), 1.9, 1.9, ramp(BONE)); ball(off(h, 6, -9), 1.9, 1.9, ramp(BONE)); ball(off(h, -4.4, 2.6), 1.9, 1.9, ramp(BONE)); ball(off(h, -2.4, 5), 1.9, 1.9, ramp(BONE)); },
+    lute: function (h) { var q = at(0.72, B.ch * 0.5); tube(q, off(h, 1.6, -2), 2.4, 1.9, ramp('#624034')); slab(off(h, 2.6, -3), 2, 2.6, ramp('#4a302a'), 0.7); ball(q, 5.4, 6, ramp('#c2662f')); dot(off(q, 0, -1), INK, 3, 3); line(off(q, -2, 3), h, BONE); },
+    brand: function (h) { tube(off(h, -1, 5), off(h, 2, -10), 1.8, 1.8, ramp('#56657e')); tube(off(h, -2, -12), off(h, 6, -13), 2.4, 2.4, ramp('#ef5a45')); tube(off(h, 2, -17), off(h, 2.4, -9), 2.4, 2.4, ramp('#ef5a45')); dot(off(h, 1, -14), '#fff0a8', 2, 2); },
+    light: function (h) { tube(off(h, 0, -1), off(h, 5, -19), 3, 1, ramp('#fff0a8')); line(off(h, 1, -3), off(h, 4.6, -16), WHITE); tube(off(h, -3, -1), off(h, 3.4, -2), 1.8, 1.8, ramp(GOLD)); },
+    ribbon: function (h) { var k, q = [h]; tube(h, off(h, 3, -7), 1.2, 1.2, ramp(GOLD)); q = [off(h, 3, -7)]; for (k = 1; k < 8; k++) q.push(off(h, 3 + k * 2.2, -7 + Math.sin(ph + k * 0.9) * 4 + k * 1.2)); chain(q, 2.2, 1.4, ramp('#ff6fc8')); }
+  };
+
   // ---------------- hands full: shield and weapons ----------------
   function shield() {
     var q = p.shieldUp ? off(j.haB, 5, -2) : off(j.haB, 1.6, 0), t = L.shieldType || 'kite', M = L.shieldCol || STEEL, rim = sh(M, 0.35), em = L.emblem || GOLD, k, a;
@@ -441,10 +548,137 @@ O.figure = (function () {
   }
   // blade, fittings, grip by grade: iron, steel, mithril, gold over crimson, star-steel
   var GR = [null, [STEEL, WOOD, '#624034'], ['#d6dee7', '#c2662f', '#4a302a'], ['#6fe4dc', STEEL, '#263042'], [GOLD, '#c4323a', '#561424'], ['#b067d4', GOLD, '#1e1030']];
+  var Q, BL, GD, GP, WD, CORE, AN; // the weapon in hand: Q(a, b) = a along it from the grip, b toward its edge; metal, fittings, grip, haft
+  function blade(a0, a1, hw, tip) { panel([Q(a0, -hw), Q(a1, -hw * 0.9), Q(a1 + tip, 0), Q(a1, hw * 0.9), Q(a0, hw)], BL.b); line(Q(a0 + 1, 0), Q(a1 - 1, 0), CORE); line(Q(a0, hw * 0.7), Q(a1, hw * 0.7), BL.hi); }
+  function sweep(a0, a1, hw, bend, tip) { // a curved single edge
+    var q = [], k, t; for (k = 0; k <= 5; k++) { t = k / 5; q.push(Q(a0 + (a1 - a0) * t, bend * t * t - hw)); } q.push(Q(a1 + tip, bend * 1.3)); for (k = 5; k >= 0; k--) { t = k / 5; q.push(Q(a0 + (a1 - a0) * t, bend * t * t + hw)); }
+    panel(q, BL.b); for (k = 1; k < 6; k++) line(Q(a0 + (a1 - a0) * (k - 1) / 5, bend * (k - 1) * (k - 1) / 25 + hw * 0.6), Q(a0 + (a1 - a0) * k / 5, bend * k * k / 25 + hw * 0.6), BL.hi);
+  }
+  function grip(a, b, w) { tube(Q(a), Q(b), w || 2.4, w || 2.4, GP); ball(Q(a - 0.8), 1.6, 1.6, GD); }
+  function crescent(a, r, side) { panel([Q(a - r * 0.35, side * 0.6), Q(a - r * 0.85, side * r * 0.86), Q(a - r * 0.3, side * r * 1.12), Q(a + r * 0.5, side * r * 1.1), Q(a + r * 0.95, side * r * 0.72), Q(a + r * 0.3, side * 0.6)], BL.b); line(Q(a - r * 0.6, side * r), Q(a + r * 0.8, side * r * 0.9), BL.hi); }
+  function haft(a, b) { tube(Q(a), Q(b), 2.3, 2.2, WD); }
+  var STYLE = { // a job's own make of a weapon type; another type in hand falls back to the plain shapes below
+    sword: {
+      broad: function () { blade(2.8, 13, 2.6, 3); grip(-3, 1); tube(Q(1.8, -3.4), Q(1.8, 3.4), 2.2, 2.2, GD); },
+      katana: function () { sweep(2.4, 20, 1.3, -3, 2.4); tube(Q(1.4, -1.9), Q(1.4, 1.9), 2.2, 2.2, GD); tube(Q(-6), Q(0.6), 2.2, 2.2, GP); for (var k = 0; k < 3; k++) dot(Q(-5 + k * 2.2), WHITE); },
+      rapier: function () { tube(Q(3), Q(23), 1.5, 0.8, BL); line(Q(4), Q(21), BL.hi); ball(Q(2.4), 2.9, 2.7, GD); chain([Q(2, 2), Q(-1.4, 3.8), Q(-4, 1)], 1.3, 1.3, GD); grip(-3.6, 1, 2); },
+      great: function () { blade(5, 24, 3.2, 4.4); tube(Q(3.4, -6), Q(4.4, 0), 2, 2.8, GD); tube(Q(4.4, 0), Q(3.4, 6), 2.8, 2, GD); grip(-6.6, 3); dot(Q(4), '#c4323a', 2, 2); },
+      saber: function () { sweep(2.6, 17.5, 1.6, -4.4, 3); chain([Q(2.2, 2.4), Q(-1.4, 4), Q(-4.2, 1.2)], 1.7, 1.5, GD); tube(Q(1.8, -2), Q(1.8, 2.6), 2, 2, GD); grip(-3.8, 1, 2.2); },
+      holy: function () { blade(4, 19, 2, 3.4); line(Q(4), Q(20), '#fff0a8'); chain([Q(2.4, 0.6), Q(3.8, 3.8), Q(8, 6.4)], 2.8, 0.9, ramp(WHITE)); chain([Q(2.4, -0.6), Q(3.8, -3.8), Q(8, -6.4)], 2.8, 0.9, ramp(WHITE)); ball(Q(2.4), 1.8, 1.8, ramp(GOLD)); grip(-3.6, 1); },
+      flame: function () { var q = [], k; for (k = 0; k < 7; k++) q.push(Q(3 + k * 2.7, -1.6 - (k % 2) * 1.3)); q.push(Q(23, 0)); for (k = 6; k >= 0; k--) q.push(Q(3 + k * 2.7, 1.6 + (k % 2) * 1.3)); panel(q, BL.b); line(Q(4), Q(20), '#ef5a45'); tube(Q(2, -4), Q(2, 4), 2.4, 2.4, GD); grip(-4, 1); },
+      crystal: function () { panel([Q(3, -1.4), Q(9, -2), Q(11, 0), Q(9, 2), Q(3, 1.4)], '#6fe4dc'); panel([Q(12, -1.9), Q(17, -1.7), Q(18.6, 0), Q(17, 1.7), Q(12, 1.9), Q(13.4, 0)], '#7ab8ff'); panel([Q(20, -1.2), Q(24, 0), Q(20, 1.2)], '#bff8ff'); line(Q(4), Q(16), WHITE); tube(Q(1.8, -3.6), Q(2.8, 3.6), 2, 2, GD); grip(-3.6, 1); },
+      void: function () { panel([Q(3, -2), Q(10, -1.8), Q(8.6, 2), Q(3, 2)], '#263042'); panel([Q(12, -2.4), Q(17, -2.2), Q(15.6, 1.6), Q(10.6, 1.8)], '#263042'); panel([Q(19, -2.4), Q(25, -0.4), Q(17.6, 1.4)], '#36195a'); line(Q(10, -2), Q(9, 2), '#ff6fc8'); line(Q(18, -2), Q(17, 2), '#ff6fc8'); tube(Q(1.8, -3.4), Q(1.8, 3.4), 2.2, 2.2, GD); grip(-3.6, 1); }
+    },
+    axe: {
+      double: function () { haft(-5, 18); crescent(13.4, 6.4, 1); crescent(13.4, 6.4, -1); slab(Q(13.4), 2, 2.4, GD); tube(Q(18), Q(21), 2, 0.8, BL); },
+      great: function () { haft(-7, 19); crescent(13, 9, 1); slab(Q(13), 2, 3, GD); tube(Q(13, -1), Q(13, -5), 3, 1, BL); },
+      cleaver: function () { haft(-5, 6); panel([Q(5, -2), Q(19, -3), Q(20, 6.4), Q(6, 5.6)], BL.b); line(Q(6, 5), Q(19.4, 5.8), BL.hi); dot(Q(17, 0), INK, 2, 2); },
+      hatchet: function () { haft(-4, 11.6); crescent(9.6, 5, 1); },
+      maul: function () { haft(-6, 13); slab(Q(15), 7, 4.4, BL, AN); slab(Q(15), 2, 5, GD, AN); for (var k = -1; k < 2; k += 2) tube(Q(15, k * 6), Q(15, k * 10), 3.4, 1, BL); },
+      spiked: function () { haft(-5, 17); crescent(13, 6, 1); for (var k = 0; k < 3; k++) tube(Q(10 + k * 3, -1), Q(9.4 + k * 3.6, -5.6), 2.4, 0.8, BL); tube(Q(17), Q(22), 2.4, 0.8, BL); }
+    },
+    spear: {
+      pike: function () { haft(-13, 27); panel([Q(26, -1), Q(28, -1.7), Q(33, 0), Q(28, 1.7), Q(26, 1)], BL.b); tube(Q(22), Q(26), 2.6, 2.6, GD); },
+      lance: function () { tube(Q(-9), Q(3), 3, 3, GP); tube(Q(4), Q(29), 6, 1.2, BL); for (var k = 0; k < 4; k++) line(Q(7 + k * 5, -2.4 + k * 0.4), Q(9 + k * 5, 2.2 - k * 0.4), GD.b); ball(Q(3.4), 3.6, 4.6, GD); },
+      trident: function () { haft(-10, 20); tube(Q(20, -4), Q(20, 4), 2, 2, GD); [-4, 0, 4].forEach(function (b) { tube(Q(20, b), Q(b ? 27 : 30, b), 2.2, 0.9, BL); }); },
+      glaive: function () { haft(-10, 17); sweep(17.5, 28, 2, 4.6, 2.4); tube(Q(15.6), Q(17.6), 3, 3, GD); },
+      partisan: function () { haft(-10, 20); panel([Q(20, -1), Q(23, -4.6), Q(25, -2), Q(32, 0), Q(25, 2), Q(23, 4.6), Q(20, 1)], BL.b); line(Q(22), Q(30), BL.hi); tube(Q(18, 0), Q(20, 0), 3.2, 3.2, GD); },
+      dragon: function () { haft(-10, 20); panel([Q(19, -1), Q(21, -5), Q(24, -2), Q(26, -4), Q(33, 0), Q(26, 4), Q(24, 2), Q(21, 5), Q(19, 1)], BL.b); chain([Q(18, 0), off(Q(17, 1), 0, 4), off(Q(16, 1), 0, 8)], 2.6, 1, ramp('#c4323a')); },
+      twin: function () { haft(-14, 20); [1, -1].forEach(function (d) { var a = d > 0 ? 20 : -14; panel([Q(a, -1), Q(a + d * 3, -2.8), Q(a + d * 9, 0), Q(a + d * 3, 2.8), Q(a, 1)], BL.b); }); tube(Q(-3), Q(3), 3, 3, GP); },
+      bolt: function () { chain([Q(-10), Q(2), Q(8, 1.4), Q(12, -1.2), Q(18, 0.6)], 2.2, 2.2, ramp('#ffd36b')); panel([Q(17, -2), Q(24, -3.4), Q(22.6, -0.6), Q(32, 0.6), Q(22, 3.2), Q(23.4, 1), Q(17, 2)], '#fff0a8'); }
+    },
+    bow: {
+      long: function () { limbs(17, 4.6, ramp('#9a6c52')); },
+      short: function () { limbs(9.4, 5.6, ramp('#c2662f')); },
+      horn: function () { limbs(12.4, 7, ramp(BONE)); },
+      storm: function () { var M = ramp('#7ab8ff'), a = Q(1, -14), b = Q(1, 14); chain([a, Q(6, -8), Q(4, -6), Q(8, 0), Q(4, 6), Q(6, 8), b], 1.8, 1.8, M); bowstring(a, b); },
+      cross: function () { stock(12); chain([Q(6, -9), Q(10, -5), Q(11.4, 0), Q(10, 5), Q(6, 9)], 2, 2, BL); line(Q(6, -9), Q(1, 0), WHITE); line(Q(1, 0), Q(6, 9), WHITE); tube(Q(2, -1), Q(15, -1), 1.2, 1.2, ramp('#d8ae88')); },
+      scope: function () { stock(18); chain([Q(12, -7), Q(15.4, -4), Q(16.4, 0), Q(15.4, 4), Q(12, 7)], 1.8, 1.8, BL); line(Q(12, -7), Q(4, 0), WHITE); line(Q(4, 0), Q(12, 7), WHITE); tube(Q(1, -4), Q(9, -4), 3, 3, ramp('#56657e')); dot(Q(9.4, -4), '#ef5a45', 1, 2); },
+      gun: function () { tube(Q(-3, 2.4), Q(2, 0), 3.4, 3, WD); tube(Q(1, -0.6), Q(16, -0.6), 2.8, 2.4, BL); tube(Q(15, -0.6), Q(17, -0.6), 3.4, 3.4, GD); tube(Q(2, -2.6), Q(4, -1), 1.8, 1.4, GD); dot(Q(17, -1), INK, 1, 1); },
+      launcher: function () { tube(Q(-5, 0), Q(13, 0), 4.6, 4.6, ramp('#56657e')); tube(Q(11, 0), Q(14, 0), 5.8, 5.8, GD); tube(Q(13, 0), Q(20, 0), 1.6, 1.6, WD); panel([Q(19, -3), Q(26, 0), Q(19, 3), Q(21, 0)], BL.b); tube(Q(0, 1), Q(0, 5), 2.4, 2, GP); },
+      flask: function () { tube(Q(-4, 0), Q(10, 0), 4, 4, ramp('#8d9bb0')); ball(Q(3, -4), 3, 3, ramp('#86bf68')); dot(Q(2, -5), WHITE); tube(Q(9, 0), Q(12, 0), 5, 5, GD); tube(Q(0, 1), Q(0, 5), 2.4, 2, GP); }
+    },
+    dagger: {
+      kris: function () { chain([Q(2), Q(5, 1.2), Q(8, -1), Q(11, 0.8), Q(14, 0)], 3, 0.9, BL); tube(Q(1.2, -2.4), Q(1.2, 2.4), 1.8, 1.8, GD); grip(-2.6, 0.6, 2.2); },
+      kunai: function () { panel([Q(2, 0), Q(5, -2.2), Q(12, 0), Q(5, 2.2)], BL.b); tube(Q(-2.6), Q(2), 1.6, 1.6, GP); chain([Q(-3, 0), Q(-4.6, 1.4), Q(-5.6, 0), Q(-4.6, -1.4), Q(-3, 0)], 1.1, 1.1, BL); },
+      claw: function () { for (var k = -1; k < 2; k++) chain([Q(0, k * 2), Q(6, k * 3.6), Q(13, k * 3.4 + 2)], 1.8, 0.7, BL); tube(Q(0, -2.8), Q(0, 2.8), 2.4, 2.4, GD); },
+      cutlass: function () { sweep(2, 13, 2, -3.4, 2.4); chain([Q(1.8, 2.8), Q(-1.6, 3.8), Q(-3.6, 0.8)], 1.8, 1.6, GD); grip(-3, 0.6, 2.2); },
+      cane: function () { tube(Q(-3), Q(17), 1.8, 1.6, ramp('#263042')); ball(Q(-4), 2.2, 2.2, ramp('#d6dee7')); tube(Q(15), Q(18), 1.8, 1.4, ramp(GOLD)); },
+      sickle: function () { chain([Q(1), Q(5.4, -0.6), Q(9.4, 2.2), Q(9.8, 7.4)], 3.2, 0.9, BL); tube(Q(-2.8), Q(1.4), 2.4, 2.2, WD); },
+      fang: function () { chain([Q(1), Q(5, -1), Q(10, -0.6), Q(14, 2)], 3.8, 0.8, ramp(BONE)); grip(-2.6, 0.6, 2.2); }
+    },
+    staff: {
+      mace: function () { haft(-6, 13); tube(Q(12), Q(20), 3.4, 3.4, GD); for (var k = -1; k < 2; k++) panel([Q(12.6, k * 1.4), Q(14.4, k * 5.4), Q(18.4, k * 5.4), Q(20, k * 1.4)], k ? BL.b : BL.hi); tube(Q(20), Q(22.4), 2.4, 0.9, BL); tube(Q(10.6), Q(12), 3, 3, GD); },
+      wand: function (o) { tube(Q(-4), Q(12), 1.9, 1.6, WD); var c = Q(15); for (var k = 0; k < 5; k++) tube(c, off(c, Math.cos((k * 72 - 90) * D) * 4, Math.sin((k * 72 - 90) * D) * 4), 2.6, 0.8, ramp(o)); dot(c, WHITE); },
+      skull: function (o) { haft(-11, 17); ball(Q(20), 3.4, 3.2, ramp(BONE)); dot(off(Q(20), -1, -1), o, 1, 2); dot(off(Q(20), 2, -1), o, 1, 2); tube(Q(18, 2), Q(23, 6), 2.2, 0.9, ramp(BONE)); tube(Q(18, -2), Q(23, -6), 2.2, 0.9, ramp(BONE)); },
+      crook: function (o) { haft(-11, 16); chain([Q(16, 0), Q(21, 0.6), Q(24.6, 4), Q(22, 8), Q(18.6, 6.4)], 2.6, 2, WD); dot(Q(18, 5), o, 2, 2); },
+      crescent: function (o) { haft(-11, 17); chain([Q(25, -6), Q(19.4, -5.4), Q(17, 0), Q(19.4, 5.4), Q(25, 6)], 1.4, 1.4, GD); chain([Q(19.4, -5), Q(17.4, 0), Q(19.4, 5)], 2.6, 2.6, GD); ball(Q(22.6), 2.6, 2.6, ramp(o)); dot(off(Q(22.6), 0, -2), WHITE); },
+      crystal: function (o) { haft(-11, 16); panel([Q(16, -1.6), Q(21, -4), Q(24, -2.4), Q(18, 0)], sh(o, -0.2)); panel([Q(16, 1.6), Q(20, 4.4), Q(23, 3), Q(18, 0)], sh(o, -0.2)); panel([Q(16, -2), Q(22, -2.2), Q(28, 0), Q(22, 2.2), Q(16, 2)], o); line(Q(17, -1), Q(25, -0.6), WHITE); tube(Q(14.6), Q(16.6), 3.4, 3.4, GD); },
+      torch: function () { haft(-10, 16); tube(Q(15), Q(18.6), 4, 5, GD); var c = Q(20); tube(c, off(c, Math.sin(ph) * 1.4, -8), 6, 1, ramp('#ef5a45')); tube(c, off(c, Math.sin(ph + 1), -5), 3.6, 0.8, ramp(GOLD)); },
+      hour: function (o) { haft(-11, 15); slab(Q(16), 1.4, 3.6, GD, -Math.PI / 2 + 1.57); panel([Q(17, -3), Q(17, 3), Q(21, 0.6), Q(21, -0.6)], '#bff8ff'); panel([Q(21, -0.6), Q(21, 0.6), Q(25, 3), Q(25, -3)], '#bff8ff'); dot(Q(18), o, 2, 2); dot(Q(23), o, 1, 2); tube(Q(16, -3.6), Q(16, 3.6), 2, 2, GD); tube(Q(26, -3.6), Q(26, 3.6), 2, 2, GD); },
+      tree: function () { chain([Q(-11), Q(4, 0.8), Q(14, -0.6), Q(20, 1)], 2.6, 2.2, WD); tube(Q(14, -0.6), Q(20, -5), 2, 0.9, WD); tube(Q(18, 0.6), Q(24, 5), 2, 0.9, WD); [[20, -5], [24, 5], [22, 0.6], [25, -1.6], [18, -4]].forEach(function (a, k) { ball(Q(a[0], a[1]), 2.3, 2, ramp(k % 2 ? '#86bf68' : '#5c9e56')); }); },
+      reaper: function (o) { haft(-11, 21); chain([Q(21, -1), Q(22.4, 5), Q(19, 11), Q(13, 14)], 4.4, 0.9, BL); ball(Q(21), 2, 2, ramp(o)); },
+      whip: function () { grip(-4, 4, 2.8); var s1 = Math.sin(ph) * 1.4; chain([Q(4), Q(9, 3), off(Q(12, 4), 2, 6 + s1), off(Q(9, 2), 2, 13), off(Q(3, 0), 5, 17 + s1)], 1.9, 0.9, ramp('#4a302a')); },
+      strings: function () { tube(Q(-2, -5), Q(-2, 5), 2, 2, WD); tube(Q(-5, 0), Q(6, 0), 2, 2, WD); for (var k = -1; k < 2; k++) line(Q(-2, k * 4), off(Q(-2, k * 4), k, 14 + Math.sin(ph + k) * 1.4), '#d6dee7'); },
+      fork: function (o) { tube(Q(-9), Q(10), 2.4, 2.4, ramp(STEEL)); chain([Q(23, -4), Q(13, -4), Q(10, 0)], 2.4, 2.6, ramp(STEEL)); chain([Q(23, 4), Q(13, 4), Q(10, 0)], 2.4, 2.6, ramp(STEEL)); dot(Q(23, -4), o, 2, 2); dot(Q(23, 4), o, 2, 2); },
+      dream: function () { tube(Q(-9), Q(13), 1.9, 1.9, ramp('#d6dee7')); chain([Q(23, -4.4), Q(16.6, -4), Q(14, 0.6), Q(17, 5), Q(22, 5)], 2.6, 1.6, ramp('#fff0a8')); line(Q(19, 1), off(Q(19, 1), 0, 4), '#d6dee7'); ball(off(Q(19, 1), 0, 6), 1.7, 1.7, ramp('#7ab8ff')); },
+      glitch: function () { [[-9, 0], [-2, 1.4], [4, -1], [10, 1], [16, -0.6]].forEach(function (a, k) { strip(Q(a[0], a[1]), Q(a[0] + 5, a[1]), 2.6, 2.6, ramp(['#263042', '#6fe4dc', '#263042', '#ff6fc8', '#263042'][k])); }); slab(Q(23), 3, 3, ramp('#6fe4dc')); slab(off(Q(23), 2, 1), 2, 2, ramp('#ff6fc8')); },
+      cane: function () { var r = p.rest ? -1 : 1, a = r < 0 ? 1 : 12; tube(Q(a), Q(r < 0 ? 19 : -10), 2, 1.8, ramp('#263042')); ball(Q(r < 0 ? -1.4 : 14), 2.7, 2.7, ramp(GOLD)); dot(off(Q(r < 0 ? -1.4 : 14), 0, -1), WHITE); }, // leaned on at rest, swung by the shaft
+      sun: function () { haft(-11, 15); var c = Q(20), k; for (k = 0; k < 8; k++) tube(c, off(c, Math.cos(k * 45 * D) * 7, Math.sin(k * 45 * D) * 7), 2.6, 0.8, ramp(GOLD)); ball(c, 3.6, 3.6, ramp('#fff0a8')); }
+    },
+    book: {
+      grand: function () { var h = Q(0), M = ramp(L.book || '#561424'); slab(off(h, 3.4, -3.2), 5.4, 6.8, ramp(BONE)); slab(off(h, 2.4, -3.6), 5.4, 6.8, M); dot(off(h, -3, -10), GOLD, 2, 2); dot(off(h, 5, -10), GOLD, 2, 2); dot(off(h, -3, 1), GOLD, 2, 2); dot(off(h, 5, 1), GOLD, 2, 2); ball(off(h, 2.4, -4), 1.9, 2.2, ramp(L.gem || L.orb || GOLD)); },
+      scroll: function () { var h = Q(0); tube(off(h, -1, -7), off(h, 7, -7), 2.8, 2.8, ramp('#d8ae88')); panel([off(h, 0, -6), off(h, 6, -6), off(h, 6.6, 6), off(h, 0.4, 7)], '#fff0c8'); for (var k = 0; k < 4; k++) line(off(h, 1, -4 + k * 2.6), off(h, 4 + k % 2, -4 + k * 2.6), WOOD); dot(off(h, 5, 4), '#c4323a', 2, 2); },
+      map: function () { var h = Q(0); panel([off(h, -5, -8), off(h, 0, -6.4), off(h, 5, -8), off(h, 10, -6.4), off(h, 10, 3), off(h, 5, 1.4), off(h, 0, 3), off(h, -5, 1.4)], '#f2cfa8'); line(off(h, -3, -4), off(h, 2, -1), '#c4323a'); line(off(h, 2, -1), off(h, 7, -4), '#c4323a'); dot(off(h, 7, -5), '#c4323a', 2, 2); ball(off(h, 1, -5), 1.6, 1, ramp('#5c9e56')); },
+      tablet: function () { var h = Q(0), c = L.gem || L.orb || '#6fe4dc'; slab(off(h, 2.4, -3), 5, 7, ramp('#6f7e96')); line(off(h, 0, -7), off(h, 5, -7), c); line(off(h, 2, -7), off(h, 2, -1), c); line(off(h, 0, -4), off(h, 5, -2), c); dot(off(h, 1, 1), c, 3, 1); },
+      ledger: function () { var h = Q(0); slab(off(h, 3, -2), 4.6, 5.6, ramp('#fff0c8')); slab(off(h, 2, -2.4), 4.4, 5.6, ramp('#2c6440')); dot(off(h, 0, -5), '#fff0c8', 4, 3); dot(off(h, 6, -7), '#c4323a', 1, 5); }
+    }
+  };
+  function bowstring(a, b) { var pull = p.bow ? j.haB : null; line(a, pull || b, WHITE); if (pull) { line(pull, b, WHITE); var A = axis(pull, Q(6)); tube(pull, A(26), 1, 1, ramp('#d8ae88')); tube(A(25), A(29), 3, 0.8, ramp('#d6dee7')); } }
+  function limbs(r, d, M) { var q = [], k; for (k = -4; k <= 4; k++) q.push(Q(2 + d * (1 - k * k / 16) + (Math.abs(k) === 4 ? 1.6 : 0), k * r / 4)); chain(q.slice(0, 5), 1.7, 2.9, M); chain(q.slice(4), 2.9, 1.7, M); tube(mid(q[4], q[3], 0.4), mid(q[4], q[5], 0.4), 3.2, 3.2, GP); ball(q[0], 1.5, 1.5, GD); ball(q[8], 1.5, 1.5, GD); bowstring(q[0], q[8]); }
+  function stock(l) { tube(Q(-6, 1.6), Q(-1, 0.4), 4, 3, WD); tube(Q(-1, 0.2), Q(l, 0), 3, 2.6, WD); tube(Q(0, 1), Q(-1, 4.4), 2, 1.6, GP); }
+  // a life job's tool of the trade: whatever ordinary weapon it carries is made up as this, in the weapon grade's metal
+  var TOOL = {
+    hayfork: function () { haft(-11, 15); tube(Q(15, -3.8), Q(15, 3.8), 2.2, 2.2, BL); tube(Q(15), Q(26), 1.8, 0.8, BL); tube(Q(15, -3.8), Q(24.6, -3.6), 1.8, 0.8, BL); tube(Q(15, 3.8), Q(24.6, 3.6), 1.8, 0.8, BL); },
+    spade: function () { haft(-9, 13); tube(Q(-10, -2.4), Q(-10, 2.4), 2, 2, GP); panel([Q(13, -3.4), Q(21, -3.6), Q(25, 0), Q(21, 3.6), Q(13, 3.4)], BL.b); line(Q(14, 2.4), Q(21, 2.6), BL.hi); line(Q(13), Q(19), BL.sd); },
+    saw: function () { panel([Q(3, -1.4), Q(22, 0.4), Q(22, 2.6), Q(3, 5)], BL.b); line(Q(4, -0.6), Q(21, 0.8), BL.hi); for (var k = 0; k < 7; k++) dot(Q(5 + k * 2.5, 5.2 - k * 0.32), INK); chain([Q(3, -1.4), Q(-3, -0.6), Q(-3.4, 3), Q(3, 4.6)], 2.4, 2.4, WD); },
+    divider: function () { tube(Q(0), Q(22, -5.6), 2.8, 0.8, BL); tube(Q(0), Q(22, 5.6), 2.8, 0.8, BL); chain([Q(11, -3), Q(12.6, 0), Q(11, 3)], 1.5, 1.5, GD); ball(Q(-1), 2.6, 2.6, GD); tube(Q(-3), Q(-6), 2, 1.4, GP); },
+    gavel: function () { haft(-5, 12); slab(Q(15), 6.8, 4, ramp('#9a6c52'), AN); slab(Q(15, -4.6), 1.1, 4.4, GD, AN); slab(Q(15, 4.6), 1.1, 4.4, GD, AN); },
+    pen: function () { tube(Q(-8), Q(8), 3.2, 4, ramp('#263042')); tube(Q(8), Q(10.4), 4.4, 4.2, GD); panel([Q(10, -2.6), Q(16, -1.8), Q(22, 0), Q(16, 1.8), Q(10, 2.6)], BL.b); line(Q(13), Q(20), INK); tube(Q(-8, 1.6), Q(-1, 2), 1.4, 1.2, GD); },
+    glass: function () { haft(-6, 6); disc(Q(13.4), 7.6, 7.6, GD.b); disc(Q(13.4), 5.6, 5.6, '#bff8ff'); disc(off(Q(13.4), 1, 1), 3.6, 3.6, '#7ab8ff'); dot(off(Q(13.4), -3, -3), WHITE, 3, 2); },
+    key: function () { tube(Q(0), Q(19), 2.8, 2.6, BL); tube(Q(14, 0), Q(14, 5.4), 2.4, 2.4, BL); tube(Q(18, 0), Q(18, 5.4), 2.4, 2.4, BL); disc(Q(-4), 4.6, 4.6, BL.b); disc(Q(-4), 2.4, 2.4, INK); ball(Q(1.4), 2, 2, GD); },
+    umbrella: function () { tube(Q(2), Q(23), 1.6, 1, BL); panel([Q(3, -1.4), Q(6, -3.6), Q(19, -1), Q(19, 1), Q(6, 3.6), Q(3, 1.4)], '#263042'); line(Q(5, 1), Q(18, 0.4), STEEL); line(Q(7, -2), Q(18, -0.6), '#141a26'); tube(Q(12, -2), Q(12, 2), 1.6, 1.6, ramp('#c4323a')); chain([Q(2), Q(-5), Q(-8, 2), Q(-6.4, 4.4)], 2, 1.8, GP); },
+    shears: function () { panel([Q(4, 1.4), Q(20, -5), Q(22, -3.4), Q(7, -1.6)], BL.sd); panel([Q(4, -1.4), Q(20, 5), Q(22, 3.4), Q(7, 1.6)], BL.b); line(Q(8, 1.2), Q(20, 4.4), BL.hi); ball(Q(6), 1.5, 1.5, GD); [-3.6, 3.6].forEach(function (b) { disc(Q(-1.4, b), 3.6, 3.6, '#c4323a'); disc(Q(-1.4, b), 1.8, 1.8, INK); }); },
+    syringe: function () { tube(Q(-1), Q(12), 6, 6, ramp('#d6dee7')); tube(Q(3), Q(11), 3.4, 3.4, ramp('#6fe4dc')); for (var k = 0; k < 3; k++) dot(Q(4 + k * 3, 2.4), INK); tube(Q(-7), Q(-1), 1.8, 1.8, GP); tube(Q(-7.4, -3), Q(-7.4, 3), 2, 2, GD); tube(Q(12), Q(14.4), 3.6, 2, GD); tube(Q(14), Q(22), 1.2, 0.8, BL); },
+    nightstick: function () { tube(Q(-6), Q(14), 2.8, 3.4, ramp('#24181a')); tube(Q(1), Q(1, 5.6), 2.4, 2.2, ramp('#24181a')); tube(Q(10), Q(11.6), 4, 4, GD); line(Q(3, -1), Q(9, -1), '#7d5442'); },
+    fireaxe: function () { tube(Q(-6), Q(18), 2.4, 2.4, ramp('#c4323a')); crescent(13.4, 6, 1); tube(Q(13.4, -1), Q(12, -7.6), 3.4, 0.8, BL); slab(Q(13.4), 2, 2.6, GD, AN); tube(Q(-6), Q(-2), 2.8, 2.8, GP); },
+    broom: function () { tube(Q(-13), Q(12), 1.9, 1.9, WD); for (var k = -2; k < 3; k++) tube(Q(12, k), Q(21.6, k * 2.5), 2.8, 2.2, ramp('#d8ae88')); tube(Q(13, -3), Q(13, 3), 2, 2, GD); },
+    needle: function () { tube(Q(-3), Q(24), 2, 0.7, BL); dot(Q(-1), INK, 1, 2); chain([Q(-3), off(Q(-3), -3, 4), off(Q(-3), -1 + Math.sin(ph), 9), off(Q(-3), -5, 13)], 1.3, 1, ramp('#c4323a')); },
+    club: function () { tube(Q(-3), Q(5), 1.9, 2, GP); tube(Q(5), Q(13), 2.6, 6, ramp('#c4323a')); tube(Q(13), Q(18), 6, 3.6, ramp('#c4323a')); tube(Q(10), Q(11.4), 5.4, 5.8, ramp(WHITE)); tube(Q(14.6), Q(16), 6, 5.4, ramp(GOLD)); ball(Q(-3.6), 1.5, 1.5, GD); },
+    scale: function () { haft(-10, 16); tube(Q(16, -8), Q(16, 8), 1.8, 1.8, GD); ball(Q(17), 1.9, 1.9, GD); [-8, 8].forEach(function (b, k) { var e = Q(16, b), d = Math.sin(ph) * (k ? 1 : -1); line(e, off(e, 0, 5 + d), BL.b); ball(off(e, 0, 6.6 + d), 3.2, 1.5, BL); }); },
+    pick: function () { haft(-8, 16); chain([Q(10, -9), Q(14.4, -5), Q(16, 0)], 0.9, 3.6, BL); chain([Q(16, 0), Q(14.4, 5), Q(10, 9)], 3.6, 0.9, BL); slab(Q(16), 2, 2.2, GD, AN); },
+    hammer: function () { haft(-6, 12); slab(Q(15), 6.6, 4.2, BL, AN); slab(Q(15, 5.4), 1.4, 4.8, GD, AN); tube(Q(15, -5), Q(15, -9), 4.4, 1.4, BL); },
+    toyham: function () { tube(Q(-5), Q(11), 2.4, 2.4, ramp('#ffd36b')); slab(Q(14.4), 6.4, 4.4, ramp('#c4323a'), AN); slab(Q(14.4, -6.4), 1.4, 5, BL, AN); slab(Q(14.4, 6.4), 1.4, 5, BL, AN); dot(Q(14.4), WHITE, 2, 2); },
+    mallet: function () { haft(-5, 10); tube(Q(10), Q(19), 7.4, 7.4, ramp('#b98a68')); strip(Q(11), Q(12.2), 8, 8, GD); strip(Q(17), Q(18.2), 8, 8, GD); },
+    brush: function () { tube(Q(-9), Q(13), 2, 2.4, WD); tube(Q(13), Q(16), 4, 4.4, GD); tube(Q(16), Q(19), 5, 5.2, ramp(BONE)); tube(Q(19), Q(25, 1.4), 5, 0.9, ramp('#3f80e0')); dot(Q(24, 3), '#3f80e0', 1, 2); },
+    scope: function () { tube(Q(-10), Q(1), 3.2, 3.4, ramp('#c2662f')); tube(Q(1), Q(11), 4.2, 4.4, BL); tube(Q(11), Q(20), 5.2, 5.6, ramp('#c2662f')); tube(Q(19.6), Q(21.6), 6.6, 6.6, GD); tube(Q(0), Q(2), 4.8, 4.8, GD); dot(Q(22), '#bff8ff', 2, 2); },
+    pole: function () { haft(-11, 24); ball(Q(25), 1.8, 1.8, GD); var w = Math.sin(ph) * 1.6, f = Q(1)[1] < Q(0)[1] - 0.6 ? 1 : -1; panel([Q(23), off(Q(21), 14 * f, w), off(Q(16), 11 * f, w * 0.6), off(Q(13), 14 * f, w), Q(11)], TR); dot(off(Q(17.4), 6 * f - 1, -1), WHITE, 3, 3); }, // flies ahead of the face when upright, trails when swung
+    fans: function () { for (var k = 0; k < 7; k++) { var a = (-54 + k * 18) * D; tube(Q(0), Q(Math.cos(a) * 14, Math.sin(a) * 14), 1.4, 3.8, k % 2 ? BL : ramp('#c4323a')); } ball(Q(0), 1.7, 1.7, GD); },
+    stick: function () { tube(Q(-4), Q(23), 1.8, 1.1, WD); line(Q(-1, 2.6), Q(22, 1.4), WHITE); tube(Q(-2, 0), Q(-2, 3), 2.4, 2, GD); },
+    rosewand: function () { tube(Q(-6), Q(13), 2, 2, GD); tube(Q(7), Q(9, 4.4), 1.8, 0.9, ramp('#5c9e56')); tube(Q(9), Q(11, -4.4), 1.8, 0.9, ramp('#5c9e56')); ball(Q(17), 4.4, 4.2, ramp('#c4323a')); ball(Q(18, -1), 2.2, 2, ramp('#ef5a45')); dot(Q(18), '#ff9ab8', 2, 1); },
+    casebox: function () { var h = Q(0), c = off(h, 0, 7); chain([off(h, -3, 2.4), h, off(h, 3, 2.4)], 1.6, 1.6, GP); slab(c, 7.4, 5, ramp('#624034')); slab(off(c, 0, -2), 7.6, 1.2, ramp('#7d5442')); dot(off(c, -4, -1), GOLD, 2, 2); dot(off(c, 3, -1), GOLD, 2, 2); },
+    chefknife: function () { panel([Q(3, -1.6), Q(20, -1.6), Q(23, 0.6), Q(15, 4.2), Q(3, 4)], BL.b); line(Q(4, 3.4), Q(15, 3.6), BL.hi); tube(Q(-5), Q(3), 2.8, 2.8, ramp('#24181a')); dot(Q(-3), BONE); dot(Q(0), BONE); },
+    gemrod: function (o) { haft(-8, 11); var c = L.gem || o; panel([Q(11, -2), Q(14, -5.4), Q(18, -5), Q(23, 0), Q(18, 5), Q(14, 5.4), Q(11, 2)], c); line(Q(14, -5), Q(14, 5), sh(c, 0.6)); line(Q(14, 0), Q(21, 0), sh(c, 0.4)); dot(Q(16, 2), WHITE, 2, 1); tube(Q(10), Q(12), 3.6, 3.6, GD); },
+    stamp: function () { tube(Q(-5), Q(9), 3, 3.4, WD); ball(Q(-5.6), 2.8, 2.8, GD); slab(Q(11.4), 6.4, 2.6, BL, AN); slab(Q(14.2), 5.6, 1, ramp('#c4323a'), AN); },
+    paper: function () { tube(Q(-5), Q(16), 5, 5, ramp('#d6dee7')); for (var k = 0; k < 4; k++) line(Q(-1 + k * 4, -1.6), Q(1 + k * 4, 1.6), STEEL); tube(Q(4), Q(5.4), 5.8, 5.8, ramp('#c4323a')); dot(Q(16.6), INK, 2, 2); },
+    duster: function () { tube(Q(-6), Q(8), 1.9, 1.9, WD); [[10, -2], [10, 2], [13, 0], [15, -2.6], [15, 2.6], [18, 0]].forEach(function (a, k) { ball(Q(a[0], a[1]), 3, 3, ramp(k % 2 ? '#d6dee7' : '#b0bccb')); }); tube(Q(7), Q(9), 3, 3, GD); },
+    quill: function () { chain([Q(-4), Q(8, 0.6), Q(22, 3)], 1.4, 1, BL); chain([Q(6, -0.6), Q(13, -2.4), Q(23, 2.4)], 5.4, 1, ramp(L.feather || WHITE)); line(Q(8), Q(20, 1.6), STEEL); }
+  };
   function weapon(w, ang, h, far) {
-    var g = Math.max(1, Math.min(5, L.wg || 2)), m = GR[g], u = [Math.sin(ang * D), Math.cos(ang * D)], tone = function (c) { return ramp(far ? sh(c, -0.22) : c); }, BL = tone(m[0]), GD = tone(m[1]), GP = tone(m[2]), WD = tone(g > 3 ? m[2] : WOOD), k, orb;
-    function Q(a, b) { return [h[0] + u[0] * a + u[1] * b, h[1] + u[1] * a - u[0] * b]; } // a along the weapon, b toward its edge
-    function blade(a0, a1, hw, tip) { panel([Q(a0, -hw), Q(a1, -hw * 0.9), Q(a1 + tip, 0), Q(a1, hw * 0.9), Q(a0, hw)], BL.b); line(Q(a0 + 1, 0), Q(a1 - 1, 0), g > 4 ? '#ff6fc8' : BL.sd); line(Q(a0, hw * 0.7), Q(a1, hw * 0.7), BL.hi); }
+    var g = Math.max(1, Math.min(5, L.wg || 2)), m = GR[g], u = [Math.sin(ang * D), Math.cos(ang * D)], tone = function (c) { return ramp(far ? sh(c, -0.22) : c); }, k, orb;
+    BL = tone(m[0]); GD = tone(m[1]); GP = tone(m[2]); WD = tone(g > 3 ? m[2] : WOOD); CORE = g > 4 ? '#ff6fc8' : BL.sd; AN = -ang * D;
+    Q = function (a, b) { b = b || 0; return [h[0] + u[0] * a + u[1] * b, h[1] + u[1] * a - u[0] * b]; };
+    var own = STYLE[w] && STYLE[w][L.ws] || STYLE[w] && STYLE[w][L.wb] || L.tool && w !== 'book' && tooled(w) && (TOOL[L.tool] || STYLE.staff[L.tool] || STYLE.axe[L.tool] || STYLE.sword[L.tool]); if (own && !(w === 'book' && p.open > 0.5)) return own(L.orb || ['', '#7ab8ff', '#7ab8ff', '#6fe4dc', GOLD, '#ff6fc8'][g]);
     switch (w) {
       case 'sword': case 'pixel_cutter': {
         if (w === 'pixel_cutter') { BL = ramp('#6fe4dc'); GD = ramp('#2aa8a8'); }
@@ -452,7 +686,7 @@ O.figure = (function () {
         blade(3, len, hw, 3); if (g === 4) for (k = 0; k < 4; k++) tube(Q(6 + k * 3, hw), Q(7.6 + k * 3, hw + 2), 1.6, 0.8, BL);
         tube(Q(-3.4, 0), Q(1, 0), 2.4, 2.4, GP); tube(Q(1.8, -3.4 - g * 0.3), Q(1.8 + (g > 2 ? 1 : 0), 3.4 + g * 0.3), 2.4, 2, GD); ball(Q(-4.2, 0), 1.7, 1.7, GD); if (g > 2) dot(Q(1.8, 0), g > 3 ? '#ff6fc8' : '#3f80e0', 2, 2); break;
       }
-      case 'dagger': if (L.sickle) { chain([Q(1, 0), Q(5.4, -0.6), Q(9, 2), Q(9.6, 6.6)], 3, 0.9, BL); tube(Q(-2.4, 0), Q(1, 0), 2.4, 2.2, WD); break; } blade(2, 9 + g * 0.5, 1.5, 2.4); tube(Q(-2.4, 0), Q(0.6, 0), 2.2, 2.2, GP); tube(Q(1.2, -2.2), Q(1.2, 2.2), 1.8, 1.8, GD); break;
+      case 'dagger': blade(2, 9 + g * 0.5, 1.5, 2.4); tube(Q(-2.4, 0), Q(0.6, 0), 2.2, 2.2, GP); tube(Q(1.2, -2.2), Q(1.2, 2.2), 1.8, 1.8, GD); break;
       case 'axe': tube(Q(-5, 0), Q(17, 0), 2.4, 2.2, WD); panel([Q(10, 0.6), Q(8.4, 6.4), Q(10.6, 9), Q(15, 9.6), Q(18.4, 7.4), Q(16.6, 0.6)], BL.b); line(Q(9, 7.6), Q(17.8, 8.2), BL.hi);
         if (g > 2) panel([Q(11, -0.6), Q(9.8, -4.8), Q(13, -6.6), Q(16.4, -4.8), Q(15.6, -0.6)], BL.b); else tube(Q(13.4, -0.8), Q(13.4, -4), 2.6, 1, BL); slab(Q(13.4, 0), 2, 2.4, GD, -ang * D); break;
       case 'goliath_hammer': case 'hammer': { var gh = w !== 'hammer', HM = ramp(gh ? '#ffb24a' : m[0]); tube(Q(-5, 0), Q(13, 0), 2.6, 2.4, WD); slab(Q(15, 0), 6.4, 4, HM, -ang * D); slab(Q(15, -5.6), 1.6, 4.6, GD, -ang * D); slab(Q(15, 5.6), 1.6, 4.6, GD, -ang * D); if (gh) dot(Q(15, 0), '#c4323a', 2, 2); break; }
@@ -467,18 +701,11 @@ O.figure = (function () {
       case 'staff': case 'solarium_sundial': {
         var sd = w !== 'staff'; orb = sd ? '#ffb24a' : L.orb || (g > 1 ? ['', '', '#7ab8ff', '#6fe4dc', GOLD, '#ff6fc8'][g] : '#7ab8ff'); tube(Q(-11, 0), Q(17, 0), 2.3, 2.6, WD);
         if (sd) { ball(Q(20, 0), 4.6, 4.6, ramp(GOLD)); ball(Q(20, 0), 2.6, 2.6, ramp('#c2662f')); for (k = 0; k < 8; k++) { var sa = k / 8 * Math.PI * 2; tube(Q(20 + Math.cos(sa) * 5, Math.sin(sa) * 5), Q(20 + Math.cos(sa) * 7.6, Math.sin(sa) * 7.6), 1.6, 0.8, ramp(GOLD)); } break; }
-        if (L.staffType === 'skull') { ball(Q(20, 0), 3.4, 3.2, ramp(BONE)); dot(off(Q(20, 0), -1, -1), orb, 1, 2); dot(off(Q(20, 0), 2, -1), orb, 1, 2); tube(Q(18, 2), Q(23, 6), 2.2, 0.9, ramp(BONE)); tube(Q(18, -2), Q(23, -6), 2.2, 0.9, ramp(BONE)); break; }
-        if (L.staffType === 'crook') { chain([Q(16, 0), Q(21, 0.6), Q(24.6, 4), Q(22, 8), Q(18.6, 6.4)], 2.6, 2, WD); dot(Q(18, 5), orb, 2, 2); break; }
-        if (L.staffType === 'crescent') { chain([Q(25, -6), Q(19.4, -5.4), Q(17, 0), Q(19.4, 5.4), Q(25, 6)], 1.4, 1.4, GD); chain([Q(19.4, -5), Q(17.4, 0), Q(19.4, 5)], 2.6, 2.6, GD); ball(Q(22.6, 0), 2.6, 2.6, ramp(orb)); dot(off(Q(22.6, 0), 0, -2), WHITE); break; }
         chain([Q(16, 0), Q(18, 3.8), Q(22, 4.2), Q(24.6, 1.8)], 2.4, 1, GD); if (g > 1) chain([Q(16, 0), Q(18, -3.8), Q(22, -4)], 2.2, 1, GD); ball(Q(20.4, 0), 2.9, 2.9, ramp(orb)); dot(off(Q(20.4, 0), 0, -2), WHITE, 1, 1); break;
       }
       case 'prism_fork': tube(Q(-4, 0), Q(8, 0), 2.6, 2.6, ramp(STEEL)); chain([Q(18, -3.4), Q(9.6, -3.4), Q(8, 0)], 2.2, 2.4, ramp('#ff6fc8')); chain([Q(18, 3.4), Q(9.6, 3.4), Q(8, 0)], 2.2, 2.4, ramp('#6fe4dc')); break;
       case 'iris_brush': tube(Q(-6, 0), Q(13, 0), 2, 2.2, ramp('#9a6c52')); tube(Q(13, 0), Q(15, 0), 3.4, 3.6, ramp(GOLD)); tube(Q(16, 0), Q(18, 0), 4, 4.2, ramp('#ff6fc8')); tube(Q(18.4, 0), Q(23, 0.8), 4, 1, ramp('#3f80e0')); break;
-      case 'bow': {
-        var r = 12 + g * 0.6, pts = []; for (k = -4; k <= 4; k++) pts.push(Q(2 + 5.4 * (1 - k * k / 16) - (Math.abs(k) === 4 ? -1.6 : 0), k * r / 4));
-        var BW = ramp(g === 1 ? WOOD : g === 2 ? '#9a6c52' : m[0]); chain(pts.slice(0, 5), 1.6, 2.8, BW); chain(pts.slice(4), 2.8, 1.6, BW); tube(pts[4], mid(pts[4], pts[5], 0.4), 3.2, 3, GP); tube(pts[4], mid(pts[4], pts[3], 0.4), 3, 3, GP); if (g > 2) { ball(pts[0], 1.6, 1.6, GD); ball(pts[8], 1.6, 1.6, GD); }
-        var pull = p.bow ? j.haB : null; line(pts[0], pull || pts[8], WHITE); if (pull) { line(pull, pts[8], WHITE); tube(pull, off(pull, 26, 0), 1, 1, ramp('#d8ae88')); tube(off(pull, 25, 0), off(pull, 29, 0), 3, 0.8, ramp('#d6dee7')); } break;
-      }
+      case 'bow': limbs(12 + g * 0.6, 5.4, ramp(g === 1 ? WOOD : g === 2 ? '#9a6c52' : m[0])); break;
       case 'red_hwatu': for (k = 0; k < 3; k++) slab(Q(4 + k * 0.6, -2.6 + k * 2.6), 2.2, 3.4, ramp(k === 1 ? WHITE : '#c4323a'), (k - 1) * 0.35); break;
       case 'metatron_quill': chain([Q(-2, 0), Q(8, 0.6), Q(19, 3)], 1.2, 1, ramp(GOLD)); chain([Q(6, -0.4), Q(12, -1.6), Q(20, 2.4)], 4.4, 1, ramp(WHITE)); break;
       case 'seraphim_baton': tube(Q(-3, 0), Q(12, 0), 2.2, 2.2, ramp(WHITE)); chain([Q(11, 1), Q(14, 4), Q(18, 4.6)], 2.8, 0.9, ramp('#d6dee7')); chain([Q(11, -1), Q(14, -4), Q(18, -4.6)], 2.8, 0.9, ramp('#d6dee7')); ball(Q(14.6, 0), 2.5, 2.5, ramp(GOLD)); dot(Q(14.6, 0), WHITE); break;
@@ -492,6 +719,7 @@ O.figure = (function () {
   }
 
   // ---------------- the whole figure ----------------
+  var PAT = { plaid: 10, stripe: 11, argyle: 12, dots: 13, mail: 14 }; // cloth patterns (texture codes in creature.js)
   var PANTS = { leather: '#4a302a', coat: '#263042', vest: '#323e53', plate: '#323e53', bare: '#4a302a' }, BOOTS = { leather: '#624034', coat: '#352322', robe: '#352322', gi: '#24181a' };
   function tail() { // a fish tail in place of legs: scaled, banded with light, a forked fin
     var sw = p.tail * 1.5, M = ramp(L.tail || '#2aa8a8'), F = ramp(L.fin || '#6fe4dc'), h = at(0.96, 0), a = off(h, -3, 8.6), b = off(h, 1.6 + sw, 15.6);
@@ -506,10 +734,10 @@ O.figure = (function () {
     PA = ramp(L.cloth2 || PANTS[style] || sh(L.cloth, -0.42)); BT = ramp(L.boot || BOOTS[style] || '#4a302a'); if (style === 'gi' && !L.cloth2) PA = CL;
     SL = style === 'plate' ? MT : style === 'vest' ? ramp(L.shirt || '#d6dee7') : style === 'bare' ? SK : CL;
     var w = L.weapon && L.weapon !== 'shield' ? L.weapon : null, sd = L.shield || L.weapon === 'shield';
-    K.begin(cv.width, cv.height, 48);
+    K.begin(cv.width, cv.height, 48); K.tex(MT, 20); if (L.helm) K.tex(ramp(L.helm), 20); if (L.pants === 'stripe') { K.tex(PA, 11); K.tex(back(PA), 11); } if (PAT[L.pat]) { K.tex(CL, PAT[L.pat]); K.tex(back(CL), PAT[L.pat]); }
     backGear(); floats(false); if (L.arms) spirits(); pauldron(false);
     if (L.dual && w && !sd) weapon(w, p.aB + p.lean + p.eB + 40, j.haB, true);
-    arm(false); if (!sd) hand(false); else if (!p.shieldUp) shield(); // a lowered shield hangs on the far side
+    arm(false); if (!sd) { if (L.prop && !L.dual && !p.bow && !p.lie && PROP[L.prop]) PROP[L.prop](j.haB); hand(false); } else if (!p.shieldUp) shield(); // a lowered shield hangs on the far side
     if (L.race === 'merfolk') tail(); else { under(); leg(false); leg(true); }
     torso(); if (w && p.back) weapon(w, wAng, off(j.haF, Math.sin(wAng * D) * 6, Math.cos(wAng * D) * 6)); head(); floats(true);
     if (sd && p.shieldUp) shield();
@@ -521,5 +749,6 @@ O.figure = (function () {
     var q = joints.head, y = look.helm || look.hat ? -13 : -11;
     for (var k = 0; k < 40; k++) { var a = k / 40 * Math.PI * 2; x.fillStyle = Math.sin(a) > 0 ? '#fff0a8' : GOLD; x.fillRect(Math.round(q[0] - 0.6 + Math.cos(a) * 6), Math.round(q[1] + y + Math.sin(a) * 1.8), 1, 1); }
   }
-  return { paint: paint, over: over };
+  function tooled(w) { return /^(sword|axe|dagger|spear|staff|book)$/.test(w); }
+  return { paint: paint, over: over, tooled: tooled };
 })();

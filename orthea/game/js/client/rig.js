@@ -12,7 +12,7 @@ O.rig = (function () {
 
   // ---------------- poses & animations ----------------
   var BASE = { lean: 0, tilt: 0, aB: -8, eB: 12, aF: 8, eF: 12, hB: -4, kB: 0, hF: 4, kF: 0, w: null, rot: 0, air: 0, dy: 0, slide: 0,
-    smear: null, glow: 0, bow: 0, back: 0, tail: 0, wing: 0, shieldUp: 0, lie: 0, blink: 0, wince: 0, open: 0, gc: null };
+    smear: null, glow: 0, bow: 0, aim: 0, back: 0, tail: 0, wing: 0, shieldUp: 0, lie: 0, blink: 0, wince: 0, open: 0, gc: null };
   function P(o) { var p = {}, k; for (k in BASE) p[k] = BASE[k]; for (k in o) p[k] = o[k]; return p; }
   function cyc(n, fn) { var out = []; for (var i = 0; i < n; i++) out.push(P(fn(i / n * Math.PI * 2, i))); return out; }
   function lerp(a, b, t) { var p = {}; for (var k in BASE) { var va = a[k], vb = b[k]; p[k] = typeof va === 'number' && typeof vb === 'number' ? va + (vb - va) * t : (t < 0.5 ? va : vb); } return p; }
@@ -47,7 +47,51 @@ O.rig = (function () {
     BK = { aF: 60, eF: 72, w: 100, aB: 12, eB: 30, hF: 8, hB: -8 },
     SH = { lean: 4, aF: 52, eF: 40, w: 72, aB: 62, eB: 50, shieldUp: 1, hF: 14, kF: -18, hB: -14, kB: -14 },
     FI = { lean: 6, aF: 34, eF: 96, aB: 26, eB: 104, hF: 14, kF: -12, hB: -12, kB: -8 };
+  // a job's own way of standing: base pose, plus what breathing b (-1..1) and the frame i add to it
+  function stance(o, fn, blink) { return { fps: 8, loop: true, frames: cyc(12, function (p, i) { var b = Math.sin(p), q = { rest: 1, dy: b > 0.3 ? 1 : 0, blink: i === (blink || 6) ? 1 : 0 }, k, e = fn ? fn(b, i, p) : null; for (k in o) q[k] = o[k]; for (k in e) q[k] = (typeof o[k] === 'number' && k !== 'dy' ? o[k] : 0) + e[k]; return q; }) }; }
   var ANIM = {
+    idle_plant: stance({ aF: 30, eF: 60, w: 3, aB: 27, eB: 66, hF: 14, kF: -3, hB: -14, kB: -3, lean: 1 }, function (b) { return { aF: b, aB: b }; }), // both hands on a planted weapon
+    idle_cross: stance({ aF: 34, eF: 104, w: 236, back: 1, aB: 28, eB: 114, hF: 11, hB: -11, lean: -3, tilt: -2 }, function (b) { return { aF: b, aB: b }; }), // arms folded
+    idle_vow: stance({ aF: 38, eF: 86, w: 179, aB: 10, eB: 24, hF: 6, hB: -6 }, function (b) { return { aF: b }; }), // blade upright before the face
+    idle_post: stance({ aF: 38, eF: 42, w: 179, aB: -12, eB: 16, hF: 8, hB: -8, lean: -1 }, function (b) { return { aF: b }; }), // a long weapon stood beside the body
+    idle_kneel: stance({ hF: 80, kF: -84, hB: -10, kB: -98, lean: 4, aF: 82, eF: 4, aB: 58, eB: 70, w: 92 }, function (b) { return { aF: b * 2, tilt: b }; }),
+    idle_aim: stance({ aF: 88, eF: 2, aB: 84, eB: 150, bow: 1, w: 90, lean: -3, hF: 16, kF: -7, hB: -18, kB: -6 }, function (b) { return { aF: b, aB: b }; }),
+    idle_sky: stance({ aF: 132, eF: 2, aB: 126, eB: 152, bow: 1, aim: 134, w: 134, lean: -10, tilt: -12, hF: 18, kF: -10, hB: -20, kB: -6 }, function (b) { return { aF: b, aB: b }; }),
+    idle_prowl: stance({ lean: 40, tilt: -24, aF: 34, eF: 24, w: 74, aB: 8, eB: 14, hF: 54, kF: -92, hB: -4, kB: -74 }, function (b) { return { aF: b * 4, lean: b * 2 }; }),
+    idle_twirl: stance({ aF: 60, eF: 36, w: 90, aB: -18, eB: 40, hF: 13, kF: -6, hB: -13, kB: -6, lean: 1 }, function (b, i) { return { w: i * 30, aF: b * 4 }; }), // the weapon spun round the hand, a turn per loop
+    idle_fence: stance({ lean: -4, aF: 72, eF: 24, w: 87, aB: -104, eB: -46, hF: 34, kF: -40, hB: -32, kB: -10 }, function (b) { return { aF: b * 3, w: b * 3 }; }),
+    idle_high: stance({ aF: 112, eF: 66, w: 222, aB: 100, eB: 78, lean: 2, hF: 22, kF: -18, hB: -20, kB: -8 }, function (b) { return { aF: b * 2, aB: b * 2, w: b * 2 }; }),
+    idle_calm: stance({ aF: 10, eF: 16, w: 24, aB: -14, eB: 22, hF: 9, hB: -9, lean: -1, tilt: 2 }, function (b) { return { aF: b * 2, aB: -b * 2 }; }),
+    idle_lotus: stance({ air: 1, hF: 88, kF: -150, hB: 68, kB: -142, aF: 30, eF: 44, w: 168, aB: 40, eB: 40 }, function (b) { return { dy: 5 + Math.round(b * 1.6) }; }), // cross-legged above the ground
+    idle_pray: stance({ lean: 2, tilt: 9, aF: 42, eF: 98, aB: 44, eB: 96, w: 176, hF: 5, hB: -5 }, function (b) { return { eF: b * 2, eB: b * 2 }; }),
+    idle_open: stance({ lean: -4, tilt: -5, aF: 58, eF: 24, w: 152, aB: 82, eB: 20, hF: 8, hB: -8 }, function (b) { return { aF: b * 5, aB: b * 6, wing: b * 0.6 }; }),
+    idle_hip: stance({ lean: -3, aF: -46, eF: 112, w: 342, aB: 62, eB: 56, hF: 13, kF: -2, hB: -7, kB: -7 }, function (b) { return { aB: b * 3, tilt: b * 2 }; }),
+    idle_salute: stance({ lean: -2, aF: 4, eF: 14, w: 14, aB: 104, eB: 136, hF: 4, hB: -4 }, function (b) { return { aB: b }; }),
+    idle_point: stance({ lean: -4, tilt: -3, aF: -40, eF: 104, w: 340, aB: 88, eB: 2, hF: 17, kF: -6, hB: -15, kB: -4 }, function (b) { return { aB: b * 3 }; }),
+    idle_hunch: stance({ lean: 20, tilt: 9, aF: 46, eF: 60, w: 166, aB: 62, eB: 54, hF: 24, kF: -34, hB: -10, kB: -30 }, function (b) { return { eF: b * 5, eB: -b * 6 }; }),
+    idle_tinker: stance({ lean: 9, tilt: 11, aF: 40, eF: 64, w: 150, aB: 50, eB: 64, hF: 8, hB: -8 }, function (b, i, p) { return { eF: Math.sin(p * 3) * 6, eB: -Math.sin(p * 3) * 4 }; }),
+    idle_wave: stance({ lean: -2, aF: 12, eF: 26, w: 30, aB: 128, eB: 26, hF: 7, hB: -7 }, function (b, i, p) { return { aB: Math.sin(p * 2) * 10, eB: -Math.sin(p * 2) * 16, tilt: b * 3 }; }),
+    idle_strum: stance({ lean: -4, aF: 26, eF: 66, w: 300, aB: 66, eB: 40, hF: 9, hB: -9 }, function (b, i, p) { return { eF: Math.sin(p * 2) * 12, tilt: b * 5 }; }),
+    idle_look: stance({ lean: 6, tilt: -3, aF: 12, eF: 34, w: 40, aB: 92, eB: 132, hF: 18, kF: -12, hB: -14, kB: -6 }, function (b) { return { tilt: b * 5 }; }), // hand shading the brow
+    idle_think: stance({ lean: 1, tilt: 5, aF: 30, eF: 82, w: 160, aB: 36, eB: 134, hF: 7, hB: -7 }, function (b) { return { tilt: b * 2 }; }),
+    idle_orate: stance({ lean: -4, tilt: -5, aF: 30, eF: 66, w: 150, aB: 86, eB: 34, hF: 11, hB: -9 }, function (b) { return { aB: b * 18, eB: -b * 10 }; }),
+    idle_brace: stance({ lean: 11, aF: 34, eF: 62, w: 92, aB: 66, eB: 40, shieldUp: 1, hF: 38, kF: -52, hB: -26, kB: -30 }, function (b) { return { aF: b * 2 }; }),
+    idle_lowspear: stance({ lean: 17, tilt: -8, aF: 40, eF: 22, w: 66, aB: 14, eB: 62, hF: 40, kF: -56, hB: -24, kB: -32 }, function (b) { return { aF: b * 2, w: b * 2 }; }),
+    idle_back: stance({ lean: 2, aF: 128, eF: -112, w: 240, back: 1, aB: 58, eB: 30, hF: 16, kF: -6, hB: -16, kB: -6 }, function (b) { return { aB: b * 5 }; }),
+    idle_rifle: stance({ lean: 4, aF: 36, eF: 50, w: 84, aB: 62, eB: 26, hF: 15, kF: -8, hB: -15, kB: -6 }, function (b) { return { aF: b, aB: b }; }),
+    idle_grab: stance({ lean: 15, tilt: -6, aF: 58, eF: 38, w: 120, aB: 86, eB: 26, hF: 36, kF: -48, hB: -26, kB: -32 }, function (b) { return { aF: b * 7, aB: -b * 6 }; }),
+    idle_victory: stance({ lean: -5, tilt: -8, aF: 122, eF: 14, w: 172, aB: 216, eB: 10, hF: 15, hB: -13 }, function (b) { return { aF: b * 5, aB: b * 4 }; }),
+    idle_champ: stance({ lean: -4, tilt: -8, aF: -38, eF: 100, w: 300, aB: 138, eB: 22, hF: 15, hB: -14 }, function (b) { return { aB: b * 4, tilt: b * 2 }; }), // one fist straight up
+    idle_knuckle: stance({ lean: 38, tilt: -26, aF: 2, eF: 8, w: 60, aB: 26, eB: 6, hF: 46, kF: -70, hB: -6, kB: -60 }, function (b) { return { lean: b * 2, tilt: -b * 2 }; }), // on the knuckles like an ape
+    idle_wall: stance({ lean: 9, aF: -46, eF: 58, w: 250, aB: 70, eB: 36, shieldUp: 1, hF: 38, kF: -52, hB: -26, kB: -30 }, function (b) { return { aF: b * 3, w: b * 3 }; }), // behind the shield, the weapon drawn back
+    idle_timid: stance({ lean: -4, tilt: 6, aF: 14, eF: 44, w: 66, aB: 54, eB: 74, shieldUp: 1, hF: 14, kF: -24, hB: -6, kB: -22 }, function (b, i) { return { dy: i % 3 === 1 ? 1 : 0, aB: b * 2 }; }), // trembling behind the shield
+    idle_set: stance({ lean: 28, tilt: -16, aF: -16, eF: 62, w: 116, aB: 22, eB: 14, hF: 80, kF: -114, hB: 30, kB: -106 }, function (b) { return { aB: b * 3, tilt: b * 3 }; }), // squatting over something on the ground
+    idle_crane: stance({ lean: 2, aF: 46, eF: 104, w: 150, aB: 70, eB: 60, hF: 74, kF: -92, hB: -4, kB: -4 }, function (b) { return { hF: b * 4, kF: b * 5 }; }), // one knee up, ready to kick
+    idle_horse: stance({ lean: 3, aF: -34, eF: 118, aB: 82, eB: 6, w: 300, hF: 46, kF: -54, hB: -40, kB: -30 }, function (b) { return { aB: b * 3, aF: b * 2 }; }), // fist at the hip, palm out
+    idle_ready: stance({ lean: 5, tilt: 3, aF: 54, eF: 2, aB: 50, eB: 124, bow: 1, aim: 54, w: 54, hF: 17, kF: -10, hB: -16, kB: -8 }, function (b) { return { aF: b * 2, aim: b * 2, w: b * 2 }; }), // an arrow on the string, pointed at the ground
+    idle_enchant: stance({ lean: -2, aF: 62, eF: 70, w: 92, aB: 84, eB: 30, hF: 13, hB: -13 }, function (b, i) { return { aB: b * 8, glow: i % 4 === 1 ? 1 : 0 }; }), // the free hand runs along the raised blade
+    idle_reverse: stance({ lean: 15, tilt: -9, aF: 44, eF: 86, w: 268, aB: -24, eB: 46, hF: 38, kF: -54, hB: -26, kB: -32 }, function (b) { return { aF: b * 3, w: b * 3 }; }), // reverse grip across the chest
+    idle_peek: stance({ lean: 11, aF: 38, eF: 136, w: 150, aB: 48, eB: 128, hF: 22, kF: -26, hB: -20, kB: -18 }, function (b, i, p) { return { dy: Math.abs(Math.sin(p)) > 0.5 ? 1 : 0, lean: b * 3 }; }),
     idle: { fps: 8, loop: true, frames: cyc(12, function (p, i) { var b = Math.sin(p); return { dy: b > 0.3 ? 1 : 0, aF: 4 + b * 3, aB: -10 - b * 3, eF: 20 + b * 4, eB: 16 + b * 2, hF: 9, kF: -3, hB: -9, kB: -3, tilt: b * 2, wing: b * 0.3, tail: b, blink: i === 8 ? 1 : 0 }; }) },
     walk: { fps: 28, loop: true, strideM: 1.33, frames: cyc(16, function (p) { var s = Math.sin(p), c = Math.cos(p);
       return { lean: 2, hF: 24 * s, kF: -4 - 30 * Math.max(0, c), hB: -24 * s, kB: -4 - 30 * Math.max(0, -c), aF: -16 * s, eF: 14 + 8 * Math.max(0, s), aB: 16 * s, eB: 14 + 8 * Math.max(0, -s),
@@ -292,6 +336,7 @@ O.rig = (function () {
     siren_conch: 'tome', morpheus_net: 'thrust', abyss_gauge: 'punch', atlantis_key: 'smash' };
   var CHAIN = { slash: ['slash', 'slash2', 'slash3'], stab: ['stab', 'stabB', 'stab3'], smash: ['smash', 'heave', 'cleave'], thrust: ['thrust', 'twirl', 'vault'],
     shoot: ['shoot', 'shootLow', 'shootPower'], bolt: ['bolt', 'boltArc', 'boltSlam'], tome: ['tome', 'tomeB', 'tome3'], shove: ['shove', 'shoveUp', 'shove3'], punch: ['punch', 'punchB', 'upper'] };
+  var LONGT = { great: 1, hayfork: 1, spade: 1, crook: 1, broom: 1, pole: 1, tree: 1, scope: 1, scale: 1, pick: 1 }, GUN = { cross: 1, scope: 1, gun: 1, launcher: 1, flask: 1 }; // long tools; bow makes that rest at the hip
   var UPRIGHT = { spear: 1, staff: 1, aeolus_vane: 1, morpheus_net: 1, solarium_sundial: 1, prism_fork: 1, iris_brush: 1 };
   // every family: its own stance, and a signature move on alternate hits when the weapon suits it (melee / cast / bow)
   var FAM_IDLE = { knight: 'idle_guard', warrior: 'idle_heavy', farm: 'idle_heavy', craft: 'idle_heavy', lancer: 'idle_spear', archer: 'idle_bow', huntsman: 'idle_bow',
@@ -361,9 +406,13 @@ O.rig = (function () {
 
   function draw(look, p, fi, n) {
     var c = document.createElement('canvas'); c.width = CW; c.height = CH;
-    var x = c.getContext('2d'), j = solve(look, p), wp = look.weapon && look.weapon !== 'shield' ? look.weapon : null, wAng = p.w; GLOWC = p.gc || look.orb || '#7ab8ff';
-    if (wAng == null) wAng = UPRIGHT[wp] ? 160 : j.fa + 35;
-    if (wp === 'bow') wAng = 90;
+    var wp = look.weapon && look.weapon !== 'shield' ? look.weapon : null, long = UPRIGHT[wp] || (LONGT[look.tool] && wp !== 'book' && O.figure.tooled(wp)), k, q;
+    if (p.rest && !p.bow && (long ? Math.cos(p.w * Math.PI / 180) > 0.3 && !(look.ws === 'cane' && wp === 'staff') : wp === 'bow' && !GUN[look.ws] && p.aF < 20)) { // at rest a long weapon stands beside the body, a bow is held clear of it
+      q = {}; for (k in p) q[k] = p[k]; q.aF = 38; q.eF = 42; q.w = 178; p = q;
+    }
+    var x = c.getContext('2d'), j = solve(look, p), wAng = p.w; GLOWC = p.gc || look.orb || '#7ab8ff';
+    if (wAng == null) wAng = long ? 160 : j.fa + 35;
+    if (wp === 'bow') wAng = p.aim || 90;
     O.figure.paint(c, look, p, j, fi / n * Math.PI * 2, wAng);
     if (look.spirit) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(160,255,220,0.35)'; x.fillRect(0, 0, CW, CH); x.globalCompositeOperation = 'source-over'; }
     O.creature.clay.rim(c, look.aura && AURA[look.aura] ? AURA[look.aura][1] : '#d6dee7');

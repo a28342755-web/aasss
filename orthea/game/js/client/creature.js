@@ -155,6 +155,15 @@ O.creature = (function () {
       var ou9 = pu * 6 + 1 + hs % 3, ov9 = pv * 6 + 1 + (hs >>> 3) % 3;
       return v === ov9 && (u === ou9 || u === ou9 + 1) ? 1 : v === ov9 + 1 && (u === ou9 - 1 || u === ou9) && b <= 3 ? -1 : 0;
     }
+    if (c >= 10) { // people's materials: woven patterns, mail, polished metal
+      var pu = ((u % 6) + 6) % 6, pv = ((v % 6) + 6) % 6;
+      if (c === 10) return b < 4 && (pu === 0 || pv === 0) ? 1 : 0; // plaid
+      if (c === 11) return b < 4 && pu % 3 === 0 ? 1 : 0; // stripes
+      if (c === 12) return b < 4 && (((u + v) % 5 + 5) % 5 === 0 || ((u - v) % 5 + 5) % 5 === 0) ? 1 : 0; // lozenges
+      if (c === 13) return pu % 4 === 1 && pv % 4 === 1 ? (b > 0 ? -1 : 1) : 0; // dots
+      if (c === 14) return ((u + v) & 1) && b < 4 ? 1 : 0; // mail
+      return b === 3 ? 1 : b === 4 ? -1 : 0; // metal: the core shadow sits inside, light bounces back at the far edge
+    }
     if (c === 5) { var m5 = ((u % 4) + 4) % 4; return m5 === 0 ? 2 : m5 === 1 && b <= 2 ? -1 : 0; } // body rings: a groove with a lit lip
     if (c === 4) { // warts and suckers: a lit bump over a dark underside
       var wu = Math.floor(u / 4), wv = Math.floor(v / 4); hs = (wu * 2654435761 ^ wv * 40503) >>> 0;
