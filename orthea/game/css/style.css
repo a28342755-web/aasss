@@ -65,7 +65,7 @@ table{border-collapse:collapse;width:100%}td{padding:3px 4px;border-bottom:1px s
 .ico{width:24px;height:24px;image-rendering:pixelated;vertical-align:middle}
 .list .li,.li{display:flex;align-items:center;gap:6px;padding:3px 0;border-bottom:1px solid #251d3c}.li span{flex:1}.li b{color:var(--gold);white-space:nowrap}
 .realm{margin-bottom:8px}.region{margin:4px 0 8px}.subs{display:flex;flex-wrap:wrap;gap:3px}
-.sub{font-size:10px;background:#1a1430;border:1px solid #2c2348;border-radius:3px;padding:1px 5px;color:#666}
+.sub{font-size:10px;background:#1a1430;border:1px solid #2c2348;border-radius:3px;padding:1px 5px;color:#666}.sub.go{cursor:pointer;font-size:12px;padding:5px 8px;color:#d8d0f0;border-color:#4a3a7a}.sub.go:active{background:#3a2c66}
 .sub.vis{color:var(--txt)}.sub.safe.vis{border-color:#3a8a4a}.sub.boss,.sub.raid{border-color:#8a3a3a}.sub.here{background:#3a2a66;color:var(--gold)}.sub i{font-style:normal;color:#ff9a6a;margin-left:3px}
 .st-3,.st-2{color:#ff5050}.st-1{color:#ff9a6a}.st0{color:#ddd}.st1{color:#9fe7a0}.st2{color:#6fd0ff}.st3{color:var(--gold)}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:6px 0}

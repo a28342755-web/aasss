@@ -255,7 +255,7 @@ O.ui = (function () {
     return h;
   }
   function tabMap(ch) {
-    var h = '<div class="realms">';
+    var adm = !!(G.admin && G.admin.chars), h = '<div class="realms">'; // adm: the admin key was taken on this connection, so every place is one tap away
     W.realms.forEach(function (r) {
       h += '<div class="realm"><h3>' + r.name + ' <small>' + esc(r.title) + '</small></h3><p class="small dim">' + esc(r.desc) + '</p>';
       W.regions.filter(function (g) { return g.realm === r.id; }).forEach(function (g) {
@@ -263,15 +263,17 @@ O.ui = (function () {
         h += '<div class="region"><b>' + g.num + '. ' + esc(g.name) + '</b> <small>' + esc(g.sub) + ' · ' + T.depth[g.depth].name.split(' ')[0] + ' · ' + vis + '/' + g.subregions.length + '</small><div class="subs">';
         g.subregions.forEach(function (sid) {
           var s = subById[sid], here = sid === ch.sub;
-          var label = ch.visited[sid] ? esc(s.name) : '???';
-          h += '<span class="sub ' + s.kind + (here ? ' here' : '') + (ch.visited[sid] ? ' vis' : '') + '" title="' + (ch.visited[sid] ? esc(s.monsterType) : '') + '">' + label + (s.grade ? '<i>G' + s.grade + '</i>' : '') +
-            (ch.visited[sid] && s.kind === 'safe' && ch.job && jobById[ch.job].family === 'mage' && !here ? B('teleport', '⚡', { to: sid }, 'tiny') : '') + '</span>';
+          var label = ch.visited[sid] || adm ? esc(s.name) : '???', go = adm && !here; // go: the whole place is the admin's button (a finger-sized target)
+          h += '<span class="sub ' + s.kind + (here ? ' here' : '') + (ch.visited[sid] ? ' vis' : '') + (go ? ' go" data-cmd="admGo" data-arg=\'' + esc(JSON.stringify({ to: sid })) + '\'' : '"') + ' title="' + (ch.visited[sid] ? esc(s.monsterType) : '') + '">' +
+            (go ? '⚡ ' : '') + label + (s.grade ? '<i>G' + s.grade + '</i>' : '') +
+            (!adm && ch.visited[sid] && s.kind === 'safe' && ch.job && jobById[ch.job].family === 'mage' && !here ? B('teleport', '⚡', { to: sid }, 'tiny') : '') + '</span>';
         });
         h += '</div></div>';
       });
       h += '</div>';
     });
-    h += '</div><p class="small dim">대륙 간 이동은 에르데온의 교통 시설(열기구·승강기·잠수선, 15~30 Or)로만 가능하다. 순간이동은 마법사 계열의 고유 특권.</p>';
+    h += '</div>' + (adm ? '<p class="small good">관리자: ⚡ 장소를 누르면 그곳으로 바로 가요. 가 본 적 없는 곳, 다른 대륙, 던전·보스 방도 돼요.</p>' : '') +
+      '<p class="small dim">대륙 간 이동은 에르데온의 교통 시설(열기구·승강기·잠수선, 15~30 Or)로만 가능하다. 순간이동은 마법사 계열의 고유 특권.</p>';
     return h;
   }
   function tabRep(ch) {
@@ -364,7 +366,7 @@ O.ui = (function () {
       return admRow('이름 (12자까지)', admText('admname', f, 12, i.name) + B('adm', '바꾸기', { do: 'rename', name: '#admname' })) +
         admRow('칭호 (맨 앞 칭호가 머리 위에 보여요 · 지금: ' + (i.titles.length ? esc(i.titles.join(', ')) : '없음') + ')', admText('admtitle', f, 16, '', '예: 전설의 용사') +
           B('adm', '주기', { do: 'title', text: '#admtitle' }) + B('adm', '지우기', { do: 'untitle', text: '#admtitle' })) +
-        admRow('보내기 (지금 ' + esc(here.name) + ')', admSel('admreg', W.regions.map(function (r) { return opt(r.id, realmById[r.realm].name + ' · ' + r.name, reg); }).join('')) +
+        admRow('보내기 (지금 ' + esc(here.name) + ' · 내 캐릭터는 지도 탭의 ⚡로도 바로 가요)', admSel('admreg', W.regions.map(function (r) { return opt(r.id, realmById[r.realm].name + ' · ' + r.name, reg); }).join('')) +
           admSel('admsub', regById[reg].subregions.map(function (id) { return opt(id, subById[id].name + ' · ' + (ADM_KIND[subById[id].kind] || subById[id].kind), f.admsub); }).join('')) +
           B('adm', '보내기', { do: 'move', sub: '#admsub' })) +
         admRow('그 밖에', B('adm', i.dead ? '부활시키기' : 'HP·MP·지구력 채우기', { do: 'heal' }) + B('adm', '접속 끊기', { do: 'kick' }) +
@@ -591,6 +593,7 @@ O.ui = (function () {
       case 'share': G.shareRoom(); break;
       case 'admKey': send({ op: 'admin', key: $('admkey').value }); break;
       case 'admList': send({ op: 'admin', do: 'info', char: G.admin.form.admchar }); break;
+      case 'admGo': G.admin.go = 1; send({ op: 'admin', do: 'move', char: G.char.id, sub: a.to }); closePanel(); break; // the admin's own trip from the map tab
       case 'admSec': G.admin.form.admsec = a; renderPanel(); break;
       case 'adm': // a is the message to send, with '#id' standing for that field's value
         if (a.ask && !confirm(a.ask)) break;

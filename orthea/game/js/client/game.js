@@ -148,7 +148,8 @@ O.game = (function () {
       case 'chars': if (G.awaitChars || !G.running) charSelect(m.list); break;
       case 'account': onAccount(m); break;
       case 'admin': var ad = G.admin || {}, af = ad.form || {}; if (m.info) af.admchar = m.info.id; // the server answers with this character (the first one at the start)
-        G.admin = { chars: m.chars || ad.chars, info: m.chars ? m.info : ad.info, msg: m.msg, why: m.why, form: af }; UI.openPanel('admin'); break;
+        G.admin = { chars: m.chars || ad.chars, info: m.chars ? m.info : ad.info, msg: m.msg, why: m.why, form: af };
+        if (!ad.go) UI.openPanel('admin'); else if (m.why) UI.toast(m.why, 'bad'); break; // a map-tab trip: the move itself is the answer, only a refusal needs words
       case 'welcome': G.char = m.char; G.registry = m.registry; G.awaitChars = false; G.running = true; document.getElementById('title').className = ''; UI.toast(G.net.code ? '방 ' + G.net.code + ' 열림 — 오른쪽 위를 눌러 친구에게 공유' : G.offline ? '오프라인 월드에 입장했다.' : '온라인 월드에 입장했다.', 'good'); break;
       case 'char': var off = G.char && G.char.offer; G.char = m.char; if (!off && m.char.offer && !UI.isOpen()) UI.offer(m.char.offer); UI.refresh(); break;
       case 'map': enterMap(m); break;
