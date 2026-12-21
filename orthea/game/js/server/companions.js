@@ -20,6 +20,11 @@ O.companions = (function () {
     return { st: O.derive.sheet(pseudo), skills: O.derive.activeSkills(pseudo) };
   }
   var CAP = 5, seq = 0; // members besides the player: a party of 6
+  // the admin's party settings (ch.botCfg): when skills go off, and the HP / MP line under which a bot drinks a free potion (0 = never)
+  var MODES = { often: '쿨마다 바로', some: '가끔 (기본)', boss: '보스·강적에게만', off: '쓰지 않음' }, POT = [0, 30, 50, 70], POT_CD = 3;
+  // the owner's numbers a synced bot takes; its weapon, range, job passives and skill costs stay its own
+  var SYNC = ['A', 'R', 'maxHP', 'maxMP', 'maxEND', 'crit', 'critDmg', 'evade', 'acc', 'atkSpd', 'moveSpd', 'castSpd', 'statusRes', 'healEff', 'stagger', 'comboDmg', 'pen', 'skillS',
+    'endRegenIn', 'endRegenOut', 'mpRegenIn', 'mpRegenOut', 'resist'];
   function add(world, ch, job) { // a new member of this job; it joins ch's map now when ch is in one, else when ch next enters a map
     var cp = { id: ch.id + ':cp' + Date.now().toString(36) + (seq++).toString(36), name: NAMES[Math.floor(Math.random() * NAMES.length)], family: job.family, job: job.id, level: ch.level };
     ch.companions = ch.companions || []; ch.companions.push(cp); ch.party = ch.party || ch.id;
@@ -52,7 +57,7 @@ O.companions = (function () {
     cp.level = Math.max(1, Math.min(ch.level, 999));
     var s = sheetFor(cp);
     var av = { id: cp.id, name: cp.name, companion: true, owner: ch.id, job: cp.job, look: { skin: U.hash(cp.id) % 4, hair: U.hash(cp.name) % 6, color: U.hash(cp.job) % 8 },
-      x: (ch.x || inst.map.entry.x) - 1.5, y: (ch.y || inst.map.entry.y), facing: 1, vx: 0, vy: 0, st: s.st, hp: s.st.maxHP, mp: s.st.maxMP, end: s.st.maxEND,
+      x: (ch.x || inst.map.entry.x) - 1.5, y: (ch.y || inst.map.entry.y), facing: 1, vx: 0, vy: 0, st: s.st, own: s.st, synced: null, hp: s.st.maxHP, mp: s.st.maxMP, end: s.st.maxEND,
       skills: s.skills, passives: s.st.passives, party: ch.party || ch.id, w: 0.65, h: 1.65, level: cp.level, slot: Math.max(0, (ch.companions || []).indexOf(cp)) };
     O.sim.addAvatar(inst, av);
   }
@@ -62,11 +67,31 @@ O.companions = (function () {
     if (ch) world.toast(ch.id, av.name + '이(가) 쓰러졌다. 30초 후 복귀한다.', 'bad');
     inst.later(30, function () { if (inst.avatars[av.id]) { av.dead = false; av.hp = av.st.maxHP * 0.5; var o = inst.avatars[av.owner]; if (o) { av.x = o.x - 1; av.y = o.y; } } });
   }
+  function sync(av, owner, on) { // the owner's numbers on the bot's own sheet; redone only when the owner's sheet changes (world.refresh builds a new one)
+    var src = on ? owner.st : null; if (av.synced === src) return;
+    var st = av.own; av.synced = src;
+    if (src) { st = Object.assign({}, av.own); SYNC.forEach(function (k) { st[k] = src[k]; }); }
+    av.hp = Math.min(st.maxHP, av.hp / Math.max(1, av.st.maxHP) * st.maxHP); av.mp = Math.min(st.maxMP, av.mp / Math.max(1, av.st.maxMP) * st.maxMP); av.end = Math.min(st.maxEND, av.end);
+    av.st = st;
+  }
+  function skill(inst, av, mode, tgt) { // true when a skill went off
+    var n = av.skills.length; if (!n || mode === 'off' || (mode === 'boss' && !tgt.boss)) return false;
+    if (mode !== 'often' && mode !== 'boss') return Math.random() < 0.025 && O.sim.act(inst, av.id, { type: 'skill', id: av.skills[Math.floor(Math.random() * n)] }).ok; // 'some': the inns' old habit
+    for (var i = 0, s = Math.floor(Math.random() * n); i < n; i++) if (O.sim.act(inst, av.id, { type: 'skill', id: av.skills[(s + i) % n] }).ok) return true; // the first ready one, from a random start
+    return false;
+  }
+  function drink(inst, av, cfg) { // free potions (the owner's bag is untouched) as strong as the starter ones, each kind at most every POT_CD s
+    var it = O.content.items;
+    if (cfg.hp && av.hp < av.st.maxHP * cfg.hp / 100 && !(av.potHp > inst.time)) { av.potHp = inst.time + POT_CD; O.combat.healAvatar(inst, av, av.st.maxHP * it.con_potion_hp1.use.healPct / 100, null); }
+    if (cfg.mp && av.mp < av.st.maxMP * cfg.mp / 100 && !(av.potMp > inst.time)) { av.potMp = inst.time + POT_CD; av.mp = Math.min(av.st.maxMP, av.mp + av.st.maxMP * it.con_potion_mp1.use.mpPct / 100); }
+  }
   function tick(world, inst, dt) {
     for (var id in inst.avatars) {
       var av = inst.avatars[id];
       if (!av.companion || av.dead) continue;
       var owner = inst.avatars[av.owner]; if (!owner) continue;
+      var ch = world.state.chars[av.owner], cfg = ch && ch.botCfg && !(ch.escort && ch.escort.cp === av.id) ? ch.botCfg : {}; // the escorted newbie stays a newbie
+      sync(av, owner, cfg.sync);
       var tgt = null, best = 14;
       inst.monsters.forEach(function (m) { if (!m.dead && Math.abs(m.y - av.y) < 4) { var d = Math.abs(m.x - av.x); if (d < best) { best = d; tgt = m; } } });
       var input = { move: av.st.moveSpd * 0.95 };
@@ -75,10 +100,7 @@ O.companions = (function () {
         var dx = tgt.x - av.x; av.facing = dx >= 0 ? 1 : -1;
         if (Math.abs(dx) > range) { input.right = dx > 0; input.left = dx < 0; }
         if (tgt.y < av.y - 2 && av.onGround && Math.random() < 0.03) input.jump = true;
-        if (Math.abs(dx) <= range + 0.3) {
-          if (Math.random() < 0.025 && av.skills.length) { var sk = av.skills[Math.floor(Math.random() * av.skills.length)]; O.sim.act(inst, av.id, { type: 'skill', id: sk }); }
-          else O.sim.act(inst, av.id, { type: 'attack' });
-        }
+        if (Math.abs(dx) <= range + 0.3 && !skill(inst, av, cfg.skill, tgt)) O.sim.act(inst, av.id, { type: 'attack' });
         av.combatUntil = inst.time + 3;
       } else {
         var fx = owner.x - av.x - owner.facing * (1.6 + (av.slot || 0) * 0.9); // each member keeps its own spot behind the owner, so a party does not stack into one
@@ -91,7 +113,8 @@ O.companions = (function () {
       if (ev.fellOut) { av.x = owner.x; av.y = owner.y; av.vx = av.vy = 0; }
       // healers keep the party alive
       if (/cleric|priest|saint|oracle|paladin/.test(av.job) && owner.hp < owner.st.maxHP * 0.5 && Math.random() < 0.02) O.combat.healAvatar(inst, owner, owner.st.maxHP * 0.15, av);
+      drink(inst, av, cfg);
     }
   }
-  return { CAP: CAP, add: add, hire: hire, dismiss: dismiss, place: place, died: died, tick: tick };
+  return { CAP: CAP, MODES: MODES, POT: POT, POT_CD: POT_CD, add: add, hire: hire, dismiss: dismiss, place: place, died: died, tick: tick };
 })();

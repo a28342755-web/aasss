@@ -29,7 +29,7 @@ O.ui = (function () {
       var t = e.target, f = G.admin && G.admin.form, sel = t.tagName === 'SELECT';
       if (!f || !t.id || t.id.indexOf('adm') !== 0 || t.id === 'admkey' || (sel ? e.type !== 'change' : e.type !== 'input')) return;
       f[t.id] = t.value;
-      if (t.id === 'admchar') { delete f.admname; delete f.admtitle; delete f.admpw; delete f.admreg; delete f.admgd; delete f.admjobp; G.send({ op: 'admin', do: 'info', char: t.value }); }
+      if (t.id === 'admchar') { delete f.admname; delete f.admtitle; delete f.admpw; delete f.admreg; delete f.admgd; delete f.admjobp; delete f.admbsync; delete f.admbskill; delete f.admbhp; delete f.admbmp; G.send({ op: 'admin', do: 'info', char: t.value }); }
       else if (t.id === 'admq') $('admitem').innerHTML = admItemOpts(f); // in place: a redraw would close the phone keyboard
       else if (/^adm(cat|grp|fam|reg|bfam)$/.test(t.id)) { if (t.id === 'admcat') f.admgrp = '0'; renderPanel(); } // the list under it changes
     }
@@ -319,6 +319,18 @@ O.ui = (function () {
   function admSel(id, opts) { return '<select id="' + id + '">' + opts + '</select>'; }
   function admNum(id, f, lo, hi) { return '<input id="' + id + '" type="number" min="' + lo + '" max="' + hi + '"' + (lo < 0 ? '' : ' inputmode="numeric"') + ' value="' + esc(f[id] != null ? f[id] : 1) + '">'; } // minus sign: no numeric pad
   function admText(id, f, max, val, ph) { return '<input id="' + id + '" maxlength="' + max + '" autocomplete="off"' + (ph ? ' placeholder="' + ph + '"' : '') + ' value="' + esc(f[id] != null ? f[id] : val || '') + '">'; }
+  function admBotCfg(i, f) { // the party's settings (server: companions.js): one for all of this character's bots
+    var cfg = i.botCfg || { sync: 0, skill: 'some', hp: 0, mp: 0 }, CP = O.companions, pot = C.items;
+    function cur(id, v) { return f[id] != null ? f[id] : String(v); }
+    function line(id, v) { return admSel(id, CP.POT.map(function (p) { return opt(String(p), p ? p + '% 아래' : '안 먹음', cur(id, v)); }).join('')); }
+    var modes = []; for (var k in CP.MODES) modes.push(opt(k, CP.MODES[k], cur('admbskill', cfg.skill)));
+    return '<h4>봇 설정 (' + esc(i.name) + '의 봇 모두 · 안내 중인 초보 모험가는 빼고)</h4>' +
+      admRow('스펙 (같게 하면 공격력·HP·방어·치명타·속도를 맞춰요 · 무기·사거리·직업 스킬은 봇 그대로)', admSel('admbsync', opt('0', '각자 스펙 (기본)', cur('admbsync', cfg.sync)) +
+        opt('1', i.name + '의 스펙과 같게', cur('admbsync', cfg.sync)))) +
+      admRow('스킬 쓰는 때', admSel('admbskill', modes.join(''))) +
+      admRow('포션 먹는 때 (공짜라 가방 포션은 안 줄어요 · HP ' + pot.con_potion_hp1.use.healPct + '%, MP ' + pot.con_potion_mp1.use.mpPct + '% 채워요 · ' + CP.POT_CD + '초에 한 번)',
+        'HP ' + line('admbhp', cfg.hp) + ' MP ' + line('admbmp', cfg.mp) + B('adm', '정하기', { do: 'botcfg', sync: '#admbsync', skill: '#admbskill', hp: '#admbhp', mp: '#admbmp' }));
+  }
   function admRow(label, inner) { return '<p class="small">' + label + '</p><div class="row">' + inner + '</div>'; }
   function admItemOpts(f) {
     var q = (f.admq || '').trim(), h = '', gs = admItemTree()[f.admcat || ADM_CATS[0][0]] || [], g = gs[+f.admgrp || 0] || gs[0];
@@ -382,7 +394,7 @@ O.ui = (function () {
           admNum('admn_bot', f, 1, i.botMax) + B('adm', '넣기', { do: 'bot', job: '#admbjob', n: '#admn_bot' })) +
         '<h4>' + esc(i.name) + '의 파티</h4>' + (i.bots.length ? i.bots.map(function (b) {
           return '<div class="card small">' + esc(b.name) + ' — ' + esc(jobById[b.job].name) + ' ' + (b.escort ? '<span class="dim">(안내 중인 초보 모험가)</span>' : B('adm', '빼기', { do: 'unbot', id: b.id }, 'tiny')) + '</div>';
-        }).join('') + (mine > 1 ? B('adm', '모두 빼기', { do: 'unbot' }) : '') : '<p class="small dim">봇 동료가 없어요.</p>');
+        }).join('') + (mine > 1 ? B('adm', '모두 빼기', { do: 'unbot' }) : '') : '<p class="small dim">봇 동료가 없어요.</p>') + admBotCfg(i, f);
     },
     char: function (i, f) {
       var here = subById[i.sub], reg = f.admreg || here.region;

@@ -150,6 +150,7 @@ export class OrtheaWorld extends DurableObject {
   // admin: the first message carries the key; after that each message names an action (do) and, for most, a character (char):
   //   info · notice(text) · give/take(item: an item id, 'or', 'points', 'level', 'exp' or 'job:<id>'; n) · stat(stat, n) · rep(fac, n)
   //   prof(prof: a proficiency, 'job:<id>', 'skill:<id>' or 'all:<weapon|life|skill|job|all>'; n) · bot(job, n) · unbot(id, or none for all)
+  //   botcfg(sync '1'|'0', skill often|some|boss|off, hp, mp: 0 30 50 70)
   //   rename(name) · title/untitle(text) · guardian(g: a guardian id, or '' to take it away) · heal · move(sub) · kick · delete · pw(pw) · ban · unban
   // Every reply carries the character list and one character in full (the named one, else the first), so the forms stay current.
   async admin(c, m, reply) {
@@ -274,6 +275,13 @@ export class OrtheaWorld extends DurableObject {
       if (!out.length) return fail(m.id ? '그 봇 동료가 없어요' : ch.name + '에게 봇 동료가 없어요');
       for (const x of out) O.companions.dismiss(w, ch, x.id);
       what = '봇 동료 ' + (m.id ? out[0].name : out.length + '명') + ' 뺌';
+    } else if (m.do === 'botcfg') { // the party's settings: the character's numbers on every bot, when skills go off, the HP / MP line for a free potion
+      const modes = O.companions.MODES, pot = O.companions.POT, hp = Number(m.hp), mp = Number(m.mp);
+      if (!Object.prototype.hasOwnProperty.call(modes, m.skill)) return fail('스킬 쓰는 때를 골라 주세요');
+      if (!pot.includes(hp) || !pot.includes(mp)) return fail('포션 먹는 때는 ' + pot.join('·') + '% 중에서 골라 주세요 (0은 안 먹음)');
+      ch.botCfg = { sync: m.sync === '1' ? 1 : 0, skill: m.skill, hp, mp };
+      const line = (k, v) => k + (v ? ' ' + v + '% 아래' : ' 안 먹음');
+      what = '봇 설정 — 스펙 ' + (ch.botCfg.sync ? '캐릭터와 같게' : '각자') + ' · 스킬 ' + modes[m.skill] + ' · 포션 ' + line('HP', hp) + ', ' + line('MP', mp);
     } else if (m.do === 'rename') {
       const name = typeof m.name === 'string' ? m.name.trim().slice(0, 12) : ''; // the game's own name length
       if (!name) return fail('새 이름을 써 주세요');
@@ -371,7 +379,7 @@ export class OrtheaWorld extends DurableObject {
     return { id: ch.id, name: ch.name, level: ch.level, exp: ch.exp, next: O.stats.expToNext(ch.level), job: ch.job, or: ch.or, points: ch.points,
       stats: ch.stats, rep: (ch.rep && ch.rep.fac) || {}, profs, sub: ch.sub, titles: ch.titles, bag, slots: ch.inv.length, invMax: ch.invMax,
       guardian: (O.DATA.world.guardians.find((g) => reg[g.id] === ch.id) || { id: '' }).id, gd,
-      skills: profSkills(ch), skillProf: ch.skillProf || {}, bots: (ch.companions || []).map((x) => ({ id: x.id, name: x.name, job: x.job, escort: !!x.escort })), botMax: O.companions.CAP,
+      skills: profSkills(ch), skillProf: ch.skillProf || {}, bots: (ch.companions || []).map((x) => ({ id: x.id, name: x.name, job: x.job, escort: !!x.escort })), botMax: O.companions.CAP, botCfg: ch.botCfg || null,
       on: !!w.sessionOf(ch.id), dead: !!(av && av.dead), acct: a ? a.id : '', ban: !!a && a.lock >= BANNED };
   }
 

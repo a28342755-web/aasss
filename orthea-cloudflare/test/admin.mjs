@@ -1,7 +1,7 @@
 // Usage: ADMIN_KEY=<the server's key> node test/admin.mjs     (WS_URL overrides ws://127.0.0.1:8787/ws)
 // Local server with a key: npx wrangler dev --var ADMIN_KEY:<key>
 // Admin: the key unlocks a connection, which then gives or takes Or, levels, EXP, points, jobs and items, sets stats, reputation and
-// proficiency (weapon, life, skill and job ones, one or a group at once), makes guardian agents, adds and removes bot party members, renames, titles, heals, moves, kicks and deletes characters, resets passwords, blocks accounts and sends notices;
+// proficiency (weapon, life, skill and job ones, one or a group at once), makes guardian agents, adds and removes bot party members and sets their spec sync, skill and potion timing, renames, titles, heals, moves, kicks and deletes characters, resets passwords, blocks accounts and sends notices;
 // wrong keys, the per-connection try cap, bad input, full bags and one-per-server items are refused.
 import assert from 'node:assert/strict';
 
@@ -235,7 +235,22 @@ const farmer = globalThis.O.DATA.jobs.jobs.find((j) => j.kind !== 'combat').id;
 r = await act({ do: 'bot', job: 'squire', n: 2 });
 assert.ok(r.ok && r.info.bots.length === 2 && r.info.bots.every((b) => b.job === 'squire' && !b.escort) && r.info.botMax === 5 && r.msg.includes('봇 동료 스콰이어 2명'), r.msg);
 assert.equal((await p.next('char', (m) => m.char.companions.length === 2)).char.party, cid, 'the character leads the party');
-await p.next('snap', (m) => m.snap.avs.filter((x) => x.cp).length === 2); // both stand in the map
+const two = await p.next('snap', (m) => m.snap.avs.filter((x) => x.cp).length === 2); // both stand in the map
+// the party's settings: the character's numbers on the bots (HP bars show it), skill timing, potion lines
+const mh = (m) => { const me = m.snap.avs.find((x) => x.id === cid); return m.snap.avs.filter((x) => x.cp).map((x) => x.mh === me.mh); };
+assert.ok(r.info.botCfg === null && two, 'no settings yet');
+const vit0 = r.info.stats.VIT; await act({ do: 'stat', stat: 'VIT', n: 400 }); // a sturdier character, so its HP differs from the bots' own
+await p.next('snap', (m) => { const s = mh(m); return s.length === 2 && s.every((same) => !same); }); // their own spec at first
+r = await act({ do: 'botcfg', sync: '1', skill: 'often', hp: '50', mp: '30' });
+assert.ok(r.ok && r.msg.includes('봇 설정 — 스펙 캐릭터와 같게 · 스킬 쿨마다 바로 · 포션 HP 50% 아래, MP 30% 아래'), r.msg);
+assert.deepEqual(r.info.botCfg, { sync: 1, skill: 'often', hp: 50, mp: 30 });
+await p.next('snap', (m) => { const s = mh(m); return s.length === 2 && s.every(Boolean); }); // synced in the live map
+for (const [m, why] of [[{ skill: 'nope' }, /스킬 쓰는 때/], [{ skill: '__proto__' }, /스킬 쓰는 때/], [{ hp: '45' }, /포션 먹는 때/], [{ mp: 'x' }, /포션 먹는 때/], [{ hp: undefined }, /포션 먹는 때/]])
+  assert.match((await act({ do: 'botcfg', sync: '1', skill: 'boss', hp: '70', mp: '0', ...m })).why, why, JSON.stringify(m));
+r = await act({ do: 'botcfg', sync: '0', skill: 'some', hp: '0', mp: '0' });
+assert.ok(r.ok && r.msg.includes('스펙 각자 · 스킬 가끔 (기본) · 포션 HP 안 먹음, MP 안 먹음') && r.info.botCfg.sync === 0, r.msg);
+await p.next('snap', (m) => { const s = mh(m); return s.length === 2 && s.every((same) => !same); }); // their own again
+assert.ok((await act({ do: 'stat', stat: 'VIT', n: vit0 })).ok, 'VIT back');
 for (const [m, why] of [[{ do: 'bot', job: 'nope', n: 1 }, /전투 직업만/], [{ do: 'bot', job: farmer, n: 1 }, /전투 직업만/], [{ do: 'bot', job: '__proto__', n: 1 }, /전투 직업만/],
   [{ do: 'bot', job: 'squire', n: 4 }, /1~3명/], [{ do: 'bot', job: 'squire', n: 0 }, /1~3명/], [{ do: 'unbot', id: 'nope' }, /그 봇 동료가 없어요/]]) assert.match((await act(m)).why, why, JSON.stringify(m));
 r = await act({ do: 'bot', job: 'ironwall', n: 3 }); // a third-tier job
