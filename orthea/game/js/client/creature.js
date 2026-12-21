@@ -71,11 +71,11 @@ O.creature = (function () {
   }
   // tapered capsule of clay from a to b (widths w0, w1); limbs inherit their material's texture; the optional belly band
   // runs along the right-hand side of travel, the underside of a body drawn tail to head
-  function tube(x, a, b, w0, w1, M, belly, l0, l1) {
+  function tube(x, a, b, w0, w1, M, belly, l0, l1, flat) { // flat: cut square at both ends (cloth hems)
     G.seq++;
     var mat = matId(M), mass = massOf(mat), bm = belly ? matId(ramp(belly)) : mat, T = G.tex[mat] || 0, dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-6, L = Math.sqrt(L2), r0 = Math.max(0.5, w0 / 2), r1 = Math.max(0.5, w1 / 2), E = Math.max(r0, r1) + 1, sd = (G.seq * 3) & 7;
     for (var Y = Math.floor(Math.min(a[1], b[1]) - E); Y <= Math.ceil(Math.max(a[1], b[1]) + E); Y++) for (var X = Math.floor(Math.min(a[0], b[0]) - E); X <= Math.ceil(Math.max(a[0], b[0]) + E); X++) {
-      var t = ((X - a[0]) * dx + (Y - a[1]) * dy) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      var t = ((X - a[0]) * dx + (Y - a[1]) * dy) / L2; if (flat && (t < 0 || t > 1)) continue; t = t < 0 ? 0 : t > 1 ? 1 : t;
       var ex = X - a[0] - dx * t, ey = Y - a[1] - dy * t, d2 = ex * ex + ey * ey, r = r0 + (r1 - r0) * t;
       if (d2 <= r * r + 0.2) { var sv = (ex * dy - ey * dx) / L, ib = sv < -r * 0.3; shape(X, Y, Math.sqrt(Math.max(r * r * 0.05, r * r - d2)) * 0.95 + (l0 || 0) + ((l1 || 0) - (l0 || 0)) * t, ib ? bm : mat, mass, ib && G.tex[bm] !== undefined ? G.tex[bm] : T, Math.round(t * L) + sd, Math.round(sv) + sd); }
     }
@@ -4009,5 +4009,15 @@ O.creature = (function () {
     x.imageSmoothingEnabled = false; x.drawImage(fr, (half - O.rig.FX) * scale, 0, fr.width * scale, fr.height * scale);
     return keep(key, c);
   }
-  return { sprite: sprite, spec: spec, NF: NF };
+  // the same clay for people (client/figure.js): begin() opens one reused buffer, the shapes go in back to front, end() lights them onto a canvas
+  var person = null;
+  var clay = {
+    begin: function (w, h, H) {
+      if (!person || person.w !== w || person.h !== h) person = gbuf(w, h, 0, 0, H); else { person.k.fill(-1); person.d.fill(-1); person.seq = person.zmax = 0; person.tex = {}; }
+      G = person; ZB = 0; SEP = false; CUR = { body: 'person' };
+    },
+    end: function (cv) { resolve(cv); G = null; ZB = 0; SEP = false; },
+    blob: blob, tube: tube, box: box, poly: poly, rc: rc, px: px, front: Z, sep: function (on) { SEP = !!on; }, tex: function (M, t) { G.tex[matId(M)] = t; }, rim: rimTint
+  };
+  return { sprite: sprite, spec: spec, NF: NF, clay: clay };
 })();

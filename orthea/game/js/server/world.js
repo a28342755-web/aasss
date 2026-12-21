@@ -200,7 +200,7 @@ O.World = (function () {
     av.end = Math.min(st.maxEND, prev ? prev.end : ch.end);
     av.party = ch.party || null;
     av.fashion = ch.equip.fashion && ch.equip.fashion.id;
-    av.weaponId = ch.equip.weapon && (ch.equip.weapon.onlyOne || ch.equip.weapon.wtype);
+    av.weaponId = ch.equip.weapon && (ch.equip.weapon.onlyOne || ch.equip.weapon.wtype); av.weaponGrade = ch.equip.weapon ? ch.equip.weapon.grade : 0; // the client draws both
     av.title = ch.titles[0] || '';
     return av;
   };
@@ -251,7 +251,7 @@ O.World = (function () {
         mh: m.maxHp, d: m.dead, wu: m.windup ? m.windup.kind : 0, pr: Object.keys(m.primer), st: Object.keys(m.status), eco: m.eco, ng: m.night };
     });
     var avs = [];
-    for (var id in inst.avatars) { var a = inst.avatars[id]; avs.push({ id: a.id, n: a.name, x: a.x, y: a.y, f: a.facing, hp: a.hp, mh: a.st.maxHP, look: a.look, job: a.job, fa: a.fashion, w: a.weaponId, d: a.dead, cp: !!a.companion, tl: a.title, ws: a.companion || !this.state.chars[a.id] ? 0 : O.civic.worstStage(this.state.chars[a.id]) }); }
+    for (var id in inst.avatars) { var a = inst.avatars[id]; avs.push({ id: a.id, n: a.name, x: a.x, y: a.y, f: a.facing, hp: a.hp, mh: a.st.maxHP, look: a.look, job: a.job, fa: a.fashion, w: a.weaponId, wg: a.weaponGrade || undefined, d: a.dead, cp: !!a.companion, tl: a.title, ws: a.companion || !this.state.chars[a.id] ? 0 : O.civic.worstStage(this.state.chars[a.id]) }); }
     return { mons: mons, avs: avs, drops: inst.drops.map(function (d) { return { id: d.id, x: d.x, y: d.y, item: d.item, or: d.or }; }),
       proj: inst.projectiles.map(function (p) { return { x: p.x, y: p.y, vx: p.vx, vy: p.vy, tm: p.team, sk: p.hit && p.hit.skill, mg: p.hit && p.hit.text === '마력탄' ? 1 : undefined }; }), // sk / mg: how the client draws it
       sums: inst.summons.map(function (s) { return { id: s.id, x: s.x, y: s.y, k: s.kind, n: s.name, o: s.owner }; }),

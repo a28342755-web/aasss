@@ -88,222 +88,222 @@ O.sprites = (function () {
   var FAM_COLOR = { knight: '#8a9bb5', warrior: '#a8483a', lancer: '#4a7ab0', archer: '#4f8a3f', rogue: '#3a3a4a', mage: '#5a3fa0', summoner: '#3f8a8a', cleric: '#e8e0c0',
     martial: '#c87a2a', huntsman: '#6a5a3a', swordsman: '#2f4f7f', tactician: '#7f6f2f', farm: '#7aa04a', craft: '#8a6a4a', econ: '#c8a040', academic: '#4a5aa0',
     art: '#c84a8a', social: '#4a8ac8', unique: '#6a2a6a' };
-  var FASHION = { fas_novice: '#7a8a5a', fas_knight: '#8a9bb5', fas_desert: '#d8b878', fas_snow: '#e8eef8', fas_sky: '#f8f4e8', fas_sea: '#3fa0a0', fas_noble: '#8a2a5a', fas_social: '#c8a040' };
-  // family silhouettes: helmets, hoods, hats, robes, capes, shields — so jobs read at a glance
-  var FAM_LOOK = {
-    knight: { helm: '#a8b4c8', cape: 1, shield: 1, armor: '#c8d0e0', plume: '#c03838' }, warrior: { band: '#c03030', gauntlet: '#8a6a4a', armor: '#9a8a7a' },
-    lancer: { helm: '#c0c8d8', armor: '#a8b8d0', scarf: '#3a6ab0' }, archer: { band: '#5a8a3a', long: 1, scarf: '#6a9a3a' },
-    rogue: { hood: '#2a2a34', scarf: '#a02838' }, mage: { hat: 1, robe: 1 }, summoner: { hood: 1, robe: 1, orb: '#90ffb0' }, cleric: { robe: 1, cape: 1, halo: 1, orb: '#fff4b0' },
-    martial: { band: '#d03030', gauntlet: '#e0c080' }, huntsman: { hood: '#5a4a2a', cape: 1 }, swordsman: { long: 1, band: '#20304a', scarf: '#c84040', coat: 1 }, tactician: { cape: 1, trim: '#e8c050', hat: 1, coat: 1 },
-    farm: { hat: '#d8c070' }, craft: { band: '#6a4a2a', gauntlet: '#5a4a3a' }, econ: { trim: '#e8c050', cape: 1, coat: 1 }, academic: { robe: 1, trim: '#e8e0c0' },
-    art: { band: '#ff70b0', long: 1 }, social: { cape: 1, trim: '#ffffff' }, unique: { hood: '#3a1a4a', robe: 1, orb: '#ff60f0' } };
-  // ---- per-job looks (all 185 jobs): headgear, torso style, gear, colours, element aura. Tokens: flag | key=value; colour
-  // names come from the shared palette. A job with a spec ignores its family's default gear.
+  // outfits from the wardrobe, in the JOB_SPEC tokens below: they replace a job's clothes (CLOTHES) but keep its headgear and tools
+  var FASHION = { fas_novice: 'torso=vest c=olive shirt=ivory scarf=red boots', fas_knight: 'torso=coat c=steel trim=gold cape=navy pauld=1 pauldCol=silver boots', fas_desert: 'robe cut=slit c=sand c2=ivory trim=crimson scarf=ivory sash=crimson',
+    fas_snow: 'torso=coat cut=trench c=ivory fur=white trim=sky boots', fas_sky: 'robe cut=layer c=white c2=sky trim=gold capelet=ice', fas_sea: 'torso=leather leather=teal c=cyan scales trim=pink boots boot=#11505a',
+    fas_noble: 'torso=coat cut=tails c=wine ruff=white trim=gold frog=gold medal boots', fas_social: 'torso=coat cut=tails c=plum collar=white tie=gold trim=gold cape=purple medal' }, wardrobe = {};
+  var CLOTHES = {}; ('torso robe bare cut cloth2 leather metal tabard emblem apron overalls fur leaves capelet cape ruff collar highcollar tie frog medal sash sleeve pants paint chains stripe trim pauld onepauld pauldCol ' +
+    'pauldType fringe greave xstrap strap bandolier tape beads scarf boots boot coat').split(' ').forEach(function (k) { CLOTHES[k] = 1; });
+  // family body builds (rig.js BUILD); a job's own build= token wins
+  var FAM_BUILD = { knight: 'heavy', warrior: 'brute', lancer: 'athletic', archer: 'slim', rogue: 'slim', mage: 'tall', summoner: 'tall', martial: 'athletic', huntsman: 'athletic',
+    swordsman: 'slim', farm: 'stout', craft: 'heavy', econ: 'stout', art: 'slim', unique: 'tall' };
+  // ---- per-job looks (all 185 jobs): build, cut of the costume, headgear, the tool on the back (carry) or what drifts
+  // around (float), colours, element aura — drawn by figure.js. Tokens: flag | key=value; colour names come from the shared
+  // palette. A job with a spec ignores its family's default gear.
   var NAMED = { steel: '#8d9bb0', silver: '#b0bccb', white: '#f4f7fa', ivory: '#d6dee7', gold: '#ffd36b', amber: '#ffb24a', bronze: '#c2662f', iron: '#56657e',
     black: '#141a26', char: '#263042', navy: '#18357a', blue: '#2654b0', sky: '#3f80e0', ice: '#7ab8ff', teal: '#17787e', cyan: '#2aa8a8', green: '#3f804c',
     moss: '#2c6440', lime: '#86bf68', olive: '#1e4a32', brown: '#7d5442', leather: '#624034', tan: '#b98a68', sand: '#d8ae88', red: '#c4323a', crimson: '#8a1f2e',
     wine: '#561424', orange: '#ff8a3d', purple: '#552a80', violet: '#7c41a8', lilac: '#b067d4', pink: '#ff6fc8', plum: '#36195a', bone: '#d8ae88', fur: '#9a6c52' };
   var JOB_SPEC = {
-    squire: 'torso=leather c=steel c2=char helm=iron shield shieldCol=brown pauld=1 boots',
-    guardian: 'torso=plate metal=steel helm=steel helmType=great shield shieldCol=navy emblem=gold pauld=2 greave cape=navy',
-    ironwall: 'torso=plate metal=iron helm=iron helmType=great shield shieldCol=iron pauld=2 greave fur=fur boots',
-    bulwark: 'torso=plate metal=char helm=char helmType=great crest=red shield shieldCol=char emblem=red pauld=2 greave',
-    holy_knight: 'torso=plate metal=silver helm=silver plume=gold tabard=white emblem=gold shield shieldCol=white cape=white aura=holy',
+    squire: 'torso=leather leather=brown c=steel helm=iron helmType=cap shield shieldType=round shieldCol=brown emblem=silver pauld=1 onepauld boots build=normal',
+    guardian: 'torso=plate metal=steel helm=steel helmType=great shield shieldType=tower shieldCol=navy emblem=gold pauld=2 greave cape=navy trim=gold',
+    ironwall: 'torso=plate metal=iron helm=iron helmType=great shield shieldType=tower shieldCol=char emblem=silver pauld=3 greave fur=fur build=brute',
+    bulwark: 'torso=plate metal=char helm=char helmType=great crest=red shield shieldType=tower shieldCol=crimson emblem=gold pauld=2 pauldCol=crimson greave',
+    holy_knight: 'torso=plate metal=silver helm=silver plume=gold tabard=white emblem=gold shield shieldCol=white cape=white aura=holy trim=gold build=athletic',
     templar: 'torso=plate metal=silver tabard=white emblem=red helm=silver helmType=great shield shieldCol=white cape=crimson',
-    justice: 'torso=plate metal=gold helm=gold plume=blue tabard=navy emblem=gold cape=navy halo aura=holy',
-    vanguard: 'torso=plate metal=steel helm=steel plume=red pauld=2 greave scarf=red banner trim=red',
-    desperate_charger: 'torso=plate metal=char helm=char helmType=horned pauld=2 greave scarf=crimson aura=blood glowEye=red',
-    shield_master: 'torso=leather helm=iron shield shieldCol=bronze bracer=brown boots',
-    warrior: 'torso=leather band=red bracer=brown pauld=1 boots hs=0',
-    berserker: 'bare fur=fur helm=iron helmType=horned wraps aura=blood c2=brown boots',
-    warlord: 'torso=plate metal=char helm=char helmType=horned pauld=2 cape=crimson fur=fur greave',
-    rage_blood: 'bare mohawk band=crimson wraps aura=blood c2=wine glowEye=red',
-    gladiator: 'bare helm=bronze crest=red pauld=1 pauldCol=bronze bracer=bronze c2=tan sash=red',
-    master_arena: 'bare helm=gold crest=red pauld=2 pauldCol=gold bracer=gold sash=crimson cape=crimson',
-    blade_dancer: 'torso=vest c=crimson shirt=sand sash=gold hs=3 ponytail bracer=gold scarf=red',
-    slayer: 'torso=leather leather=char xstrap fur=char mask=char glowEye=red boots',
-    destroyer: 'torso=plate metal=iron pauld=2 helm=iron helmType=great greave aura=fire',
-    overlord: 'torso=plate metal=black pauld=2 pauldCol=gold crown=gold cape=crimson fur=fur greave aura=dark',
-    lanceman: 'torso=leather helm=iron boots scarf=blue',
-    pikeman: 'torso=plate metal=steel helm=steel pauld=1 boots',
-    phalanx: 'torso=plate metal=bronze helm=bronze helmType=great crest=red shield shieldCol=bronze greave',
-    guard_spear: 'torso=plate metal=steel helm=steel tabard=blue emblem=gold pauld=1',
-    lancer: 'torso=plate metal=sky helm=sky plume=white scarf=blue pauld=1',
-    charger: 'torso=plate metal=steel helm=steel helmType=great plume=red pauld=2 greave scarf=red',
-    tempest_lancer: 'torso=leather c=teal helm=teal scarf=ice aura=wind',
-    dragoon: 'torso=plate metal=navy helm=navy helmType=dragon pauld=2 greave cape=blue',
-    high_dragoon: 'torso=plate metal=char helm=char helmType=dragon pauld=2 pauldCol=gold greave cape=crimson aura=fire',
-    sky_spear: 'torso=plate metal=silver helm=silver plume=sky scarf=sky aura=wind',
-    archer: 'torso=leather hood=green quiver strap boots',
-    hunter: 'torso=leather hat=brown hatType=brim feather=red quiver strap pouch',
-    trapper: 'torso=leather fur=fur hood=brown pouch xstrap boots',
-    beast_master: 'torso=leather fur=fur horns=bone hs=0 bracer=brown quiver',
-    ranger: 'torso=leather hood=moss cape=moss quiver strap bracer=brown',
-    scout: 'torso=vest c=olive band=green quiver pouch hs=1 boots',
-    bound_archer: 'torso=leather c=sand circlet=gold quiver scarf=gold',
-    sharpshooter: 'torso=coat c=char hat=char hatType=tricorne quiver eyepatch',
-    sniper: 'torso=leather leather=char hood=char mask=char goggles quiver',
-    storm_archer: 'torso=leather c=navy hood=navy quiver aura=bolt scarf=sky',
-    rogue: 'hood=char mask=char strap pouch boots',
-    assassin: 'hood=black mask=black xstrap scarf=crimson glowEye=red boots',
-    phantom: 'hood=ivory mask=ivory c=silver aura=spirit',
-    sickler: 'torso=leather hood=moss mask=char xstrap boots',
-    thief: 'torso=vest c=brown band=char pouch pack hs=1',
-    bandit_king: 'torso=coat c=crimson hat=char hatType=tricorne feather=red eyepatch pouch sash=gold',
-    phantom_thief: 'torso=coat c=char hat=char hatType=top mask=white scarf=red cape=char',
-    shadow_blade: 'hood=black mask=black aura=shadow glowEye=lilac',
-    nightmare: 'hood=plum mask=plum horns=char aura=dark glowEye=pink',
-    abyss_stalker: 'hood=navy mask=navy aura=void glowEye=cyan xstrap',
-    mage: 'hat=purple hatType=wizard robe orb=sky',
-    wizard: 'hat=navy hatType=wizard robe trim=gold beard orb=ice',
-    archmage: 'hat=wine hatType=wizard robe trim=gold cape=wine beard orb=gold aura=arcane',
-    elementalist: 'robe c=teal hat=teal hatType=wizard orb=orange aura=fire',
-    warlock: 'hood=plum robe c=plum horns=char orb=lilac aura=dark glowEye=lilac',
-    soul_taker: 'hood=black robe c=black orb=cyan aura=spirit glowEye=cyan',
-    plague_lord: 'hood=olive robe c=olive mask=bone orb=lime aura=poison',
-    sage: 'robe c=ivory trim=gold circlet=gold gem=sky beard orb=sky',
-    chronomancer: 'robe c=navy hat=navy hatType=wizard trim=gold glasses orb=gold aura=time',
-    dimension_rift: 'hood=plum robe c=black trim=pink orb=pink aura=void glowEye=pink',
-    summoner: 'hood=teal robe orb=lime',
-    elemental_summoner: 'hood=cyan robe c=cyan orb=ice aura=spirit',
-    spirit_king_s_master: 'robe c=ivory crown=gold cape=cyan orb=cyan aura=spirit',
-    nature_guardian: 'robe c=moss hood=moss hoodEars orb=lime aura=nature',
-    necromancer: 'hood=black robe c=char orb=lime glowEye=lime aura=poison',
-    lich_lord: 'robe c=plum crown=bone orb=lime glowEye=lime aura=dark cape=black bald',
-    bone_architect: 'robe c=char hood=bone orb=bone mask=bone',
-    beast_tamer: 'torso=leather fur=fur hat=brown hatType=brim pouch orb=amber',
-    alpha_predator: 'bare fur=fur horns=bone mohawk wraps aura=blood',
-    menagerie: 'torso=coat c=green hat=green hatType=top feather=orange orb=amber',
-    cleric: 'robe c=white trim=gold halo orb=gold',
-    priest: 'robe c=white trim=gold hat=white hatType=mitre orb=gold',
-    saint: 'robe c=white trim=gold halo cape=gold aura=holy orb=gold',
-    oracle: 'robe c=ivory veil=ice circlet=gold gem=sky aura=arcane',
-    paladin: 'torso=plate metal=silver tabard=white emblem=gold helm=silver plume=gold halo shield shieldCol=white',
-    crusader: 'torso=plate metal=steel tabard=white emblem=red helm=steel helmType=great cape=red shield shieldCol=white',
-    divine_knight: 'torso=plate metal=gold pauld=2 helm=gold plume=white halo cape=white aura=holy',
-    exorcist: 'torso=coat c=black collar=white trim=gold hat=black hatType=brim aura=holy',
-    inquisitor: 'torso=coat c=crimson collar=char hat=crimson hatType=brim sash=gold',
-    purifier: 'robe c=white veil=ivory mask=white aura=fire orb=orange',
-    fighter: 'torso=gi c=white band=red bandTail wraps sash=char',
-    monk: 'torso=gi c=orange bald wraps sash=wine',
-    grand_master: 'torso=gi c=white beard bald wraps sash=gold aura=gold',
-    asura: 'bare c2=crimson mohawk band=gold wraps aura=fire glowEye=orange',
-    grappler: 'bare mask=red c2=navy wraps',
-    titan_breaker: 'bare fur=fur c2=char gauntlet=iron hs=0',
-    ring_master: 'bare c2=red sash=gold band=gold bandTail wraps',
-    striker: 'torso=vest c=blue shirt=white band=blue wraps',
-    counter_puncher: 'torso=vest c=char wraps gauntlet=red band=char',
-    blaze_kicker: 'torso=gi c=red band=orange bandTail wraps aura=fire boots',
-    tracker: 'hood=brown cape=brown quiver strap pouch',
-    monster_slayer: 'torso=leather fur=fur hood=char xstrap sheath pouch',
-    dragon_slayer: 'torso=plate metal=crimson pauld=2 helm=crimson helmType=horned cape=crimson sheath',
-    behemoth_hunter: 'torso=leather fur=fur horns=bone pack strap boots',
-    survivalist: 'torso=vest c=olive band=olive pack pouch boots',
-    pathfinder: 'hood=green cape=green pack strap',
-    alchemy_hunter: 'torso=coat c=teal goggles tank=#86bf68 pouch',
-    bounty_hunter: 'torso=coat c=brown hat=brown hatType=brim mask=char sash=red',
-    manhunter: 'hood=char mask=red xstrap pouch',
-    death_dealer: 'hood=black cape=black mask=bone glowEye=red aura=shadow',
-    swordsman: 'torso=coat c=navy ponytail sheath',
-    blade_master: 'torso=gi c=char band=red bandTail ponytail sheath',
-    sword_saint: 'torso=gi c=white ponytail sheath aura=wind sash=gold',
-    weapon_master: 'torso=leather xstrap sheath pack hs=0',
-    duelist: 'torso=coat c=crimson hat=crimson hatType=beret feather=white collar=white',
-    tempest_blade: 'torso=coat c=teal ponytail scarf=ice aura=wind',
-    fencing_master: 'torso=vest c=white shirt=white collar=white hat=navy hatType=beret feather=blue',
-    spellblade: 'torso=coat c=purple trim=gold circlet=gold aura=arcane',
-    arcane_slasher: 'torso=coat c=navy trim=sky mask=char aura=arcane glowEye=sky',
-    void_cutter: 'torso=coat c=black trim=pink ponytail aura=void glowEye=pink',
-    strategist: 'torso=coat c=navy hat=navy hatType=tricorne trim=gold glasses',
-    commander: 'torso=coat c=crimson hat=char hatType=tricorne trim=gold cape=crimson pauld=1 pauldCol=gold',
-    grand_marshal: 'torso=coat c=white hat=white hatType=tricorne feather=gold trim=gold cape=navy pauld=2 pauldCol=gold',
-    vanguard_captain: 'torso=plate metal=steel hat=navy hatType=helmet banner trim=gold',
-    engineer: 'torso=coat c=brown goggles pouch apron=tan',
-    siege_architect: 'torso=coat c=char goggles scroll pack',
-    automaton_master: 'torso=coat c=bronze goggles gauntlet=bronze tank=#ffb24a',
-    inspector: 'torso=coat c=brown hat=brown hatType=brim glasses',
-    weakness_exploiter: 'torso=coat c=char eyepatch glasses aura=arcane',
-    illusion_trickster: 'torso=coat c=purple hat=purple hatType=top mask=white aura=void',
-    farmer: 'hat=sand hatType=brim c=green c2=blue strap',
-    shepherd: 'hood=tan c=tan cape=tan',
-    gardener: 'hat=sand hatType=brim apron=green',
-    forester: 'torso=vest c=moss hat=brown hatType=cap pack',
-    eco_lord: 'robe c=moss circlet=lime gem=lime aura=nature',
-    blacksmith: 'bare apron=brown goggles gauntlet=char beard',
-    armorer: 'torso=plate metal=iron apron=leather gauntlet=char',
-    alchemist: 'torso=coat c=teal goggles tank=#86bf68 pouch',
-    jeweler: 'torso=vest c=wine glasses circlet=gold gem=pink',
-    tanner: 'torso=leather apron=tan bracer=brown band=brown',
-    woodworker: 'torso=vest c=tan apron=brown band=green pouch',
-    chef: 'torso=coat c=white shirt=white hat=white hatType=toque apron=white',
-    toysmith: 'torso=vest c=red goggles pack hs=1',
-    master_architect: 'torso=coat c=navy hat=navy hatType=cap scroll glasses',
-    legendary_craftsman: 'torso=leather apron=gold goggles gauntlet=gold aura=gold beard',
-    banker: 'torso=coat c=char shirt=white collar=white hat=char hatType=top glasses',
-    trader: 'torso=coat c=amber hat=brown hatType=cap pack pouch',
-    auctioneer: 'torso=coat c=wine collar=gold hat=wine hatType=top',
-    financier: 'torso=coat c=navy collar=white glasses pouch',
-    broker: 'torso=coat c=brown hat=char hatType=brim pouch',
-    appraiser: 'torso=vest c=green glasses circlet=gold',
-    sharpener: 'torso=leather apron=char pouch band=char',
-    muskrat: 'torso=vest c=tan hat=brown hatType=cap pack pouch',
-    hotelier: 'torso=coat c=crimson trim=gold collar=white hat=crimson hatType=cap',
-    tycoon: 'torso=coat c=gold trim=white hat=char hatType=top cape=crimson aura=gold',
-    scholar: 'robe c=navy trim=ivory glasses',
-    archivist: 'robe c=brown scroll glasses',
-    runic_decipherer: 'robe c=teal circlet=sky gem=sky aura=arcane',
-    astronomer: 'robe c=navy hat=navy hatType=wizard trim=gold glasses',
-    geographer: 'torso=coat c=tan hat=brown hatType=brim pack scroll',
-    cartographer: 'torso=coat c=green scroll pouch glasses',
-    lore_logician: 'robe c=plum trim=gold glasses',
-    fossil_researcher: 'torso=coat c=sand hat=sand hatType=brim goggles pack',
-    linguist: 'robe c=wine scarf=gold glasses',
-    sage_of_orthea: 'robe c=white trim=gold beard circlet=gold aura=arcane cape=gold',
-    bard: 'torso=vest c=green hat=green hatType=beret feather=red lute',
-    painter: 'hat=wine hatType=beret apron=ivory',
-    sculptor: 'torso=vest c=sand apron=char band=char',
-    dancer: 'torso=vest c=pink sash=gold hs=3 skirt',
-    jongleur: 'torso=vest c=red hat=amber hatType=cap scarf=amber',
-    playwright: 'torso=coat c=plum collar=white hat=plum hatType=beret scroll',
-    artisan: 'torso=vest c=teal apron=tan glasses',
-    music_master: 'torso=coat c=navy collar=white lute trim=gold',
-    fashion_designer: 'torso=coat c=pink collar=white hat=char hatType=beret glasses',
-    master_prima_donna: 'robe c=wine trim=gold crown=gold skirt hs=3',
-    administrator: 'torso=coat c=navy trim=gold collar=white',
-    constable: 'torso=coat c=navy hat=navy hatType=cap trim=gold',
-    nurse: 'torso=coat c=white hat=white hatType=cap trim=red apron=white',
-    firefighter: 'torso=coat c=red hat=amber hatType=helmet strap boots',
-    postman: 'torso=coat c=blue hat=blue hatType=cap pack',
-    cleaner: 'torso=vest c=teal apron=ivory band=teal',
-    librarian: 'robe c=brown glasses scroll',
-    guide: 'torso=vest c=green hat=green hatType=cap scarf=amber pack',
-    counselor: 'torso=coat c=lilac collar=white glasses',
-    mayor: 'torso=coat c=crimson trim=gold hat=char hatType=top sash=gold',
-    mimic: 'torso=leather c=brown horns=gold glowEye=amber mask=char aura=gold',
-    dreamwalker: 'robe c=navy hood=navy aura=spirit glowEye=ice',
-    glitch_artist: 'torso=coat c=black trim=cyan goggles aura=void',
-    shadow_puppeteer: 'hood=black robe c=black aura=shadow glowEye=lilac',
-    gambler: 'torso=vest c=crimson shirt=white hat=char hatType=top',
-    memory_eater: 'hood=plum robe c=plum mask=bone aura=dark glowEye=pink',
-    echo_locator: 'hood=teal goggles aura=wind',
-    soul_bounder: 'robe c=ivory hood=ivory aura=spirit glowEye=cyan',
-    nomad_archive: 'torso=coat c=sand hood=tan pack scroll',
-    chaos_waker: 'robe c=black trim=red horns=crimson aura=fire glowEye=red'
+    justice: 'torso=plate metal=gold helm=gold helmType=winged tabard=navy emblem=gold shield shieldType=round shieldCol=navy wing=white wing2=gold halo aura=holy build=athletic',
+    vanguard: 'torso=plate metal=steel helm=steel plume=red pauld=2 greave scarf=red banner trim=red shieldCol=crimson build=athletic',
+    desperate_charger: 'torso=plate metal=char helm=char helmType=horned hornType=back horns=crimson pauld=3 greave scarf=crimson aura=blood glowEye=red shieldCol=wine emblem=red',
+    shield_master: 'torso=leather leather=bronze c=tan helm=bronze helmType=spike shield shieldType=round shieldCol=bronze emblem=gold bracer=bronze boots build=heavy',
+    warrior: 'torso=leather c=red band=red bracer=brown pauld=1 onepauld boots build=athletic',
+    berserker: 'bare hat=fur hatType=pelt fur=fur wraps aura=blood c2=brown boots',
+    warlord: 'torso=plate metal=char helm=char helmType=horned hornType=ram horns=bone pauld=3 cape=crimson fur=fur greave build=heavy',
+    rage_blood: 'bare mohawk band=crimson wraps aura=blood c2=wine glowEye=red paint=crimson chains=iron',
+    gladiator: 'bare cut=kilt leather=leather helm=bronze crest=red pauld=2 onepauld pauldCol=bronze bracer=bronze c2=tan',
+    master_arena: 'bare helm=gold helmType=spike pants=baggy c2=wine buckle=gold pauld=2 pauldCol=gold bracer=gold cape=crimson fur=amber',
+    blade_dancer: 'torso=vest c=crimson shirt=sand sleeve=short pants=baggy c2=wine sash=gold hs=3 ponytail bracer=gold scarf=red dual build=slim',
+    slayer: 'torso=leather leather=char c=iron xstrap fur=char mask=char glowEye=red boots carry=greatsword build=athletic',
+    destroyer: 'torso=plate metal=iron pauld=3 helm=iron helmType=great greave aura=fire gauntlet=iron fists=1 glowEye=orange',
+    overlord: 'torso=plate metal=black pauld=3 pauldCol=gold crown=gold cape=crimson fur=wine highcollar=crimson greave aura=dark trim=gold build=heavy',
+    lanceman: 'torso=leather leather=leather c=blue helm=iron boots scarf=blue',
+    pikeman: 'torso=plate metal=steel helm=steel helmType=spike pauld=1 boots c2=navy c=navy build=normal',
+    phalanx: 'torso=plate metal=bronze helm=bronze helmType=great crest=red shield shieldType=round shieldCol=bronze emblem=gold greave cape=crimson c=wine build=heavy',
+    guard_spear: 'torso=plate metal=steel helm=steel tabard=blue emblem=gold pauld=1 greave build=heavy',
+    lancer: 'torso=plate metal=sky helm=sky plume=white scarf=blue pauld=1 greave',
+    charger: 'torso=plate metal=silver helm=silver helmType=great plume=red pauld=2 greave scarf=red cape=crimson trim=red',
+    tempest_lancer: 'torso=leather leather=teal c=ice helm=teal helmType=winged scarf=ice aura=wind build=slim',
+    dragoon: 'torso=plate metal=navy helm=navy helmType=dragon pauld=2 greave cape=blue trim=sky',
+    high_dragoon: 'torso=plate metal=char helm=char helmType=dragon wing=crimson wing2=wine wingType=bat pauld=2 pauldCol=gold greave aura=fire trim=gold',
+    sky_spear: 'torso=plate metal=silver helm=silver helmType=winged tabard=sky emblem=white scarf=sky aura=bolt build=slim',
+    archer: 'torso=leather c=green hood=green quiver strap boots',
+    hunter: 'torso=leather leather=leather c=olive hat=brown hatType=brim feather=red quiver strap pouch build=normal',
+    trapper: 'torso=leather leather=brown c=tan fur=fur hood=brown pouch carry=net boots build=normal',
+    beast_master: 'torso=leather leather=leather c=orange hood=fur hoodEars fur=fur btail=fur bracer=brown quiver build=athletic',
+    ranger: 'torso=leather leather=olive c=moss hood=moss cape=moss quiver strap bracer=brown',
+    scout: 'torso=vest c=olive shirt=sand sleeve=short band=green quiver pouch hs=1 boots carry=scope',
+    bound_archer: 'torso=vest c=wine shirt=white sleeve=short pants=baggy c2=teal circlet=gold quiver scarf=gold ponytail',
+    sharpshooter: 'torso=coat cut=trench c=char hat=char hatType=tricorne quiver eyepatch trim=silver build=tall',
+    sniper: 'torso=leather leather=char c=char hood=char mask=char scouter=red quiver cape=olive',
+    storm_archer: 'torso=leather leather=navy c=sky hood=navy quiver aura=bolt scarf=ice trim=gold',
+    rogue: 'torso=leather leather=char c=iron band=wine scarf=wine strap pouch boots',
+    assassin: 'torso=gi c=black hood=black mask=black xstrap scarf=crimson glowEye=red dual wraps',
+    phantom: 'robe cut=slit c=silver hood=ivory mask=ivory trim=ice aura=spirit dual cape=ivory',
+    sickler: 'torso=leather leather=moss c=char hat=olive hatType=wide mask=moss sickle dual xstrap boots',
+    thief: 'torso=vest c=brown shirt=sand band=char pouch carry=sack hs=1 build=small',
+    bandit_king: 'torso=coat c=crimson hat=char hatType=tricorne feather=red eyepatch pouch sash=gold beard fur=fur trim=gold build=heavy',
+    phantom_thief: 'torso=coat cut=tails c=black hat=black hatType=top mask=white maskType=domino tie=red cape=crimson trim=silver build=tall',
+    shadow_blade: 'torso=gi c=black band=purple bandTail mask=black ponytail sheath aura=shadow glowEye=lilac sash=purple',
+    nightmare: 'torso=gi c=plum hood=plum mask=plum horns=char hornType=back wing=plum wing2=black wingType=bat aura=dark glowEye=pink',
+    abyss_stalker: 'torso=leather leather=navy c=teal hood=navy mask=navy horns=cyan hornType=one scarf=cyan aura=void glowEye=cyan',
+    mage: 'robe cut=short c=purple capelet=plum hat=purple hatType=wizard trim=gold orb=sky boots build=normal',
+    wizard: 'robe c=navy hat=navy hatType=tall trim=gold beard orb=ice staffType=crescent',
+    archmage: 'robe cut=layer c=wine c2=black hat=wine hatType=tall trim=gold beard cape=wine highcollar=crimson orb=gold aura=arcane pauld=1 pauldCol=gold',
+    elementalist: 'robe cut=slit c=teal c2=char circlet=gold trim=orange orb=orange aura=fire float=orb build=normal',
+    warlock: 'robe c=plum horns=char hornType=back highcollar=crimson orb=lilac aura=dark glowEye=lilac trim=crimson staffType=skull',
+    soul_taker: 'robe cut=slit hood=black c=black orb=cyan trim=cyan aura=spirit glowEye=cyan float=wisp',
+    plague_lord: 'torso=coat cut=trench c=olive hat=black hatType=brim mask=ivory maskType=beak glowEye=lime orb=lime bandolier aura=poison build=normal',
+    sage: 'robe cut=layer c=ivory c2=sky trim=gold circlet=gold gem=sky beard orb=sky staffType=crook',
+    chronomancer: 'robe c=navy carry=clock trim=gold glasses orb=gold aura=time hs=1 build=normal',
+    dimension_rift: 'robe cut=slit hood=plum c=black trim=pink orb=pink aura=void glowEye=pink carry=portal',
+    summoner: 'robe cut=short c=teal hood=teal trim=lime orb=lime float=butterfly staffType=crook boots build=normal',
+    elemental_summoner: 'robe c=cyan circlet=silver hs=3 trim=white orb=ice aura=spirit float=orb build=slim',
+    spirit_king_s_master: 'robe cut=wide c=ivory crown=gold trim=gold orb=cyan aura=spirit wing=ice wing2=cyan',
+    nature_guardian: 'robe c=moss hood=moss hoodEars leaves orb=lime aura=nature staffType=crook float=leaf build=normal',
+    necromancer: 'robe cut=slit hood=black c=char trim=lime orb=lime glowEye=lime aura=poison float=skull staffType=skull',
+    lich_lord: 'robe cut=wide c=plum crown=gold mask=ivory maskType=skull bald orb=lime glowEye=lime aura=dark cape=black pauld=2 pauldCol=ivory pauldType=skull trim=gold',
+    bone_architect: 'robe cut=short c=char mask=ivory maskType=skull hood=char carry=spines orb=bone staffType=skull trim=bone boots',
+    beast_tamer: 'torso=leather leather=leather c=orange fur=fur hat=brown hatType=brim feather=amber pouch orb=amber staffType=crook btail=orange build=athletic',
+    alpha_predator: 'bare fur=fur mohawk wraps aura=blood btail=fur paint=orange wing=brown wing2=tan c2=leather build=brute',
+    menagerie: 'torso=coat cut=tails c=green hat=green hatType=top feather=orange orb=amber trim=gold float=butterfly build=stout',
+    cleric: 'robe c=white trim=gold capelet=sky orb=gold build=normal',
+    priest: 'robe c=white trim=gold hat=white hatType=mitre beads=amber orb=gold build=stout',
+    saint: 'robe cut=wide c=white trim=gold halo wing=white wing2=gold aura=holy orb=gold build=tall',
+    oracle: 'robe c=ivory veil=ice circlet=gold gem=sky trim=sky aura=arcane float=crystal build=slim',
+    paladin: 'torso=plate metal=silver tabard=white emblem=gold helm=silver plume=gold shield shieldCol=white trim=gold build=heavy',
+    crusader: 'torso=plate metal=steel tabard=white emblem=red helm=steel helmType=great cape=red shield shieldCol=white banner trim=red build=heavy',
+    divine_knight: 'torso=plate metal=gold pauld=2 helm=gold wing=white wing2=ivory halo aura=holy greave trim=white build=heavy',
+    exorcist: 'torso=coat cut=trench c=black collar=white trim=gold hat=black hatType=brim beads=amber aura=holy build=slim',
+    inquisitor: 'torso=coat cut=trench c=crimson hat=crimson hatType=brim highcollar=wine chains=iron trim=gold build=tall',
+    purifier: 'robe c=white veil=ivory mask=white trim=orange aura=fire orb=orange float=flame build=normal',
+    fighter: 'torso=gi c=white band=red bandTail wraps sash=char sleeve=short',
+    monk: 'torso=gi c=orange bald wraps sash=wine beads=brown sleeve=short',
+    grand_master: 'torso=gi c=white beard=long bald topknot wraps sash=gold beads=crimson aura=gold build=small',
+    asura: 'bare c2=crimson pants=baggy mohawk band=gold wraps aura=fire glowEye=orange arms=orange build=athletic',
+    grappler: 'bare mask=blue maskType=lucha c2=blue pants=trunks boots boot=blue buckle=gold build=brute',
+    titan_breaker: 'bare fur=fur c2=char gauntlet=iron fists=2 chains=iron hs=0 build=brute',
+    ring_master: 'bare c2=red pants=trunks buckle=gold band=gold bandTail wraps boots boot=amber cape=red build=brute',
+    striker: 'torso=vest c=blue shirt=white sleeve=short band=blue wraps kneepad',
+    counter_puncher: 'bare c2=navy pants=trunks gauntlet=red fists=1 boots boot=white hs=1 build=athletic',
+    blaze_kicker: 'torso=gi c=red band=orange bandTail wraps aura=fire boots boot=orange sleeve=short trim=amber build=slim',
+    tracker: 'torso=leather leather=leather c=tan hood=brown cape=brown quiver strap pouch build=slim',
+    monster_slayer: 'torso=leather leather=char c=brown fur=fur xstrap carry=greatsword pouch beard build=athletic',
+    dragon_slayer: 'torso=plate metal=crimson pauld=3 helm=crimson helmType=horned hornType=back horns=bone cape=crimson carry=harpoon greave build=heavy',
+    behemoth_hunter: 'torso=leather leather=brown c=tan fur=fur helm=iron helmType=horned hornType=side horns=bone carry=ballista strap boots build=brute',
+    survivalist: 'torso=vest c=olive shirt=sand sleeve=short band=olive pack pouch boots beard',
+    pathfinder: 'torso=leather leather=olive c=green hood=green cape=green carry=lantern strap build=slim',
+    alchemy_hunter: 'torso=coat c=teal mask=char maskType=gas tank=#86bf68 bandolier pouch build=normal',
+    bounty_hunter: 'torso=coat cut=trench c=brown hat=brown hatType=brim mask=char scarf=red pouch quiver build=normal',
+    manhunter: 'torso=leather leather=black c=crimson hood=char mask=red carry=net chains=iron',
+    death_dealer: 'torso=coat cut=trench c=black hat=black hatType=brim mask=ivory maskType=skull cape=black chains=silver glowEye=red aura=shadow build=tall',
+    swordsman: 'torso=gi c=navy sash=white ponytail sheath',
+    blade_master: 'torso=gi c=char band=red bandTail ponytail sheath scarf=red trim=red',
+    sword_saint: 'robe cut=short c=white sheath aura=wind sash=gold hat=sand hatType=wide sleeve=tight pants=baggy c2=iron',
+    weapon_master: 'torso=leather leather=leather c=iron xstrap carry=blades pauld=1 onepauld hs=0 build=athletic',
+    duelist: 'torso=coat cut=jacket c=crimson hat=crimson hatType=beret feather=white ruff=white cape=crimson trim=gold',
+    tempest_blade: 'torso=coat cut=tails c=teal ponytail scarf=ice aura=wind dual trim=white',
+    fencing_master: 'torso=coat cut=jacket c=ivory frog=navy hat=navy hatType=brim feather=blue ruff=white cape=navy boots',
+    spellblade: 'torso=coat c=purple trim=gold circlet=gold aura=arcane float=rune pauld=1 onepauld pauldCol=gold build=normal',
+    arcane_slasher: 'torso=coat cut=trench c=navy hood=navy trim=sky mask=char aura=arcane glowEye=sky',
+    void_cutter: 'torso=coat cut=tails c=black trim=pink hs=3 highcollar=plum aura=void glowEye=pink',
+    strategist: 'torso=coat c=navy hat=navy hatType=tricorne trim=gold glasses scroll build=slim',
+    commander: 'torso=coat cut=jacket c=crimson hat=char hatType=cap trim=gold cape=crimson pauld=1 pauldCol=gold fringe medal frog=gold boots build=heavy',
+    grand_marshal: 'torso=coat c=white hat=navy hatType=bicorne feather=gold trim=gold cape=navy pauld=2 pauldCol=gold fringe medal frog=gold boots build=heavy',
+    vanguard_captain: 'torso=plate metal=steel hat=navy hatType=helmet banner cape=navy trim=gold build=heavy',
+    engineer: 'c=tan overalls=brown c2=brown goggles pouch carry=wrench gauntlet=leather boots build=stout',
+    siege_architect: 'torso=coat cut=jacket c=char hat=amber hatType=helmet scroll carry=cannon build=stout',
+    automaton_master: 'torso=coat c=bronze goggles gauntlet=bronze carry=mecharm float=gear',
+    inspector: 'torso=coat cut=trench c=tan hat=tan hatType=brim monocle build=tall',
+    weakness_exploiter: 'torso=coat cut=tails c=char scouter=red tie=red hs=1 aura=arcane build=slim',
+    illusion_trickster: 'torso=coat cut=tails c=purple hat=purple hatType=top mask=white maskType=domino float=card aura=void trim=pink build=tall',
+    farmer: 'c=sand overalls=blue c2=blue hat=sand hatType=wide build=stout',
+    shepherd: 'c=sand fur=white hat=brown hatType=brim cape=ivory build=normal',
+    gardener: 'c=pink sleeve=short hat=sand hatType=brim flower apron=green',
+    forester: 'c=red overalls=brown c2=brown hat=char hatType=beanie carry=planks beard build=heavy',
+    eco_lord: 'robe cut=wide c=moss horns=tan hornType=antler leaves aura=nature trim=lime build=tall',
+    blacksmith: 'bare apron=leather goggles gauntlet=char beard band=crimson c2=char build=brute',
+    armorer: 'torso=plate metal=iron apron=leather gauntlet=char helm=iron helmType=cap',
+    alchemist: 'torso=coat c=teal goggles tank=#86bf68 bandolier build=slim',
+    jeweler: 'torso=vest c=wine monocle tie=gold float=crystal gem=pink build=small',
+    tanner: 'torso=leather leather=bronze c=sand sleeve=short apron=tan carry=roll band=brown',
+    woodworker: 'torso=vest c=green shirt=sand sleeve=short apron=brown carry=planks hat=green hatType=cap build=athletic',
+    chef: 'torso=coat cut=jacket c=white hat=white hatType=toque apron=white scarf=red build=stout',
+    toysmith: 'torso=vest c=red shirt=amber goggles carry=key hs=1 build=small',
+    master_architect: 'torso=vest c=navy shirt=white hat=ivory hatType=helmet scroll glasses build=tall',
+    legendary_craftsman: 'torso=leather leather=brown apron=gold goggles gauntlet=gold fists=1 aura=gold beard=long pauld=1 pauldCol=gold build=brute',
+    banker: 'torso=coat cut=tails c=char collar=white tie=gold hat=char hatType=top monocle carry=sack build=stout',
+    trader: 'c=amber hat=crimson hatType=turban pack pouch sash=crimson trim=gold build=normal',
+    auctioneer: 'torso=coat c=wine ruff=white trim=gold hs=1 medal beard build=stout',
+    financier: 'torso=coat cut=jacket c=navy collar=white tie=red glasses bag=leather float=coin build=slim',
+    broker: 'torso=coat cut=trench c=char hat=char hatType=brim scarf=purple pouch build=tall',
+    appraiser: 'torso=vest c=green shirt=white monocle hat=green hatType=beret float=rune gem=amber build=small',
+    sharpener: 'c=iron sleeve=short apron=char pouch band=char carry=blades build=normal',
+    muskrat: 'torso=vest c=tan hood=brown hoodEars btail=brown pack pouch build=small',
+    hotelier: 'torso=coat cut=jacket c=crimson trim=gold hat=crimson hatType=cap frog=gold build=stout',
+    tycoon: 'torso=coat c=gold fur=ivory hat=char hatType=top cape=crimson monocle medal aura=gold float=coin build=stout',
+    scholar: 'robe c=navy hat=navy hatType=grad trim=ivory glasses build=normal',
+    archivist: 'robe cut=short c=brown carry=books glasses trim=tan build=small',
+    runic_decipherer: 'robe cut=slit c=teal circlet=sky gem=sky trim=sky aura=arcane float=rune build=tall',
+    astronomer: 'robe c=navy hat=navy hatType=tall trim=gold carry=scope float=star build=tall',
+    geographer: 'torso=coat cut=jacket c=tan hat=ivory hatType=pith scroll pack build=athletic',
+    cartographer: 'torso=coat c=green hat=green hatType=tricorne scroll pouch glasses build=slim',
+    lore_logician: 'robe cut=layer c=plum c2=ivory trim=gold glasses float=gear hs=2 build=tall',
+    fossil_researcher: 'c=sand sleeve=short hat=sand hatType=pith goggles carry=spines pouch build=stout',
+    linguist: 'robe cut=short c=wine scarf=gold glasses float=book trim=gold build=slim',
+    sage_of_orthea: 'robe cut=wide c=white trim=gold beard=long circlet=gold carry=disc aura=arcane build=tall',
+    bard: 'torso=vest c=green shirt=ivory sleeve=puff hat=green hatType=beret feather=red lute cape=green',
+    painter: 'c=ivory hat=wine hatType=beret apron=ivory carry=palette scarf=red build=normal',
+    sculptor: 'torso=vest c=sand sleeve=none apron=char band=char beard build=heavy',
+    dancer: 'torso=vest c=pink c2=pink sleeve=none pants=baggy sash=gold hs=3 veil=pink mask=pink maskType=veil',
+    jongleur: 'c=red c2=amber pants=baggy hat=red hatType=jester trim=amber ruff=amber float=juggle build=small',
+    playwright: 'torso=coat c=plum ruff=white hat=plum hatType=beret feather=white scroll build=tall',
+    artisan: 'torso=vest c=teal shirt=sand sleeve=short apron=tan glasses band=teal build=normal',
+    music_master: 'torso=coat cut=tails c=black collar=white tie=white lute float=note hs=1 build=tall',
+    fashion_designer: 'torso=coat c=pink collar=white hat=char hatType=beret glasses tape=gold trim=white',
+    master_prima_donna: 'robe cut=wide c=wine trim=gold crown=gold fur=pink hs=3 float=note build=stout',
+    administrator: 'torso=coat c=navy trim=gold collar=white glasses scroll',
+    constable: 'torso=coat cut=jacket c=navy hat=navy hatType=cap trim=gold medal boots build=heavy',
+    nurse: 'c=white hat=white hatType=nurse trim=red apron=white bag=white build=slim',
+    firefighter: 'torso=coat c=red hat=amber hatType=helmet carry=hose stripe=amber boots build=brute',
+    postman: 'torso=coat cut=jacket c=blue hat=blue hatType=cap bag=leather trim=gold build=athletic',
+    cleaner: 'c=teal sleeve=short apron=ivory band=teal carry=broom build=small',
+    librarian: 'robe cut=short c=brown glasses hs=2 float=book trim=sand build=slim',
+    guide: 'torso=vest c=green hat=green hatType=cap scarf=amber carry=flag trim=amber build=athletic',
+    counselor: 'torso=coat c=lilac collar=white glasses hs=2 float=butterfly',
+    mayor: 'torso=coat cut=tails c=crimson trim=gold hat=char hatType=top sash=gold medal beard build=stout',
+    mimic: 'torso=leather leather=brown c=char hat=brown hatType=chest glowEye=amber mask=char aura=gold build=stout',
+    dreamwalker: 'robe c=navy hat=navy hatType=nightcap trim=gold aura=spirit float=moon idle=idle_float build=slim',
+    glitch_artist: 'torso=coat cut=jacket c=black trim=cyan goggles aura=void float=pixel phones=pink build=small',
+    shadow_puppeteer: 'robe cut=slit hood=black c=black trim=purple aura=shadow glowEye=lilac float=puppet',
+    gambler: 'torso=vest c=crimson shirt=white hat=char hatType=brim trim=gold float=card build=slim',
+    memory_eater: 'robe hood=plum c=plum mask=ivory maskType=skull aura=dark glowEye=pink float=eye trim=pink',
+    echo_locator: 'torso=leather leather=teal c=purple phones=cyan scouter=cyan aura=wind hs=0 build=slim',
+    soul_bounder: 'robe c=ivory hood=ivory chains=cyan trim=cyan aura=spirit glowEye=cyan float=wisp idle=idle_float',
+    nomad_archive: 'torso=coat cut=trench c=sand hat=tan hatType=turban pack scroll scarf=crimson beard build=normal',
+    chaos_waker: 'robe cut=slit c=black trim=red horns=crimson wing=wine wing2=crimson wingType=bat onewing aura=fire glowEye=red build=brute'
   };
-  var jobLooks = {};
-  function jobLook(id) {
-    if (!JOB_SPEC[id]) return null;
-    if (jobLooks[id]) return jobLooks[id];
+  function parseLook(spec) {
     var o = {};
-    JOB_SPEC[id].split(' ').forEach(function (t) {
+    spec.split(' ').forEach(function (t) {
       var e = t.indexOf('='), k = e < 0 ? t : t.slice(0, e), v = e < 0 ? 1 : t.slice(e + 1);
-      if (typeof v === 'string') v = NAMED[v] || (/^\d+$/.test(v) ? +v : v);
+      if (typeof v === 'string' && k !== 'torso') v = NAMED[v] || (/^\d+$/.test(v) ? +v : v); // torso=leather is a cut, not a colour
       o[k] = v;
     });
     if (o.c) { o.cloth = o.c; delete o.c; }
     if (o.c2) { o.cloth2 = o.c2; delete o.c2; }
-    return (jobLooks[id] = o);
+    return o;
   }
+  var jobLooks = {};
+  function jobLook(id) { return JOB_SPEC[id] ? jobLooks[id] || (jobLooks[id] = parseLook(JOB_SPEC[id])) : null; }
   var REALM_NAME = { sylvania: /실바니아/, glacion: /글라키온/, arakar: /아라카르/, thalassia: /탈라시아/, aerion: /아에리온/, katabra: /카타브라/, erdeon: /에르데온/ };
   var REALM_THEME = { glacion: /빙결|서리|설원|빙하|혹한|겨울/, arakar: /사막|모래|유적/, thalassia: /바다|해적|심해|파도|해양|항해|선장/, aerion: /하늘|천공|폭풍|구름|비행|천둥/,
     sylvania: /숲|정령|자연|드루이드|덩굴|야생/, katabra: /지하|광산|드워프|그림자|심연|공허|암흑/ };
@@ -320,33 +320,67 @@ O.sprites = (function () {
     if (!r && j && j.parent) r = realmOf(j.parent);
     return (realmCache[id] = r);
   }
-  function lookFor(look, family, fashion, weapon, offhand, job) {
-    var J = jobLook(job), cloth = fashion && FASHION[fashion] ? FASHION[fashion] : (J && J.cloth) || FAM_COLOR[family] || CLOTH[(look && look.color) || 0];
-    var o = { skin: SKIN[(look && look.skin) || 0], hair: HAIR[(look && look.hair) || 0], cloth: cloth, weapon: weapon || null, hs: ((look && look.hair) || 0) % 4 }, F = J || FAM_LOOK[family] || {};
-    for (var k in F) if (k !== 'cloth') o[k] = F[k] === 1 ? (k === 'hood' || k === 'hat' || k === 'cape' || k === 'coat' ? shade(cloth, k === 'coat' ? -0.12 : -0.28) : 1) : F[k];
-    if (F === FAM_LOOK[family] && family === 'farm') o.hatType = 'brim';
-    if (F === FAM_LOOK[family] && family === 'tactician') o.hatType = 'tricorne';
+  function lookFor(look, family, fashion, weapon, offhand, job, wg) { // wg: the weapon's grade, which picks its shape and metal
+    var J = jobLook(job), W = FASHION[fashion] && (fashion !== 'fas_novice' || !J) ? wardrobe[fashion] || (wardrobe[fashion] = parseLook(FASHION[fashion])) : null; // the starter clothes give way to the job's own
+    var cloth = (W && W.cloth) || (J && J.cloth) || FAM_COLOR[family] || CLOTH[(look && look.color) || 0], F = J || {}, k;
+    var o = { skin: SKIN[(look && look.skin) || 0], hair: HAIR[(look && look.hair) || 0], cloth: cloth, weapon: weapon || null, hs: ((look && look.hair) || 0) % 4 };
+    for (k in F) if (k !== 'cloth' && !(W && CLOTHES[k])) o[k] = F[k];
+    for (k in W) o[k] = W[k];
+    if (!o.build && FAM_BUILD[family]) o.build = FAM_BUILD[family];
+    if (wg) o.wg = wg;
     if (offhand === 'shield') o.shield = 1; else if (offhand === false) delete o.shield;
-    if (o.shield) o.shieldCol = shade(cloth, -0.1);
-    var A = !fashion && REGION[realmOf(job)]; // regional accents on top of the job's own colours, never replacing them
-    if (A) { if (typeof o.cape === 'string') o.cape = mix(o.cape, A.cape, 0.45); if (A.sash && !o.sash) o.sash = A.sash; if (!o.trim) o.trim = A.trim; if (A.fur && !o.fur) o.fur = A.fur; if (A.scarf && !o.scarf && !o.cape) o.scarf = A.scarf; }
+    if (o.shield && !o.shieldCol) o.shieldCol = shade(cloth, -0.1);
+    var A = !W && REGION[realmOf(job)]; // regional accents on top of the job's own colours, never replacing them
+    if (A) { if (typeof o.cape === 'string') o.cape = mix(o.cape, A.cape, 0.2); if (A.sash && !o.belt) o.belt = A.sash; if (!o.trim) o.trim = A.trim; if (A.fur && !o.fur) o.fur = A.fur; if (A.scarf && !o.scarf && !o.cape) o.scarf = A.scarf; }
     return o;
   }
+  // townspeople: outfits by trade in the same tokens, a few cuts per trade picked by the NPC's id; the first match wins
+  var NPC_SPEC = [
+    [/망령|영혼/, ['robe hood=ivory c=silver spirit glowEye=cyan float=wisp', 'robe cut=slit c=char hood=char spirit glowEye=ice chains=silver']],
+    [/군주/, ['torso=plate metal=teal crown=gold cape=crimson pauld=2 pauldCol=gold trim=gold weapon=spear']],
+    [/대사제|수석 사제/, ['robe cut=wide c=white trim=gold hat=white hatType=mitre beads=amber beard=long', 'robe cut=wide c=ivory trim=gold capelet=gold halo hs=3']],
+    [/사제|신관/, ['robe cut=layer c=sand c2=crimson trim=gold circlet=gold gem=red', 'robe c=white trim=sky veil=ice', 'robe c=white capelet=amber trim=gold beads=brown']],
+    [/심판관/, ['torso=coat cut=trench c=black hat=black hatType=brim collar=white trim=red weapon=book', 'torso=coat cut=trench c=crimson highcollar=wine chains=iron trim=gold hs=1']],
+    [/정령술사/, ['robe cut=layer c=teal c2=navy trim=gold circlet=silver float=orb weapon=staff staffType=crook']],
+    [/현자/, ['robe cut=wide c=navy trim=gold beard=long carry=disc weapon=book idle=idle_read', 'robe cut=layer c=ivory c2=purple trim=gold beard=long hat=purple hatType=tall float=rune weapon=staff']],
+    [/사서/, ['robe cut=short c=brown glasses trim=sand float=book weapon=book idle=idle_read hs=2']],
+    [/발굴|도굴/, ['c=sand sleeve=short hat=sand hatType=pith pack boots', 'torso=vest c=olive shirt=ivory hat=brown hatType=brim pouch goggles carry=roll', 'c=tan overalls=brown c2=brown band=red carry=axe goggles']],
+    [/식물학/, ['robe cut=short c=moss hat=sand hatType=brim flower glasses apron=green weapon=book']],
+    [/기상|측정/, ['robe cut=short c=sky carry=scope glasses trim=white', 'torso=coat c=sky goggles scarf=white carry=flag trim=gold']],
+    [/연구|학자|스콜라/, ['robe c=navy hat=navy hatType=grad glasses trim=ivory weapon=book idle=idle_read', 'torso=coat c=tan glasses scroll hs=1 tie=red weapon=book idle=idle_read', 'robe cut=short c=teal glasses carry=books trim=gold weapon=book', 'torso=vest c=plum shirt=white monocle tie=gold weapon=book idle=idle_read', 'robe cut=layer c=wine c2=sand hat=wine hatType=wizard trim=gold weapon=book', 'torso=coat cut=tails c=green collar=white glasses pack weapon=book']],
+    [/경비대장|감시소 대장|기사단/, ['torso=plate metal=steel helm=steel plume=red cape=crimson tabard=crimson emblem=gold greave weapon=spear', 'torso=plate metal=navy pauld=2 pauldCol=gold cape=navy trim=gold greave hs=1 weapon=sword']],
+    [/경비|감시|밀렵/, ['torso=plate metal=steel helm=steel tabard=blue emblem=gold weapon=spear', 'torso=leather leather=char c=navy helm=iron helmType=cap pauld=1 boots weapon=spear', 'torso=plate metal=bronze helm=bronze helmType=spike c=wine c2=wine boots weapon=spear']],
+    [/교관|용병|호위|지휘관|전사/, ['torso=leather leather=char c=crimson pauld=2 onepauld eyepatch beard boots sheath', 'torso=plate metal=iron band=red bandTail cape=crimson sheath hs=1', 'torso=leather leather=leather c=iron xstrap carry=greatsword beard boots', 'torso=leather leather=teal c=ivory pauld=1 band=pink weapon=spear hs=3']],
+    [/촌장/, ['torso=coat c=wine trim=gold beard hat=char hatType=top cape=wine build=stout', 'robe cut=layer c=brown c2=sand trim=gold beard sash=crimson', 'torso=vest c=crimson shirt=ivory trim=gold beard cape=crimson sash=gold build=stout']],
+    [/총리|시종장/, ['torso=coat cut=tails c=navy ruff=white trim=gold medal monocle']],
+    [/징수/, ['torso=coat c=navy hat=navy hatType=cap trim=gold bag=leather idle=idle_trade', 'torso=coat cut=jacket c=olive hat=olive hatType=cap trim=gold bag=brown glasses idle=idle_trade']],
+    [/행정관|관리소장|파견관|대표|조합/, ['torso=coat c=wine collar=white trim=gold monocle medal', 'torso=coat cut=jacket c=green trim=gold frog=gold hat=green hatType=tricorne', 'torso=vest c=crimson shirt=white trim=gold sash=gold tie=gold build=stout', 'torso=coat cut=tails c=navy tie=red trim=silver glasses scroll']],
+    [/브로커|밀수|인사이더/, ['torso=leather leather=char c=iron hood=char mask=char pouch idle=idle_trade', 'torso=coat cut=trench c=char hat=char hatType=brim scarf=purple pouch idle=idle_trade', 'torso=vest c=plum shirt=sand band=black bandTail eyepatch pouch carry=sack idle=idle_trade']],
+    [/요식/, ['torso=coat cut=jacket c=white hat=white hatType=toque apron=white scarf=red build=stout']],
+    [/잡화|상인|대여|순회/, ['torso=vest c=amber shirt=ivory hat=brown hatType=beret apron=tan idle=idle_trade', 'c=crimson hat=amber hatType=turban sash=gold pack trim=gold idle=idle_trade', 'torso=coat c=green pack pouch glasses idle=idle_trade', 'torso=vest c=teal shirt=sand carry=sack monocle build=stout idle=idle_trade', 'robe cut=short c=purple hat=purple hatType=turban trim=gold pouch build=stout idle=idle_trade']],
+    [/정비/, ['c=sand overalls=navy c2=navy goggles carry=wrench hat=char hatType=cap', 'torso=vest c=bronze shirt=tan goggles gauntlet=leather carry=wrench float=gear']],
+    [/대장장이|장인|공방|제조/, ['bare apron=leather goggles gauntlet=char c2=char boots build=heavy', 'c=tan sleeve=short apron=brown band=crimson goggles build=heavy', 'torso=leather leather=bronze c=sand sleeve=short apron=tan carry=roll']],
+    [/광부|채굴|채광|광산|목재/, ['c=tan sleeve=short overalls=brown c2=brown hat=amber hatType=helmet carry=axe build=heavy', 'torso=vest c=iron shirt=tan sleeve=short hat=iron hatType=helmet goggles pouch kneepad pack', 'c=red overalls=char hat=char hatType=beanie carry=planks build=heavy']],
+    [/농부|농장/, ['c=sand overalls=blue c2=blue hat=sand hatType=wide', 'c=green sleeve=short overalls=brown c2=brown hat=sand hatType=brim build=stout']],
+    [/목동|셰퍼드|조련/, ['c=sand fur=white hat=brown hatType=brim weapon=staff staffType=crook', 'torso=leather c=orange fur=fur hat=brown hatType=brim feather=amber btail=orange']],
+    [/어부|낚시|조개|해초|진주/, ['c=blue sleeve=short overalls=olive c2=olive hat=amber hatType=beanie carry=net', 'c=ivory sleeve=short band=red overalls=navy c2=navy carry=net', 'torso=vest c=teal sleeve=none pouch carry=harpoon hs=3']],
+    [/선장|등대지기/, ['torso=coat c=navy hat=navy hatType=tricorne trim=gold beard', 'c=navy hat=white hatType=cap beard scarf=red carry=lantern']],
+    [/사냥/, ['torso=leather leather=olive c=tan hood=brown quiver strap pouch', 'torso=leather hat=brown hatType=brim feather=red quiver fur=fur']],
+    [/정원|수목원|약초|채집|포레스터/, ['c=green sleeve=short hat=sand hatType=brim flower apron=moss', 'robe cut=short c=moss hood=green pouch boots leaves', 'c=tan overalls=moss c2=moss hat=green hatType=beanie pack']],
+    [/정찰|수색|길잡이|안내|탐험|등반|안전|모험/, ['torso=leather leather=olive c=moss hood=moss carry=scope strap', 'torso=vest c=crimson shirt=sand hat=crimson hatType=cap pack scarf=amber', 'c=orange pack carry=lantern band=green goggles boots', 'torso=coat cut=jacket c=blue pack hat=amber hatType=helmet boots', 'torso=vest c=teal shirt=ivory pack scroll band=amber bandTail']],
+    [/휴양/, ['c=amber sleeve=short hat=sand hatType=brim flower pants=trunks c2=blue glasses']]
+  ], NPC_ANY = ['torso=vest shirt=ivory hs=1', 'torso=leather boots', 'torso=coat scarf=sand', 'apron=tan sleeve=short', 'sash=amber hs=3', 'torso=vest shirt=sand hat=brown hatType=cap', 'capelet=brown', 'overalls=brown c2=brown sleeve=short'],
+    CLIMATE = [[/설원|빙하|얼음|방한|산악/, 'fur=white', 'hat=sky hatType=beanie'], [/사막|오아시스|협곡/, 'scarf=sand', 'hat=ivory hatType=turban'], [/화산|내열|흑요석/, 'band=orange', 'goggles'], [/지하|수로|암석|미궁/, 'pouch', 'hat=amber hatType=helmet']],
+    WINGS = [['#f4f7fa', '#d6dee7'], ['#f4f7fa', '#ffd36b'], ['#b0bccb', '#56657e'], ['#d8ae88', '#7d5442'], ['#bff8ff', '#7ab8ff']], TAILS = [['#2aa8a8', '#6fe4dc'], ['#c4323a', '#ff8a3d'], ['#7c41a8', '#ff6fc8'], ['#2654b0', '#7ab8ff'], ['#3f804c', '#bfe08e']];
   function npcLook(npc) {
-    var h = O.util.hash(npc.id) >>> 0, role = (npc.title + npc.name + npc.type); // unsigned: palette indices must not go negative
-    var cloth = /사제|신관|대사제/.test(role) ? '#e8e0c0' : /경비|감시|교관|기사/.test(role) ? '#6a7a95' : /상인|잡화|브로커/.test(role) ? '#c88a3a' : /연구|학자|스콜라|현자/.test(role) ? '#4a5aa0'
-      : /촌장|행정관|총리|시종장/.test(role) ? '#8a3a5a' : /광부|채굴|대장장이|장인/.test(role) ? '#7a5a3a' : CLOTH[h % CLOTH.length];
-    var o = { skin: SKIN[h % 4], hair: HAIR[(h >>> 3) % 6], hs: (h >>> 5) % 4, cloth: cloth, race: npc.race, beard: /촌장|광부|대장장이/.test(role) && h % 2 === 0, long: h % 3 === 0,
-      weapon: /경비|감시|교관/.test(role) ? 'spear' : /연구|학자|현자|사서/.test(role) ? 'book' : null };
-    if (/브로커|밀수|도굴꾼/.test(role)) o.hood = '#3a3040';
-    if (/경비|기사/.test(role)) o.helm = '#9aa8c0';
-    if (/사제|신관/.test(role)) { o.robe = 1; o.halo = /대사제/.test(role); }
-    if (/현자|연구|학자|마법/.test(role)) { o.robe = 1; o.hat = shade(cloth, -0.3); }
-    if (/촌장|행정관|총리|귀족|왕/.test(role)) { o.cape = shade(cloth, -0.3); o.trim = '#e8c050'; }
-    if (/농부|목장|정원/.test(role)) { o.hat = '#d8ae88'; o.hatType = 'brim'; }
-    if (/대장장이|장인|광부/.test(role)) o.apron = '#624034';
-    if (/경비|감시/.test(role)) o.torso = 'plate';
+    var h = O.util.hash(npc.id) >>> 0, role = npc.title + npc.name + npc.type, R2 = NPC_SPEC.filter(function (r) { return r[0].test(role); })[0], v = R2 ? R2[1] : NPC_ANY, k; // unsigned: palette indices must not go negative
+    var o = { skin: SKIN[h % 4], hair: HAIR[(h >>> 3) % 6], hs: (h >>> 5) % 4, cloth: CLOTH[(h >>> 7) % CLOTH.length], race: npc.race, build: ['normal', 'slim', 'athletic', 'stout', 'tall'][(h >>> 9) % 5] }, s = parseLook(v[(h >>> 11) % v.length]);
+    for (k in s) o[k] = s[k];
+    CLIMATE.forEach(function (c) { if (!c[0].test(role)) return; var a = parseLook(c[1]), b = o.hat || o.helm || o.hood ? {} : parseLook(c[2]), q; for (q in a) if (!o[q]) o[q] = a[q]; for (q in b) o[q] = b[q]; });
+    if (h % 3 === 0 && !o.hood && !o.helm) o.long = 1;
     if (npc.race === 'spirit') o.spirit = 1;
+    if (npc.race === 'skyfolk') { v = WINGS[(h >>> 13) % WINGS.length]; o.wing = v[0]; o.wing2 = v[1]; if (/scope|sack|planks|axe|roll|books|disc/.test(o.carry)) delete o.carry; delete o.pack; }
+    if (npc.race === 'merfolk') { v = TAILS[(h >>> 13) % TAILS.length]; o.tail = v[0]; o.fin = v[1]; if (o.robe) o.cut = 'short'; else if (o.torso === 'coat') o.cut = 'jacket'; }
     return o;
   }
   var flipCache = {}, flipN = 0;
@@ -870,35 +904,14 @@ O.sprites = (function () {
     return (cache[key] = snap(c));
   }
   // ---------------- icons ----------------
-  var POTION = { hp: '#e04040', mp: '#4060e0', end: '#e0b030' };
-  // 24 px item art (assets/items.js, one atlas image): it decodes asynchronously, so the drawn icons below stand in until it has loaded
+  // 24 px item art, one atlas image (assets/items.js, built by tools/build_item_icons.js). It decodes asynchronously: icons are
+  // blank until then, and iconV changes so the menus drop the ones they kept
   var art = { im: null, ok: false, v: 0 };
   if (O.ITEMART && typeof Image !== 'undefined') { art.im = new Image(); art.im.onload = function () { art.ok = true; art.v++; }; art.im.src = O.ITEMART.src; }
-  function itemIcon(id, def, world) {
-    var key = 'icon:' + id + (world ? ':w' : ''); if (cache[key]) return cache[key];
-    var A = O.ITEMART, k = A && A.at[id];
-    if (k != null && art.ok) { var ac = canvas(A.n, A.n); ac.getContext('2d').drawImage(art.im, (k % A.cols) * A.n, Math.floor(k / A.cols) * A.n, A.n, A.n, 0, 0, A.n, A.n); return (cache[key] = ac); }
-    var c = world ? canvas(14 * SC, 14 * SC) : canvas(14, 14), x = world ? sctx(c.getContext('2d'), SC) : c.getContext('2d'), d = def || {};
-    var gcol = O.DATA.T.gradeColors[Math.min(5, d.grade || 1)] || '#fff';
-    var cat = d.cat;
-    if (cat === 'con' || cat === 'book' || cat === 'tool') {
-      if (/potion/.test(id)) { var pc = /mp/.test(id) ? POTION.mp : /end/.test(id) ? POTION.end : POTION.hp; R(x, 5, 2, 4, 2, '#d8d8d8'); E(x, 7, 8, 4, 4, pc); R(x, 5, 6, 2, 2, '#ffffff'); }
-      else if (/meal|stew|feast|fish_grill|dish/.test(id)) { E(x, 7, 9, 5, 3, '#c8c8c8'); E(x, 7, 8, 4, 2, '#d08040'); }
-      else if (/elixir|antidote|cure|flask/.test(id)) { R(x, 5, 1, 4, 3, '#a0a0a0'); E(x, 7, 8, 4, 5, /cold|ice/.test(id) ? '#80e0ff' : /heat/.test(id) ? '#ff8040' : /pressure/.test(id) ? '#4080ff' : '#80e080'); }
-      else if (cat === 'book') { R(x, 3, 2, 8, 10, '#7a3a2a'); R(x, 4, 3, 6, 8, '#e8dcc0'); }
-      else if (/lute/.test(id)) { E(x, 6, 9, 3, 3, '#a0682a'); R(x, 7, 2, 1, 6, '#6a4a2a'); }
-      else { R(x, 3, 3, 8, 8, '#a08a6a'); R(x, 4, 4, 6, 6, '#c8b08a'); }
-    } else if (cat === 'wpn' || cat === 'shd' || cat === 'oo') {
-      var w = d.wtype || (d.onlyOne ? 'sword' : 'sword');
-      O.rig.weapon(x, d.onlyOne || w, w === 'bow' ? [5, 7] : [3, 11], w === 'bow' ? 90 : 135, {}, 1);
-      if (cat === 'oo') { x.globalCompositeOperation = 'source-atop'; R(x, 0, 0, 14, 14, 'rgba(255,200,60,0.4)'); x.globalCompositeOperation = 'source-over'; }
-    } else if (cat === 'art') { x.strokeStyle = '#e0c060'; x.beginPath(); x.arc(7, 6, 4, 0, Math.PI * 2); x.stroke(); R(x, 6, 10, 3, 3, /ring/.test(id) ? '#c060ff' : '#60c0ff'); }
-    else if (cat === 'fas') { R(x, 3, 3, 8, 9, FASHION[id] || '#7a8a5a'); R(x, 1, 3, 2, 5, FASHION[id] || '#7a8a5a'); R(x, 11, 3, 2, 5, FASHION[id] || '#7a8a5a'); }
-    else if (cat === 'trade') { R(x, 2, 4, 10, 8, '#a07a4a'); R(x, 2, 4, 10, 2, '#c8a070'); R(x, 6, 4, 2, 8, '#6a4a2a'); }
-    else if (cat === 'key') { R(x, 3, 2, 8, 10, '#f0e8d0'); R(x, 4, 4, 6, 1, '#6a5a4a'); R(x, 4, 6, 6, 1, '#6a5a4a'); R(x, 8, 9, 3, 3, '#c03030'); }
-    else { nodeShape(x, d.node || (d.byp ? 'byp' : 'mat'), d.grade || 1); }
-    R(x, 0, 13, 14, 1, gcol);
-    var drawn = snap(outline(c, '#120a14')); if (k == null || !art.im) cache[key] = drawn; return drawn;
+  function itemIcon(id) {
+    var A = O.ITEMART, k = A && A.at[id], key = 'icon:' + id, c = cache[key]; if (c) return c;
+    c = canvas(24, 24); if (k == null || !art.ok) return c;
+    c.getContext('2d').drawImage(art.im, (k % A.cols) * A.n, Math.floor(k / A.cols) * A.n, A.n, A.n, 0, 0, A.n, A.n); return (cache[key] = c);
   }
   function nodeShape(x, t, g) {
     switch (t) {
@@ -931,18 +944,15 @@ O.sprites = (function () {
     '#0b1f1a', '#143226', '#1e4a32', '#2c6440', '#3f804c', '#5c9e56', '#86bf68', '#bfe08e',
     '#0b2e36', '#11505a', '#17787e', '#2aa8a8', '#6fe4dc', '#bff8ff', '#0f1f4a', '#18357a', '#2654b0', '#3f80e0', '#7ab8ff',
     '#1e1030', '#36195a', '#552a80', '#7c41a8', '#b067d4', '#ff6fc8'].map(rgb), nearest = {};
+  function pick(r, g, b) { // index of the nearest palette colour (redmean distance)
+    var k = r << 16 | g << 8 | b, q = nearest[k], bd = 1e9; if (q !== undefined) return q;
+    for (var j = q = 0; j < PAL.length; j++) { var C = PAL[j], m = (r + C[0]) / 2, dr = r - C[0], dg = g - C[1], db = b - C[2], dd = (2 + m / 256) * dr * dr + 4 * dg * dg + (2 + (255 - m) / 256) * db * db; if (dd < bd) { bd = dd; q = j; } }
+    return (nearest[k] = q);
+  }
+  function near(c) { var p = rgb(c), q = PAL[pick(p[0], p[1], p[2])]; return hex(q[0], q[1], q[2]); }
   function snap(c) {
     var g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height), p = d.data;
-    for (var i = 0; i < p.length; i += 4) {
-      if (!p[i + 3]) continue;
-      var k = p[i] << 16 | p[i + 1] << 8 | p[i + 2], q = nearest[k];
-      if (q === undefined) {
-        var bd = 1e9; q = 0;
-        for (var j = 0; j < PAL.length; j++) { var C = PAL[j], m = (p[i] + C[0]) / 2, dr = p[i] - C[0], dg = p[i + 1] - C[1], db = p[i + 2] - C[2], dd = (2 + m / 256) * dr * dr + 4 * dg * dg + (2 + (255 - m) / 256) * db * db; if (dd < bd) { bd = dd; q = j; } }
-        nearest[k] = q;
-      }
-      p[i] = PAL[q][0]; p[i + 1] = PAL[q][1]; p[i + 2] = PAL[q][2];
-    }
+    for (var i = 0; i < p.length; i += 4) if (p[i + 3]) { var C = PAL[pick(p[i], p[i + 1], p[i + 2])]; p[i] = C[0]; p[i + 1] = C[1]; p[i + 2] = C[2]; }
     g.putImageData(d, 0, 0);
     return c;
   }
@@ -972,8 +982,8 @@ O.sprites = (function () {
     }
     return imgs[key] || null;
   }
-  return { iconV: function () { return art.v; }, PX: PX, SC: SC, rimLight: rimLight, sctx: sctx, lookFor: lookFor, npcLook: npcLook, avatarSprite: avatarSprite, silhouette: silhouette, sceneRim: sceneRim, realmOf: realmOf, monster: monster, tile: tile, parallax: parallax, tintLayer: tintLayer, LW: LW, LH: LH, snap: snap, itemIcon: itemIcon,
+  return { iconV: function () { return art.v; }, PX: PX, SC: SC, rimLight: rimLight, sctx: sctx, lookFor: lookFor, jobLook: jobLook, npcLook: npcLook, avatarSprite: avatarSprite, silhouette: silhouette, sceneRim: sceneRim, realmOf: realmOf, monster: monster, tile: tile, parallax: parallax, tintLayer: tintLayer, LW: LW, LH: LH, snap: snap, itemIcon: itemIcon,
     img: img,
     decor: decor, DECOR: DECOR, glow: glow, vignette: vignette, station: station, portal: portal, mix: mix, rgba: rgba,
-    nodeIcon: nodeIcon, THEME: THEME, shade: shade, FAM_COLOR: FAM_COLOR, canvas: canvas, outline: outline, rgb: rgb };
+    nodeIcon: nodeIcon, THEME: THEME, shade: shade, FAM_COLOR: FAM_COLOR, canvas: canvas, outline: outline, rgb: rgb, near: near };
 })();

@@ -48,7 +48,7 @@ const server = http.createServer((req, res) => {
       const chain = new Set(); for (let n = 0; n < 4; n++) chain.add(R.attackAnim(wp, jb.family, n, jb.tier));
       (chainByTier[jb.tier] = chainByTier[jb.tier] || {})[chain.size] = (chainByTier[jb.tier][chain.size] || 0) + 1;
       if (chain.size !== jb.tier + 1) bad.push(jb.id + ': attack chain of ' + chain.size + ' moves at tier ' + jb.tier);
-      const own = [R.idleAnim(jb.family), R.dodgeAnim(jb.family), R.guardAnim(wp, !!look.shield)].concat([...chain]);
+      const own = [R.idleAnim(jb.family, jb.id), R.dodgeAnim(jb.family), R.guardAnim(wp, !!look.shield)].concat([...chain]);
       own.concat(BASE).forEach(n => check(look, n, jb.id));
       const ar = [];
       ['a1', 'a2', 'a3'].forEach(slot => {

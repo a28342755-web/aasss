@@ -17,7 +17,7 @@ O.companions = (function () {
     var profs = {}; profs[w || 'unarmed'] = O.prog.cum(Math.min(100, Math.floor(cp.level / 8)));
     var pseudo = { level: cp.level, stats: stats, equip: w ? { weapon: { wtype: w, grade: g, dur: 100, maxDur: 100 }, offhand: cp.family === 'knight' ? { wtype: 'shield', grade: g, dur: 100, maxDur: 100 } : null } : {},
       job: cp.job, profs: profs, buffs: [], resists: [], or: 0, inherited: [], activesLost: false, skillProf: {} };
-    return { st: O.derive.sheet(pseudo), skills: O.derive.activeSkills(pseudo) };
+    return { st: O.derive.sheet(pseudo), skills: O.derive.activeSkills(pseudo), w: w, g: g };
   }
   var CAP = 5, seq = 0; // members besides the player: a party of 6
   // the admin's party settings (ch.botCfg): when skills go off, and the HP / MP line under which a bot drinks a free potion (0 = never)
@@ -58,7 +58,7 @@ O.companions = (function () {
     var s = sheetFor(cp);
     var av = { id: cp.id, name: cp.name, companion: true, owner: ch.id, job: cp.job, look: { skin: U.hash(cp.id) % 4, hair: U.hash(cp.name) % 6, color: U.hash(cp.job) % 8 },
       x: (ch.x || inst.map.entry.x) - 1.5, y: (ch.y || inst.map.entry.y), facing: 1, vx: 0, vy: 0, st: s.st, own: s.st, synced: null, hp: s.st.maxHP, mp: s.st.maxMP, end: s.st.maxEND,
-      skills: s.skills, passives: s.st.passives, party: ch.party || ch.id, w: 0.65, h: 1.65, level: cp.level, slot: Math.max(0, (ch.companions || []).indexOf(cp)) };
+      weaponId: s.w, weaponGrade: s.g, skills: s.skills, passives: s.st.passives, party: ch.party || ch.id, w: 0.65, h: 1.65, level: cp.level, slot: Math.max(0, (ch.companions || []).indexOf(cp)) };
     O.sim.addAvatar(inst, av);
   }
   function died(world, inst, av) {

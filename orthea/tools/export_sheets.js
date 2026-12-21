@@ -30,7 +30,7 @@ const server = http.createServer((req, res) => {
         swordsman: 'sword', tactician: 'book', farm: 'ceres_scythe', craft: 'goliath_hammer', econ: 'golden_abacus', academic: 'book', art: 'iris_brush', social: 'seraphim_baton', unique: 'staff' };
       const R = O.rig, jb = O.prog.jobById[id], wp = W[jb.family], T = O.DATA.T, base = R.base(wp), wt = T.weapons[wp] || {}, sk = O.util.byId(O.DATA.skills);
       const look = O.sprites.lookFor({ skin: 0, hair: 0, color: 0 }, jb.family, null, wp, jb.family === 'knight' ? 'shield' : null, id);
-      const list = [[R.idleAnim(jb.family)], ['idle'], ['walk'], ['run'], ['jump_prep'], ['air'], ['land'], ['climb'], [R.dodgeAnim(jb.family)], ['guard_raise'], [R.guardAnim(wp, !!look.shield)],
+      const list = [[R.idleAnim(jb.family, jb.id)], ['idle'], ['walk'], ['run'], ['jump_prep'], ['air'], ['land'], ['climb'], [R.dodgeAnim(jb.family)], ['guard_raise'], [R.guardAnim(wp, !!look.shield)],
         ['guard_hit'], ['guard_parry'], ['hurt'], ['hurt_back'], ['knockback'], ['wallhit'], ['down'], ['frozen'], ['cower'], ['dazed'], ['dead']];
       const chain = []; for (let n = 0; n < 4; n++) chain.push(R.attackAnim(wp, jb.family, n, jb.tier));
       [...new Set(chain)].forEach(a => list.push([a, { dur: wt.hitTime || 0.6 }]));

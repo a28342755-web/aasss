@@ -166,7 +166,7 @@ O.render = (function () {
       var x = sx(d.x), y = sy(d.y), bob = Math.round(Math.sin(st.time * 4 + d.x) * 2);
       if (O.pfx && O.pfx.drop(cx, x, y, d)) return;
       if (d.or) { cx.fillStyle = '#b08020'; cx.fillRect(x - 3, y - 8 + bob, 7, 7); cx.fillStyle = '#ffd040'; cx.fillRect(x - 3, y - 8 + bob, 6, 6); cx.fillStyle = '#fff6c0'; cx.fillRect(x - 2, y - 7 + bob, 2, 2); }
-      else { var def = O.content.items[d.item]; if (def) { var ic = S.itemIcon(d.item, def, true); cx.drawImage(ic, x - (ic.width >> 1), y - ic.height - 1 + bob); } }
+      else { var def = O.content.items[d.item]; if (def) cx.drawImage(S.itemIcon(d.item), x - 12, y - 25 + bob); }
     });
     (st.monsters || []).forEach(function (m) { drawMonster(m, st); });
     ghosts = ghosts.filter(function (gh) { return st.time - gh.t0 < 0.55; });
@@ -406,10 +406,10 @@ O.render = (function () {
   function drawNpc(n, st) {
     var x = sx(n.x), y = sy(n.y); if (x < -60 || x > VW + 60) return;
     var d = n.def, look = npcLooks[d.id] || (npcLooks[d.id] = S.npcLook(d)), h = O.util.hash(d.id) >>> 0;
-    var face = Math.abs(st.me.x - n.x) < 6 ? (st.me.x > n.x ? 1 : -1) : (h % 2 ? 1 : -1), idx = RG.index('idle', st.time + (h % 9) * 0.11);
-    var spr = S.avatarSprite(look, 'idle', idx, face), ox = face > 0 ? RG.FX : RG.CW - RG.FX;
+    var face = Math.abs(st.me.x - n.x) < 6 ? (st.me.x > n.x ? 1 : -1) : (h % 2 ? 1 : -1), pose = look.idle || 'idle', idx = RG.index(pose, st.time + (h % 9) * 0.11);
+    var spr = S.avatarSprite(look, pose, idx, face), ox = face > 0 ? RG.FX : RG.CW - RG.FX;
     shadow(n.x, n.y, 0.55);
-    drawCloth('npc' + d.id, look, 'idle', idx, face, x, y, ONE, st);
+    drawCloth('npc' + d.id, look, pose, idx, face, x, y, ONE, st);
     cx.drawImage(spr, x - ox, y - RG.FY); rim(spr, x - ox, y - RG.FY, 1);
     if (n.mark) { var my = y - 66 - Math.round(Math.sin(st.time * 4) * 2); cx.fillStyle = st.time % 1 < 0.5 ? '#ffd040' : '#c070ff'; cx.fillRect(x - 3, my, 6, 9); cx.fillRect(x - 3, my + 11, 6, 3); }
   }
@@ -509,7 +509,7 @@ O.render = (function () {
     if (!a) return;
     var x = sx(a.x), y = sy(a.y); if (!me && (x < -60 || x > VW + 60)) return;
     var fam = a.job ? (O.prog.jobById[a.job] || {}).family : null;
-    var look = S.lookFor(a.look || {}, fam, a.fashion || a.fa, a.weaponId || a.w, a.off, a.job);
+    var look = S.lookFor(a.look || {}, fam, a.fashion || a.fa, a.weaponId || a.w, a.off, a.job, a.wg);
     var anim = a.anim || (a.dead || a.d ? 'dead' : 'idle');
     var idx = RG.index(anim, a.animT != null ? a.animT : st.time + (a.seed || 0), a.animDur);
     var face = a.facing || a.f || 1, ox = face > 0 ? RG.FX : RG.CW - RG.FX;
@@ -534,40 +534,50 @@ O.render = (function () {
     if (a.shield > 0) { cx.strokeStyle = 'rgba(120,220,255,' + (0.5 + 0.2 * Math.sin(st.time * 6)) + ')'; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(x, y - 22, 18, 26, 0, 0, 6.283); cx.stroke(); cx.lineWidth = 1; }
     return spr;
   }
-  // verlet ropes for capes / long hair / scarves, anchored to the rig joints of the frame being shown
-  function drawCloth(id, look, anim, idx, face, fx, fy, q, st) {
-    if (!(look.cape || look.long || look.scarf || look.coat || look.sash || look.weapon) || anim === 'dodge' || anim === 'dead') { delete cloth[id]; return; }
-    var j = RG.joints(look, anim, idx); if (!j) return;
-    var oa = face > 0 ? RG.FX : RG.CW - RG.FX;
-    function wpt(p) { return [fx + ((face > 0 ? p[0] : RG.CW - p[0]) - oa) * q.sx + cam.x, fy + (p[1] - RG.FY) * q.sy + cam.y]; } // follows the squash
-    var C = cloth[id] || (cloth[id] = {});
-    var specs = [];
-    // dmp: velocity kept per step (inertia), grav: weight, wnd: wind response, it: constraint passes (stiffness)
-    if (look.cape) specs.push({ k: 'cape', a: wpt([j.sho[0] - 3, j.sho[1] + 1]), n: 7, seg: 4.2, w0: 6, w1: 10, col: look.cape, dmp: 0.93, grav: 620, wnd: 0.7, it: 4 });
-    if (look.coat) specs.push({ k: 'coat', a: wpt([j.hip[0] - 3, j.hip[1] - 2]), n: 5, seg: 3.4, w0: 8, w1: 9, col: look.coat, dmp: 0.82, grav: 700, wnd: 0.3, it: 6 });
-    if (look.scarf) specs.push({ k: 'scarf', a: wpt([j.neck[0] - 1, j.neck[1] + 1]), n: 7, seg: 4, w0: 3, w1: 3, col: look.scarf, dmp: 0.95, grav: 260, wnd: 1.4, it: 3 });
-    if (look.long && !look.hood && !look.helm) specs.push({ k: 'hair', a: wpt([j.head[0] - 4, j.head[1] - 1]), n: 5, seg: 3.2, w0: 5, w1: 2, col: look.hair, dmp: 0.88, grav: 420, wnd: 0.9, it: 4 });
-    if (look.weapon && /sword|spear|staff|dagger|axe/.test(look.weapon)) specs.push({ k: 'tassel', a: wpt([j.haF[0], j.haF[1] + 1]), n: 3, seg: 2.4, w0: 2, w1: 1, col: look.trim || '#c4323a', dmp: 0.96, grav: 300, wnd: 1.6, it: 2 }); // pommel tassel
-    if (look.sash) specs.push({ k: 'sash', a: wpt([j.hip[0] + 1, j.hip[1]]), n: 3, seg: 2.8, w0: 2, w1: 2, col: look.sash, dmp: 0.9, grav: 480, wnd: 1.1, it: 3 }); // belt tail
-    var dt = Math.min(0.033, st.dt || 0.016), wind = Math.sin(st.time * 1.7 + fx * 0.01) * 18 + (mapRef.sub.realm === 'aerion' ? 30 : 0);
-    specs.forEach(function (sp) {
-      var r = C[sp.k];
-      if (!r || r.length !== sp.n) { r = C[sp.k] = []; for (var i = 0; i < sp.n; i++) r.push([sp.a[0] - face * i * sp.seg * 0.5, sp.a[1] + i * sp.seg, sp.a[0] - face * i * sp.seg * 0.5, sp.a[1] + i * sp.seg]); }
-      r[0][0] = r[0][2] = sp.a[0]; r[0][1] = r[0][3] = sp.a[1];
-      for (var k = 1; k < r.length; k++) { var p = r[k], nx = p[0] + (p[0] - p[2]) * sp.dmp + (wind - face * 26) * sp.wnd * dt * dt * 60, ny = p[1] + (p[1] - p[3]) * sp.dmp + sp.grav * dt * dt; p[2] = p[0]; p[3] = p[1]; p[0] = nx; p[1] = ny; }
-      for (var it = 0; it < sp.it; it++) for (var q = 1; q < r.length; q++) { var A = r[q - 1], B = r[q], dx = B[0] - A[0], dy = B[1] - A[1], d = Math.sqrt(dx * dx + dy * dy) || 1, df = (d - sp.seg) / d; if (q === 1) { B[0] -= dx * df; B[1] -= dy * df; } else { A[0] += dx * df * 0.5; A[1] += dy * df * 0.5; B[0] -= dx * df * 0.5; B[1] -= dy * df * 0.5; } }
-      // tapered strip, darker inner half, lighter outer edge
-      var dk = S.shade(sp.col, -0.28), lt = S.shade(sp.col, 0.2);
-      for (var s2 = 0; s2 < r.length - 1; s2++) {
-        var a0 = r[s2], a1 = r[s2 + 1], w0 = sp.w0 + (sp.w1 - sp.w0) * s2 / (r.length - 1), w1 = sp.w0 + (sp.w1 - sp.w0) * (s2 + 1) / (r.length - 1);
-        var ddx = a1[0] - a0[0], ddy = a1[1] - a0[1], dl = Math.sqrt(ddx * ddx + ddy * ddy) || 1, nx2 = -ddy / dl, ny2 = ddx / dl;
-        cx.fillStyle = s2 % 2 ? sp.col : S.mix(sp.col, dk, 0.4); cx.beginPath();
-        cx.moveTo(a0[0] - cam.x + nx2 * w0 / 2, a0[1] - cam.y + ny2 * w0 / 2); cx.lineTo(a1[0] - cam.x + nx2 * w1 / 2, a1[1] - cam.y + ny2 * w1 / 2);
-        cx.lineTo(a1[0] - cam.x - nx2 * w1 / 2, a1[1] - cam.y - ny2 * w1 / 2); cx.lineTo(a0[0] - cam.x - nx2 * w0 / 2, a0[1] - cam.y - ny2 * w0 / 2); cx.fill();
-        cx.fillStyle = lt; cx.fillRect(Math.round(a1[0] - cam.x + nx2 * w1 / 2) - 1, Math.round(a1[1] - cam.y + ny2 * w1 / 2), 1, 1);
+  // capes, scarves and long hair: verlet ropes anchored to the rig joints of the frame being shown, painted pixel by pixel into
+  // one scratch buffer per character (outline first, then folds that run down the cloth) so they match the sprites
+  var CB = null, clothM = {};
+  function abgr(c) { var p = S.rgb(S.near(c)); return (0xff000000 | p[2] << 16 | p[1] << 8 | p[0]) >>> 0; }
+  function clothRamp(c) { if (clothM[c]) return clothM[c]; var M = RG.ramp(c), d = S.rgb(M.dk); return (clothM[c] = [M.li, M.b, M.sd, M.dk].map(abgr).concat(abgr('#' + (0x1000000 + (Math.round(d[0] * 0.28 + 10) << 16 | Math.round(d[1] * 0.24 + 6) << 8 | Math.round(d[2] * 0.3 + 22))).toString(16).slice(1)))); }
+  function ribbon(r, sp, ox, oy) {
+    var n = r.length, M = clothRamp(sp.col), H = sp.hem && clothRamp(sp.hem), N = [], P = CB.p, i, k, pass, u;
+    function put(x, y, c) { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < 128 && y < 128) P[y * 128 + x] = c; }
+    for (i = 0; i < n; i++) { var p0 = r[Math.max(0, i - 1)], p1 = r[Math.min(n - 1, i + 1)], dx = p1[0] - p0[0], dy = p1[1] - p0[1], l = Math.sqrt(dx * dx + dy * dy) || 1; N.push([-dy / l, dx / l]); }
+    for (pass = 0; pass < 2; pass++) for (i = 0; i < n - 1; i++) {
+      var A = r[i], B = r[i + 1], L = Math.max(2, Math.ceil(sp.seg * 2.4)) + (!pass && i === n - 2 ? 3 : 0), base = Math.max(2, Math.ceil(sp.seg * 2.4));
+      for (k = 0; k < L; k++) {
+        var t = k / base, f = Math.min(1, (i + t) / (n - 1)), x = A[0] + (B[0] - A[0]) * t - ox, y = A[1] + (B[1] - A[1]) * t - oy, nx = N[i][0] + (N[i + 1][0] - N[i][0]) * t, ny = N[i][1] + (N[i + 1][1] - N[i][1]) * t, h = (sp.w0 + (sp.w1 - sp.w0) * f) / 2;
+        if (!pass) { for (u = -h - 1; u <= h + 1.01; u += 0.7) put(x + nx * u, y + ny * u, M[4]); continue; }
+        for (u = -h; u <= h; u += 0.7) {
+          var s2 = Math.sin(u * 1.25 + f * 2.6 + sp.ph) - (ny * u < -h * 0.4 ? -0.35 : ny * u > h * 0.4 ? 0.35 : 0);
+          put(x + nx * u, y + ny * u, (H && f > 1 - 2 / (n * sp.seg) ? H : M)[s2 > 0.5 ? 0 : s2 > -0.3 ? 1 : s2 > -0.8 ? 2 : 3]);
+        }
       }
-      var tail = r[r.length - 1]; cx.fillStyle = dk; cx.fillRect(Math.round(tail[0] - cam.x) - 2, Math.round(tail[1] - cam.y), 4, 1);
+    }
+  }
+  function drawCloth(id, look, anim, idx, face, fx, fy, q, st) {
+    if (!(look.cape || look.long || look.scarf || look.weapon) || anim === 'dodge' || anim === 'dead') { delete cloth[id]; return; }
+    var j = RG.joints(look, anim, idx); if (!j) return;
+    var oa = face > 0 ? RG.FX : RG.CW - RG.FX, ch = RG.build(look).ch, C = cloth[id] || (cloth[id] = {}), specs = [];
+    function wpt(p) { return [fx + ((face > 0 ? p[0] : RG.CW - p[0]) - oa) * q.sx + cam.x, fy + (p[1] - RG.FY) * q.sy + cam.y]; } // follows the squash
+    // dmp: velocity kept per step (inertia), grav: weight, wnd: wind response, it: constraint passes (stiffness)
+    if (look.cape) specs.push({ k: 'cape', a: wpt([j.sho[0] - ch * 0.62, j.sho[1] - 0.5]), n: 7, seg: 4.4, w0: ch * 1.1, w1: ch * 2.3, col: look.cape, hem: look.trim, dmp: 0.92, grav: 620, wnd: 0.9, it: 5 });
+    if (look.scarf) specs.push({ k: 'scarf', a: wpt([j.neck[0] - 2.4, j.neck[1] + 1]), n: 7, seg: 3.6, w0: 3, w1: 3.6, col: look.scarf, dmp: 0.95, grav: 260, wnd: 0.75, it: 3 });
+    if (look.long && !look.hood && !look.helm) specs.push({ k: 'hair', a: wpt([j.head[0] - 3.6, j.head[1]]), n: 5, seg: 3.4, w0: 5.4, w1: 2.4, col: look.hair, dmp: 0.88, grav: 460, wnd: 0.8, it: 4 });
+    if (look.weapon && /sword|spear|staff|dagger|axe/.test(look.weapon)) specs.push({ k: 'tassel', a: wpt([j.haF[0], j.haF[1] + 1]), n: 3, seg: 2.4, w0: 1.4, w1: 1, col: look.trim || '#c4323a', dmp: 0.96, grav: 300, wnd: 1.4, it: 2 }); // pommel tassel
+    var dt = Math.min(0.033, st.dt || 0.016), wind = Math.sin(st.time * 1.7 + fx * 0.01) * 2.4 + (mapRef.sub.realm === 'aerion' ? 5 : 0); // a breeze; streaming out behind a runner comes from the ropes' own inertia
+    if (!CB) { var cv = S.canvas(128, 128), g = cv.getContext('2d'), d8 = g.createImageData(128, 128); CB = { c: cv, x: g, d: d8, p: new Uint32Array(d8.data.buffer) }; }
+    CB.p.fill(0);
+    var ox = Math.round(fx + cam.x) - 64, oy = Math.round(fy + cam.y) - 92;
+    specs.forEach(function (sp) {
+      var r = C[sp.k], i, k, it, m;
+      if (!r || r.length !== sp.n || Math.abs(r[0][0] - sp.a[0]) + Math.abs(r[0][1] - sp.a[1]) > 90) { r = C[sp.k] = []; for (i = 0; i < sp.n; i++) r.push([sp.a[0] - face * i, sp.a[1] + i * sp.seg, sp.a[0] - face * i, sp.a[1] + i * sp.seg]); } // new, or carried off by a jump between places
+      r[0][0] = r[0][2] = sp.a[0]; r[0][1] = r[0][3] = sp.a[1];
+      for (k = 1; k < sp.n; k++) { var p = r[k], nx = p[0] + (p[0] - p[2]) * sp.dmp + (wind - face * 3.2) * sp.wnd * dt * dt * 60, ny = p[1] + (p[1] - p[3]) * sp.dmp + sp.grav * dt * dt; p[2] = p[0]; p[3] = p[1]; p[0] = nx; p[1] = Math.min(ny, fy + cam.y - 1); } // never below the feet
+      for (it = 0; it < sp.it; it++) for (m = 1; m < sp.n; m++) { var A = r[m - 1], B = r[m], dx = B[0] - A[0], dy = B[1] - A[1], d = Math.sqrt(dx * dx + dy * dy) || 1, df = (d - sp.seg) / d; if (m === 1) { B[0] -= dx * df; B[1] -= dy * df; } else { A[0] += dx * df * 0.5; A[1] += dy * df * 0.5; B[0] -= dx * df * 0.5; B[1] -= dy * df * 0.5; } }
+      sp.ph = sp.k === 'cape' ? st.time * 1.3 : 0; ribbon(r, sp, ox, oy);
     });
+    CB.x.putImageData(CB.d, 0, 0); cx.drawImage(CB.c, ox - Math.round(cam.x), oy - Math.round(cam.y));
   }
   function shadow(wx, wy, w) {
     var gy = mapRef.surfBelow(wx, wy - 0.05), h = Math.max(0, gy - wy), k = Math.max(0.25, 1 - h / 5);

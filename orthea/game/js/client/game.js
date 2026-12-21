@@ -185,7 +185,7 @@ O.game = (function () {
   // entering a new area: its name fades in large over the scene, with the region beneath an ornament line
   function areaCard(title, sub) {
     var el = document.getElementById('areacard');
-    if (!el) { el = document.createElement('div'); el.id = 'areacard'; el.setAttribute('aria-live', 'polite'); el.innerHTML = '<div class="t"></div><div class="l"></div><div class="s"></div>'; document.body.appendChild(el); }
+    if (!el) { el = document.createElement('div'); el.id = 'areacard'; el.setAttribute('aria-live', 'polite'); el.innerHTML = '<div class="t"></div><div class="l"></div><div class="s"></div>'; document.body.insertBefore(el, document.getElementById('panel')); }
     el.querySelector('.t').textContent = title; el.querySelector('.s').textContent = sub;
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); // restart the fade
   }
@@ -410,7 +410,7 @@ O.game = (function () {
     G.lastFace = me.facing; G.lastVx = me.vx;
     if (guarding && !G.guardWas) G.guardAt = G.t; G.guardWas = guarding;
     var rx = G.poses.react && G.t < G.poses.react.t0 + G.poses.react.dur ? G.poses.react : null, sk = G.poses.skill;
-    var fam = G.char.job ? (O.prog.jobById[G.char.job] || {}).family : null, anim = O.rig.idleAnim(fam), animT = null, animDur = 0, isDead = av ? av.dead : (G.meStats && G.meStats.dead);
+    var fam = G.char.job ? (O.prog.jobById[G.char.job] || {}).family : null, anim = O.rig.idleAnim(fam, G.char.job), animT = null, animDur = 0, isDead = av ? av.dead : (G.meStats && G.meStats.dead);
     if (isDead) { G.deadAt = G.deadAt || G.t; anim = 'dead'; animT = G.t - G.deadAt; } else G.deadAt = 0;
     if (!isDead) {
       if (me.dodgeUntil && G.t < me.dodgeUntil + 0.12) { anim = O.rig.dodgeAnim(fam); animT = G.t - (me.dodgeUntil - 0.28); animDur = 0.4; } // 30 ms + 250 ms + 120 ms recovery
@@ -431,7 +431,7 @@ O.game = (function () {
       else if ((G.poses.land || 0) > G.t) { anim = 'land'; animT = 0.18 - (G.poses.land - G.t); animDur = 0.18; }
     }
     var meDraw = { x: me.x, y: me.y, vx: me.vx, vy: me.vy, facing: me.facing, name: G.char.name, look: G.char.look, job: G.char.job, fashion: G.char.equip.fashion && G.char.equip.fashion.id,
-      weaponId: weaponId, off: G.char.equip.offhand ? G.char.equip.offhand.wtype : false, anim: anim, animT: animT, animDur: animDur, guarding: guarding,
+      weaponId: weaponId, wg: weaponId && G.char.equip.weapon.grade, off: G.char.equip.offhand ? G.char.equip.offhand.wtype : false, anim: anim, animT: animT, animDur: animDur, guarding: guarding,
       dashing: (me.dodgeUntil || 0) > G.t || me.dashTime > 0, flash: (me.flashUntil || 0) > G.t, shield: av ? av.shield : 0, dead: isDead };
     // frame state
     var clock = O.time.now();
@@ -440,7 +440,7 @@ O.game = (function () {
       npcs: G.map.npcs.map(function (n) { return { x: n.x, y: n.y, def: npcById[n.id], mark: markFor(n.id) }; }), nearLabel: uiOpen ? null : nearLabel(), lights: [] };
     if (G.inst) {
       fs.monsters = G.inst.monsters; fs.drops = G.inst.drops; fs.projectiles = G.inst.projectiles; fs.summons = G.inst.summons; fs.zones = G.inst.zones;
-      fs.avatars = Object.keys(G.inst.avatars).filter(function (k) { return k !== G.char.id; }).map(function (k) { var a = G.inst.avatars[k]; return animate({ id: k, x: a.x, y: a.y, facing: a.facing, name: a.name, look: a.look, job: a.job, fashion: a.fashion, companion: a.companion, dead: a.dead, weaponId: a.weaponId || (a.st && a.st.wtype), title: a.title }, dt); });
+      fs.avatars = Object.keys(G.inst.avatars).filter(function (k) { return k !== G.char.id; }).map(function (k) { var a = G.inst.avatars[k]; return animate({ id: k, x: a.x, y: a.y, facing: a.facing, name: a.name, look: a.look, job: a.job, fashion: a.fashion, companion: a.companion, dead: a.dead, weaponId: a.weaponId || (a.st && a.st.wtype), wg: a.weaponGrade, title: a.title }, dt); });
     } else if (G.mirror) {
       var mm = G.mirror;
       fs.monsters = O.pfx ? O.pfx.glide(mm.mons) : mm.mons; fs.drops = mm.drops; fs.projectiles = O.pfx ? O.pfx.fly(mm.proj) : mm.proj; fs.summons = mm.sums; fs.zones = mm.zones;
@@ -484,7 +484,7 @@ O.game = (function () {
     else if (ev && ev.until > G.t) { a.anim = ev.anim; a.animT = G.t - ev.t0; a.animDur = ev.dur || 0; }
     else if (!grounded && !G.map.water) { a.anim = 'air'; a.animT = airFrame(vy, 1); a.animDur = 1; }
     else if (Math.abs(vx) > 0.6) { var sp = Math.abs(vx), run = sp >= 3.5; a.anim = run ? 'run' : 'walk'; s.walkT += gaitStep(a.anim, Math.min(12, sp) * dt); a.animT = s.walkT; }
-    else a.anim = O.rig.idleAnim(famOf(a.id, a.job));
+    else a.anim = O.rig.idleAnim(famOf(a.id, a.job), a.job);
     return a;
   }
   function markFor(npcId) {

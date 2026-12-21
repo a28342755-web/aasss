@@ -153,7 +153,7 @@ const ID = { // [icon, slots, extra]
   oo_wreck_anchor: ['anchor', { A: M.teal }], oo_golden_abacus: ['abacus', { A: M.gold, B: M.wood }], oo_red_hwatu: ['card-random', { A: M.red, B: M.paper }],
   oo_prism_fork: ['prism', { A: M.ice, B: M.pink }], oo_pixel_cutter: ['box-cutter', { A: M.steel, B: M.pink }], oo_aeolus_vane: ['spear-feather', { A: M.mithril, B: M.sky }],
   oo_iris_brush: ['large-paint-brush', { A: M.pink, B: M.wood, C: M.gold }], oo_metatron_quill: ['quill', { A: M.cloth, B: M.gold }], oo_seraphim_baton: ['winged-scepter', { A: M.gold, B: M.cloth, C: M.sky }],
-  oo_siren_conch: ['spiral-shell', { A: M.rose, B: M.pink }], oo_morpheus_net: ['dream-catcher', { A: M.purple, B: M.pink }], oo_abyss_gauge: ['speedometer', { A: M.bronze, B: M.teal }],
+  oo_siren_conch: ['spiral-shell', { A: M.rose, B: M.pink }], oo_morpheus_net: ['dream-catcher', { A: M.pink, B: M.sky }], oo_abyss_gauge: ['speedometer', { A: M.bronze, B: M.teal }],
   oo_atlantis_key: ['skeleton-key', { A: M.gold, B: M.teal }],
 };
 

@@ -13,9 +13,11 @@ O.ui = (function () {
   function pct(v) { return (v * 100).toFixed(1) + '%'; }
   function bar(v, max, cls) { return '<div class="bar ' + (cls || '') + '"><i style="width:' + Math.max(0, Math.min(100, v / Math.max(1, max) * 100)) + '%"></i><span>' + fmt(v) + ' / ' + fmt(max) + '</span></div>'; }
   function B(cmd, label, arg, cls) { return '<button class="btn ' + (cls || '') + '" data-cmd="' + cmd + '"' + (arg !== undefined ? " data-arg='" + esc(JSON.stringify(arg)) + "'" : '') + '>' + label + '</button>'; }
-  function icon(id, it) { var d = C.items[id]; if (!d) return ''; var c = O.sprites.itemIcon(id, d); return '<img class="ico" src="' + c.toDataURL() + '">'; }
   var iconCache = {}, iconV = 0;
-  function ico(id) { if (iconV !== O.sprites.iconV()) { iconCache = {}; iconV = O.sprites.iconV(); } if (!iconCache[id]) { var d = C.items[id]; iconCache[id] = d ? O.sprites.itemIcon(id, d).toDataURL() : ''; } return '<img class="ico" src="' + iconCache[id] + '">'; }
+  function ico(id) { if (iconV !== O.sprites.iconV()) { iconCache = {}; iconV = O.sprites.iconV(); } if (!iconCache[id]) { var d = C.items[id]; iconCache[id] = d ? O.sprites.itemIcon(id).toDataURL() : ''; } return '<img class="ico" src="' + iconCache[id] + '">'; }
+  function rarity(id) { // frame colour of a bag cell: grade 2 and up, rare drops, only-one relics
+    var d = C.items[id] || {}, c = d.cat === 'oo' ? '#ffd36b' : d.rare ? T.gradeColors[4] : d.grade > 1 ? T.gradeColors[Math.min(5, d.grade)] : ''; return c ? ' style="--g:' + c + '"' : '';
+  }
   function itemName(it) { var d = C.items[it.id] || { name: it.id }; return (it.great ? '★' : '') + d.name + (d.byp ? ' [G' + (it.grade || 1) + ']' : '') + (it.sealed ? ' (봉인)' : '') + (it.recycled ? ' ♻' : ''); }
 
   function init(game) {
@@ -194,7 +196,7 @@ O.ui = (function () {
     h += '</div><p class="dim small">일반 방어구는 외형 전용(방어력 0). 방어는 방패·VIT·WIL·방어 숙련도로 결정된다.</p>';
     if (selInv != null && ch.inv[selInv]) h += itemDetail(ch, selInv);
     h += '</div><div><h3>가방 ' + ch.inv.length + '/' + ch.invMax + '</h3><div class="grid">';
-    ch.inv.forEach(function (it, i) { h += '<div class="cell' + (i === selInv ? ' sel' : '') + '" data-cmd="selInv" data-arg="' + i + '">' + ico(it.id) + (it.n > 1 ? '<b>' + it.n + '</b>' : '') + '</div>'; });
+    ch.inv.forEach(function (it, i) { h += '<div class="cell' + (i === selInv ? ' sel' : '') + '"' + rarity(it.id) + ' data-cmd="selInv" data-arg="' + i + '">' + ico(it.id) + (it.n > 1 ? '<b>' + it.n + '</b>' : '') + '</div>'; });
     // user-to-user post (우체부: 아이템·오르·서신 원격 배송); anyone can receive
     if ((ch.inbox || []).length) h += '</div><h3>우편 ' + ch.inbox.length + '</h3><div>' + ch.inbox.map(function (p, i) {
       return '<div class="li"><b>' + esc(p.from) + '</b> <small>' + (p.item ? esc(itemName(p.item)) + (p.item.n > 1 ? '×' + p.item.n : '') + ' ' : '') + (p.or ? p.or + ' Or ' : '') + (p.text ? '「' + esc(p.text) + '」' : '') + '</small>' + B('mail', '받기', { do: 'take', idx: i }) + '</div>';
