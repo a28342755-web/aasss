@@ -145,8 +145,8 @@ export class OrtheaWorld extends DurableObject {
   }
 
   // admin: the first message carries the key; after that each message names an action (do) and, for most, a character (char):
-  //   info · notice(text) · give/take(item: an item id, 'or', 'points', 'level', 'exp' or 'job:<id>'; n) · stat(stat, n) · rep(fac, n) · prof(prof, n)
-  //   rename(name) · title/untitle(text) · heal · move(sub) · kick · delete · pw(pw) · ban · unban
+  //   info · notice(text) · give/take(item: an item id, 'or', 'points', 'level', 'exp' or 'job:<id>'; n) · stat(stat, n) · rep(fac, n) · prof(prof or 'job:<id>', n)
+  //   rename(name) · title/untitle(text) · guardian(g: a guardian id, or '' to take it away) · heal · move(sub) · kick · delete · pw(pw) · ban · unban
   // Every reply carries the character list and one character in full (the named one, else the first), so the forms stay current.
   async admin(c, m, reply) {
     const w = this.world, T = O.DATA.T, sql = this.ctx.storage.sql;
@@ -240,11 +240,12 @@ export class OrtheaWorld extends DurableObject {
       O.rep.change(ch, { fac: f.id }, v - O.rep.fac(ch, f.id), { noZeroSum: true });
       O.worldEvents.checkGuardian(w, ch); w.checkDiscovery(ch);
       what = f.name + ' 평판 ' + v.toLocaleString() + ' (' + O.rep.stageInfo(O.rep.stageOf(v)).name + ')';
-    } else if (m.do === 'prof') { // a proficiency level, set outright
-      if (!Object.prototype.hasOwnProperty.call(T.profs, m.prof)) return fail('없는 숙련도예요');
+    } else if (m.do === 'prof') { // a proficiency level, set outright; 'job:<id>' is that job's own proficiency (the next job tier asks for it)
+      const jd = typeof m.prof === 'string' && m.prof.startsWith('job:') ? O.DATA.jobs.jobs.find((j) => j.id === m.prof.slice(4)) : null;
+      if (!jd && !Object.prototype.hasOwnProperty.call(T.profs, m.prof)) return fail('없는 숙련도예요');
       const v = num(0, T.profMax); if (v === null) return fail('숙련도는 0~' + T.profMax + ' 사이 숫자예요');
       ch.profs[m.prof] = O.prog.cum(v); w.refresh(ch); w.checkDiscovery(ch);
-      what = T.profs[m.prof] + ' 숙련도 Lv ' + v;
+      what = (jd ? jd.name + ' 직업' : T.profs[m.prof]) + ' 숙련도 Lv ' + v;
     } else if (m.do === 'rename') {
       const name = typeof m.name === 'string' ? m.name.trim().slice(0, 12) : ''; // the game's own name length
       if (!name) return fail('새 이름을 써 주세요');
@@ -255,6 +256,25 @@ export class OrtheaWorld extends DurableObject {
       if (m.do === 'untitle' && !ch.titles.includes(t)) return fail(ch.name + '에게 「' + t + '」 칭호가 없어요');
       ch.titles = (m.do === 'title' ? [t] : []).concat(ch.titles.filter((x) => x !== t)); w.refresh(ch);
       what = '칭호 「' + t + '」 ' + (m.do === 'title' ? '줌' : '지움');
+    } else if (m.do === 'guardian') { // a guardian deity's agent right now, without the reputation and devotion checks; one per server
+      const gs = O.DATA.world.guardians, reg = w.state.registry.guardians, g = m.g ? gs.find((x) => x.id === m.g) : null;
+      if (m.g && !g) return fail('없는 수호신이에요');
+      const mine = gs.find((x) => reg[x.id] === ch.id);
+      if (g && g === mine) return fail(ch.name + '은(는) 이미 「' + g.title + '」이에요');
+      if (!g && !mine) return fail(ch.name + '은(는) 수호신 대리인이 아니에요');
+      const drop = (pc, x) => { delete reg[x.id]; pc.guardianPower = null; pc.titles = pc.titles.filter((t) => t !== x.title); };
+      if (mine) drop(ch, mine); // a character holds one power
+      if (g) {
+        const prev = reg[g.id] && w.charById(reg[g.id]);
+        if (prev) { drop(prev, g); w.refresh(prev); w.log(prev, '관리자: 수호신 대리인 「' + g.title + '」 해제'); w.toast(prev.id, '관리자: 수호신 대리인 「' + g.title + '」 해제', 'bad'); }
+        // checkGuardian takes the power back below Stage 1 at the next reputation change; agents earn it at Stage 3, so lift the deity's faction there
+        const ex = O.rep.stageInfo(3).min, had = O.rep.fac(ch, g.faction);
+        if (had < ex) O.rep.change(ch, { fac: g.faction }, ex - had, { noZeroSum: true });
+        reg[g.id] = ch.id; ch.guardianPower = g.power; ch.powerCdUntil = 0; ch.titles = [g.title].concat(ch.titles.filter((t) => t !== g.title));
+        what = '수호신 대리인 「' + g.title + '」 (' + g.name + ')' + (had < ex ? ' · ' + O.DATA.world.factions.find((f) => f.id === g.faction).name + ' 평판 ' + ex.toLocaleString() : '') +
+          (prev ? ' · ' + prev.name + '은(는) 자격을 잃음' : '');
+      } else what = '수호신 대리인 「' + mine.title + '」 해제';
+      w.refresh(ch);
     } else if (m.do === 'heal') {
       const av = w.avatarOf(ch), dead = !!(av && av.dead);
       if (dead) O.handlers.respawn.call(w, ch); // as if they pressed 부활: back at their last town, full
@@ -317,9 +337,12 @@ export class OrtheaWorld extends DurableObject {
     const w = this.world, av = w.avatarOf(ch), bag = {}, profs = {};
     const a = ch.owner && this.ctx.storage.sql.exec('SELECT id, lock FROM acct WHERE key = ?', ch.owner).toArray()[0];
     for (const it of ch.inv) bag[it.id] = (bag[it.id] || 0) + it.n;
-    for (const k in O.DATA.T.profs) { const p = O.prog.profLevel(ch, k); if (p) profs[k] = p; }
+    for (const k in ch.profs) { const p = O.prog.profLevel(ch, k); if (p) profs[k] = p; } // the game's proficiencies and each job's own ('job:<id>')
+    const reg = w.state.registry.guardians, gd = {}; // who holds each guardian deity, by name
+    for (const g of O.DATA.world.guardians) { const h = reg[g.id] && w.charById(reg[g.id]); gd[g.id] = h ? h.name : ''; }
     return { id: ch.id, name: ch.name, level: ch.level, exp: ch.exp, next: O.stats.expToNext(ch.level), job: ch.job, or: ch.or, points: ch.points,
       stats: ch.stats, rep: (ch.rep && ch.rep.fac) || {}, profs, sub: ch.sub, titles: ch.titles, bag, slots: ch.inv.length, invMax: ch.invMax,
+      guardian: (O.DATA.world.guardians.find((g) => reg[g.id] === ch.id) || { id: '' }).id, gd,
       on: !!w.sessionOf(ch.id), dead: !!(av && av.dead), acct: a ? a.id : '', ban: !!a && a.lock >= BANNED };
   }
 

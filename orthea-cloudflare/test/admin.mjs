@@ -1,7 +1,7 @@
 // Usage: ADMIN_KEY=<the server's key> node test/admin.mjs     (WS_URL overrides ws://127.0.0.1:8787/ws)
 // Local server with a key: npx wrangler dev --var ADMIN_KEY:<key>
 // Admin: the key unlocks a connection, which then gives or takes Or, levels, EXP, points, jobs and items, sets stats, reputation and
-// proficiency, renames, titles, heals, moves, kicks and deletes characters, resets passwords, blocks accounts and sends notices;
+// proficiency (a job's own too), makes guardian agents, renames, titles, heals, moves, kicks and deletes characters, resets passwords, blocks accounts and sends notices;
 // wrong keys, the per-connection try cap, bad input, full bags and one-per-server items are refused.
 import assert from 'node:assert/strict';
 
@@ -183,7 +183,29 @@ assert.equal((await act({ do: 'prof', prof: 'mining', n: 40 })).info.profs.minin
 assert.equal((await act({ do: 'prof', prof: 'mining', n: 0 })).info.profs.mining, undefined);
 for (const [m, why] of [[{ do: 'stat', stat: 'NOPE', n: 5 }, /없는 능력치/], [{ do: 'stat', stat: '__proto__', n: 5 }, /없는 능력치/], [{ do: 'stat', stat: 'STR', n: 0 }, /1~999/],
   [{ do: 'stat', stat: 'STR', n: 2.5 }, /1~999/], [{ do: 'rep', fac: 'nope', n: 1 }, /없는 세력/], [{ do: 'rep', fac: 'union', n: 10001 }, /-10,000~10,000/],
-  [{ do: 'prof', prof: 'toString', n: 1 }, /없는 숙련도/], [{ do: 'prof', prof: 'sword', n: 101 }, /0~100/]]) assert.match((await act(m)).why, why, JSON.stringify(m));
+  [{ do: 'prof', prof: 'toString', n: 1 }, /없는 숙련도/], [{ do: 'prof', prof: 'sword', n: 101 }, /0~100/],
+  [{ do: 'prof', prof: 'job:nope', n: 1 }, /없는 숙련도/], [{ do: 'prof', prof: 'job:squire', n: 101 }, /0~100/], [{ do: 'guardian', g: 'nope' }, /없는 수호신/]]) assert.match((await act(m)).why, why, JSON.stringify(m));
+// a job's own proficiency (what the next job tier asks for)
+r = await act({ do: 'prof', prof: 'job:squire', n: 30 });
+assert.ok(r.ok && r.info.profs['job:squire'] === 30 && /직업 숙련도 Lv 30/.test(r.msg), r.msg);
+assert.equal(globalThis.O.prog.profLevel((await p.next('char', (m) => m.char.profs['job:squire'] > 0)).char, 'job:squire'), 30, 'the player has it');
+
+// a guardian deity's agent right away: the power and title, the deity's faction lifted to Exalted, one per server, '' takes it away
+const deer = globalThis.O.DATA.world.guardians.find((g) => g.id === 'deer');
+r = await act({ do: 'rep', fac: deer.faction, n: 100 });
+r = await act({ do: 'guardian', g: 'deer' });
+assert.ok(r.ok && r.info.guardian === 'deer' && r.info.titles[0] === deer.title && r.info.rep[deer.faction] === 9000 && r.info.gd.deer === r.info.name, JSON.stringify(r.info));
+assert.equal((await p.next('char', (m) => m.char.guardianPower === 'life')).char.titles[0], deer.title, 'the player has the power (the G slot)');
+assert.match((await act({ do: 'guardian', g: 'deer' })).why, /이미/);
+r = await act({ do: 'guardian', g: 'deer' }, qid); // someone else takes it: the first one loses it
+assert.ok(r.ok && r.info.guardian === 'deer' && r.msg.includes('자격을 잃음'), r.msg);
+await p.next('msg', (m) => /수호신 대리인 「생명의 대리인」 해제/.test(m.text));
+r = await act({ do: 'info' });
+assert.ok(!r.info.guardian && !r.info.titles.includes(deer.title) && r.info.gd.deer === '오프라인', JSON.stringify(r.info));
+r = await act({ do: 'guardian', g: 'fox' }, qid); // one power per character: the deer is free again
+assert.ok(r.ok && r.info.guardian === 'fox' && r.info.gd.deer === '' && !r.info.titles.includes(deer.title), JSON.stringify(r.info));
+assert.equal((await act({ do: 'guardian', g: '' }, qid)).info.guardian, '', 'taken away');
+assert.match((await act({ do: 'guardian', g: '' }, qid)).why, /대리인이 아니에요/);
 
 // name, title, heal, move
 r = await act({ do: 'rename', name: '  새이름12345678901 ' });
