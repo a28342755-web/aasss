@@ -661,7 +661,7 @@ O.render = (function () {
       tx.fillStyle = t.c; tx.fillText(t.s, sx(t.x) * k, sy(t.y) * k);
     });
     tx.globalAlpha = 1;
-    drawCutin(st, k);
+    drawCutin(st, k); drawSkillcut(st, k);
   }
   // boss cut-in: a slanted comic panel slams in (ink, halftone, focus lines), the boss large in its wind-up with a white
   // outline and a caption box with its title and name; ~1.7 s on the text layer so it stays crisp
@@ -706,6 +706,30 @@ O.render = (function () {
     tx.font = font(22); tx.fillText(name, cx0 + 14, cy0 + 22);
     tx.restore();
   }
+  // the player's ultimate: a slim slanted band with the job and the skill's name slides across the top in the job's accent;
+  // ~1.1 s on the text layer, at most one per 3 s, fade only with reduced motion
+  var scut = null, scutAt = -9;
+  function skillcut(o) {
+    var n = Date.now() / 1000; if (!o || !o.name || n - scutAt < 3) return;
+    scutAt = n; scut = { o: o, t0: -1, still: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) }; ink();
+  }
+  function drawSkillcut(st, k) {
+    if (!scut) return;
+    if (scut.t0 < 0) scut.t0 = st.time;
+    var T = st.time - scut.t0, o = scut.o, y0 = 112, h = 46, sl = 12, i; if (T > 1.15) { scut = null; return; } // y0: just under the HUD's bars
+    var io = T < 0.12 ? 1 - Math.pow(1 - T / 0.12, 3) : T > 0.9 ? 1 - (T - 0.9) / 0.25 : 1, font = function (z) { return z + 'px "DungGeunMo","Galmuri11",monospace,sans-serif'; };
+    if (!scut.band) scut.band = cutBand(k, y0, h, sl, o.acc, VW * 0.86, y0 + h * 0.5);
+    tx.save(); tx.setTransform(k, 0, 0, k, 0, 0); tx.imageSmoothingEnabled = false; tx.globalAlpha = Math.min(1, io * 1.5);
+    var off = scut.still ? 0 : T > 0.9 ? (1 - io) * VW * 0.4 : (io - 1) * VW; // in from the left, out to the right
+    tx.drawImage(scut.band, off, y0 - 4, VW, h + sl + 8);
+    tx.fillStyle = 'rgba(255,255,255,0.55)'; // speed lines racing back
+    for (i = 0; i < 6; i++) tx.fillRect(VW - ((T * 900 + i * 157) % (VW + 200)) + 100 + off, y0 + 8 + i * 7 + (i % 2) * 2, 40 + (i * 23) % 50, 1);
+    tx.textAlign = 'left'; tx.textBaseline = 'alphabetic'; tx.lineJoin = 'round';
+    var x0 = 70 + off * 1.15;
+    tx.font = font(11); tx.fillStyle = o.acc; tx.fillText(o.job || '', x0, y0 + 24);
+    tx.font = font(24); tx.lineWidth = 4; tx.strokeStyle = '#0c0a10'; tx.strokeText(o.name, x0, y0 + 47); tx.fillStyle = '#ffffff'; tx.fillText(o.name, x0, y0 + 47);
+    tx.restore();
+  }
   var STATION_NAME = { inn: '여관', shop: '잡화점', bank: '은행', board: '공공 의뢰 게시판', altar: '전향 의식 제단', workbench: '작업대', forge: '대장간', auction: '경매장', house: '하우징', campfire: '야영 모닥불' };
   function label(s, x, y, c, z) {
     tx.font = Math.round(z * 2.2) + 'px "DungGeunMo","Galmuri11",monospace,sans-serif';
@@ -745,7 +769,7 @@ O.render = (function () {
   function toScreen(x, y) { return { x: sx(x), y: sy(y) }; }
   function toWorld(px, py) { return { x: (px + cam.x) / PX, y: (py + cam.y) / PX }; }
   var api = { init: init, resize: resize, setMap: setMap, draw: draw, title: title, burst: burst, slash: slash, ring: ring, text: text, impact: impact, toScreen: toScreen, toWorld: toWorld,
-    hit: hit, kill: kill, shake: shake, punch: punch, ink: ink, cutin: cutin, dust: dust, shk: shk, cam: cam, setQuality: setQuality, quality: function () { return quality; },
+    hit: hit, kill: kill, shake: shake, punch: punch, ink: ink, cutin: cutin, skillcut: skillcut, dust: dust, shk: shk, cam: cam, setQuality: setQuality, quality: function () { return quality; },
     PRIMER_COL: PRIMER_COL, EL_COL: EL_COL, VW: VW, VH: VH, PX: PX, fxAlpha: 1, ground: function (x, y) { return mapRef ? mapRef.surfBelow(x, y) : y; } };
   return api;
 })();

@@ -2,6 +2,8 @@
 // a 720x405 buffer (crisp edges, Bayer-dithered alpha) in two passes. back() is the ground layer (far halves of circles and
 // rings, scorch, cracks, smoke, rocks) drawn before the light map, so it is lit with the world; front() is the emissive layer
 // (slashes, flames, bolts, beams, orbs, sparks) drawn after it, so it stays bright at night and feeds the bloom.
+// Every job signs its skills: an accent colour and a motif per combat line or special job, one of 16 closing shapes per
+// skill (a job's three differ), and for an ultimate the family crest over the caster and (own) a name band.
 // Own code; the look follows the structure of the Sprite Fusion pixel-art VFX recipes (MIT, Hugo Duprez): colour ramps from a
 // white cutting edge to a dark back, outExpo heads with smoothstep tails, stacked flash / ring / flame / smoke / spark layers.
 var O = globalThis.O || (globalThis.O = {});
@@ -9,7 +11,7 @@ var O = globalThis.O || (globalThis.O = {});
 O.skillfx = (function () {
   var R = null, S = null, PX = 24, W = 720, H = 405, cv = null, cg = null, img = null, B = null, off = false, low = false;
   var bx0 = 1e9, by0 = 1e9, bx1 = -1, by1 = -1, AL = 1, SA = 1, CH = 0, CY = 0, HD = 0, now = 0, ST = null, POS = {};
-  var E = [], P = [], GL = [], LI = [], INFO = {}, REP = {}, byId = null, DIM = { a: 0, n: 0, x: 360, y: 200 };
+  var E = [], P = [], GL = [], LI = [], INFO = {}, JF = {}, REP = {}, PEND = {}, byId = null, DIM = { a: 0, n: 0, x: 360, y: 200 };
   var BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(function (v) { return (v + 0.5) / 16; });
 
   // ---------------- colour ramps: white edge (0) to dark back (last) ----------------
@@ -37,7 +39,20 @@ O.skillfx = (function () {
     mon: ['#ffffff', '#ffd0d0', '#ff7a7a', '#e23a4a', '#a01c3a', '#5a0c26', '#2a0614'],
     gold: ['#ffffff', '#fff6c8', '#ffe070', '#f0b030', '#c07a18', '#7a4a10', '#3a2208'],
     wood: ['#f4e2bc', '#d8b884', '#a8804c', '#6e4e2c'],
-    stone: ['#f2e8d8', '#cfc0a6', '#a8977c', '#827260', '#5e5244', '#3c342c', '#211c18']
+    stone: ['#f2e8d8', '#cfc0a6', '#a8977c', '#827260', '#5e5244', '#3c342c', '#211c18'],
+    // job accents (see SIG)
+    sakura: ['#ffffff', '#fff0f6', '#ffcce0', '#ff9cc4', '#ec6aa0', '#aa3c74', '#561c40'],
+    amber: ['#ffffff', '#fff4d4', '#ffd88e', '#f8aa48', '#d47a24', '#8c4a14', '#44220a'],
+    teal: ['#ffffff', '#e2fffb', '#a2f2ea', '#58d6cc', '#26a4a4', '#186a72', '#0c363e'],
+    bone: ['#ffffff', '#f8f4e8', '#e2dac2', '#bfb092', '#8c7e66', '#5a4e42', '#2a2420'],
+    brass: ['#ffffff', '#fff2d2', '#f4d28e', '#d4a452', '#a47230', '#68461e', '#32200c'],
+    ruby: ['#ffffff', '#ffe4ec', '#ffa2bc', '#f65a84', '#c82a58', '#80143a', '#3e081c'],
+    emerald: ['#ffffff', '#e2ffea', '#9aeeb4', '#46cc7c', '#1c9a56', '#0e6236', '#06301a'],
+    ink: ['#fffdf2', '#f4ecd4', '#dacca4', '#ac9c7c', '#6e6254', '#3c3442', '#1a1422'],
+    star: ['#ffffff', '#fffbe2', '#ffe9a0', '#c6c2ff', '#8a82f2', '#4a42b2', '#1e1a5c'],
+    heart: ['#ffffff', '#ffecf0', '#ffc0ce', '#ff88a4', '#f2547c', '#b02a56', '#5a122e'],
+    sky: ['#ffffff', '#ecf8ff', '#c0e4ff', '#84caff', '#48a4f0', '#2870c0', '#143a70'],
+    glitch: ['#ffffff', '#dcffff', '#7af4ff', '#ff5cf2', '#b42cd8', '#3c1a7c', '#120a30']
   };
   function C(h) { var v = parseInt(h.slice(1), 16); return (255 << 24) | ((v & 255) << 16) | (v & 0xff00) | ((v >> 16) & 255); } // ABGR, little-endian
   var RU = {}, k0; for (k0 in RH) RU[k0] = RH[k0].map(C);
@@ -54,6 +69,78 @@ O.skillfx = (function () {
   var PRE = { power: [-2.4, 0.95, 0.62, -0.35, 1, 0.42, 0.06, 0.24], sweep: [-2.7, 0.45, 0.34, -0.08, 1.35, 0.3, 0.07, 0.26], uppercut: [1.3, -1.9, 0.9, 0.25, 1, 0.4, 0.06, 0.24],
     leap: [-1.9, 1.25, 0.95, 0, 1.05, 0.46, 0.07, 0.24], flurry: [-2.2, 0.6, 0.55, 0, 0.75, 0.36, 0.045, 0.16] };
   var RUNE = [0x5ea4, 0x2bed, 0x7497, 0x5be1, 0x6b56, 0x3893, 0x7a5c, 0x4f92], NOTE = [0x6, 0x5, 0x4, 0x4, 0xc, 0xc]; // 3x5 glyph bits; a 4x6 quaver
+
+  // ---------------- job signatures ----------------
+  // each combat line (the tier-2 job heading it, or the base job) and each special job: 'accent-ramp motif'
+  var SIG = {
+    squire: 'gold sd', guardian: 'brass sd', holy_knight: 'holy fe', vanguard: 'blood bl',
+    warrior: 'amber em', berserker: 'blood em', gladiator: 'gold st', slayer: 'dark ro',
+    lanceman: 'sky ln', pikeman: 'brass bl', lancer: 'bolt ln', dragoon: 'sky fe',
+    archer: 'jade fe', hunter: 'amber pw', ranger: 'nature lf', sharpshooter: 'sky tg',
+    rogue: 'shadow xc', assassin: 'blood xc', thief: 'gold co', shadow_blade: 'void mn',
+    mage: 'arcane ru', wizard: 'star st', warlock: 'poison sk', sage: 'teal ck',
+    summoner: 'teal mo', elemental_summoner: 'wind wi', necromancer: 'bone sk', beast_tamer: 'amber cl',
+    cleric: 'holy cr', priest: 'gold fe', paladin: 'sky cr', exorcist: 'fire pg',
+    fighter: 'ki kr', monk: 'gold kr', grappler: 'stone ro', striker: 'fire em',
+    tracker: 'amber lf', monster_slayer: 'blood cl', survivalist: 'nature lf', bounty_hunter: 'gold tg',
+    swordsman: 'sky bl', blade_master: 'sakura pe', duelist: 'ruby xc', spellblade: 'void ru',
+    strategist: 'brass tk', commander: 'gold tk', engineer: 'brass ge', inspector: 'teal tg',
+    farmer: 'gold wh', shepherd: 'nature lf', gardener: 'sakura fw', forester: 'emerald lf', eco_lord: 'sakura fw',
+    blacksmith: 'fire ge', armorer: 'steel sd', alchemist: 'poison bu', jeweler: 'ruby gm', tanner: 'amber lf', woodworker: 'earth lf', chef: 'fire bu',
+    toysmith: 'heart cf', master_architect: 'brass tk', legendary_craftsman: 'gold ge',
+    banker: 'gold co', trader: 'amber co', auctioneer: 'ruby gm', financier: 'emerald co', broker: 'teal co', appraiser: 'sky gm', sharpener: 'steel bl',
+    muskrat: 'shadow co', hotelier: 'heart st', tycoon: 'gold gm',
+    scholar: 'ink pg', archivist: 'ink pg', runic_decipherer: 'arcane ru', astronomer: 'star st', geographer: 'earth ro', cartographer: 'amber pg',
+    lore_logician: 'teal ru', fossil_researcher: 'bone ro', linguist: 'sky ru', sage_of_orthea: 'star ru',
+    bard: 'sakura no', painter: 'prism dr', sculptor: 'stone ro', dancer: 'heart pe', jongleur: 'gold cf', playwright: 'ink pg', artisan: 'brass gm',
+    music_master: 'star no', fashion_designer: 'sakura cf', master_prima_donna: 'sakura no',
+    administrator: 'sky pg', constable: 'steel st', nurse: 'heart cr', firefighter: 'water dr', postman: 'amber pg', cleaner: 'sky bu', librarian: 'ink pg',
+    guide: 'nature st', counselor: 'heart ht', mayor: 'gold cf',
+    mimic: 'gold pr', dreamwalker: 'sakura st', glitch_artist: 'glitch gl', shadow_puppeteer: 'shadow mn', gambler: 'ruby cd', memory_eater: 'void pg',
+    echo_locator: 'teal kr', soul_bounder: 'bone wi', nomad_archive: 'amber pg', chaos_waker: 'void gl'
+  };
+  // closing shapes per family; a job's three skills take three in a row from a point its id picks, so jobs and lines differ
+  var FIN = { knight: 'cross wave halo sigil shards', warrior: 'wave claw comet pulse xcut', lancer: 'comet fan cross spiral wave', archer: 'rain fan target shards spiral',
+    rogue: 'xcut spiral shards gate claw', mage: 'sigil spiral comet shards cross', summoner: 'gate sigil spiral halo pulse', cleric: 'halo cross rain sigil petals',
+    martial: 'pulse wave fan cross comet', huntsman: 'claw target rain xcut fan', swordsman: 'xcut cross petals rain shards', tactician: 'target rain sigil fan gate',
+    farm: 'petals rain spiral halo', craft: 'pulse shards fan sigil', econ: 'rain shards cross spiral', academic: 'glyphs sigil target spiral',
+    art: 'petals spiral fan rain pulse', social: 'halo pulse fan rain petals', unique: 'shards gate spiral xcut glyphs' };
+  var SUPF = /^(halo|sigil|petals|pulse|spiral|gate|glyphs|rain|cross)$/, SUPL = 'halo sigil petals pulse spiral gate glyphs rain cross'.split(' '), PRI = ['fire', 'holy', 'nature', 'water', 'void', 'sakura'];
+  var RAIN = { archer: 'arrow', huntsman: 'arrow', tactician: 'arrow', swordsman: 'blade', knight: 'blade', lancer: 'blade', warrior: 'blade', cleric: 'lance', mage: 'lance', academic: 'lance', summoner: 'lance', martial: 'lance' };
+  var WORK = /^(till|harvest|sow|carry|hammer|repair|inspect|stir|map|trade|write|orate|survey|dig|sculpt|play|tend|rescue|guide|fish|paint|dance)$/;
+  // how a motif moves: f flutters down, g falls and bounces, r rises, s sprays out and stops; MOS: particle size
+  var MOK = { fe: 'f', pe: 'f', pg: 'f', cd: 'f', lf: 'f', fw: 'f', cf: 'f', wh: 'g', co: 'g', gm: 'g', ge: 'g', ro: 'g', dr: 'g', sd: 'g', sk: 'r', wi: 'r', ht: 'r', no: 'r', ru: 'r', em: 'r', bu: 'r', cr: 'r' },
+    MOP = { f: { g: 2.5, dg: 2.5 }, g: { g: 16, b: 0.4 }, r: { g: -2.5, dg: 2 }, s: { dg: 4 } }, MOS = { st: 3, kr: 2, bu: 2, ln: 3, mo: 2, wi: 2, cr: 2 };
+  // motif sprites at 1x: a digit is a step on the accent ramp (darker with age), x ink, w white, y/Y gold, g/G leaf green
+  var SPR = {
+    fe: ['...01', '..012', '.0123', '.123.', '123..', '.x...', 'x....'], sd: ['11111', '13031', '10001', '13031', '.131.', '..1..'],
+    xc: ['0...2', '.0.2.', '..0..', '.2.0.', '2...0'], mn: ['.012.', '012..', '01...', '01...', '012..', '.012.'], ck: ['.111.', '14041', '14001', '14441', '.111.'],
+    sk: ['.001.', '00011', '0x1x1', '11111', '.1x1.'], pw: ['.1.1.', '1...1', '.111.', '11111', '.111.'], cl: ['0.0.0.', '0.0.0.', '.1.1.1', '.1.1.1', '.2.2.2'],
+    tg: ['..202..', '.2...2.', '2.....2', '0..0..0', '2.....2', '.2...2.', '..202..'], pe: ['01.', '122', '.2.'], pg: ['0001', '0221', '0001', '0221', '1111'],
+    tk: ['0001', '0112', '0112', '1222'], ge: ['1.1.1', '.222.', '12.21', '.222.', '1.1.1'], gm: ['.012.', '01123', '.123.', '..3..'], wh: ['.0.', '121', '.1.', '121', '.2.', '.3.'],
+    fw: ['.1.1.', '11211', '.2y2.', '11211', '.1.1.'], ht: ['11.11', '10111', '11112', '.112.', '..2..'], cd: ['00001', '00301', '03331', '00301', '00001', '11111'],
+    fi: ['1..222.', '.1122x2', '1..222.'],
+    // family crests for an ultimate (drawn with an ink outline)
+    '@knight': ['222202222', '222202222', '000000000', '222202222', '333303333', '.3330333.', '..33033..', '...303...', '....3....'],
+    '@warrior': ['0...4...0', '01.444.10', '011444110', '012444210', '01.444.10', '0...4...0', '....4....', '....4....', '...444...'],
+    '@lancer': ['....0....', '...010...', '..01210..', '..01210..', '...121...', '..yy4yy..', '....4....', '....4....', '....4....'],
+    '@archer': ['...3.....', '..31.....', '.3.1.....', '3.21...1.', '322122200', '3.21...1.', '.3.1.....', '..31.....', '...3.....'],
+    '@rogue': ['......0..', '..00.101.', '.01..101.', '01...101.', '01...101.', '01..33333', '.01...4..', '..00..4..', '......3..'],
+    '@mage': ['......1..', '.....12..', '....122..', '....123..', '...1223..', '...1233..', '..yyyyyy.', '011223334'],
+    '@summoner': ['...111...', '.1100011.', '1002y2001', '102yxy201', '1002y2001', '.1100011.', '...111...'],
+    '@cleric': ['.y.102.y.', '...102...', '111101111', '000000000', '222202222', '...102...', '...102...', '...102...', '...102...'],
+    '@martial': ['....3....', '...333...', '...323...', '..32123..', '.3211123.', '.3210123.', '.3210123.', '..32123..', '...333...'],
+    '@huntsman': ['0..0..0..', '0..0..0..', '.0..0..0.', '.0..0..0.', '.1..1..1.', '..1..1..1', '..1..1..1', '..2..2..2'],
+    '@swordsman': ['....0....', '...102...', '...102...', '...102...', '...102...', '.yyyyyyy.', '....4....', '....4....', '...yyy...'],
+    '@tactician': ['.11.1.11.', '.1111111.', '..12221..', '..12221..', '..12221..', '..12221..', '.1122211.', '122233321'],
+    '@farm': ['.gg...gg.', 'ggGg.gGgg', '.gGGgGGg.', '....G....', '....G....', '..YYYYY..'],
+    '@craft': ['...1.1...', '.1111111.', '..12221..', '1122.2211', '.12...21.', '1122.2211', '..12221..', '.1111111.', '...1.1...'],
+    '@econ': ['..01112..', '.0011222.', '001122233', '.1122233.', '..12233..', '...223...', '....3....'],
+    '@academic': ['11.....11', '0011.1100', '0222x2220', '0000x0000', '0222x2220', '0000x0000', '1111x1111'],
+    '@art': ['..111111.', '..1....1.', '..1....1.', '..1....1.', '001..001.', '011..011.'],
+    '@social': ['.11...11.', '1011.1112', '111111112', '111111122', '.1111122.', '..11122..', '...122...', '....2....'],
+    '@unique': ['....0....', '.0..1..0.', '..1.1.1..', '...121...', '011202110', '...121...', '..1.1.1..', '.0..1..0.', '....0....']
+  }, SPP = {}, FIXC = null;
 
   // ---------------- small helpers ----------------
   function oExpo(t) { return t >= 1 ? 1 : 1 - Math.pow(2, -10 * t); }
@@ -209,11 +296,14 @@ O.skillfx = (function () {
     for (i = 2; i < p.length; i += 2) tline(p[i - 2], p[i - 1], p[i], p[i + 1], 1, ru[0], a);
   }
   function orb(x, y, r, ru, a) { disc(x, y, r + 1.3, ru[3], a * 0.55); disc(x, y, r, ru[2], a); disc(x - r * 0.22, y - r * 0.22, r * 0.62, ru[1], a); disc(x - r * 0.3, y - r * 0.3, Math.max(0.5, r * 0.3), ru[0], a); }
-  function circle(x, y, r, rot, ru, a, hot) { // a ground magic circle (flat ellipse): two rings, rotating ticks, a hexagram, glyph dots
-    var ry = r * 0.32, s = hot ? 1 : 0, i, an, c, sn, t2;
-    ring(x, y, r, ry, 2, ru[Math.max(0, 1 - s)], a); ring(x, y, r * 0.8, ry * 0.8, 1, ru[2 - s], a);
-    for (i = 0; i < 20; i++) { an = rot + i * 0.31416; c = Math.cos(an); sn = Math.sin(an); line(x + c * r * 0.82, y + sn * ry * 0.82, x + c * r * (i % 2 ? 0.92 : 0.98), y + sn * ry * (i % 2 ? 0.92 : 0.98), ru[i % 2 ? 3 : 1], a); }
-    for (t2 = 0; t2 < 2; t2++) { var b = -rot * 0.6 + t2 * 1.0472; for (i = 0; i < 3; i++) { var a0 = b + i * 2.0944, a1 = a0 + 2.0944; line(x + Math.cos(a0) * r * 0.78, y + Math.sin(a0) * ry * 0.78, x + Math.cos(a1) * r * 0.78, y + Math.sin(a1) * ry * 0.78, ru[2 - s], a * 0.85); } }
+  // a ground magic circle (flat ellipse): two rings (the outer in the job's accent), rotating ticks, the job's star polygon
+  // (n points: 3 triangle .. 8 octagram; none: a hexagram), glyph dots
+  function circle(x, y, r, rot, ru, a, hot, n, ac) {
+    var ry = r * 0.32, s = hot ? 1 : 0, q = ac || ru, i, an, c, sn;
+    ring(x, y, r, ry, 2, q[Math.max(0, 1 - s)], a); ring(x, y, r * 0.8, ry * 0.8, 1, ru[2 - s], a);
+    for (i = 0; i < 20; i++) { an = rot + i * 0.31416; c = Math.cos(an); sn = Math.sin(an); line(x + c * r * 0.82, y + sn * ry * 0.82, x + c * r * (i % 2 ? 0.92 : 0.98), y + sn * ry * (i % 2 ? 0.92 : 0.98), q[i % 2 ? 3 : 1], a); }
+    var nv = n || 6, stp = nv >= 7 ? 3 : nv >= 5 ? 2 : 1;
+    for (i = 0; i < nv; i++) { var a0 = -rot * 0.6 + i * 6.2832 / nv, a1 = a0 + stp * 6.2832 / nv; line(x + Math.cos(a0) * r * 0.78, y + Math.sin(a0) * ry * 0.78, x + Math.cos(a1) * r * 0.78, y + Math.sin(a1) * ry * 0.78, ru[2 - s], a * 0.85); }
     ring(x, y, r * 0.3, ry * 0.3, 1, ru[1], a * 0.8);
     for (i = 0; i < 6; i++) { an = -rot * 0.5 + i * 1.0472; blk(x + Math.cos(an) * r * 0.9, y + Math.sin(an) * ry * 0.9, 2, ru[0], a); }
   }
@@ -273,6 +363,12 @@ O.skillfx = (function () {
       case 'co': { var cw = Math.round(Math.abs(Math.cos(p.t * 14 + p.ro)) * 2); for (i = -cw; i <= cw; i++) { pp(x + i, y - 1, ru[i < 0 ? 1 : 2], fa); pp(x + i, y, ru[3], fa); pp(x + i, y + 1, ru[4], fa); } dirty(x - 2, y - 1, x + 2, y + 1); break; }
       case 'px': blk(x, y, s, c, fa); break;
       case 'wi': r = s * (0.6 + u * 0.6); disc(x + Math.sin(p.t * 9 + p.ro) * 2, y, r, c, fa * 0.85); break;
+      case 'kr': r = s * (1 + u * 3); ring(x, y, r, r * 0.7, 1, c, fa); break; // a ki ring
+      case 'cf': { var cc = RU[PRI[Math.floor(Math.abs(p.ro) * 10) % 6]][Math.sin(p.t * 20 + p.ro) > 0 ? 1 : 3]; dirty(x - 1, y - 1, x + 1, y + 1); pp(x, y, cc, fa); if (Math.sin(p.t * 17 + p.ro * 3) > 0) pp(x + 1, y, cc, fa); else pp(x, y + 1, cc, fa); break; } // confetti
+      case 'pr': { var pc = RU[PRI[Math.floor(p.t * 12 + Math.abs(p.ro) * 3) % 6]]; tri(x - 2, y + 1, x + 2, y + 1, x, y - 2, pc[1], fa); pp(x, y - 1, pc[0], fa); break; } // a prism shard
+      case 'gl': if (Math.random() < 0.8) { var gw = 3 + Math.floor(Math.abs(p.ro) * 7) % 6; dirty(x - 1, y - 1, x + gw + 1, y + 1); for (i = 0; i < gw; i++) { pp(x + i, y, RU.glitch[2], fa); pp(x + i + 1, y + 1, RU.glitch[3], fa); } } break; // glitch bars
+      case 'bl': { var bc = Math.cos(p.ro), bs = Math.sin(p.ro), bL = 2 + s * 2; tline(x - bc * bL, y - bs * bL, x + bc * bL, y + bs * bL, 1, ru[2], fa); pp(Math.round(x + bc * bL), Math.round(y + bs * bL), ru[0], fa); break; } // a blade sliver
+      default: if (SPR[p.k]) sprite(p.k, x, y, ru, ci + 1, fa, p.vr ? Math.sin(p.ro) < 0 : p.vx < 0, 0); // a motif sprite, tumbling (a step darker: its hue reads)
     }
   }
   function drawParts(ly) { for (var i = 0; i < P.length; i++) { var p = P[i]; if (p.L === ly && !(p.dl > 0)) drawPart(p); } }
@@ -297,6 +393,38 @@ O.skillfx = (function () {
     }
   }
 
+  // ---------------- job signature: accent, sprites, motif bursts ----------------
+  function hsh(t) { var h = 7, i; for (i = 0; i < t.length; i++) h = ((h << 5) - h + t.charCodeAt(i)) | 0; return h >>> 0; }
+  function acc(I, i) { return I.ac === 'prism' ? RU[PRI[(i == null ? Math.floor(Math.random() * 6) : i) % 6]] : RU[I.ac] || I.ru; } // prism: a rainbow, item by item
+  function ach(I) { return I.ac === 'prism' ? RH.holy : RH[I.ac] || I.rh; }
+  function aci(e, i) { return e.I.ac === 'prism' ? RU[PRI[i % 6]] : e.ac; }
+  function parse(rows) {
+    var h = rows.length, w = rows[0].length, d = [], i, j, ch;
+    for (j = 0; j < h; j++) for (i = 0; i < w; i++) { ch = rows[j].charAt(i); d.push(ch === '.' ? -1 : ch === 'x' ? -2 : ch === 'w' ? -3 : ch === 'y' ? -4 : ch === 'Y' ? -5 : ch === 'g' ? -6 : ch === 'G' ? -7 : +ch); }
+    return { w: w, h: h, d: d };
+  }
+  function sv(s, i, j, fx) { return i < 0 || j < 0 || i >= s.w || j >= s.h ? -1 : s.d[j * s.w + (fx ? s.w - 1 - i : i)]; }
+  // a sprite centred on (x, y) px; sh darkens it along the ramp, fx mirrors it, ol draws an ink outline round it
+  function sprite(k, x, y, ru, sh, a, fx, ol, sc) { // sc: whole-pixel scale (the crest draws at 2)
+    var s = SPP[k] || (SPP[k] = parse(SPR[k])), n = ru.length - 1, o = ol ? 1 : 0, z = sc || 1, i, j, v;
+    if (!FIXC) FIXC = [0, 0, INK, RU.steel[0], RU.gold[2], RU.gold[4], RU.nature[2], RU.nature[4]];
+    x = Math.round(x - s.w * z / 2); y = Math.round(y - s.h * z / 2); dirty(x - z, y - z, x + (s.w + 1) * z, y + (s.h + 1) * z);
+    function px(i, j, c) { for (var q = 0; q < z * z; q++) pp(x + i * z + q % z, y + j * z + Math.floor(q / z), c, a); }
+    for (j = -o; j < s.h + o; j++) for (i = -o; i < s.w + o; i++) {
+      v = sv(s, i, j, fx);
+      if (v === -1) { if (o && (sv(s, i - 1, j, fx) !== -1 || sv(s, i + 1, j, fx) !== -1 || sv(s, i, j - 1, fx) !== -1 || sv(s, i, j + 1, fx) !== -1)) px(i, j, INK); continue; }
+      px(i, j, v < 0 ? FIXC[-v] : ru[Math.max(0, Math.min(n, v + sh))]);
+    }
+  }
+  function motif(I, x, y, n, v, o) { // n of the job's own motif particles flying out of (x, y) m at up to v m/s
+    var k = I.mo || 'st', ph = MOP[MOK[k] || 's'], i, key;
+    for (i = 0; i < n; i++) {
+      var an = Math.random() * 6.2832, sp = v * rnd(0.35, 1), q = { c0: 0, cs: 2, dg: ph.dg || 0, g: ph.g || 0, b: ph.b || 0, vr: rnd(-9, 9) };
+      if (o) for (key in o) q[key] = o[key];
+      part(k, x, y, Math.cos(an) * sp, Math.sin(an) * sp - (q.g > 0 ? 3 : 0), rnd(0.55, 0.95), MOS[k] || 1, acc(I), q);
+    }
+  }
+
   // ---------------- per-skill look ----------------
   function info(id, weapon) {
     var key = id + '|' + (weapon === undefined ? '?' : weapon == null ? '' : weapon), I = INFO[key]; // '?': weapon unknown, no motion composed
@@ -313,7 +441,34 @@ O.skillfx = (function () {
     I = INFO[key] = { id: id, el: el, ru: RU[el], rh: RH[el], arch: arch, base: O.rig.base(weapon), p: p, sc: 1 + (tier - 1) * 0.15, work: job.kind === 'special', fx: fx,
       up: /^(nova|heal|summon|rally|ward)$/.test(arch), ps: el === 'earth' ? 'rock' : /투척|던져|투창|단검|표창|부메랑|비수/.test(t) ? 'blade' : /화살|사격|저격|연사|속사|난사|석궁|활시위|궁술|화살비/.test(t) || /archer|huntsman/.test(job.family) ? 'arrow' : 'orb' };
     I.circ = !I.work && (I.up || arch === 'place' || /^(bolt|tome)$/.test(I.base)); // casters and rituals draw a circle; fighters flare an aura
+    sig(I, s, job, weapon);
     return I;
+  }
+  // the job's signature: accent ramp + motif (its line's, or its own for special jobs), the family crest, and a closing shape
+  // per skill (a1..a3 differ); fm says when it plays: rel at the release, hand at the hand, hit on the first hit, proj on landing
+  function supOf(arch) { return /^(nova|heal|summon|rally|ward|roar|vanish|blink|place)$/.test(arch) || WORK.test(arch); }
+  function finOf(L, sup, st, used) { // the slot's family shapes from its start, first one an earlier slot left free; then any support shape
+    var l = sup ? L.filter(function (f) { return SUPF.test(f); }) : L, i, f;
+    for (i = 0; i < l.length; i++) { f = l[(st + i) % l.length]; if (!used[f]) return f; }
+    for (i = 0; i < SUPL.length; i++) { f = SUPL[(st + i) % SUPL.length]; if (!used[f]) return f; }
+    return 'pulse';
+  }
+  function sig(I, s, job, weapon) {
+    var ln = job, g = 0, J = O.prog.jobById; while (ln && ln.tier > 2 && ln.parent && J[ln.parent] && g++ < 9) ln = J[ln.parent];
+    var sg = (SIG[job.id] || (ln && SIG[ln.id]) || 'gold st').split(' '), fam = job.family || 'unique', h = hsh(job.id || s.id || ''), m = /\.a(\d)$/.exec(s.id || ''), ix = m ? +m[1] - 1 : 0;
+    var sup = supOf(I.arch), L = (FIN[fam] || FIN.unique).split(' '), k = job.id + '|' + (weapon === undefined ? '?' : I.base), F = JF[k];
+    if (!F && m && job.id) { // a job's three skills close differently: in slot order, each takes its first shape the earlier slots left free
+      F = JF[k] = []; var used = {};
+      [1, 2, 3].forEach(function (a) {
+        var sid = job.id + '.a' + a, x = byId[sid], ar = sid === s.id ? I.arch : null, f;
+        if (!x) { F.push(null); return; }
+        if (!ar) { if (weapon !== undefined) O.motion.anims(sid, weapon); var xf = O.skillparse.get(x); ar = O.motion.arch(sid) || (xf.projectile ? 'shot' : xf.radius ? 'nova' : 'power'); }
+        f = finOf(L, supOf(ar), h + a - 1, used); used[f] = 1; F.push(f);
+      });
+    }
+    I.ac = sg[0]; I.mo = sg[1]; I.fam = FIN[fam] ? fam : 'unique'; I.h = h; I.v = (h >>> 5) % 5; I.n = 3 + (h >>> 9) % 6; I.ult = ix === 2;
+    I.fin = (F && F[ix]) || finOf(L, sup, h + ix, {}); I.name = s.name || ''; I.jobName = job.name || '';
+    I.fm = sup ? 'rel' : I.fx.projectile ? (I.fx.radius ? 'proj' : 'hand') : 'hit';
   }
   function plain(el) { var k = ELK[el] || 'steel'; return { el: k, ru: RU[k], rh: RH[k], arch: 'power', base: 'slash', p: 1, sc: 1, fx: {}, ps: 'orb' }; }
 
@@ -329,7 +484,7 @@ O.skillfx = (function () {
     if (e.circ && a < e.cd + 0.4) { // the magic circle at the feet: far half behind the caster, near half in front
       var fade = ch ? 1 : 1 - (a - e.cd) / 0.4, rr = (22 + 7 * p) * I.sc * oBack(a / 0.22) * (ch ? 1 : 1 + (a - e.cd) * 0.3);
       CH = ly ? 1 : -1; CY = gy; AL = e.al;
-      circle(gx, gy, rr, a * (1.1 + 0.45 * p) * dir, ru, fade * 0.95, !ch);
+      circle(gx, gy, rr, a * (1.1 + 0.45 * p) * dir, ru, fade * 0.95, !ch, I.n, acc(I, 0));
       CH = 0;
       if (ly === 0) lit(rh[2], 70 + 24 * p, gx, gy - 8, 0.7 * fade); else glow(rh[2], rr * 0.9, gx, gy - 2, 0.35 * fade);
     }
@@ -344,7 +499,7 @@ O.skillfx = (function () {
       e.acc = (e.acc || 0) + ST.dt * (26 + 14 * p);
       for (; e.acc >= 1; e.acc--) { // energy converging on the hand
         var an = Math.random() * 6.2832, dd = rnd(0.9, 1.7) + p * 0.25, cs = Math.cos(an), sn = Math.sin(an);
-        part(Math.random() < 0.25 ? 'st' : 'mo', hx + cs * dd, hy + sn * dd, -cs * dd / 0.3, -sn * dd / 0.3, 0.3, Math.random() < 0.3 ? 2 : 1, ru, { c0: 3, cs: -3 });
+        part(Math.random() < 0.25 ? 'st' : 'mo', hx + cs * dd, hy + sn * dd, -cs * dd / 0.3, -sn * dd / 0.3, 0.3, Math.random() < 0.3 ? 2 : 1, Math.random() < 0.35 ? acc(I) : ru, { c0: 3, cs: -3 });
       }
       if (I.el === 'bolt' && Math.random() < 0.6) { var rb = rng(Math.random() * 1e9); boltDraw(boltPts(hxs, hys, hxs + rnd(-14, 14), hys + rnd(-14, 14), 3, 0.7, rb), ru, 0.9, 1); }
       if (p >= 2 && Math.random() < ST.dt * (10 + 8 * p)) part('ln', x + rnd(-0.45, 0.45), y - rnd(0, 1.5), 0, -rnd(3, 5), 0.3, 3 + p, ru, { c0: 1, cs: 3 }); // rising aura
@@ -362,15 +517,18 @@ O.skillfx = (function () {
       part('fl', x + sd * rnd(0.15, 0.4) * (1 - hh * 0.4), g - hh * 1.5, sd * rnd(0, 0.5), -rnd(2.5, 4.5) * (0.7 + 0.3 * k), rnd(0.2, 0.34), rnd(1.5, 2.2 + 0.5 * p), ru, { c0: 1, cs: 5, dg: 2, L: Math.random() < 0.4 ? 0 : 1 });
     }
     if (p >= 3 && Math.random() < ST.dt * 14) part('sp', x + rnd(-0.5, 0.5), g - rnd(0, 0.3), rnd(-1, 1), -rnd(6, 10), 0.25, 1, ru, { c0: 0, cs: 3, dg: 3 }); // sparks shooting up
+    if (Math.random() < ST.dt * (4 + 3 * p)) motif(I, x + rnd(-0.5, 0.5), g - rnd(0.3, 1.6), 1, 1.5);
     lit(I.rh[3], 70 + 20 * p, gx, gy - 20, 0.5 * k);
   }
   function release(e, hx, hy, x, y, dir) {
-    var I = e.I, ru = I.ru, p = I.p, ar = I.arch, gy = gnd(x, y), i;
+    var I = e.I, ru = I.ru, p = I.p, ar = I.arch, gy = gnd(x, y), i, pk = e.id + '|' + I.id, pd = PEND[pk], wk = I.work || WORK.test(ar);
     SA = e.al;
     add({ f: fxFlash, x: hx, y: hy, d: 0.24, r: 5 + 3 * p, I: I, al: e.al });
     burst('sp', hx, hy, 4 + 2 * p, 4, 9, 0.2, 1, ru, { dg: 5, c0: 0, cs: 3 });
+    motif(I, hx, hy, 4 + 2 * p, 3); // the job's own motif off the hand
     if (e.mine && p >= 3) { R.shake(2.5, 0.3); R.punch(0.03, 0.5, 0.18); } else if (e.mine && p >= 2) R.shake(1, 0.12);
-    if (I.work) return workFx(I, hx, hy, x, gy, dir);
+    if (pd && (pd.m === 'rel' || pd.m === 'hand')) { delete PEND[pk]; if (pd.m === 'hand') finish(I, hx + dir * 0.8, hy, dir, e.al, e.mine, 0.7); else finish(I, x + dir * (wk ? 0.9 : 0.2), y - 1.1, dir, e.al, e.mine, 1); }
+    if (wk) return workFx(I, hx, hy, x, gy, dir);
     switch (ar) {
       case 'heal':
         add({ f: fxPillar, x: x, y: gy, d: 0.8, w: 5 + 2 * p, h: 70 + 16 * p, I: I });
@@ -416,18 +574,48 @@ O.skillfx = (function () {
         for (i = 0; i < 3 + p; i++) part('st', hx + rnd(-0.3, 0.3), hy + rnd(-0.4, 0.2), 0, 0, rnd(0.15, 0.3), 3 + p, ru, { c0: 0, cs: 2, dl: i * 0.03 });
     }
   }
-  // special jobs: a small flourish that says what the work is
+  // special jobs (and work arches): a themed flourish that says what the work is, in the job's accent
+  function gilt(I) { return { ru: RU.gold, rh: RH.gold, p: I.p, el: 'gold', sc: 1 }; }
   function workFx(I, hx, hy, x, gy, dir) {
-    var ar = I.arch, i;
-    if (/^(till|dig|sow|harvest|tend|rescue|carry)$/.test(ar)) { burst('ro', x + dir * 0.7, gy - 0.1, 6, 1.5, 4, 0.7, 2, RU.earth, { g: 20, b: 0.3, L: 0, up: 3 }); burst('lf', x + dir * 0.6, gy - 0.5, 6, 1, 3, 0.9, 1, RU.nature, { g: 2, dg: 2, up: 2 }); }
-    else if (/^(hammer|repair|sculpt)$/.test(ar)) { burst('sp', hx + dir * 0.3, hy + 0.3, 14, 4, 11, 0.35, 1, RU.hot, { g: 18, dg: 1, c0: 0, cs: 4, up: 3 }); part('st', hx + dir * 0.3, hy + 0.3, 0, 0, 0.2, 6, RU.hot, { cs: 2 }); }
-    else if (ar === 'stir') { burst('bu', hx, hy, 8, 0.4, 1.4, 0.7, 2, RU.jade, { c0: 1, cs: 3, up: 1.5 }); burst('pu', hx, hy - 0.3, 4, 0.3, 0.9, 0.8, 3, RU.smoke, { c0: 0, cs: 2, up: 1 }); }
-    else if (ar === 'trade') { for (i = 0; i < 8; i++) part('co', hx, hy, rnd(-2, 2), -rnd(4, 7), rnd(0.6, 0.9), 1, RU.gold, { g: 18, b: 0.45, dl: i * 0.04 }); }
-    else if (/^(play|dance|orate|guide)$/.test(ar)) { for (i = 0; i < 6; i++) part('no', hx + rnd(-0.4, 0.4), hy - 0.2, rnd(-0.8, 0.8), -rnd(1.2, 2.4), rnd(0.8, 1.2), 1, i % 2 ? RU.holy : RU.void, { c0: 1, cs: 2, dl: i * 0.08 }); }
-    else if (ar === 'paint') { var pal = ['fire', 'water', 'nature', 'holy', 'void']; for (i = 0; i < 12; i++) part('dr', hx, hy, dir * rnd(1, 4), -rnd(1, 4), rnd(0.5, 0.8), 1, RU[pal[i % 5]], { g: 14, b: 1 }); }
-    else if (ar === 'fish') burst('dr', x + dir * 2.5, gy - 0.1, 10, 1, 3.5, 0.6, 1, RU.water, { g: 16, b: 1, up: 3 });
-    else { for (i = 0; i < 5; i++) part('ru', hx + rnd(-0.5, 0.5), hy, 0, -rnd(0.8, 1.6), rnd(0.7, 1), 1, I.ru, { c0: 1, cs: 2, dl: i * 0.06 }); }
-    part('st', hx, hy, 0, 0, 0.25, 5, I.ru, { c0: 0, cs: 2 });
+    var ar = I.arch, ac = acc(I), fx0 = x + dir * 0.9, i;
+    if (/^(till|dig|sow|harvest|tend)$/.test(ar)) { // the soil turns, sprouts push up and bloom; harvest also sweeps gold
+      add({ f: fxGRing, x: fx0, y: gy, d: 0.5, r: 52, I: I });
+      burst('ro', fx0, gy - 0.1, 10, 1.5, 4.5, 0.7, 2, RU.earth, { g: 20, b: 0.3, L: 0, up: 3 });
+      add({ f: fxSprout, x: fx0, y: gy, d: 1.2, n: 5 + I.p, seed: Math.floor(Math.random() * 1e9), I: I });
+      if (ar === 'harvest') { slashFx(x + dir * 0.4, gy - 0.7, dir, gilt(I), 'sweep', 1.5, 0, SA); for (i = 0; i < 6; i++) part('wh', fx0 + rnd(-0.6, 0.6), gy - 0.6, rnd(-2, 2), -rnd(3, 5), rnd(0.7, 1), 1, RU.gold, { g: 14, b: 0.3, vr: rnd(-8, 8) }); }
+    } else if (/^(hammer|repair|sculpt)$/.test(ar)) { // a spark fountain, a hot ring, gears flying
+      burst('sp', hx + dir * 0.3, hy + 0.3, 24, 4, 13, 0.45, 1, RU.hot, { g: 18, dg: 1, c0: 0, cs: 4, up: 5 });
+      add({ f: fxFist, x: hx + dir * 0.3, y: hy + 0.3, dir: dir, d: 0.3, ru: RU.hot, rh: RH.hot, ac: ac, p: I.p });
+      for (i = 0; i < 3; i++) part('ge', hx + dir * 0.3, hy, rnd(-2, 2), -rnd(3, 5), rnd(0.6, 0.9), 1, ac, { g: 12, vr: rnd(-8, 8), c0: 0, cs: 2 });
+    } else if (ar === 'stir') { // a bubble column and a potion spiral
+      for (i = 0; i < 14; i++) part('bu', hx + rnd(-0.2, 0.2), hy, rnd(-0.3, 0.3), -rnd(1.5, 3), rnd(0.6, 1), rnd(1, 2.5), ac, { c0: 1, cs: 3, dl: i * 0.03 });
+      for (i = 0; i < 12; i++) { var an = i * 0.9; part('mo', hx + Math.cos(an) * 0.3, hy - i * 0.06, -Math.sin(an) * 2, -2.2, 0.6, 2, i % 2 ? ac : I.ru, { c0: 0, cs: 3, dl: i * 0.02 }); }
+      burst('pu', hx, hy - 0.3, 5, 0.3, 0.9, 0.8, 3, RU.smoke, { c0: 0, cs: 2, up: 1 });
+    } else if (ar === 'trade') { // a coin fountain, gem glints, a gold ring
+      for (i = 0; i < 16; i++) part('co', hx, hy, rnd(-2.5, 2.5), -rnd(4, 8), rnd(0.7, 1), 1, RU.gold, { g: 18, b: 0.45, dl: i * 0.025 });
+      for (i = 0; i < 5; i++) part('gm', hx + rnd(-0.6, 0.6), hy - rnd(0, 0.8), 0, -rnd(0.5, 1), rnd(0.6, 0.9), 1, ac, { c0: 0, cs: 2, dl: 0.1 + i * 0.05 });
+      add({ f: fxGRing, x: x, y: gy, d: 0.55, r: 56, I: gilt(I) });
+    } else if (/^(play|dance|orate|guide)$/.test(ar)) { // a ring of notes, sound waves, confetti
+      for (i = 0; i < 10; i++) { var an2 = i * 0.628; part('no', hx + Math.cos(an2) * 0.4, hy + Math.sin(an2) * 0.4, Math.cos(an2) * 2.2, Math.sin(an2) * 2.2 - 1, rnd(0.8, 1.2), 1, i % 2 ? ac : I.ru, { dg: 1.5, c0: 1, cs: 2, dl: i * 0.03 }); }
+      add({ f: fxWaves, x: hx, y: hy, dir: dir, d: 0.7, I: I, ac: ac });
+      burst('cf', hx, hy - 0.4, 12, 2, 5, 0.9, 1, ac, { g: 6, dg: 2, up: 3 });
+    } else if (ar === 'paint') { // a rainbow splash and a brush stroke
+      for (i = 0; i < 18; i++) part('dr', hx, hy, dir * rnd(1, 5), -rnd(1, 5), rnd(0.5, 0.8), 1, RU[PRI[i % 6]], { g: 14, b: 1 });
+      add({ f: fxBrush, x: hx, y: hy, dir: dir, d: 0.6 });
+    } else if (ar === 'fish') { // a splash column, ripples, a fish leaping out
+      burst('dr', x + dir * 2.5, gy - 0.1, 16, 1, 4, 0.7, 1, RU.water, { g: 16, b: 1, up: 4 });
+      add({ f: fxGRing, x: x + dir * 2.5, y: gy, d: 0.6, r: 30, I: { ru: RU.water, rh: RH.water } });
+      part('fi', x + dir * 2.5, gy - 0.2, -dir * rnd(1.5, 2.5), -rnd(6, 8), 0.9, 1, RU.sky, { g: 16, c0: 1, cs: 1 });
+    } else if (/^(inspect|survey|map)$/.test(ar)) add({ f: fxScan, x: x + dir * 0.6, y: gy, dir: dir, d: 0.8, I: I, ac: ac }); // a scan over a grid, a reticle
+    else if (ar === 'write') { // a line of glyphs floating up, loose pages
+      for (i = 0; i < 7; i++) part('ru', hx + dir * (i * 0.25 - 0.4), hy - 0.2, 0, -rnd(1, 1.6), rnd(0.8, 1.1), 1, ac, { c0: 0, cs: 2, dl: i * 0.05 });
+      for (i = 0; i < 4; i++) part('pg', hx, hy, rnd(-2, 2), -rnd(1, 3), rnd(0.8, 1.1), 1, RU.ink, { g: 2.5, dg: 2.5, vr: rnd(-8, 8), dl: i * 0.06 });
+    } else if (/^(carry|rescue)$/.test(ar)) { // a stomp, strain lines, hearts (or crosses)
+      impactLite(x, gy, I, SA);
+      for (i = 0; i < 8; i++) part('ln', x + rnd(-0.5, 0.5), gy - rnd(0, 1.5), 0, -rnd(6, 10), 0.25, 4, ac, { c0: 1, cs: 3, dl: i * 0.02 });
+      for (i = 0; i < 4; i++) part(ar === 'rescue' ? 'cr' : 'ht', x + rnd(-0.4, 0.4), gy - 1.6, rnd(-1, 1), -rnd(1, 2), rnd(0.7, 1), 2, ar === 'rescue' ? RU.holy : RU.heart, { c0: 0, cs: 2, dl: 0.1 + i * 0.06 });
+    } else { for (i = 0; i < 6; i++) part('ru', hx + rnd(-0.5, 0.5), hy, 0, -rnd(0.8, 1.6), rnd(0.7, 1), 1, ac, { c0: 1, cs: 2, dl: i * 0.06 }); add({ f: fxGRing, x: x, y: gy, d: 0.5, r: 40, I: I }); }
+    part('st', hx, hy, 0, 0, 0.3, 6, ac, { c0: 0, cs: 2 });
   }
   function fxFlash(e, a, ly) {
     if (ly !== 1) return;
@@ -519,7 +707,7 @@ O.skillfx = (function () {
     if (pt >= 0.98) return;
     var x = X(e.x), y = Y(e.y), T = e.T * (1 - pt * 0.55), sh = pt * 2.2, ru = e.ru;
     AL = e.al;
-    if (!low) crescent(x, y, e.R * 0.82, T * 0.55, e.a0, e.a1, Math.max(0, pt - 0.04), ph * 0.9, e.sq, e.tl, e.dir, e.sp, ru, 2 + sh, 0.55); // the echo
+    if (!low) crescent(x, y, e.R * 0.82, T * 0.55, e.a0, e.a1, Math.max(0, pt - 0.04), ph * 0.9, e.sq, e.tl, e.dir, e.sp, e.ac || ru, 1 + sh, 0.55); // the echo, in the job's accent
     crescent(x, y, e.R, T, e.a0, e.a1, pt, ph, e.sq, e.tl, e.dir, e.sp, ru, sh, 1);
     if (a < e.sw + hold) { var hp = arcPt(e, e.a0 + (e.a1 - e.a0) * ph, e.R - 2); star(x + hp[0], y + hp[1], 4 + e.p, ru[0], 1); glow(e.rh[1], 14 + 5 * e.p, x + hp[0], y + hp[1], 0.8); }
     glow(e.rh[3], e.R * 1.1, x, y, 0.45 * (1 - pt));
@@ -529,7 +717,7 @@ O.skillfx = (function () {
     if (flip) { a0 = -a0; a1 = -a1; tl = -tl; }
     if (pre === 'flurry') { tl += rnd(-0.6, 0.6); if (Math.random() < 0.5) { var t = a0; a0 = a1; a1 = t; } }
     var Rp = R0 * PX * P8[4], e = add({ f: fxSlash, x: x, y: y, dir: dir, R: Rp, T: Rp * P8[5] * (0.9 + 0.08 * I.p), a0: a0, a1: a1, sq: P8[2], tl: tl, sp: spin || 0, sw: P8[6], tr: P8[7] + 0.03 * I.p, d: P8[6] + 0.05 + P8[7] + 0.03 * I.p,
-      ru: I.ru, rh: I.rh, p: I.p, al: al });
+      ru: I.ru, rh: I.rh, ac: acc(I), p: I.p, al: al });
     // sparks thrown off along the arc, tangent to the sweep
     var n = 5 + 3 * I.p, sg = a1 > a0 ? 1 : -1;
     for (var i = 0; i < n; i++) {
@@ -553,7 +741,7 @@ O.skillfx = (function () {
     AL = e.al;
     streak(x, y, x + e.dir * L * 0.78, y, 0.6, w, ru, (1 - fade) * 2, 1.5, 1);
     streak(x + e.dir * L * 0.78, y, tip, y, w, 0.3, ru, (1 - fade) * 2, 0, 1);
-    if (k < 0.5) { var rr = 3 + 12 * oExpo(k * 2); ring(tip, y, rr * 0.5, rr, 1, ru[1 + Math.floor(k * 6)], 1 - k * 2); star(tip, y, 6 + e.p * 2, ru[0], 1 - k); }
+    if (k < 0.5) { var rr = 3 + 12 * oExpo(k * 2); ring(tip, y, rr * 0.5, rr, 1, (e.ac || ru)[1 + Math.floor(k * 6)], 1 - k * 2); star(tip, y, 6 + e.p * 2, ru[0], 1 - k); }
     glow(e.rh[1], 18, tip, y, fade * 0.8);
   }
   function fxFist(e, a, ly) { // a martial impact: flash, a burst star, a ring, speed lines along the blow
@@ -561,7 +749,7 @@ O.skillfx = (function () {
     var k = a / e.d, x = X(e.x), y = Y(e.y), ru = e.ru, i;
     AL = e.al;
     if (k < 0.2) disc(x, y, 8 + 2 * e.p, ru[0], 1);
-    var r = 6 + (20 + 6 * e.p) * oExpo(k * 1.5); ring(x, y, r, r, Math.max(1, 3 - k * 3), ru[1 + Math.floor(k * 4)], 1 - k);
+    var r = 6 + (20 + 6 * e.p) * oExpo(k * 1.5); ring(x, y, r, r, Math.max(1, 3 - k * 3), (e.ac || ru)[1 + Math.floor(k * 4)], 1 - k);
     for (i = 0; i < 8; i++) { var an = i * 0.785 + 0.39, r0 = r * 0.5, r1 = r * (i % 2 ? 1.2 : 1.6); tline(x + Math.cos(an) * r0, y + Math.sin(an) * r0, x + Math.cos(an) * r1, y + Math.sin(an) * r1, k < 0.3 ? 2 : 1, ru[i % 2 ? 2 : 0], 1 - k); }
     for (i = 0; i < 4; i++) line(x - e.dir * (10 + i * 4), y - 8 + i * 5, x - e.dir * (26 + i * 6 + 20 * k), y - 8 + i * 5, ru[2], (1 - k) * 0.8);
     glow(e.rh[1], 24 + 6 * e.p, x, y, 1 - k);
@@ -748,6 +936,234 @@ O.skillfx = (function () {
     return e;
   }
 
+  // ---------------- signature finishers: each skill's own closing shape, in its job's accent ----------------
+  var FD = { cross: 0.5, petals: 0.7, shards: 0.55, spiral: 0.65, sigil: 0.75, rain: 0.75, wave: 0.6, xcut: 0.5, claw: 0.5, halo: 0.85, comet: 0.8, gate: 0.9, fan: 0.5, target: 0.7, pulse: 0.65, glyphs: 0.75 };
+  function finish(I, x, y, dir, al, mine, s) { // spawns it centred at (x, y) m; s scales it; an ultimate's is half again as big
+    if (!I.fin) return;
+    var u = I.ult, c = (16 + 7 * I.p) * I.sc * (s || 1) * (u ? 1.45 : 1);
+    SA = al;
+    add({ f: fxFin, fin: I.fin, x: x, y: y, gy: gnd(x, y + 1), dir: dir || 1, I: I, ac: acc(I), c: c, d: (FD[I.fin] || 0.6) * (u ? 1.25 : 1), al: al, seed: Math.floor(Math.random() * 1e9), hit: {} });
+    motif(I, x, y, Math.round((6 + 2 * I.p) * (u ? 2 : 1) * (s || 1)), 3 + I.p);
+    if (u) { burst('sp', x, y, 16, 5, 13, 0.3, 1, acc(I), { dg: 4, c0: 0, cs: 3 }); if (mine) { R.shake(3, 0.35); R.punch(0.035, 0.6, 0.2); } }
+  }
+  function rainItem(rk, hx, hy, ux, uy, ra, I, a) { // one falling arrow / blade / light lance / motif, its head at (hx, hy) px
+    if (rk === 'arrow') { line(hx - ux * 14, hy - uy * 14, hx, hy, RU.wood[1], a); tri(hx - uy * 2, hy + ux * 2, hx + uy * 2, hy - ux * 2, hx + ux * 4, hy + uy * 4, ra[0], a);
+      line(hx - ux * 14 - uy * 2, hy - uy * 14 + ux * 2, hx - ux * 11, hy - uy * 11, ra[2], a); line(hx - ux * 14 + uy * 2, hy - uy * 14 - ux * 2, hx - ux * 11, hy - uy * 11, ra[2], a); }
+    else if (rk === 'blade') { streak(hx - ux * 18, hy - uy * 18, hx, hy, 2, 0.4, ra, 0, 0, a); line(hx - ux * 18 - uy * 4, hy - uy * 18 + ux * 4, hx - ux * 18 + uy * 4, hy - uy * 18 - ux * 4, RU.gold[3], a); line(hx - ux * 18, hy - uy * 18, hx - ux * 23, hy - uy * 23, RU.wood[2], a); }
+    else if (rk === 'lance') { streak(hx - ux * 30, hy - uy * 30, hx, hy, 0.3, 2.4, ra, 0, 1.5, a); blk(hx, hy, 2, ra[0], a); }
+    else { line(hx - ux * 12, hy - uy * 12, hx, hy, ra[2], a * 0.6); if (SPR[I.mo]) sprite(I.mo, hx, hy, ra, 0, a, false, 0); else blk(hx, hy, 2, ra[0], a); }
+  }
+  function fxFin(e, a, ly) {
+    var k = Math.min(1, a / e.d), x = X(e.x), y = Y(e.y), gy = Y(e.gy), c = e.c, I = e.I, ac = e.ac, ah = ach(I), ru = I.ru, dir = e.dir, v = I.v || 0, r = rng(e.seed), i, j, an;
+    AL = e.al; SA = e.al;
+    if (ly === 0) { lit(ah[2], c * 2 + 40, x, y, 0.8 * (1 - k)); if (e.fin !== 'halo') return; }
+    switch (e.fin) {
+      case 'cross': { // a lens-flare plus with a thin X; a ring races out
+        var cg1 = oExpo(Math.min(1, k / 0.1)), cfd = 1 - smooth((k - 0.2) / 0.8), cL = c * (0.9 + 1.5 * cg1), cw = (2.2 + 0.7 * I.p) * cfd * (I.ult ? 1.4 : 1);
+        if (cw > 0.35) { streak(x - cL, y, x, y, 0.3, cw, ac, 0, 1.5, 1); streak(x + cL, y, x, y, 0.3, cw, ac, 0, 1.5, 1); streak(x, y - cL * 0.7, x, y, 0.3, cw * 0.8, ac, 0, 1.5, 1); streak(x, y + cL * 0.7, x, y, 0.3, cw * 0.8, ac, 0, 1.5, 1); }
+        var cdl = cL * 0.36 * cfd; if (cdl > 2) { line(x - cdl, y - cdl, x + cdl, y + cdl, ac[1], 1); line(x - cdl, y + cdl, x + cdl, y - cdl, ac[1], 1); }
+        if (k < 0.16) disc(x, y, c * 0.34 * (1 - k / 0.16), ac[0], 1);
+        var crc = c * (0.3 + 1.2 * oExpo(k * 1.8)); ring(x, y, crc, crc, Math.max(1, 2.5 * (1 - k)), ru[1 + Math.floor(k * 4)], 1 - k);
+        glow(ah[1], c * 1.2, x, y, cfd); break;
+      }
+      case 'petals': { // a flower blooms open and turns, then its petals fly off
+        var np = 5 + v % 4, pop = oBack(Math.min(1, k / 0.28)), prt = e.seed % 7 + a * 1.6 * dir, pfd = 1 - smooth((k - 0.55) / 0.3);
+        if (pfd > 0.02) for (i = 0; i < np; i++) {
+          an = prt + i * 6.2832 / np; var pcs = Math.cos(an), psn = Math.sin(an), pL = c * 1.05 * pop, pw = (2.5 + 0.6 * I.p) * pop, pmx = x + pcs * pL * 0.55, pmy = y + psn * pL * 0.55, pa = aci(e, i);
+          if (pL > 4) { streak(x + pcs * pL, y + psn * pL, pmx, pmy, 0.4, pw, pa, 1, 1, pfd); streak(x + pcs * 3, y + psn * 3, pmx, pmy, 0.6, pw, pa, 1, 0.5, pfd); }
+        }
+        if (k < 0.6) { disc(x, y, 3 + I.p * (1 - k), RU.gold[2], 1); disc(x - 1, y - 1, 1.5, RU.gold[0], 1); }
+        if (k > 0.55 && !e.hit.p) { e.hit.p = 1; for (i = 0; i < np * 2; i++) { an = prt + i * 3.1416 / np; part('pe', e.x + Math.cos(an) * c / PX, e.y + Math.sin(an) * c / PX, Math.cos(an) * rnd(2, 5), Math.sin(an) * rnd(2, 5) - 1, rnd(0.6, 1), 1, aci(e, i), { g: 2.5, dg: 2.5, vr: rnd(-9, 9), c0: 0, cs: 2 }); } }
+        glow(ah[2], c * 1.3, x, y, 0.6 * pfd); break;
+      }
+      case 'shards': { // crystal shards burst out of the point, turn, and shatter
+        var ns = 6 + v, sd = c * (0.25 + 1.05 * oExpo(k * 2.2));
+        if (k < 0.72) for (i = 0; i < ns; i++) {
+          an = i * 6.2832 / ns + r() * 0.5 + a * 0.6; var sL = c * (0.45 + 0.35 * r()) * (1 - k * 0.4), hw = 1.6 + 0.5 * I.p, scs = Math.cos(an), ssn = Math.sin(an), sbx = x + scs * sd, sby = y + ssn * sd, stx = sbx + scs * sL, sty = sby + ssn * sL, sa = aci(e, i);
+          tri(sbx - ssn * hw, sby + scs * hw, stx, sty, sbx, sby, sa[1], 1); tri(sbx + ssn * hw, sby - scs * hw, stx, sty, sbx, sby, sa[3], 1);
+          tri(sbx - ssn * hw, sby + scs * hw, sbx + ssn * hw, sby - scs * hw, sbx - scs * sL * 0.3, sby - ssn * sL * 0.3, sa[4], 1); line(sbx - ssn * hw, sby + scs * hw, stx, sty, sa[0], 1);
+        } else if (!e.hit.s) { e.hit.s = 1; for (i = 0; i < ns * 2; i++) { an = Math.random() * 6.2832; part('sh', e.x + Math.cos(an) * sd / PX, e.y + Math.sin(an) * sd / PX, Math.cos(an) * rnd(2, 6), Math.sin(an) * rnd(2, 6), rnd(0.35, 0.6), 2, aci(e, i), { g: 10, vr: rnd(-14, 14) }); } }
+        if (k < 0.12) disc(x, y, c * 0.3, ac[0], 1);
+        glow(ah[2], c * 1.2, x, y, 0.7 * (1 - k)); break;
+      }
+      case 'spiral': { // galaxy arms wind in, then collapse into a flash
+        var na = 2 + v % 3, sq2 = 1 - oCub(Math.min(1, k / 0.75)), spn = a * 9 * dir;
+        if (k < 0.78) for (j = 0; j < na; j++) { var sa2 = aci(e, j); for (i = 0; i <= 18; i++) { var t3 = i / 18, rr3 = c * (0.15 + 1.5 * t3) * (0.25 + 0.75 * sq2), an3 = spn + j * 6.2832 / na + t3 * 3.6 * dir; blk(x + Math.cos(an3) * rr3, y + Math.sin(an3) * rr3 * 0.85, t3 < 0.45 ? 2 : 1, sa2[Math.min(5, Math.floor(t3 * 5))], 1 - t3 * 0.3); } }
+        if (k > 0.7) { var kf = (k - 0.7) / 0.3, rf = c * (0.4 + 1.3 * oExpo(kf * 2)); disc(x, y, c * 0.45 * (1 - kf), ac[0], 1); ring(x, y, rf, rf * 0.9, Math.max(1, 3 * (1 - kf)), ac[1 + Math.floor(kf * 4)], 1 - kf); star(x, y, c * 0.8 * (1 - kf), ac[0], 1); if (!e.hit.f) { e.hit.f = 1; motif(I, e.x, e.y, 6, 4); } }
+        else disc(x, y, 2 + I.p, ac[1], 1);
+        glow(ah[2], c * 1.3, x, y, 0.6 * (k > 0.7 ? 1 - (k - 0.7) / 0.3 : 0.6 + k * 0.5)); break;
+      }
+      case 'sigil': { // an upright magic circle: rings, the job's star, turning runes; it blazes and swells away
+        var gs = oBack(Math.min(1, k / 0.2)), ex = k > 0.7 ? (k - 0.7) / 0.3 : 0, R2 = c * 1.1 * gs * (1 + ex * 0.6), sfa = 1 - ex, srt = a * 1.4 * dir, nv = 5 + v % 4, stp = nv >= 7 ? 3 : 2;
+        if (R2 > 2) {
+          ring(x, y, R2, R2, 2, ac[ex > 0 ? 0 : 1], sfa); ring(x, y, R2 * 0.84, R2 * 0.84, 1, ru[2], sfa); ring(x, y, R2 * 0.34, R2 * 0.34, 1, ac[2], sfa);
+          for (i = 0; i < nv; i++) { var sa0 = srt + i * 6.2832 / nv, sa1 = srt + (i + stp) * 6.2832 / nv; line(x + Math.cos(sa0) * R2 * 0.8, y + Math.sin(sa0) * R2 * 0.8, x + Math.cos(sa1) * R2 * 0.8, y + Math.sin(sa1) * R2 * 0.8, ru[1], sfa); }
+          for (i = 0; i < 8; i++) { an = -srt * 0.7 + i * 0.7854; rune(i + e.seed % 5, x + Math.cos(an) * R2 * 0.92, y + Math.sin(an) * R2 * 0.92, ac[0], sfa); }
+        }
+        if (ex > 0 && ex < 0.3) disc(x, y, R2 * 0.3 * (1 - ex / 0.3), ac[0], 1);
+        glow(ah[2], R2 * 1.1, x, y, 0.5 * sfa); break;
+      }
+      case 'rain': { // arrows / blades / light lances / the motif rain down over the spot and stick in the ground
+        var nr = Math.round((7 + 2 * I.p) * (I.ult ? 1.5 : 1) * (low ? 0.6 : 1)), rk = RAIN[I.fam] || 'mo', sw = c * 1.7, fall = 0.16, sl2 = dir * 22;
+        for (i = 0; i < nr; i++) {
+          var xi = x + (r() * 2 - 1) * sw, t0 = r() * 0.3 * e.d / 0.75, top = gy - 110 - r() * 50, ra = aci(e, i), tl3 = a - t0;
+          if (tl3 < 0) continue;
+          var ux3 = sl2, uy3 = gy - top, l3 = Math.sqrt(ux3 * ux3 + uy3 * uy3); ux3 /= l3; uy3 /= l3;
+          if (tl3 < fall) { var q3 = tl3 / fall; rainItem(rk, xi - sl2 * (1 - q3), top + (gy - top) * q3, ux3, uy3, ra, I, 1); continue; }
+          var q4 = (tl3 - fall) / 0.22;
+          if (rk === 'arrow' || rk === 'blade') rainItem(rk, xi, gy + 3, ux3, uy3, ra, I, Math.max(0, 1 - smooth((k - 0.7) / 0.3))); // stuck in the ground
+          if (q4 < 1) { var rq = 3 + 12 * oExpo(q4); ring(xi, gy, rq, rq * 0.3, 1, ra[1], 1 - q4); star(xi, gy - 2, 6 * (1 - q4), ra[0], 1); }
+          if (!e.hit[i]) { e.hit[i] = 1; burst('sp', (xi + R.cam.x) / PX, e.gy - 0.05, 3, 2, 6, 0.2, 1, ra, { dg: 3, c0: 0, cs: 3, up: 2 }); }
+        }
+        glow(ah[2], c * 1.5, x, gy - 20, 0.4 * (1 - k)); break;
+      }
+      case 'wave': { // a crescent of force runs along the ground, kicking up rocks and dust
+        var wtr = oCub(Math.min(1, k / 0.7)), xw = x + dir * c * 2.6 * wtr, hgt = c * (1.25 - 0.35 * wtr) * (1 - smooth((k - 0.6) / 0.4));
+        if (hgt > 2) for (j = 2; j >= 0; j--) { var hj = hgt * (1 - j * 0.22); if (hj >= 2) crescent(xw - dir * (j * 9 + hj * 0.9), gy, hj, hj * 0.38, -1.95, 0.05, 0, 1, 1, 0, dir, 0, j ? ru : aci(e, 0), j * 1.3, 1 - j * 0.25); }
+        if (hgt > 2 && Math.random() < 0.6) { var wx = (xw + R.cam.x) / PX; part('ro', wx, e.gy - 0.1, dir * rnd(1, 4), -rnd(3, 7), rnd(0.4, 0.7), 2, RU.earth, { g: 22, b: 0.3, L: 0 }); part('pu', wx - dir * 0.3, e.gy - 0.1, -dir * rnd(0.5, 1.5), -rnd(0.2, 0.8), 0.5, 3, RU.smoke, { L: 0, dg: 3, c0: 1, cs: 3 }); }
+        glow(ah[2], hgt + 10, xw, gy - hgt * 0.5, 0.6 * (1 - k)); break;
+      }
+      case 'xcut': { // two cuts cross and flash, then each splits in two that slide apart
+        var xs = c * 1.05, xw2 = (2.4 + 0.6 * I.p) * (I.ult ? 1.3 : 1), xsp = k > 0.32 ? (k - 0.32) / 0.68 : 0, xfo = 1 - smooth(xsp), xoff = xsp * c * 0.5;
+        for (j = 0; j < 2; j++) {
+          var ej = Math.min(1, Math.max(0, (a - j * 0.07) / 0.07)); if (ej <= 0) continue;
+          var sg2 = j ? -1 : 1, xax = x - xs * dir, xay = y - xs * sg2, xbx = x + xs * dir, xby = y + xs * sg2, xmx = xax + (xbx - xax) * ej, xmy = xay + (xby - xay) * ej;
+          var xdx = xbx - xax, xdy = xby - xay, xl = Math.sqrt(xdx * xdx + xdy * xdy), xnx = -xdy / xl, xny = xdx / xl;
+          if (!xsp) { var xcx = (xax + xmx) / 2, xcy = (xay + xmy) / 2; streak(xax, xay, xcx, xcy, 0.3, xw2, ac, 0, 0, 1); streak(xmx, xmy, xcx, xcy, 0.3, xw2, ac, 0, 0, 1); }
+          else if (xfo > 0.05) for (var s3 = -1; s3 <= 1; s3 += 2) { var xox = xnx * xoff * s3, xoy = xny * xoff * s3, xcx2 = x + xox, xcy2 = y + xoy; streak(xax + xox, xay + xoy, xcx2, xcy2, 0.3, xw2 * 0.7 * xfo + 0.3, ac, xsp * 2, 0, 1); streak(xbx + xox, xby + xoy, xcx2, xcy2, 0.3, xw2 * 0.7 * xfo + 0.3, ac, xsp * 2, 0, 1); }
+        }
+        if (a > 0.12 && a < 0.24) { disc(x, y, c * 0.3, ac[0], 1); star(x, y, c * 0.9, ac[0], 1); }
+        if (a > 0.12 && !e.hit.x) { e.hit.x = 1; burst('sp', e.x, e.y, 10 + 2 * I.p, 5, 12, 0.25, 1, ac, { dg: 4, c0: 0, cs: 3 }); }
+        glow(ah[1], c * 1.2, x, y, 0.7 * xfo); break;
+      }
+      case 'claw': { // three ragged gashes rake down across the spot, one after another
+        var gp = 6 + I.p * 1.5, cL2 = c * 1.15, cw2 = (1.8 + 0.5 * I.p) * (I.ult ? 1.3 : 1), cfo = 1 - smooth((k - 0.45) / 0.55);
+        for (j = 0; j < 3; j++) {
+          var ej4 = Math.min(1, Math.max(0, (a - j * 0.035) / 0.08)); if (ej4 <= 0 || cfo < 0.03) continue;
+          var o4 = (j - 1) * gp, ax4 = x - dir * cL2 * 0.55 + o4, ay4 = y - cL2 * 0.8, bx4 = x + dir * cL2 * 0.55 + o4, by4 = y + cL2 * 0.8, mx4 = (ax4 + bx4) / 2 - dir * 5, my4 = (ay4 + by4) / 2 + 2, cc4 = aci(e, j), ww4 = cw2 * cfo;
+          if (ej4 < 0.5) { var qq = ej4 * 2; streak(ax4, ay4, ax4 + (mx4 - ax4) * qq, ay4 + (my4 - ay4) * qq, 0.3, ww4 * qq + 0.3, cc4, 0, 0, 1); }
+          else { var q2 = (ej4 - 0.5) * 2; streak(ax4, ay4, mx4, my4, 0.3, ww4, cc4, 0, 0, 1); streak(mx4 + (bx4 - mx4) * q2, my4 + (by4 - my4) * q2, mx4, my4, 0.3, ww4, cc4, 0, 0, 1); }
+          if (ej4 >= 1 && !e.hit[j]) { e.hit[j] = 1; burst('sp', (mx4 + R.cam.x) / PX, (my4 + R.cam.y) / PX, 5, 3, 8, 0.2, 1, cc4, { dg: 4, c0: 0, cs: 3 }); }
+        }
+        glow(ah[2], c, x, y, 0.6 * cfo); break;
+      }
+      case 'halo': { // flat rings stack up and rise round the spot (far halves behind it), a faint column of light between them
+        var nh = 3 + (I.ult ? 1 : 0), hfo = 1 - smooth((k - 0.6) / 0.4);
+        CH = ly ? 1 : -1;
+        for (j = 0; j < nh; j++) { var kj = Math.min(1, Math.max(0, (a - j * 0.07) / 0.35)); if (kj <= 0) continue; var hy5 = gy - (j + 0.4) * c * 0.42 * oCub(kj), rx5 = c * (1.05 - j * 0.14) * oBack(Math.min(1, kj * 2)); CY = hy5; ring(x, hy5, rx5, rx5 * 0.26, j ? 1 : 2, aci(e, j)[1 + j % 2], hfo); }
+        CH = 0;
+        if (ly === 0) break;
+        var wc = (3 + I.p) * hfo * Math.min(1, k * 5); if (wc > 0.4) streak(x, gy, x, gy - c * 1.9, wc, wc * 0.4, ac, 1.2, 0, 0.55);
+        if (Math.random() < 0.5) motif(I, e.x + rnd(-0.6, 0.6), e.gy - rnd(0, 1), 1, 1, { g: -3 });
+        glow(ah[2], c, x, gy - c * 0.8, 0.5 * hfo); break;
+      }
+      case 'comet': { // a comet streaks in from the sky behind and bursts on the spot
+        var ctt = 0.28, sx5 = x - dir * c * 3.4, sy5 = y - c * 3.6;
+        if (a < ctt) { var q5 = a / ctt; q5 *= q5; var hx5 = sx5 + (x - sx5) * q5, hy5 = sy5 + (y - sy5) * q5, tln = Math.min(1, q5 + 0.25);
+          streak(hx5 - (x - sx5) * 0.35 * tln, hy5 - (y - sy5) * 0.35 * tln, hx5, hy5, 0.3, 4 + I.p, ac, 0.5, 2, 1); orb(hx5, hy5, 3 + I.p * 0.7, ac, 1); glow(ah[1], 18, hx5, hy5, 0.9);
+          if (Math.random() < 0.7) motif(I, (hx5 + R.cam.x) / PX, (hy5 + R.cam.y) / PX, 1, 1); }
+        else { var kc = (a - ctt) / (e.d - ctt), rcm = c * (0.4 + 1.4 * oExpo(kc * 1.6));
+          if (!e.hit.c) { e.hit.c = 1; burst('sp', e.x, e.y, 14 + 3 * I.p, 5, 13, 0.3, 1, ac, { dg: 3, c0: 0, cs: 3 }); burst('ro', e.x, e.gy - 0.1, 6, 2, 6, 0.6, 2, RU.earth, { g: 22, b: 0.3, L: 0, up: 4 }); }
+          if (kc < 0.18) disc(x, y, c * 0.5 * (1 - kc / 0.18), ac[0], 1);
+          ring(x, y, rcm, rcm * 0.9, Math.max(1, 3 * (1 - kc)), ac[1 + Math.floor(kc * 4)], 1 - kc); star(x, y, c * 1.1 * (1 - kc), ac[0], 1); glow(ah[1], c * 1.4, x, y, 1 - kc); }
+        break;
+      }
+      case 'gate': { // an upright portal tears open on the spot, swirls, spits the motif, and snaps shut
+        var gop = k < 0.75 ? oBack(Math.min(1, k / 0.18)) : 1 - smooth((k - 0.75) / 0.25), gry = c * 1.25 * gop, grx = c * 0.5 * (k < 0.75 ? oExpo(Math.min(1, Math.max(0, (k - 0.06) / 0.2))) : 1 - smooth((k - 0.75) / 0.15));
+        if (grx >= 1 && gry >= 2) { ell(x, y, Math.round(grx + 2), gry + 2, ac[3], 1); ell(x, y, Math.round(grx), gry, I.el === 'holy' ? ac[1] : INK, 1);
+          for (i = 0; i < 10; i++) { var t6 = (i / 10 + a * 1.2) % 1, rr6 = 1 - t6, an6 = i * 2.4 + a * 7 * dir + t6 * 4; blk(x + Math.cos(an6) * grx * rr6 * 0.9, y + Math.sin(an6) * gry * rr6 * 0.9, rr6 > 0.6 ? 2 : 1, ac[Math.floor(t6 * 4)], 1); }
+          ring(x, y, grx, gry, 2, ac[1], 1); ring(x, y, grx + 3, gry + 3, 1, ru[2], 0.8); }
+        if (k > 0.15 && k < 0.75 && Math.random() < 0.5) motif(I, e.x, e.y + rnd(-0.6, 0.6) * c / PX, 1, 3);
+        glow(ah[2], c * 1.1, x, y, 0.6 * gop); break;
+      }
+      case 'fan': { // rays fan out forward one after another
+        var nf = 5 + v % 3, fox = x - dir * c * 0.5;
+        for (i = 0; i < nf; i++) { var ti = a - i * 0.025; if (ti <= 0) continue; var fki = ti / (e.d - i * 0.025), an7 = (i / (nf - 1) - 0.5) * 1.3, fcs = Math.cos(an7) * dir, fsn = Math.sin(an7), fL = c * 2.3 * oExpo(ti / 0.12), fw = (1.6 + 0.4 * I.p) * (1 - smooth(fki)), ftx = fox + fcs * fL, fty = y + fsn * fL, fmx = fox + fcs * fL * 0.62, fmy = y + fsn * fL * 0.62, fr = i % 2 ? ru : aci(e, i);
+          if (fw > 0.3 && fL > 3) { streak(fox, y, fmx, fmy, 0.4, fw, fr, 0, 0, 1); streak(ftx, fty, fmx, fmy, 0.3, fw, fr, 0, 0.5, 1); star(ftx, fty, 3 + I.p * (1 - fki), fr[0], 1); } }
+        if (k < 0.2) disc(fox, y, 4 * (1 - k / 0.2) + 1, ac[0], 1);
+        glow(ah[2], c * 1.4, x + dir * c * 0.6, y, 0.6 * (1 - k)); break;
+      }
+      case 'target': { // a reticle closes in and locks on, then the spot flashes
+        var lt = 0.22, q7 = Math.min(1, a / lt), R7 = c * (2 - 1.3 * oCub(q7)), rt7 = (1 - oCub(q7)) * 2.2 * dir, tfo = a < lt ? 1 : 1 - smooth((a - lt) / (e.d - lt) * 1.6), col7 = a >= lt && a < lt + 0.06 ? ac[0] : ac[2];
+        if (tfo > 0.02) { ring(x, y, R7, R7, 1, col7, tfo);
+          for (i = 0; i < 4; i++) { an = rt7 + i * 1.5708; tline(x + Math.cos(an) * R7 * 1.3, y + Math.sin(an) * R7 * 1.3, x + Math.cos(an) * R7 * 0.62, y + Math.sin(an) * R7 * 0.62, 1, col7, tfo);
+            var txx = i % 2 ? 1 : -1, tyy = i < 2 ? -1 : 1, px8 = x + txx * R7 * 1.1, py8 = y + tyy * R7 * 1.1; line(px8, py8, px8 - txx * 6, py8, ac[1], tfo); line(px8, py8, px8, py8 - tyy * 6, ac[1], tfo); }
+          blk(x, y, 1, ac[0], tfo); }
+        if (a >= lt) { var kt = (a - lt) / (e.d - lt), Lt = c * 1.6 * (1 - kt), wt = 2 * (1 - kt) + 0.4;
+          if (!e.hit.t) { e.hit.t = 1; burst('sp', e.x, e.y, 10 + 2 * I.p, 5, 12, 0.25, 1, ac, { dg: 4, c0: 0, cs: 3 }); }
+          if (kt < 0.2) disc(x, y, c * 0.45 * (1 - kt / 0.2), ac[0], 1);
+          if (Lt > 2) { streak(x - Lt, y, x, y, 0.3, wt, ac, 0, 1.5, 1); streak(x + Lt, y, x, y, 0.3, wt, ac, 0, 1.5, 1); streak(x, y - Lt, x, y, 0.3, wt, ac, 0, 1.5, 1); streak(x, y + Lt, x, y, 0.3, wt, ac, 0, 1.5, 1); }
+          glow(ah[1], c * 1.2, x, y, 1 - kt); }
+        break;
+      }
+      case 'pulse': { // rings pulse out of the spot, the motif riding each ring
+        var hasS = !!SPR[I.mo], nm = 6 + v % 3;
+        for (j = 0; j < 3; j++) { var kp = (a - j * 0.09) / (e.d * 0.75); if (kp <= 0 || kp >= 1) continue; var rp = c * (0.3 + 1.5 * oExpo(kp * 1.5)), cp = aci(e, j);
+          ring(x, y, rp, rp * 0.92, Math.max(1, 2.5 * (1 - kp)), cp[1 + j], 1 - kp);
+          for (i = 0; i < nm; i++) { an = i * 6.2832 / nm + a * 1.5 * (j % 2 ? -1 : 1) * dir; var mxp = x + Math.cos(an) * rp, myp = y + Math.sin(an) * rp * 0.92; if (hasS) sprite(I.mo, mxp, myp, cp, Math.floor(kp * 2), 1 - kp, false, 0); else blk(mxp, myp, 2, cp[0], 1 - kp); } }
+        if (k < 0.15) disc(x, y, c * 0.35 * (1 - k / 0.15), ac[0], 1);
+        glow(ah[2], c * 1.3, x, y, 0.6 * (1 - k)); break;
+      }
+      case 'glyphs': { // runes (or pages, or notes) orbit in, converge and flare
+        var gcv = Math.min(1, k / 0.6), rg = c * 1.6 * (1 - oCub(gcv)) + 3, gk = I.mo === 'pg' || I.mo === 'no' ? I.mo : 'ru';
+        if (k < 0.6) for (i = 0; i < 8; i++) { an = i * 0.7854 + a * 5 * dir * (0.5 + gcv); var ggx = x + Math.cos(an) * rg, ggy = y + Math.sin(an) * rg * 0.8, cg2 = aci(e, i);
+          if (gk === 'pg') sprite('pg', ggx, ggy, cg2, 0, 1, false, 0); else if (gk === 'no') glyph(NOTE, 4, 6, ggx - 2, ggy - 3, cg2[1], 1); else { rune(i + e.seed % 8, ggx, ggy + 1, cg2[5], 1); rune(i + e.seed % 8, ggx, ggy, cg2[0], 1); } }
+        else { var kg = (k - 0.6) / 0.4, rgl = c * (0.3 + 1.3 * oExpo(kg * 2));
+          if (!e.hit.g) { e.hit.g = 1; for (i = 0; i < 10; i++) { an = i * 0.628; part(gk, e.x, e.y, Math.cos(an) * 4, Math.sin(an) * 4, 0.6, 1, aci(e, i), { dg: 3, c0: 0, cs: 2, vr: rnd(-6, 6) }); } }
+          if (kg < 0.25) disc(x, y, c * 0.4 * (1 - kg / 0.25), ac[0], 1);
+          ring(x, y, rgl, rgl * 0.9, 2, ac[1 + Math.floor(kg * 4)], 1 - kg); star(x, y, c * (1 - kg), ac[0], 1); }
+        glow(ah[2], c * 1.2, x, y, 0.6 * (1 - k * 0.6)); break;
+      }
+    }
+  }
+  // an ultimate: the family crest in an upright ring above the caster while it charges, then it bursts into the motif
+  function fxEmblem(e, a, ly) {
+    if (ly !== 1) return;
+    who(e);
+    var I = e.I, ac = acc(I, 0), EY = 4.1, x = X(e.x), y = Y(e.y - EY), bt = e.cd + 0.3, fo = a < bt ? 1 : Math.max(0, 1 - (a - bt) / (e.d - bt)), R0 = (13 + I.p) * oBack(Math.min(1, a / 0.16)) * (a > bt ? 1 + (a - bt) * 3 : 1), i; // EY m: clear of the name tag
+    AL = e.al;
+    if (a < bt) { disc(x, y, Math.max(1, R0 - 2), ac[6], 1); sprite('@' + I.fam, x, y, ac, 0, Math.min(1, a / 0.2), false, 1, 2); }
+    else if (!e.boom) { e.boom = 1; SA = e.al; motif(I, e.x, e.y - EY, 12, 4); burst('sp', e.x, e.y - EY, 12, 4, 10, 0.3, 1, ac, { dg: 4, c0: 0, cs: 3 }); }
+    ring(x, y, R0, R0, a < bt ? 2 : 1, ac[1], fo); ring(x, y, R0 + 3, R0 + 3, 1, ac[3], fo * 0.8);
+    for (i = 0; i < 4; i++) { var an = a * 2.4 + i * 1.5708; blk(x + Math.cos(an) * (R0 + 3), y + Math.sin(an) * (R0 + 3), 2, ac[0], fo); }
+    if (a >= bt && a < bt + 0.08) disc(x, y, R0 * 0.8, ac[0], 1);
+    glow(ach(I)[2], R0 * 1.6, x, y, 0.6 * fo);
+  }
+  function fxSprout(e, a, ly) { // sprouts push up out of the turned soil, unfurl and bloom
+    if (ly !== 1) return;
+    var k = a / e.d, x = X(e.x), gy = Y(e.y), r = rng(e.seed), fo = 1 - smooth((k - 0.75) / 0.25), ac = acc(e.I, 0), i;
+    AL = e.al; dirty(x - e.n * 4 - 8, gy - 22, x + e.n * 4 + 8, gy + 1);
+    for (i = 0; i < e.n; i++) {
+      var sx = x + Math.round((i - (e.n - 1) / 2) * 7 + (r() - 0.5) * 4), dl = r() * 0.25, h = Math.round((6 + r() * 7) * oBack(Math.min(1, Math.max(0, (a - dl) / 0.3)))), lean = i % 2 ? 1 : -1;
+      if (h < 1) continue;
+      line(sx, gy, sx + (h > 4 ? lean : 0), gy - h, RU.nature[3], fo);
+      if (h > 3) { pp(sx - 1, gy - h + 2, RU.nature[2], fo); pp(sx + 1, gy - h + 3, RU.nature[2], fo); pp(sx - 2, gy - h + 1, RU.nature[1], fo); pp(sx + 2, gy - h + 2, RU.nature[1], fo); }
+      if (a > dl + 0.35) { blk(sx + lean, gy - h - 1, a > dl + 0.45 ? 3 : 1, ac[2], fo); pp(sx + lean, gy - h - 1, RU.gold[1], fo); }
+    }
+  }
+  function fxWaves(e, a, ly) { // sound waves rolling out to both sides
+    if (ly !== 1) return;
+    var x = X(e.x), y = Y(e.y), i, s;
+    AL = e.al;
+    for (i = 0; i < 3; i++) { var k = (a - i * 0.12) / 0.45; if (k <= 0 || k >= 1) continue; var r = 6 + 34 * oExpo(k); for (s = -1; s <= 1; s += 2) crescent(x, y, r, 2, -0.7, 0.7, 0, 1, 1, 0, s, 0, e.ac, k * 2, 1 - k); }
+  }
+  function fxBrush(e, a, ly) { // a sweeping brush stroke in three colours
+    if (ly !== 1) return;
+    var k = a / e.d, x = X(e.x), y = Y(e.y), ext = oExpo(Math.min(1, k / 0.25)), fo = 1 - smooth((k - 0.4) / 0.6), cols = ['fire', 'holy', 'water'], i;
+    AL = e.al;
+    if (fo > 0.05) for (i = 0; i < 3; i++) streak(x, y - 4 + i * 4, x + e.dir * 70 * ext, y - 12 + i * 6, 1, 2.6, RU[cols[i]], 1, 0, fo);
+  }
+  function fxScan(e, a, ly) { // a survey: a scan line sweeps the ground ahead over a dot grid, then a reticle settles on a find
+    if (ly !== 1) return;
+    var k = a / e.d, x = X(e.x), gy = Y(e.y), dir = e.dir, W2 = 96, H2 = 44, sx = x + dir * W2 * oCub(Math.min(1, k / 0.7)), fo = 1 - smooth((k - 0.7) / 0.3), ac = e.ac, i, j;
+    AL = e.al; dirty(Math.min(x, x + dir * W2) - 2, gy - H2 - 2, Math.max(x, x + dir * W2) + 2, gy + 1);
+    for (j = 0; j < 5; j++) for (i = 0; i <= 8; i++) { var gx = x + dir * i * 12; if ((sx - gx) * dir >= 0) pp(gx, gy - 2 - j * 9, ac[(i + j) % 3 === 0 ? 0 : 2], fo); }
+    tline(sx, gy, sx, gy - H2, 2, ac[1], fo); tline(sx - dir * 2, gy, sx - dir * 2, gy - H2, 1, ac[3], fo * 0.7);
+    if (k > 0.35 && k < 0.9) { var mx = x + dir * W2 * 0.6, my = gy - 20, rr = 10 * (1.6 - 0.6 * oCub((k - 0.35) / 0.2)); ring(mx, my, rr, rr, 1, ac[0], fo);
+      line(mx - rr - 3, my, mx - rr + 3, my, ac[0], fo); line(mx + rr - 3, my, mx + rr + 3, my, ac[0], fo); line(mx, my - rr - 3, mx, my - rr + 3, ac[0], fo); line(mx, my + rr - 3, mx, my + rr + 3, ac[0], fo); }
+    glow(ach(e.I)[2], 30, sx, gy - H2 / 2, 0.5 * fo);
+  }
+
   // ---------------- living zones and projectiles ----------------
   function zoneDraw(z, ly) {
     var sk = z.sk || (z.hit && z.hit.skill), I = sk ? info(sk) : plain(z.el), ru = I.ru, x = X(z.x), gw = gnd(z.x, z.y), gy = Y(gw), rx = Math.max(8, z.r * PX), ry = Math.max(4, rx * 0.22), i;
@@ -755,7 +1171,7 @@ O.skillfx = (function () {
     AL = 1; SA = 1; CH = ly ? 1 : -1; CY = gy;
     var ix = Math.ceil(rx), iy = Math.ceil(ry), ph = Math.round(now * 12); dirty(x - ix, gy - iy, x + ix, gy + iy);
     for (var j = -iy; j <= iy; j++) { var wi = Math.round(rx * Math.sqrt(Math.max(0, 1 - j * j / (ry * ry)))); for (i = -wi; i <= wi; i++) if (((x + i + gy + j + ph) & 3) === 0 && ((gy + j) & 1) === 0) pp(x + i, gy + j, ru[4], 0.8); }
-    ring(x, gy, rx, ry, 2, ru[1], 0.9); ring(x, gy, rx * 0.86, ry * 0.86, 1, ru[3], 0.7);
+    ring(x, gy, rx, ry, 2, acc(I, 0)[1], 0.9); ring(x, gy, rx * 0.86, ry * 0.86, 1, ru[3], 0.7);
     for (i = 0; i < 16; i++) { var an = now * 0.8 + i * 0.3927, c = Math.cos(an), sn = Math.sin(an); line(x + c * rx * 0.88, gy + sn * ry * 0.88, x + c * rx * 0.96, gy + sn * ry * 0.96, ru[0], 0.8); }
     CH = 0;
     if (ly !== 1) return;
@@ -764,14 +1180,17 @@ O.skillfx = (function () {
     if (I.el === 'bolt' && Math.random() < 0.3) { var bx = x + rnd(-rx, rx) * 0.8; boltDraw(boltPts(bx, gy - 1, bx + rnd(-20, 20), gy - rnd(4, 14), 3, 0.8, rng(Math.random() * 1e9)), ru, 0.8, 1); }
   }
   function projDraw(p) {
+    var sk = p.sk || (p.hit && p.hit.skill), pk;
+    if (sk) for (pk in PEND) { var pd = PEND[pk]; if (pd.m === 'proj' && pd.I.id === sk && (!p.owner || pd.id === p.owner)) { pd.lx = p.x; pd.ly = p.y; pd.ls = now; pd.dir = p.vx < 0 ? -1 : 1; } } // where it was last: a wall hit closes there (online snapshots carry no owner)
     var x = X(p.x), y = Y(p.y); if (x < -40 || x > W + 40 || y < -40 || y > H + 40) return;
-    var mon = p.team === 'm' || p.tm === 'm', sk = p.sk || (p.hit && p.hit.skill), sp = Math.sqrt(p.vx * p.vx + p.vy * p.vy) || 1, ux = p.vx / sp, uy = p.vy / sp, i;
+    var mon = p.team === 'm' || p.tm === 'm', sp = Math.sqrt(p.vx * p.vx + p.vy * p.vy) || 1, ux = p.vx / sp, uy = p.vy / sp, i;
     AL = 1; SA = 1;
     if (mon) { // a monster's bolt: a dark-rimmed red orb with a short tail
       streak(x - ux * 14, y - uy * 14, x, y, 0.5, 3, RU.mon, 1, 1.5, 1); orb(x, y, 3, RU.mon, 1); ring(x, y, 4.5, 4.5, 1, RU.mon[5], 0.8);
       glow(RH.mon[2], 16, x, y, 0.8); return;
     }
     var I = sk ? info(sk) : null, mg = p.mg || (p.hit && p.hit.text === '마력탄'), style = I ? I.ps : mg ? 'orb' : 'arrow', ru = I ? I.ru : mg ? RU.arcane : RU.jade, rh = I ? I.rh : mg ? RH.arcane : RH.jade, pw = I ? I.p : 0;
+    if (I && Math.random() < ST.dt * 12) motif(I, p.x - ux * 0.4, p.y - uy * 0.4, 1, 0.8);
     if (style === 'arrow') {
       var tl = I ? 22 + 6 * pw : 10;
       if (I || !mg) streak(x - ux * tl, y - uy * tl, x - ux * 4, y - uy * 4, 0.3, I ? 2 : 0.8, ru, I ? 0.5 : 2.5, 2, I ? 1 : 0.6);
@@ -803,16 +1222,25 @@ O.skillfx = (function () {
     var I = info(o.skill, o.weapon || null);
     if (!(o.al > 0)) return true;
     SA = o.al;
-    var big = o.dur > 0.15 || I.p >= 2;
-    add({ f: fxCharge, id: o.id, mine: !!o.mine, I: I, cd: Math.max(0, o.dur || 0), d: Math.max(0, o.dur || 0) + 0.45, x: o.x || 0, y: o.y || 0, dir: o.dir || 1, circ: I.circ && big, aura: !I.circ && !I.work && big, al: o.al });
+    var big = o.dur > 0.15 || I.p >= 2, cd = Math.max(0, o.dur || 0);
+    add({ f: fxCharge, id: o.id, mine: !!o.mine, I: I, cd: cd, d: cd + 0.45, x: o.x || 0, y: o.y || 0, dir: o.dir || 1, circ: I.circ && big, aura: !I.circ && !I.work && big, al: o.al });
+    PEND[o.id + '|' + o.skill] = { t: now + cd, I: I, al: o.al, mine: !!o.mine, id: o.id, m: I.fm };
+    if (I.ult) {
+      add({ f: fxEmblem, id: o.id, mine: !!o.mine, I: I, cd: cd, d: cd + 0.65, x: o.x || 0, y: o.y || 0, dir: o.dir || 1, al: o.al });
+      if (o.mine && R.skillcut) R.skillcut({ name: I.name, job: I.jobName, acc: ach(I)[2] });
+    }
     return true;
   }
   function event(e, al, weapon) { // an 'fx' event from the sim (slash / aoe / zone / slam); weapon: the caster's, for its motion archetype
     if (!init() || !(al > 0)) return !!B;
     var I = e.sk ? info(e.sk, weapon || null) : plain(e.el), rk = e.id + '|' + e.sk + '|' + e.k, rep = REP[rk], again = rep && now - rep.t < 0.3;
     REP[rk] = { t: now, n: again ? rep.n + 1 : 0 };
-    var n = REP[rk].n, y = e.y, dir = e.dir || 1;
+    var n = REP[rk].n, y = e.y, dir = e.dir || 1, pk = e.id + '|' + e.sk, pd = e.sk && PEND[pk];
     SA = al;
+    if (pd && (pd.m === 'hit' || pd.m === 'proj') && (e.k === 'slash' || e.k === 'aoe')) {
+      delete PEND[pk];
+      if (e.k === 'aoe') finish(I, e.x, Math.min(gnd(e.x, y) - 1, y - 0.6), dir, al, pd.mine, 1); else finish(I, e.x + dir * Math.min(2.2, (e.r || 2) * 0.6), y - 1, dir, al, pd.mine, 1);
+    }
     if (e.k === 'slam') { impact(e.x, gnd(e.x, y), plain('대지'), (e.r || 2) * PX, al); return true; }
     if (e.k === 'zone') { add({ f: fxStamp, x: e.x, y: gnd(e.x, y), d: 0.6, I: I, al: al }); add({ f: fxGRing, x: e.x, y: gnd(e.x, y), d: 0.6, r: (e.r || 4) * PX, I: I, al: al }); return true; }
     if (e.k === 'aoe') {
@@ -826,10 +1254,10 @@ O.skillfx = (function () {
     }
     if (e.k !== 'slash') return false;
     var span = e.r || 2, b = I.base, ar2 = I.arch, cy = y - 1.0;
-    if (ar2 === 'dash' || ar2 === 'blink') { add({ f: fxThrust, x: e.x - dir * Math.min(span, 8), y: cy, dir: dir, L: Math.min(span, 8) * PX + 16, w: 3 + I.p, d: 0.3, ru: I.ru, rh: I.rh, p: I.p, al: al }); slashFx(e.x + dir * 0.5, y - 0.95, dir, I, 'power', 1.3 * I.sc, n % 2, al); return true; }
+    if (ar2 === 'dash' || ar2 === 'blink') { add({ f: fxThrust, x: e.x - dir * Math.min(span, 8), y: cy, dir: dir, L: Math.min(span, 8) * PX + 16, w: 3 + I.p, d: 0.3, ru: I.ru, rh: I.rh, ac: acc(I), p: I.p, al: al }); slashFx(e.x + dir * 0.5, y - 0.95, dir, I, 'power', 1.3 * I.sc, n % 2, al); return true; }
     if (ar2 === 'hook') { add({ f: fxChain, x: e.x + dir * 0.4, y: cy, dir: dir, d: 0.4, len: Math.min(span, 6), I: I, al: al }); return true; }
-    if (b === 'stab' || b === 'thrust') { add({ f: fxThrust, x: e.x + dir * 0.3, y: cy - (n % 2 ? 0.25 : 0) + (n % 3 === 2 ? 0.3 : 0), dir: dir, L: Math.min(span, 4.5) * PX, w: 2.5 + I.p, d: 0.24, ru: I.ru, rh: I.rh, p: I.p, al: al }); return true; }
-    if (b === 'punch' || b === 'shove') { add({ f: fxFist, x: e.x + dir * (0.9 + (n % 2) * 0.3), y: cy + (n % 2 ? -0.3 : 0), dir: dir, d: 0.28, ru: I.ru, rh: I.rh, p: I.p, al: al }); burst('sp', e.x + dir, cy, 6, 4, 10, 0.2, 1, I.ru, { dg: 4, c0: 0, cs: 3 }); return true; }
+    if (b === 'stab' || b === 'thrust') { add({ f: fxThrust, x: e.x + dir * 0.3, y: cy - (n % 2 ? 0.25 : 0) + (n % 3 === 2 ? 0.3 : 0), dir: dir, L: Math.min(span, 4.5) * PX, w: 2.5 + I.p, d: 0.24, ru: I.ru, rh: I.rh, ac: acc(I), p: I.p, al: al }); return true; }
+    if (b === 'punch' || b === 'shove') { add({ f: fxFist, x: e.x + dir * (0.9 + (n % 2) * 0.3), y: cy + (n % 2 ? -0.3 : 0), dir: dir, d: 0.28, ru: I.ru, rh: I.rh, ac: acc(I), p: I.p, al: al }); burst('sp', e.x + dir, cy, 6, 4, 10, 0.2, 1, I.ru, { dg: 4, c0: 0, cs: 3 }); return true; }
     if (b === 'shoot' || b === 'bolt' || b === 'tome') { add({ f: fxBeam, x: e.x + dir * 0.5, y: y - 1.15, dir: dir, L: Math.min(span, 9), w: b === 'shoot' ? 2 : 3 + I.p, arrow: b === 'shoot', d: 0.34, ru: I.ru, rh: I.rh, p: I.p, al: al }); for (var k = 0; k < 4 + 2 * I.p; k++) flavour(I.el, e.x + dir * rnd(0.5, Math.min(span, 9)), y - 1.15, 2); return true; }
     var pre = ar2 === 'flurry' ? 'flurry' : ar2 === 'sweep' || ar2 === 'whirl' ? 'sweep' : ar2 === 'uppercut' ? 'uppercut' : ar2 === 'leap' || ar2 === 'slam' ? 'leap' : 'power';
     var R0 = Math.min(2.6, Math.max(1.1, span * 0.55)) * I.sc * (n && pre !== 'flurry' ? rnd(0.85, 1) : 1);
@@ -845,6 +1273,13 @@ O.skillfx = (function () {
     if (!init()) return false;
     ST = st; now = st.time; low = R.quality() === 'low'; LI.length = 0; POS = {};
     (st.avatars || []).forEach(function (a) { POS[a.id] = a; });
+    for (var pk in PEND) { // no hit came (a miss, a pure buff): play it in front of the caster; a projectile that never landed shows none
+      var pd = PEND[pk];
+      if (pd.m === 'proj' && pd.ls != null && now - pd.ls > 0.08) { delete PEND[pk]; finish(pd.I, pd.lx, pd.ly, pd.dir, pd.al, pd.mine, 1); continue; } // it vanished without a blast (a wall)
+      if (now <= pd.t + (pd.m === 'proj' ? 3 : 0.6)) continue;
+      delete PEND[pk]; var o2 = pd.m === 'proj' ? null : pd.mine ? st.me : POS[pd.id];
+      if (o2) finish(pd.I, o2.x + (o2.facing || 1) * (pd.m === 'rel' ? 0.2 : 1.4), o2.y - 1.1, o2.facing || 1, pd.al, pd.mine, 1);
+    }
     E = E.filter(function (e) { return now - e.t0 < e.d; });
     step(Math.min(0.05, st.dt || 0.016));
     (st.zones || []).forEach(function (z) { zoneDraw(z, 0); });
@@ -864,9 +1299,9 @@ O.skillfx = (function () {
     return true;
   }
   function lights(L) { for (var i = 0; i < LI.length; i += 5) L(LI[i], LI[i + 1], LI[i + 2], LI[i + 3], LI[i + 4]); LI.length = 0; }
-  function clear() { E = []; P = []; GL.length = 0; LI.length = 0; REP = {}; DIM.a = DIM.n = 0; }
+  function clear() { E = []; P = []; GL.length = 0; LI.length = 0; REP = {}; PEND = {}; DIM.a = DIM.n = 0; }
   // cosmetic code must never break the game: on an error it logs once and switches itself off (render falls back)
   function guard(f) { return function (a, b, c) { if (off) return false; try { return f(a, b, c); } catch (err) { off = true; CH = 0; AL = 1; HD = 0; if (window.console) console.error('skillfx off:', err); return false; } }; }
   return { cast: guard(cast), event: guard(event), back: guard(back), front: guard(front), lights: guard(lights), clear: clear, info: info, on: function () { return !off; },
-    stats: function () { return { fx: E.length, parts: P.length }; } };
+    stats: function () { var f = [], i; for (i = 0; i < E.length; i++) if (E[i].fin) f.push(E[i].fin); else if (E[i].f === fxEmblem) f.push('@'); return { fx: E.length, parts: P.length, fin: f }; } };
 })();
