@@ -14,8 +14,8 @@ O.ui = (function () {
   function bar(v, max, cls) { return '<div class="bar ' + (cls || '') + '"><i style="width:' + Math.max(0, Math.min(100, v / Math.max(1, max) * 100)) + '%"></i><span>' + fmt(v) + ' / ' + fmt(max) + '</span></div>'; }
   function B(cmd, label, arg, cls) { return '<button class="btn ' + (cls || '') + '" data-cmd="' + cmd + '"' + (arg !== undefined ? " data-arg='" + esc(JSON.stringify(arg)) + "'" : '') + '>' + label + '</button>'; }
   function icon(id, it) { var d = C.items[id]; if (!d) return ''; var c = O.sprites.itemIcon(id, d); return '<img class="ico" src="' + c.toDataURL() + '">'; }
-  var iconCache = {};
-  function ico(id) { if (!iconCache[id]) { var d = C.items[id]; iconCache[id] = d ? O.sprites.itemIcon(id, d).toDataURL() : ''; } return '<img class="ico" src="' + iconCache[id] + '">'; }
+  var iconCache = {}, iconV = 0;
+  function ico(id) { if (iconV !== O.sprites.iconV()) { iconCache = {}; iconV = O.sprites.iconV(); } if (!iconCache[id]) { var d = C.items[id]; iconCache[id] = d ? O.sprites.itemIcon(id, d).toDataURL() : ''; } return '<img class="ico" src="' + iconCache[id] + '">'; }
   function itemName(it) { var d = C.items[it.id] || { name: it.id }; return (it.great ? '★' : '') + d.name + (d.byp ? ' [G' + (it.grade || 1) + ']' : '') + (it.sealed ? ' (봉인)' : '') + (it.recycled ? ' ♻' : ''); }
 
   function init(game) {

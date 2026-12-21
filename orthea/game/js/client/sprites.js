@@ -871,8 +871,13 @@ O.sprites = (function () {
   }
   // ---------------- icons ----------------
   var POTION = { hp: '#e04040', mp: '#4060e0', end: '#e0b030' };
+  // 24 px item art (assets/items.js, one atlas image): it decodes asynchronously, so the drawn icons below stand in until it has loaded
+  var art = { im: null, ok: false, v: 0 };
+  if (O.ITEMART && typeof Image !== 'undefined') { art.im = new Image(); art.im.onload = function () { art.ok = true; art.v++; }; art.im.src = O.ITEMART.src; }
   function itemIcon(id, def, world) {
     var key = 'icon:' + id + (world ? ':w' : ''); if (cache[key]) return cache[key];
+    var A = O.ITEMART, k = A && A.at[id];
+    if (k != null && art.ok) { var ac = canvas(A.n, A.n); ac.getContext('2d').drawImage(art.im, (k % A.cols) * A.n, Math.floor(k / A.cols) * A.n, A.n, A.n, 0, 0, A.n, A.n); return (cache[key] = ac); }
     var c = world ? canvas(14 * SC, 14 * SC) : canvas(14, 14), x = world ? sctx(c.getContext('2d'), SC) : c.getContext('2d'), d = def || {};
     var gcol = O.DATA.T.gradeColors[Math.min(5, d.grade || 1)] || '#fff';
     var cat = d.cat;
@@ -893,7 +898,7 @@ O.sprites = (function () {
     else if (cat === 'key') { R(x, 3, 2, 8, 10, '#f0e8d0'); R(x, 4, 4, 6, 1, '#6a5a4a'); R(x, 4, 6, 6, 1, '#6a5a4a'); R(x, 8, 9, 3, 3, '#c03030'); }
     else { nodeShape(x, d.node || (d.byp ? 'byp' : 'mat'), d.grade || 1); }
     R(x, 0, 13, 14, 1, gcol);
-    return (cache[key] = snap(outline(c, '#120a14')));
+    var drawn = snap(outline(c, '#120a14')); if (k == null || !art.im) cache[key] = drawn; return drawn;
   }
   function nodeShape(x, t, g) {
     switch (t) {
@@ -967,7 +972,7 @@ O.sprites = (function () {
     }
     return imgs[key] || null;
   }
-  return { PX: PX, SC: SC, rimLight: rimLight, sctx: sctx, lookFor: lookFor, npcLook: npcLook, avatarSprite: avatarSprite, silhouette: silhouette, sceneRim: sceneRim, realmOf: realmOf, monster: monster, tile: tile, parallax: parallax, tintLayer: tintLayer, LW: LW, LH: LH, snap: snap, itemIcon: itemIcon,
+  return { iconV: function () { return art.v; }, PX: PX, SC: SC, rimLight: rimLight, sctx: sctx, lookFor: lookFor, npcLook: npcLook, avatarSprite: avatarSprite, silhouette: silhouette, sceneRim: sceneRim, realmOf: realmOf, monster: monster, tile: tile, parallax: parallax, tintLayer: tintLayer, LW: LW, LH: LH, snap: snap, itemIcon: itemIcon,
     img: img,
     decor: decor, DECOR: DECOR, glow: glow, vignette: vignette, station: station, portal: portal, mix: mix, rgba: rgba,
     nodeIcon: nodeIcon, THEME: THEME, shade: shade, FAM_COLOR: FAM_COLOR, canvas: canvas, outline: outline, rgb: rgb };

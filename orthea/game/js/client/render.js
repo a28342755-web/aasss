@@ -166,7 +166,7 @@ O.render = (function () {
       var x = sx(d.x), y = sy(d.y), bob = Math.round(Math.sin(st.time * 4 + d.x) * 2);
       if (O.pfx && O.pfx.drop(cx, x, y, d)) return;
       if (d.or) { cx.fillStyle = '#b08020'; cx.fillRect(x - 3, y - 8 + bob, 7, 7); cx.fillStyle = '#ffd040'; cx.fillRect(x - 3, y - 8 + bob, 6, 6); cx.fillStyle = '#fff6c0'; cx.fillRect(x - 2, y - 7 + bob, 2, 2); }
-      else { var def = O.content.items[d.item]; if (def) cx.drawImage(S.itemIcon(d.item, def, true), x - 10, y - 22 + bob); }
+      else { var def = O.content.items[d.item]; if (def) { var ic = S.itemIcon(d.item, def, true); cx.drawImage(ic, x - (ic.width >> 1), y - ic.height - 1 + bob); } }
     });
     (st.monsters || []).forEach(function (m) { drawMonster(m, st); });
     ghosts = ghosts.filter(function (gh) { return st.time - gh.t0 < 0.55; });

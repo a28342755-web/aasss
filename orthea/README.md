@@ -130,6 +130,15 @@ NPC 대화 초상화만 무료 이미지 생성 API [Pollinations.ai](https://po
 python3 orthea/tools/gen_art.py npc
 ```
 
+아이템 아이콘 679개는 [game-icons.net](https://game-icons.net) 실루엣(CC BY 3.0, Lorc, Delapouite 외 기여자)을 8배로 그린 뒤
+게임 팔레트의 24px 도트(외곽선·명암·재질·등급별 재질, 몬스터 드롭은 그 몬스터의 색, 희귀 드롭은 보라 테두리와 별빛)로 바꿔
+`game/assets/items.js` 한 장(색 인덱스 PNG)에 담았습니다. 다시 만들려면 아래를 실행합니다(`--sheet`는 이름 붙은 확인용 그림).
+
+```bash
+npm i --no-save --prefix /tmp/gi @iconify-json/game-icons@1.2.4
+node orthea/tools/build_item_icons.js /tmp/gi/node_modules/@iconify-json/game-icons/icons.json --sheet /tmp/items.png
+```
+
 방 연결은 [PeerJS](https://peerjs.com) 1.5.5(MIT, `game/js/lib/`)를 씁니다.
 
 이펙트는 [pixelfx](https://github.com/patch-gg/pixelfx) 0.3.1(MIT, © 2026 Patch, © 2026 Hugo Duprez, 일부 © 2026 rehan-remade)을 씁니다. 라이선스와 NOTICE 전문은 `pixelfx/LICENSE-pixelfx`에 있고 `game/js/lib/pfx.js` 맨 앞에도 붙어 있습니다.
@@ -148,8 +157,8 @@ UI와 게임 안 글자는 도트 폰트 [갈무리 Galmuri11](https://github.co
 | `game/js/lib/` | 묶음 라이브러리: PeerJS, pixelfx(`pfx.js`, `tools/build_pfx.js`로 만듦) |
 | `pixelfx/` | pixelfx를 게임에 잇는 코드(`pfx.js`), 자체 이펙트(`own.js`), 라이선스 |
 | `server/` | Node 온라인 서버, 로더, 셀프테스트 |
-| `game/assets/` | 생성 아트: NPC 초상화 이미지 팩(`pack/*.js`)과 목록(`index.js`) |
+| `game/assets/` | 생성 아트: NPC 초상화 이미지 팩(`pack/*.js`)과 목록(`index.js`), 아이템 아이콘 한 장(`items.js`) |
 | `android/` | Gradle `:orthea` 모듈 (assets = `../game`) |
-| `tools/` | PDF 추출·데이터 생성 스크립트, 초상화 생성기(`gen_art.py`, 묘사 표 `npc_prompts.json`) |
+| `tools/` | PDF 추출·데이터 생성 스크립트, 초상화 생성기(`gen_art.py`, 묘사 표 `npc_prompts.json`), 아이템 아이콘 생성기(`build_item_icons.js`, 도트 변환 `item_icons_shade.js`) |
 
 기획서 각 장과 코드의 대응 관계는 [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md), 설계 결정과 메시지 프로토콜은 [docs/DESIGN-NOTES.md](docs/DESIGN-NOTES.md)에 있습니다.
