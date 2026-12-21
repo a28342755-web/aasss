@@ -156,14 +156,14 @@ O.game = (function () {
       case 'nodes': G.nodes = m.list; break;
       case 'evt': m.list.forEach(onEvent); break;
       case 'snap': G.mirror = m.snap; if (m.snap.nodes) G.nodes = m.snap.nodes; if (m.me && G.me) { G.meStats = m.me; } break;
-      case 'msg': if (!m.quiet) UI.toast(m.text, m.kind); if (m.kind === 'level' && O.pfx) O.pfx.news('level'); break;
+      case 'msg': if (O.pfx && m.kind === 'level') O.pfx.news('level'); if (!m.quiet) UI.toast(m.text, m.kind); break;
       case 'exp': if (G.me) R.text(G.me.x, G.me.y - 2.2, '+' + U.fmt(m.v) + ' EXP', '#c0ffa0', 9, 1.2); break;
       case 'rep': UI.log((m.delta > 0 ? '+' : '') + m.delta + ' ' + m.name + ' 평판 (' + (m.why || '') + ')', m.delta > 0 ? 'good' : 'bad'); break;
       case 'loot': O.audio.play('coin'); UI.log(m.or ? '+' + m.or + ' Or' : '획득: ' + (O.content.items[m.item] || { name: m.item }).name + (m.n > 1 ? ' ×' + m.n : ''), 'info'); break;
       case 'dlg': UI.dialog(m); break;
       case 'ui': UI.service(m); break;
       case 'offer': UI.offer(m.offer); O.audio.play('rare'); break;
-      case 'unlock': UI.unlock(m.job); O.audio.play('rare'); if (O.pfx) O.pfx.news('job'); break;
+      case 'unlock': UI.unlock(m.job); if (O.pfx) O.pfx.news('unlock'); O.audio.play('rare'); break;
       case 'dead': UI.dead(m); break;
       case 'cast': G.cds[m.id] = G.t + (m.cd || 0); break;
       case 'craftres': G.poses.skill = { work: 'hammer', t0: G.t, cast: 0.15, rec: 0.75, until: G.t + 0.9 }; O.audio.play(m.res === 'great' ? 'rare' : m.res === 'fail' ? 'hurt' : 'coin'); if (document.getElementById('modal').className.indexOf('open') >= 0) setTimeout(function () { UI.service({ kind: 'craft', station: G.atStation('forge') ? 'forge' : 'workbench' }); }, 60); break;
@@ -193,7 +193,7 @@ O.game = (function () {
   function saveSettings() { try { localStorage.setItem('orthea.settings', JSON.stringify(G.settings)); } catch (e) { /* not persisted */ } }
   function onEvent(e) {
     var meId = G.char && G.char.id;
-    if (O.pfx) O.pfx.event(e); // pixelfx first: a 'dmg' tells it who struck before R.hit asks
+    if (O.pfx) O.pfx.event(e);
     switch (e.t) {
       case 'dmg': R.text(e.x + (Math.random() - 0.5) * 0.6, e.y, U.fmt(e.v), e.dot ? '#c080ff' : e.crit ? '#ffd040' : e.by === meId ? '#ffffff' : '#c8c8c8', e.crit ? 13 : 10);
         R.hit(e.id, e.crit);
@@ -276,9 +276,10 @@ O.game = (function () {
     G.cds[id] = G.t + fx.cd * 0.98;
   };
   function blink(dx) {
-    var tx = G.me.x + dx, step = dx > 0 ? 0.25 : -0.25, x = G.me.x, x0 = x;
+    var tx = G.me.x + dx, step = dx > 0 ? 0.25 : -0.25, x = G.me.x;
     while (Math.abs(tx - x) > 0.3) { var nx = x + step; if (G.map.get(Math.floor(nx), Math.floor(G.me.y - 0.5)) === O.mapgen.SOLID) break; x = nx; }
-    G.me.x = x; if (!(O.pfx && O.pfx.blink(x0, x, G.me.y))) R.burst(x, G.me.y - 0.8, '#c0a0ff', 10, 3, 0);
+    if (O.pfx && O.pfx.on()) O.pfx.blink(G.me.x, x, G.me.y); else R.burst(x, G.me.y - 0.8, '#c0a0ff', 10, 3, 0);
+    G.me.x = x;
   }
   G.quickPotion = function () {
     var idx = G.char.inv.findIndex(function (it) { return /con_potion_hp/.test(it.id); });
@@ -343,7 +344,7 @@ O.game = (function () {
     if (!G.running || !G.map || !G.me) { G.net.tick(dt); R.title(ts / 1000); return; }
     G.t += dt;
     var simDt = dt;
-    if (G.hitstop > 0) { G.hitstop -= dt; simDt = dt * 0.15; }
+    if (G.hitstop > 0) { G.hitstop -= dt; simDt = dt * 0.15; if (G.poses.attack > G.t) { var sw = G.poses.attack - G.poses.attackAt; G.poses.attackAt = Math.min(G.poses.attackAt + dt - simDt, G.t - sw * 0.27); G.poses.attack = G.poses.attackAt + sw; } } // the pose holds with the hit, at contact
     var p = IN.take(), st = IN.state, me = G.me, av = myAv();
     var sheet = G.char.sheet;
     var uiOpen = UI.isOpen();
@@ -442,16 +443,15 @@ O.game = (function () {
       fs.avatars = Object.keys(G.inst.avatars).filter(function (k) { return k !== G.char.id; }).map(function (k) { var a = G.inst.avatars[k]; return animate({ id: k, x: a.x, y: a.y, facing: a.facing, name: a.name, look: a.look, job: a.job, fashion: a.fashion, companion: a.companion, dead: a.dead, weaponId: a.weaponId || (a.st && a.st.wtype), title: a.title }, dt); });
     } else if (G.mirror) {
       var mm = G.mirror;
-      var others = (mm.avs || []).filter(function (a) { return a.id !== G.char.id; }); // pixelfx glides everyone between the ~12 Hz snapshots, so the run pose reads off a steady speed
       fs.monsters = O.pfx ? O.pfx.glide(mm.mons) : mm.mons; fs.drops = mm.drops; fs.projectiles = O.pfx ? O.pfx.fly(mm.proj) : mm.proj; fs.summons = mm.sums; fs.zones = mm.zones;
-      fs.avatars = (O.pfx ? O.pfx.glide(others) : others).map(function (a) { return animate(Object.assign({}, a, { facing: a.f, dead: a.d, weaponId: a.w }), dt); });
+      fs.avatars = (O.pfx ? O.pfx.glide(mm.avs) : mm.avs || []).filter(function (a) { return a.id !== G.char.id; }).map(function (a) { return animate(Object.assign({}, a, { facing: a.f, dead: a.d, weaponId: a.w }), dt); });
     }
     if (G.map.water) fs.lights.push({ x: me.x, y: me.y - 1, r: 4 });
     var bm = (fs.monsters || []).find(function (m) { return (m.boss || m.b) && !(m.dead || m.d) && !G.met[m.name || m.n] && Math.abs(m.x - me.x) < 10; });
     if (bm) { // first sight of each boss kind on this visit: comic-panel cut-in (a mid-boss map holds 3-4 of one kind); it replaces the area card
       G.met[bm.name || bm.n] = 1; R.cutin(bm); var ac = document.getElementById('areacard'); if (ac) ac.classList.remove('show');
     }
-    R.draw(fs, O.pfx ? O.pfx.dt(dt) : dt); // pixelfx: the scene all but holds while a blow connects
+    R.draw(fs, O.pfx ? O.pfx.dt(dt) : dt);
     var avStats = av || (G.meStats ? { hp: G.meStats.hp, mp: G.meStats.mp, end: G.meStats.end } : { hp: sheet.maxHP, mp: sheet.maxMP, end: sheet.maxEND });
     UI.hud(G.char, avStats, clock, G.map.sub, env);
   }

@@ -87,8 +87,7 @@ O.render = (function () {
     for (var fx = 2; fx < map.w * 1.2; fx += 5 + r() * 7) fgProps.push({ x: fx, k: Math.floor(r() * 3), s: 0.7 + r() * 0.6 });
     fogTex = fogTexture(theme);
     particles = []; texts = []; weather = []; motes = []; mfx = {}; ghosts = []; meTrail = []; cloth = {};
-    if (O.skillfx) O.skillfx.clear();
-    if (O.pfx) O.pfx.clear();
+    if (O.skillfx) O.skillfx.clear(); if (O.pfx) O.pfx.clear();
   }
   function fogTexture(theme) {
     var c = document.createElement('canvas'); c.width = 1440; c.height = 120; var x = c.getContext('2d'), r = O.util.rng(O.util.hash(theme + 'fog'));
@@ -146,25 +145,26 @@ O.render = (function () {
     mapRef.portals.forEach(function (p, i) {
       if (p.secret && !(st.secretOk || [])[i]) return;
       var x = sx(p.x), y = sy(p.y); if (x < -30 || x > VW + 30) return;
-      if (!(O.pfx && O.pfx.portal(cx, x, y, portalKind(p)))) cx.drawImage(S.portal(portalKind(p), Math.floor(st.time * 10)), x - 15, y - 48);
+      if (O.pfx && O.pfx.portal(cx, x, y, portalKind(p))) return;
+      cx.drawImage(S.portal(portalKind(p), Math.floor(st.time * 10)), x - 15, y - 48);
       if (Math.random() < 0.3) spawn({ t: 'mote', x: p.x + (Math.random() - 0.5) * 1.2, y: p.y - Math.random() * 2, vx: 0, vy: -0.6, life: 0.8, c: PORTAL_COL[portalKind(p)], s: 1, add: 1 });
     });
-    mapRef.stations.forEach(function (s) { var x = sx(s.x), y = sy(s.y); if (x < -60 || x > VW + 60) return; if (!(O.pfx && O.pfx.station(cx, x, y, s.type))) cx.drawImage(S.station(s.type, Math.floor(rt * 6)), x - 27, y - 54); if (s.type === 'campfire' && Math.random() < 0.4) spawn({ t: 'ember', x: s.x + (Math.random() - 0.5) * 0.5, y: s.y - 0.4, vx: (Math.random() - 0.5) * 0.6, vy: -1.6 - Math.random(), life: 1.2, c: '#ffb040', s: 1, add: 1 }); if (s.type === 'forge' && Math.random() < 0.15) spawn({ t: 'smoke', x: s.x - 0.2, y: s.y - 2.6, vx: 0.2, vy: -0.8, life: 1.6, c: '90,80,80', r: 3, grow: 9 }); });
+    mapRef.stations.forEach(function (s) { var x = sx(s.x), y = sy(s.y); if (x < -60 || x > VW + 60) return; if (O.pfx && O.pfx.station(cx, x, y, s.type)) return; cx.drawImage(S.station(s.type, Math.floor(rt * 6)), x - 27, y - 54); if (s.type === 'campfire' && Math.random() < 0.4) spawn({ t: 'ember', x: s.x + (Math.random() - 0.5) * 0.5, y: s.y - 0.4, vx: (Math.random() - 0.5) * 0.6, vy: -1.6 - Math.random(), life: 1.2, c: '#ffb040', s: 1, add: 1 }); if (s.type === 'forge' && Math.random() < 0.15) spawn({ t: 'smoke', x: s.x - 0.2, y: s.y - 2.6, vx: 0.2, vy: -0.8, life: 1.6, c: '90,80,80', r: 3, grow: 9 }); });
     (st.nodes || []).forEach(function (n) {
       var x = sx(n.x), y = sy(n.y); if (x < -24 || x > VW + 24) return;
       if (n.type === 'onlyone') { var pa = 0.5 + 0.3 * Math.sin(st.time * 4); cx.fillStyle = 'rgba(255,220,80,' + pa + ')'; cx.fillRect(x - 6, y - 22, 12, 18); cx.fillStyle = '#fff'; cx.fillRect(x - 1, y - 20, 3, 13); return; }
       if (n.type === 'guardian') { var gs = S.monster({ body: n.gd === 'deer' ? 'beast' : n.gd === 'turtle' ? 'slime' : n.gd === 'fox' ? 'beast' : 'bug', seed: O.util.hash(n.gd), palette: ['#ffffff', '#fff8d0', '#c8b070'] }, 1.1, 1.0, 1, Math.floor(st.time * 6) % 4); shadow(n.x, n.y, 0.7); cx.drawImage(gs, x - gs.width / 2, y - gs.height + 3); return; }
-      if (n.type === 'corpse') { if (!(O.pfx && O.pfx.corpse(cx, x, y))) { cx.fillStyle = 'rgba(120,60,40,0.85)'; cx.fillRect(x - 9, y - 6, 18, 6); } return; }
+      if (n.type === 'corpse') { if (O.pfx && O.pfx.corpse(cx, x, y)) return; cx.fillStyle = 'rgba(120,60,40,0.85)'; cx.fillRect(x - 9, y - 6, 18, 6); return; }
       var ic = S.nodeIcon(n.type); cx.globalAlpha = n.ready === false ? 0.35 : 1; cx.drawImage(ic, x - 12, y - 24); cx.globalAlpha = 1;
     });
     if (st.reveal) st.reveal.forEach(function (rv) { cx.strokeStyle = 'rgba(255,255,120,0.85)'; cx.lineWidth = 2; cx.strokeRect(sx(rv.x) - 14, sy(rv.y) - 27, 28, 28); cx.lineWidth = 1; });
     vinesStep(st, dt); drawVines(false);
     if (!(O.skillfx && O.skillfx.back(cx, st))) (st.zones || []).forEach(function (z) { drawZone(z, st); }); // skill effects: ground layer (client/skillfx.js)
-    if (O.pfx) O.pfx.back(cx, st); // pixelfx (orthea/pixelfx): the halves of effects that go behind the bodies
+    if (O.pfx) O.pfx.back(cx, st); // pixelfx (client/pfx.js): behind everyone; also steps the effects
     (st.npcs || []).forEach(function (n) { drawNpc(n, st); });
     (st.drops || []).forEach(function (d) {
       var x = sx(d.x), y = sy(d.y), bob = Math.round(Math.sin(st.time * 4 + d.x) * 2);
-      if (O.pfx && O.pfx.drop(cx, x, y, d)) return; // true: pixelfx drew the coin itself; an item gets its beam and then its icon
+      if (O.pfx && O.pfx.drop(cx, x, y, d)) return;
       if (d.or) { cx.fillStyle = '#b08020'; cx.fillRect(x - 3, y - 8 + bob, 7, 7); cx.fillStyle = '#ffd040'; cx.fillRect(x - 3, y - 8 + bob, 6, 6); cx.fillStyle = '#fff6c0'; cx.fillRect(x - 2, y - 7 + bob, 2, 2); }
       else { var def = O.content.items[d.item]; if (def) cx.drawImage(S.itemIcon(d.item, def, true), x - 10, y - 22 + bob); }
     });
@@ -188,16 +188,16 @@ O.render = (function () {
     drawAvatar(st.me, st, true);
     drawVines(true);
     if (!(O.skillfx && O.skillfx.on())) (st.projectiles || []).forEach(function (p) { drawProjectile(p, st); });
+    if (O.pfx) O.pfx.mid(cx); // pixelfx: dust and smoke, lit with the world
     updateParticles(st, dt, false);
-    if (O.pfx) O.pfx.mid(cx); // pixelfx: dust and smoke, lit by the light map below
     drawForeground(st);
     framing(st);
     drawWeather(st, dt);
     var amb = lightMap(st);
     cx.globalCompositeOperation = 'destination-over'; cx.drawImage(bgCv, 0, 0); cx.globalCompositeOperation = 'source-over';
     glowPass(st, amb);
+    if (O.pfx) O.pfx.front(cx); // pixelfx: what shines
     if (O.skillfx) O.skillfx.front(cx, st); // skill effects: emissive layer, after the light map so they stay bright
-    if (O.pfx) O.pfx.front(cx); // pixelfx: what shines, then the glow it casts
     updateParticles(st, dt, true); // additive particles after lighting so they stay bright
     var ph = st.clock && st.clock.phase;
     if (!usePost) { if (ph === 'dawn' || ph === 'dusk') { cx.fillStyle = ph === 'dawn' ? 'rgba(255,170,100,0.10)' : 'rgba(255,110,150,0.12)'; cx.fillRect(0, 0, VW, VH); } cx.drawImage(S.vignette(VW, VH), 0, 0); }
@@ -343,8 +343,7 @@ O.render = (function () {
     (st.monsters || []).forEach(function (m) { if (m.dead || m.d) return; var cls = m.cls || O.monsters.classify(m.name || m.n); if (/fire|holy|crystal|dark/.test(cls.element) || cls.body === 'ghost' || cls.body === 'core') L(cls.palette[1], Math.max(40, m.w * PX * 1.6), sx(m.x), sy(m.y) - m.h * PX * 0.5, 0.55); });
     particles.forEach(function (p) { if (p.add && p.lit !== false && p.t !== 'mote') L(p.c, (p.t === 'flash' ? 70 : 26) * (p.life / p.max), sx(p.x), sy(p.y), 0.5); });
     (st.lights || []).forEach(function (q) { L('#a0d8ff', q.r * PX, sx(q.x), sy(q.y)); });
-    if (O.skillfx) O.skillfx.lights(L); // spells light up their surroundings
-    if (O.pfx) O.pfx.lights(L);
+    if (O.skillfx) O.skillfx.lights(L); if (O.pfx) O.pfx.lights(L); // spells light up their surroundings
     lx.globalAlpha = 1; lx.globalCompositeOperation = 'source-over';
     mk.clearRect(0, 0, VW, VH); mk.drawImage(cx.canvas, 0, 0); // world coverage before the multiply makes every pixel opaque
     cx.globalCompositeOperation = 'multiply'; cx.drawImage(light, 0, 0);
@@ -471,7 +470,6 @@ O.render = (function () {
     f.ph += st.dt * (m.boss || m.b ? 4 : 6) * (1 + f.mv * 0.8);
     var low = /beast|bug|fish|serpent|slime|bird/.test(cls.body), face = m.facing || m.f || -1, wind = m.windup ? m.windup.kind : m.wu;
     var hurtT = f.sq ? st.time - f.sq : 9, NF = O.creature.NF;
-    var rec = O.pfx ? O.pfx.monster(m, f, wind) : 0; // pixelfx: notices a blow landing; px of recoil from the last hit
     if (wind) f.at = (f.at || 0) + st.dt * 12; else if (f.at) { f.st = st.time; f.at = 0; } // telegraph over: the blow lands now
     var strT = f.st ? st.time - f.st : 9, anim = wind || strT < 0.33 ? 'atk' : hurtT < 0.3 ? 'hurt' : f.mv > 0.3 ? 'walk' : 'idle';
     // attack frames 0-3 gather and hold at the coil until the telegraph ends, 4+ strike (overshoot) and settle
@@ -481,17 +479,19 @@ O.render = (function () {
     var fl = cls.flying ? Math.round(Math.sin(st.time * 2.2 + f.ph0) * 3) : 0; // animated frames: only the float and hit squash here
     shadow(m.x, m.y, Math.max(0.45, m.w * 0.6));
     var w = Math.round(spr.width * scx), h = Math.round(spr.height * scy);
-    cx.save(); cx.translate(x + rec + (wind && f.at > 4 ? Math.floor(st.time * 30) % 2 : 0), y + 3 - fl); if (face < 0) cx.scale(-1, 1);
+    var jolt = O.pfx ? O.pfx.monster(m, f, wind) : 0; // pixelfx: recoil from a hit
+    cx.save(); cx.translate(x + jolt + (wind && f.at > 4 ? Math.floor(st.time * 30) % 2 : 0), y + 3 - fl); if (face < 0) cx.scale(-1, 1);
     if (f.flash > st.time) cx.drawImage(S.silhouette(spr, '#ffffff'), -Math.round(w / 2), -h, w, h);
     else { cx.drawImage(spr, -Math.round(w / 2), -h, w, h); cx.globalAlpha = 0.75; cx.drawImage(S.sceneRim(spr, rimC, face < 0 ? -1 : 1), -Math.round(w / 2), -h, w, h); cx.globalAlpha = 1; }
     if (wind) { cx.globalAlpha = 0.3 + 0.3 * Math.sin(st.time * 24); cx.drawImage(S.silhouette(spr, '#ff3030'), -Math.round(w / 2), -h, w, h); cx.globalAlpha = 1; }
     cx.restore();
     f.spr = spr; f.x = m.x; f.y = m.y; f.face = face; f.cls = cls;
+    if (O.pfx) O.pfx.suffer(cx, m, f, x + jolt, y + 3 - fl, w, h); // pixelfx: statuses and marks on the body
     var top = y - m.h * PX;
-    var prim = m.primer ? Object.keys(m.primer) : (m.pr || []), pfxOn = O.pfx && O.pfx.suffer(cx, m, f, x + rec, y + 3 - fl, w, h); // pixelfx: the mark's rim on the body, and the statuses it suffers
+    var prim = m.primer ? Object.keys(m.primer) : (m.pr || []);
     if (prim.length) {
       var pc = PRIMER_COL[prim[0]] || '#fff';
-      if (!pfxOn) { cx.strokeStyle = S.rgba(pc, 0.85); cx.lineWidth = 2; cx.strokeRect(x - m.w * PX / 2 - 3, top - 3, m.w * PX + 6, m.h * PX + 6); cx.lineWidth = 1; }
+      if (!(O.pfx && O.pfx.on())) { cx.strokeStyle = S.rgba(pc, 0.85); cx.lineWidth = 2; cx.strokeRect(x - m.w * PX / 2 - 3, top - 3, m.w * PX + 6, m.h * PX + 6); cx.lineWidth = 1; }
       var pt = st.primers && st.primers[m.id], left = pt ? 1 - (st.time - pt.t0) / pt.win : 0;
       if (left > 0) { cx.strokeStyle = PRIMER_COL[pt.k] || '#fff'; cx.lineWidth = 2; cx.beginPath(); cx.arc(x, top - 18, 5, -1.571, -1.571 + left * 6.283); cx.stroke(); cx.lineWidth = 1; }
       var rh = st.rhythm;
@@ -515,8 +515,9 @@ O.render = (function () {
     var face = a.facing || a.f || 1, ox = face > 0 ? RG.FX : RG.CW - RG.FX;
     var spr = S.avatarSprite(look, anim, idx, face);
     shadow(a.x, a.y, 0.6);
-    if (!(O.pfx && O.pfx.trail(cx, a, me, spr, ox, anim)) && me) { // pixelfx draws the trail of anyone's dodge; this is the old one
-      if (a.dashing && (!meTrail.length || st.time - meTrail[meTrail.length - 1].t > 0.025)) meTrail.push({ spr: spr, x: a.x, y: a.y, t: st.time, ox: ox });
+    if (O.pfx) O.pfx.trail(cx, a, me, spr, ox, anim); // pixelfx: after-images of a dodge or dash
+    if (me) {
+      if (a.dashing && !(O.pfx && O.pfx.on()) && (!meTrail.length || st.time - meTrail[meTrail.length - 1].t > 0.025)) meTrail.push({ spr: spr, x: a.x, y: a.y, t: st.time, ox: ox });
       meTrail = meTrail.filter(function (t) { return st.time - t.t < 0.24; });
       meTrail.forEach(function (t) { var al = 1 - (st.time - t.t) / 0.24; cx.globalAlpha = 0.45 * al; cx.drawImage(S.silhouette(t.spr, '#9fd8ff'), sx(t.x) - t.ox, sy(t.y) - RG.FY); });
       cx.globalAlpha = 1;
@@ -528,10 +529,9 @@ O.render = (function () {
     cx.drawImage(spr, dx, dy, dw, dh); rim(spr, dx, dy, 1, dw, dh);
     if (anim === 'frozen') { cx.globalAlpha = 0.45; cx.drawImage(S.silhouette(spr, '#bff8ff'), dx, dy, dw, dh); } // encased in frost
     cx.globalAlpha = 1;
-    if (!(O.pfx && O.pfx.avatar(cx, a, me, spr, ox, x, y, face, anim))) { // pixelfx: swings, guard, shield, dust and statuses
-      if (me && a.guarding) { cx.strokeStyle = 'rgba(160,210,255,0.6)'; cx.lineWidth = 2; cx.beginPath(); cx.arc(x + face * 10, y - 22, 17, face > 0 ? -1 : 2.1, face > 0 ? 1 : 4.2); cx.stroke(); cx.lineWidth = 1; }
-      if (a.shield > 0) { cx.strokeStyle = 'rgba(120,220,255,' + (0.5 + 0.2 * Math.sin(st.time * 6)) + ')'; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(x, y - 22, 18, 26, 0, 0, 6.283); cx.stroke(); cx.lineWidth = 1; }
-    }
+    if (O.pfx && O.pfx.avatar(cx, a, me, spr, ox, x, y, face, anim)) return spr; // pixelfx: swings, steps, guard, shield, statuses
+    if (me && a.guarding) { cx.strokeStyle = 'rgba(160,210,255,0.6)'; cx.lineWidth = 2; cx.beginPath(); cx.arc(x + face * 10, y - 22, 17, face > 0 ? -1 : 2.1, face > 0 ? 1 : 4.2); cx.stroke(); cx.lineWidth = 1; }
+    if (a.shield > 0) { cx.strokeStyle = 'rgba(120,220,255,' + (0.5 + 0.2 * Math.sin(st.time * 6)) + ')'; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(x, y - 22, 18, 26, 0, 0, 6.283); cx.stroke(); cx.lineWidth = 1; }
     return spr;
   }
   // verlet ropes for capes / long hair / scarves, anchored to the rig joints of the frame being shown
@@ -627,10 +627,10 @@ O.render = (function () {
   }
   function text(x, y, str, color, size, life) { texts.push({ x: x, y: y, s: str, c: color || '#fff', z: size || 11, life: life || 0.9, vy: -2.4, vx: (Math.random() - 0.5) * 0.8, t0: life || 0.9 }); }
   // juice API
-  function hit(id, crit) { var f = mfx[id]; if (f) { f.flash = rt + 0.09; f.sq = rt; if (!(O.pfx && O.pfx.hit(f, crit))) impact(f.x + (Math.random() - 0.5) * 0.3, f.y - (f.spr ? f.spr.height / PX * 0.55 : 0.8), crit ? '#ffd040' : null, crit ? 2 : 1); } }
+  function hit(id, crit) { var f = mfx[id]; if (f) { f.flash = rt + 0.09; f.sq = rt; if (O.pfx && O.pfx.hit(f, crit)) return; impact(f.x + (Math.random() - 0.5) * 0.3, f.y - (f.spr ? f.spr.height / PX * 0.55 : 0.8), crit ? '#ffd040' : null, crit ? 2 : 1); } }
   function kill(id) {
     var f = mfx[id]; if (!f || !f.spr) return;
-    if (O.pfx && O.pfx.kill(f)) { delete mfx[id]; return; } // pixelfx: the monster's own pixels come apart
+    if (O.pfx && O.pfx.kill(f)) { delete mfx[id]; return; }
     ghosts.push({ spr: f.spr, x: f.x, y: f.y, face: f.face, t0: rt });
     var pal = f.cls && f.cls.palette || ['#ffe0a0', '#ffffff', '#a08060'];
     for (var i = 0; i < 14; i++) spawn({ t: 'debris', x: f.x, y: f.y - 0.6, vx: (Math.random() - 0.5) * 9, vy: -3 - Math.random() * 6, g: 22, life: 0.7 + Math.random() * 0.5, c: pal[i % 3], s: 2 + (i % 2) });
@@ -643,8 +643,8 @@ O.render = (function () {
   function ink() { var n = Date.now(); if (!shk.on || n - inkAt < 450) return; inkAt = n; fxs.ink = 0.07; }
   function punch(zoom, ca, flash) { if (!shk.on) return; fxs.zoom = Math.max(fxs.zoom, zoom || 0); fxs.ca = Math.max(fxs.ca, ca || 0); fxs.flash = Math.max(fxs.flash, flash || 0); }
   function dust(x, y, n, col) {
-    if (O.pfx && O.pfx.dust(x, y, n, col)) return;
     var c0 = col || S.shade((S.THEME[mapRef ? mapRef.sub.theme : 'plains'] || S.THEME.plains).top, 0.35);
+    if (O.pfx && O.pfx.dust(x, y, n || 5, c0)) return;
     for (var i = 0; i < (n || 5); i++) spawn({ x: x + (Math.random() - 0.5) * 0.7, y: y - 0.05, vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 2.2, g: 4, life: 0.25 + Math.random() * 0.3, c: c0, s: Math.random() < 0.4 ? 2 : 1 });
     for (var k = 0; k < Math.ceil((n || 5) / 3); k++) spawn({ t: 'smoke', x: x + (Math.random() - 0.5) * 0.6, y: y - 0.1, vx: (Math.random() - 0.5) * 1.5, vy: -0.4, life: 0.45, c: '220,214,200', r: 2, grow: 6 });
   }
