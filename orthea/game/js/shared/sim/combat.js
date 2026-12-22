@@ -32,7 +32,7 @@ O.combat = (function () {
     var g = m.grade;
     if (CC[key]) {
       if (g >= 4 && (key === '수면')) return false;                 // G4: sleep/instant-death immune
-      if (Math.random() < (m.ccRes || 0)) { inst.emit({ t: 'fx', k: 'resist', x: m.x, y: m.y - m.h }); return false; }
+      if (Math.random() < (m.ccRes || 0)) { inst.emit({ t: 'fx', k: 'resist', x: m.x, y: m.y - m.h }); if (m.species === O.apeiron.ID && PRIMERS[key]) buildPrimer(inst, m, key, src, opt.build); return false; } // the last boss shrugs off the stop itself but keeps the mark
       dur *= (m.ccDur || 1);
       if (g >= 3) { // bosses: no full stop, only slow (XVI §4) – primer marks still activate
         m.debuffs.push({ key: 'slow', v: 0.4, until: now + dur });
@@ -61,7 +61,7 @@ O.combat = (function () {
     var stacks = m.primerStacks[key] || 0;
     add *= 1 - Math.min(b.max, stacks) * b.resist;
     m.buildup[key] = (m.buildup[key] || 0) + add;
-    if (m.buildup[key] >= b.th) {
+    if (m.buildup[key] >= O.apeiron.threshold(inst, m, key, b.th)) {
       m.buildup[key] = 0;
       var win = b.window + (env.windowAdd && env.windowAdd[key] || 0);
       m.primer[key] = { until: now + win, src: src && src.id };
@@ -116,6 +116,7 @@ O.combat = (function () {
       ['출혈', '맹독'].forEach(function (k) { var st = m.status[k]; if (st) { dmg += (st.until - now) * (st.dot ? st.dot * st.A : m.maxHp * DOT[k]); delete m.status[k]; } });
       m.debuffs.push({ key: 'healCut', v: 0.5, until: now + 5 });
     }
+    if (c.id === 'void') O.apeiron.lift(inst, m, true); // 균열 반전 breaks the last boss's barrier, and it reels
     dealRaw(inst, av, m, dmg, { combo: c, crit: c.id === 'rupture' || c.id === 'nightmare' });
     inst.emit({ t: 'combo', id: m.id, k: c.id, name: c.name, eng: c.eng, color: c.color, dmg: Math.round(dmg), x: m.x, y: m.y - m.h, by: av.id, hitstop: F.hitstop.combo });
     // aggro split primer 40% / detonator 60%
@@ -186,7 +187,7 @@ O.combat = (function () {
     dealRaw(inst, av, m, dmg, { crit: isCrit, skill: hit.skill, text: hit.text });
     // posture / stagger (STR + axe bonus), knockback for G1~2
     var staggerPow = (1 + (st.stagger || 0)) * (st.wtype === 'axe' ? 1.2 : 1) * (hit.posture || 1);
-    if (m.postureMax) {
+    if (m.postureMax && !O.apeiron.barred(inst, m)) {
       m.posture = (m.posture || 0) + Sv * 10 * staggerPow;
       if (m.posture >= m.postureMax && !(m.groggyUntil > now)) { m.posture = 0; m.groggyUntil = now + m.groggyDur; inst.emit({ t: 'fx', k: 'groggy', x: m.x, y: m.y - m.h, id: m.id }); }
     } else if (m.grade <= 1 && Sv > 0) { m.stunUntil = Math.max(m.stunUntil || 0, now + F.hitstun * staggerPow); }
@@ -198,11 +199,13 @@ O.combat = (function () {
     addThreat(m, av.id, dmg * (st.aggroMul || 1) * (1 + modSum(av, 'aggro', now) / 100));
     if (!m.target) m.target = av.id;
     if (!hit.noCombo && !m.dead) tryCombo(inst, av, m, hit.attrs || detAttrs(hit.text || ''), hit.skill, hit.explicit);
+    if (O.apeiron.CUT[hit.skill]) O.apeiron.lift(inst, m, false); // after the combo, which does more
     inst.onPlayerHit && inst.onPlayerHit(av, m, hit, dmg, isCrit);
     return dmg;
   }
   function dealRaw(inst, av, m, dmg, info) {
     if (m.shield > 0) { var ab = Math.min(m.shield, dmg); m.shield -= ab; dmg -= ab; }
+    if (inst.vo && inst.vo.id === m.id) dmg = O.apeiron.take(inst, m, dmg);
     m.hp -= dmg;
     m.lastHitBy = av.id; m.lastCombat = inst.time;
     m.dmgBy[av.id] = (m.dmgBy[av.id] || 0) + dmg;
@@ -234,21 +237,35 @@ O.combat = (function () {
       inst.onGuard && inst.onGuard(av, m, just);
     }
     dmg *= 1 + modSum(av, 'dmgTaken', now) / 100 + (st.dmgTaken || 0) / 100;
-    if (av.party && inst.shareDamage) dmg = inst.shareDamage(av, dmg);
-    dmg = Math.max(0, dmg);
+    if (/공허/.test(m.name)) dmg *= 1 - modSum(av, 'voidRes', now) / 100;
+    dmg = link(inst, m, av, Math.max(0, dmg));
     if (av.shield > 0 && dmg > 0) { var ab = Math.min(av.shield, dmg); av.shield -= ab; dmg -= ab; }
     av.hp -= dmg;
     if (av.hp <= 0 && av.undyingUntil > now) av.hp = 1;
     av.combatUntil = now + 5;
     av.hitInvulnUntil = now + F.postHit;
     var anchor = O.onlyone && O.onlyone.on(av) === 'wreck_anchor' && (inst.map.water || inst.sub.theme === 'coast'); // 난파선 닻: 수중·해안 넉백 저항
-    var kb = guarded ? 0 : (atk.kb || 0) * Math.max(0, 1 - (st.kbRes || 0) / 100) * (anchor ? 0.2 : 1);
+    var kb = guarded ? 0 : (atk.kb || 0) * Math.max(0, 1 - ((st.kbRes || 0) + modSum(av, 'kbRes', now)) / 100) * (anchor ? 0.2 : 1);
     inst.emit({ t: 'hurt', id: av.id, v: Math.round(dmg), guard: guarded, just: just, x: av.x, y: av.y - 1.7, kb: kb, dir: av.x >= m.x ? 1 : -1,
       stun: guarded ? (just ? 0 : F.guard.stun) : F.hitstun });
     if (!guarded && atk.status) applyPlayerStatus(inst, av, atk.status.key, atk.status.dur);
     inst.onPlayerHurt && inst.onPlayerHurt(av, m, dmg, guarded, just);
     if (av.hp <= 0) inst.killPlayer(av, m);
     return dmg;
+  }
+  // 결속의 성채: the part of a blow above half the target's life is a quarter smaller, and the linked party bears the rest in equal shares
+  function link(inst, m, av, dmg) {
+    var now = inst.time, v = modSum(av, 'link', now), over = dmg - av.st.maxHP / 2;
+    if (!v || !dmg) return dmg;
+    if (over > 0) dmg -= over * v / 100;
+    var ring = inst.alliesNear(av, 10).filter(function (a) { return a !== av && modSum(a, 'link', now) && !(a.invulnUntil > now); }), part = dmg / (ring.length + 1);
+    ring.forEach(function (a) {
+      var d = part, ab = Math.min(a.shield || 0, d); a.shield -= ab; a.hp -= d - ab; a.combatUntil = now + 5;
+      if (a.hp <= 0 && a.undyingUntil > now) a.hp = 1;
+      inst.emit({ t: 'hurt', id: a.id, v: Math.round(part), guard: false, just: false, x: a.x, y: a.y - 1.7, kb: 0, dir: 1, stun: 0 });
+      if (a.hp <= 0) inst.killPlayer(a, m);
+    });
+    return part;
   }
   function applyPlayerStatus(inst, av, key, dur) {
     var res = Math.min(0.8, av.st.statusRes + modSum(av, 'statusRes', inst.time) / 100);
@@ -259,7 +276,7 @@ O.combat = (function () {
   }
   function healAvatar(inst, a, v, src, silent) {
     if (a.dead || v <= 0) return 0;
-    var eff = (src && src.st ? 1 + (src.st.healEff || 0) : 1) * (1 + (a.st.healRecv || 0) / 100) * (a.envFx && a.envFx.heal ? 1 + a.envFx.heal : 1); // 독기 2단계 치유 -25%
+    var eff = (src && src.st ? 1 + (src.st.healEff || 0) : 1) * (1 + ((a.st.healRecv || 0) + modSum(a, 'healRecv', inst.time)) / 100) * (a.envFx && a.envFx.heal ? 1 + a.envFx.heal : 1); // 독기 2단계 치유 -25%
     var before = a.hp;
     a.hp = Math.min(a.st.maxHP, a.hp + v * eff);
     var real = a.hp - before;
@@ -291,7 +308,7 @@ O.combat = (function () {
     m.tauntLog.push(now);
     m.target = av.id; m.tauntUntil = now + (m.grade >= 3 ? fix : 3);
   }
-  return { hitMonster: hitMonster, hitPlayer: hitPlayer, applyStatus: applyStatus, applyPlayerStatus: applyPlayerStatus, healAvatar: healAvatar,
+  return { hitMonster: hitMonster, dealRaw: dealRaw, hitPlayer: hitPlayer, applyStatus: applyStatus, applyPlayerStatus: applyPlayerStatus, healAvatar: healAvatar,
     pickTarget: pickTarget, taunt: taunt, addThreat: addThreat, tryCombo: tryCombo, detAttrs: detAttrs, effR: effR, modSum: modSum,
     PRIMERS: PRIMERS, CC: CC, DOT: DOT, COMBO_BY_NAME: COMBO_BY_NAME };
 })();

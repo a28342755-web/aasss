@@ -229,6 +229,10 @@ r = await act({ do: 'guardian', g: 'fox' }, qid); // one power per character: th
 assert.ok(r.ok && r.info.guardian === 'fox' && r.info.gd.deer === '' && !r.info.titles.includes(deer.title), JSON.stringify(r.info));
 assert.equal((await act({ do: 'guardian', g: '' }, qid)).info.guardian, '', 'taken away');
 assert.match((await act({ do: 'guardian', g: '' }, qid)).why, /대리인이 아니에요/);
+// the last boss appears to whoever has felled the other Grade 5 bosses
+assert.equal((await act({ do: 'info' }, qid)).info.last, false);
+r = await act({ do: 'raids' }, qid); assert.ok(r.ok && r.info.last, r.msg);
+assert.match((await act({ do: 'raids' }, qid)).why, /이미/);
 
 // bot party members: any combat job, free and anywhere, up to the inns' cap (a party of 6); they join the map at once; one or all can be taken out
 const farmer = globalThis.O.DATA.jobs.jobs.find((j) => j.kind !== 'combat').id;

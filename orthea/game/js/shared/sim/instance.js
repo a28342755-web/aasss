@@ -28,8 +28,7 @@ O.sim = (function () {
     inst.onCombo = function (av, m, c) { proc(inst, av, 'combo', { m: m }); hooks.onCombo && hooks.onCombo(inst, av, m, c); };
     inst.killMonster = function (m, av) { killMonster(inst, m, av); };
     inst.killPlayer = function (av, m) { if (av.dead) return; av.dead = true; av.hp = 0; inst.emit({ t: 'died', id: av.id }); hooks.onDeath && hooks.onDeath(inst, av, m); };
-    inst.shareDamage = hooks.shareDamage ? function (av, d) { return hooks.shareDamage(inst, av, d); } : null;
-    map.spawns.forEach(function (s) { spawnMonster(inst, s); });
+    map.spawns.forEach(function (s) { if (s.species !== O.apeiron.ID) spawnMonster(inst, s); }); // the last boss waits for its condition (worldEvents.lair)
     return inst;
   }
 
@@ -57,6 +56,7 @@ O.sim = (function () {
   }
   function killMonster(inst, m, av) {
     m.dead = true; m.hp = 0;
+    if (inst.vo && inst.vo.id === m.id) O.apeiron.end(inst);
     var g = T.monsterGrades[m.grade];
     var rr = g.respawn;
     m.respawnAt = m.minion || m.raid ? Infinity : inst.time + (rr[0] + Math.random() * (rr[1] - rr[0])) * (inst.respawnMul || 1);
@@ -72,6 +72,7 @@ O.sim = (function () {
     var def = m.spawn;
     var i = inst.monsters.indexOf(m);
     inst.monsters.splice(i, 1);
+    if (m.species === O.apeiron.ID) return; // comes back the way it first came
     spawnMonster(inst, def, { night: inst.clock && inst.clock.isNight && def.grade === 2 && Math.random() < 0.3 });
   }
   function monsterTick(inst, m, dt) {
@@ -85,6 +86,7 @@ O.sim = (function () {
         s.next = now + F.dotTick;
         var src = inst.avatars[s.src];
         var d = s.dot && s.A ? s.A * s.dot * F.dotTick : m.maxHp * C.DOT[k] * F.dotTick * (m.grade >= 3 ? 0.05 : 1);
+        if (inst.vo && inst.vo.id === m.id) d = O.apeiron.take(inst, m, d);
         m.hp -= d; m.dmgBy[s.src] = (m.dmgBy[s.src] || 0) + d;
         inst.emit({ t: 'dmg', id: m.id, v: Math.round(d), dot: k, x: m.x, y: m.y - m.h });
         if (m.hp <= 0 && src) { killMonster(inst, m, src); return; }
@@ -102,6 +104,8 @@ O.sim = (function () {
     var fly = (m.cls.flying || inst.map.water) && !(m.grounded > now);
     if (cc) { input.lock = true; m.windup = null; }
     if (O.onlyone && O.onlyone.charmedTick(inst, m)) { m.target = null; P.step(m, inst.map, dt, { lock: true }, now); return; }
+    var last = m.species === O.apeiron.ID;
+    if (last && O.apeiron.tick(inst, m, dt, cc)) return;
     var t = cc ? null : C.pickTarget(inst, m);
     // acquire (pre-emptive aggression: G2+, night beasts, species grudge)
     if (!t && !cc && (m.aggressive || rt.aggressive || (m.cls.beast && inst.clock && (inst.clock.phase === 'night' || inst.clock.phase === 'dusk')) || (inst.grudge && inst.grudge[m.species] > 30))) {
@@ -114,7 +118,7 @@ O.sim = (function () {
     }
     m.target = t;
     // leash: 25 m from spawn or 10 s without combat -> reset, go home
-    if (t && (Math.abs(m.x - m.spawnX) > T.aggro.leashDist || (m.lastCombat && now - m.lastCombat > T.aggro.leashIdle && m.threat[t] > 1))) {
+    if (t && !last && (Math.abs(m.x - m.spawnX) > T.aggro.leashDist || (m.lastCombat && now - m.lastCombat > T.aggro.leashIdle && m.threat[t] > 1))) {
       m.threat = {}; m.target = null; t = null; m.returning = true; m.hp = m.maxHp; m.dmgBy = {};
     }
     if (m.returning && Math.abs(m.x - m.spawnX) < 1) m.returning = false;
@@ -125,7 +129,7 @@ O.sim = (function () {
       var rangedReach = m.cls.ranged ? 8 : 0;
       if (m.windup) {
         input.lock = true;
-        if (now >= m.windup.at) { executeMonsterAttack(inst, m, m.windup); m.windup = null; m.atkCd = now + monsterCd(m); }
+        if (now >= m.windup.at) { executeMonsterAttack(inst, m, m.windup); m.windup = null; m.atkCd = now + monsterCd(m) / (last && inst.vo.phase === 3 ? 1.2 : 1); }
       } else if (now >= m.atkCd && (Math.abs(dx) <= reach && Math.abs(dy) < m.h + 1 || (rangedReach && Math.abs(dx) <= rangedReach && Math.abs(dy) < 5))) {
         m.windup = choosePattern(inst, m, Math.abs(dx) <= reach);
         inst.emit({ t: 'tele', id: m.id, k: m.windup.kind, dur: m.windup.at - now, r: m.windup.r || 0 });
@@ -155,14 +159,14 @@ O.sim = (function () {
   }
   function monsterCd(m) { return [0, 1.6, 1.4, 1.2, 1.0, 0.9][m.grade] * (0.8 + Math.random() * 0.4); }
   function choosePattern(inst, m, inMelee) {
-    var now = inst.time, g = m.grade;
-    if (g >= 5 && now - m.lastWipe > 55) { m.lastWipe = now; return { kind: 'wipe', at: now + 3.0, mult: m.wipeMul }; }
-    if (g >= 4 && now - m.lastSummon > 40) { m.lastSummon = now; return { kind: 'summon', at: now + 1.2 }; }
+    var now = inst.time, g = m.grade, last = m.species === O.apeiron.ID, q = last && inst.vo.phase === 3 ? 1.2 : 1; // q: the last phase strikes 20 % faster
+    if (g >= 5 && !last && now - m.lastWipe > 55) { m.lastWipe = now; return { kind: 'wipe', at: now + 3.0, mult: m.wipeMul }; }
+    if (g >= 4 && !last && now - m.lastSummon > 40) { m.lastSummon = now; return { kind: 'summon', at: now + 1.2 }; }
     if (m.boss) {
       var seq = ['basic', 'basic', 'strong', 'aoe', 'basic', m.cls.ranged || g >= 3 ? 'volley' : 'strong'];
       var k = seq[m.nextPattern++ % seq.length];
       if (k === 'basic' && !inMelee) k = 'volley';
-      return { kind: k, at: now + (k === 'basic' ? 0.55 : k === 'strong' ? 1.0 : 1.2), mult: k === 'strong' ? m.strongMul : k === 'aoe' ? m.strongMul * 0.8 : k === 'volley' ? 0.7 : 1, r: k === 'aoe' ? 4 + g : 0 };
+      return { kind: k, at: now + (k === 'basic' ? 0.55 : k === 'strong' ? 1.0 : 1.2) / q, mult: k === 'strong' ? m.strongMul : k === 'aoe' ? m.strongMul * 0.8 : k === 'volley' ? 0.7 : 1, r: k === 'aoe' ? 4 + g : 0 };
     }
     if (!inMelee) return { kind: 'proj', at: now + 0.6, mult: 1 };
     var strong = Math.random() < 0.25;
@@ -482,7 +486,7 @@ O.sim = (function () {
     if (fx.undying) allies.forEach(function (a) { a.undyingUntil = now + fx.undying; });
     if (fx.mpRestore && S === 0) allies.forEach(function (a) { a.mp = Math.min(a.st.maxMP, a.mp + fx.mpRestore); });
     if (fx.endRestore && S === 0) allies.forEach(function (a) { a.end = Math.min(a.st.maxEND, a.end + fx.endRestore); });
-    if (fx.cleanse) allies.forEach(function (a) { a.status = {}; a.buffs = a.buffs.filter(function (b) { return b.v >= 0; }); });
+    if (fx.cleanse) allies.forEach(function (a) { a.status = {}; a.buffs = a.buffs.filter(function (b) { return b.v >= 0 || LESS[b.key]; }); O.apeiron.cleanse(inst, a, skill.id === 'dragon_tamer3.a3'); });
     if (fx.lifesteal) av.buffs.push({ key: 'lifesteal', v: fx.lifesteal, until: now + dur, src: skill.id });
     if (fx.stealth) { av.stealthUntil = now + fx.stealth; inst.monsters.forEach(function (m) { if (m.target === av.id) { m.target = null; delete m.threat[av.id]; } }); }
     if (fx.aggroDrop) inst.monsters.forEach(function (m) { if (m.threat[av.id]) m.threat[av.id] *= 0.0; });
@@ -613,7 +617,10 @@ O.sim = (function () {
     });
     inst.emit({ t: 'rhythm', ids: ids, period: period, dur: dur });
   }
+  var LESS = { dmgTaken: 1, cd: 1, cast: 1, endCost: 1, mpCost: 1 }; // buffs that help by being negative: a cleanse keeps them
   var CATALYST = {
+    // 공허 잠식 해독: every stack goes, and blows of the void are 30 % lighter for 8 s
+    'sage_of_orthea.a1': function (inst, av) { inst.alliesNear(av, 12).forEach(function (a) { O.apeiron.cleanse(inst, a, true); a.buffs.push({ key: 'voidRes', v: 30, until: inst.time + 8, src: 'sage_of_orthea.a1' }); }); },
     'scholar.a1': function (inst, av, fx) {
       var now = inst.time, best = null;
       inst.monsters.forEach(function (m) { var dx = (m.x - av.x) * av.facing; if (!m.dead && dx > -1 && dx <= (fx.range || 13) && Math.abs(m.y - av.y) < 6 && (!best || dx < (best.x - av.x) * av.facing)) best = m; });
@@ -636,11 +643,14 @@ O.sim = (function () {
     inst.timers = inst.timers.filter(function (t) { return t.at > now; });
     due.forEach(function (t) { t.fn(); });
     var envList = inst.clock ? O.env.active(inst.sub, inst.clock) : [];
+    if (inst.vo && inst.vo.env) envList = envList.concat(O.apeiron.envEntry(inst.vo.env));
     inst.envList = envList;
     inst.envCombo = envCombo(inst);
     for (var id in inst.avatars) {
       var av = inst.avatars[id];
-      var envFx = envList.length ? O.env.effects(envList, av.st.resist) : null;
+      var relief = C.modSum(av, 'envRes', now) / 100, rs = relief ? Object.assign({}, av.st.resist, { all: (av.st.resist.all || 0) + relief }) : av.st.resist; // from skills such as 개척자의 선도
+      var envFx = envList.length ? O.env.effects(envList, rs) : null;
+      av.rs = relief ? rs : undefined; // an online client works its own effects out from these
       av.envFx = envFx;
       avatarTick(inst, av, dt, envFx);
       if (av.shieldUntil && now > av.shieldUntil) { av.shield = 0; av.shieldUntil = 0; }

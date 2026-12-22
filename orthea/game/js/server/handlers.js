@@ -687,7 +687,7 @@ O.handlers = (function () {
   // ---------------- non-combat skill effects ----------------
   H._utility = function (ch, inst, av, skill, fx) {
     var now = Date.now(), self = this, dur = (fx.dur || 600) * 1000;
-    fx.mods.forEach(function (md) { if (md.v != null) ch.buffs.push({ key: md.key, v: md.v, until: now + Math.max(dur, 60000), src: skill.id }); });
+    if (!fx.party) fx.mods.forEach(function (md) { if (md.v != null) ch.buffs.push({ key: md.key, v: md.v, until: now + Math.max(dur, 60000), src: skill.id }); });
     var kind = fx.utilKind;
     var prof = { craft: 'smithing', gather: 'harvest', econ: null, research: 'research', art: 'performance', social: 'firstaid', misc: null }[kind];
     if (kind === 'research') { O.worldEvents.reveal(this, ch, inst); }

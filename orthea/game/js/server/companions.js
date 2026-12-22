@@ -96,7 +96,11 @@ O.companions = (function () {
       inst.monsters.forEach(function (m) { if (!m.dead && Math.abs(m.y - av.y) < 4) { var d = Math.abs(m.x - av.x); if (d < best) { best = d; tgt = m; } } });
       var input = { move: av.st.moveSpd * 0.95 };
       var range = av.st.ranged ? Math.min(9, av.st.range) : Math.max(1.4, av.st.range * 0.8);
-      if (tgt && Math.abs(owner.x - av.x) < 18) {
+      var go = O.apeiron.refuge(inst, av);
+      if (go != null) { // the last boss's void: onto the nearest foothold, or back inside the shrinking field
+        input.right = go - av.x > 0.4; input.left = go - av.x < -0.4;
+        if (inst.vo.fault && av.onGround && Math.abs(go - av.x) < 2.4 && av.y > inst.map.base - 1) input.jump = true;
+      } else if (tgt && Math.abs(owner.x - av.x) < 18) {
         var dx = tgt.x - av.x; av.facing = dx >= 0 ? 1 : -1;
         if (Math.abs(dx) > range) { input.right = dx > 0; input.left = dx < 0; }
         if (tgt.y < av.y - 2 && av.onGround && Math.random() < 0.03) input.jump = true;

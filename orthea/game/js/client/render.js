@@ -115,6 +115,7 @@ O.render = (function () {
     cx.clearRect(0, 0, VW, VH);
     // world
     cx.drawImage(tileLayer, Math.round(cam.x), Math.round(cam.y), VW, VH, 0, 0, VW, VH);
+    var lend = st.vo && { sx: sx, sy: sy, toX: function (x) { return (x + cam.x) / PX; }, map: mapRef, spawn: spawn, W: VW, H: VH, PX: PX }; // the last boss's field
     O.backdrop.live(cx, moving, Math.round(cam.x), Math.round(cam.y), st.time, quality === 'low');
     mapRef.portals.forEach(function (p, i) {
       if (p.secret && !(st.secretOk || [])[i]) return;
@@ -144,6 +145,7 @@ O.render = (function () {
     });
     (st.monsters || []).forEach(function (m) { drawMonster(m, st); });
     corpses = corpses.filter(drawCorpse);
+    if (lend) O.voidfx.ground(cx, st, lend); // its footholds stand in front of it
     (st.summons || []).forEach(function (s) {
       var kind = s.kind || s.k, f = mfx[s.id], x = sx(s.x), y = sy(s.y); // the server sends k and n
       if (kind === 'trap') { cx.fillStyle = '#6a5030'; cx.fillRect(x - 9, y - 3, 18, 3); cx.fillStyle = '#c0a060'; cx.fillRect(x - 8, y - 4, 16, 1); return; }
@@ -165,6 +167,7 @@ O.render = (function () {
     O.backdrop.front(cx, cam.x, hor);
     if (O.pfx) O.pfx.front(cx); // pixelfx: what shines
     if (O.skillfx) O.skillfx.front(cx, st); // skill effects: emissive layer, after the light map so they stay bright
+    if (lend) O.voidfx.front(cx, st, lend);
     updateParticles(st, dt, true); // additive particles after lighting so they stay bright
     if (!usePost) cx.drawImage(S.vignette(VW, VH), 0, 0);
     else O.post.frame(cv, grading(st));
@@ -348,7 +351,7 @@ O.render = (function () {
     if (Math.abs(e.tx - e.x) > 2.5) for (i = 0; i < 8; i++) spawn({ t: 'spark', x: e.x + f.way * 0.5, y: e.y - 0.8, vx: (e.tx - e.x) * (5 + i * 0.35), vy: (e.ty - e.y + 0.8) * (5 + i * 0.35), life: 0.17, c: EL_COL[e.el] || '#ffe9a0', s: 2, add: 1 });
   }
   // the motion each kind of blow is struck with, and how long its telegraph lasts where nobody has said
-  var ACT = { basic: 'atk', strong: 'hard', aoe: 'slam', proj: 'cast', volley: 'cast', summon: 'roar', wipe: 'roar' }, WARN = { basic: 0.55, strong: 0.9, proj: 0.6, wipe: 3 };
+  var ACT = { basic: 'atk', strong: 'hard', aoe: 'slam', proj: 'cast', volley: 'cast', summon: 'roar', wipe: 'roar', gaze: 'roar', fault: 'slam' }, WARN = { basic: 0.55, strong: 0.9, proj: 0.6, wipe: 3 };
   function tele(id, dur) { var f = mfx[id]; if (f) f.dur = dur; }
   function kindOf(m) { return m.cls || O.monsters.classify((O.monsters.byId[m.sp] || { name: m.n }).name); } // by species: outlaws, poachers and guards go by names of their own
   // monsters: frame cycles that go with the ground covered, a wind-up drawn out over the telegraph, the blow, the way back, hit flash + squash
@@ -403,6 +406,7 @@ O.render = (function () {
     }
     if (wind === 'aoe' || wind === 'wipe') { var r = (m.windup && m.windup.r) || (wind === 'wipe' ? 40 : 6); if (!(O.pfx && O.pfx.warn(cx, f, x, y, r * PX, wind === 'wipe'))) { cx.fillStyle = 'rgba(255,40,40,' + (0.14 + 0.1 * Math.sin(st.time * 20)) + ')'; cx.fillRect(x - r * PX, y - 8, r * 2 * PX, 8); } }
     var hp = m.hp, mh = m.maxHp || m.mh;
+    if (st.vo && st.vo.id === m.id) return; // its life is across the top of the screen
     if (hp < mh || m.boss || m.b) {
       var bw = Math.max(26, Math.min(96, m.w * 18)), by = top - 9;
       cx.fillStyle = '#140810'; cx.fillRect(x - bw / 2 - 1, by - 1, bw + 2, 6); cx.fillStyle = '#401018'; cx.fillRect(x - bw / 2, by, bw, 4);
@@ -580,7 +584,7 @@ O.render = (function () {
     if (st.nearLabel) label(st.nearLabel, sx(st.me.x) * k, (sy(st.me.y) - 68) * k, '#ffd36b');
     (st.npcs || []).forEach(function (n) { var x = sx(n.x), y = sy(n.y) - 52; if (x < -40 || x > VW + 40) return; label(n.def.name, x * k, y * k, '#fff0a8'); });
     (st.avatars || []).forEach(function (a) { var x = sx(a.x), y = sy(a.y) - 52; if (x < -60 || x > VW + 60) return; label((a.title || a.tl ? '«' + (a.title || a.tl) + '» ' : '') + (a.name || a.n), x * k, y * k, a.companion || a.cp ? '#9fd0ff' : '#f4f7fa'); });
-    (st.monsters || []).forEach(function (m) { if (m.dead || m.d) return; var g = m.grade || m.g; if (g >= 3 || m.boss || m.b) label((m.title ? m.title + ' ' : '') + (m.name || m.n) + ' G' + g, sx(m.x) * k, (sy(m.y) - m.h * PX - 14) * k, g >= 4 ? '#ffb24a' : '#ff9a8a'); });
+    (st.monsters || []).forEach(function (m) { if (m.dead || m.d || st.vo && st.vo.id === m.id) return; var g = m.grade || m.g; if (g >= 3 || m.boss || m.b) label((m.title ? m.title + ' ' : '') + (m.name || m.n) + ' G' + g, sx(m.x) * k, (sy(m.y) - m.h * PX - 14) * k, g >= 4 ? '#ffb24a' : '#ff9a8a'); });
     mapRef.portals.forEach(function (p, i) { var x = sx(p.x); if (x < -60 || x > VW + 60 || (p.secret && !(st.secretOk || [])[i])) return; label('▲ ' + p.label, x * k, (sy(p.y) - 52) * k, p.transport ? '#ffd36b' : '#bff8ff'); });
     mapRef.stations.forEach(function (s) { var x = sx(s.x); if (x < -60 || x > VW + 60) return; label(STATION_NAME[s.type] || s.type, x * k, (sy(s.y) - (s.type === 'campfire' ? 46 : O.scenery.TRADE[s.type][1])) * k, '#d6dee7'); });
     texts = texts.filter(function (t) { t.life -= dt; return t.life > 0; });

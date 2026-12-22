@@ -48,6 +48,11 @@ button,input,select{font:inherit}
 .clock{display:flex;align-items:center;justify-content:flex-end;gap:5px;margin-top:2px}
 .ev,.env{display:flex;align-items:center;justify-content:flex-end;gap:5px;color:#ffb24a}.ev.void{color:#d79af0}.ev.ecl{color:#ff7a5c}.env{color:#9fd0ff}
 .room{border:0;margin-top:4px;padding:2px 8px;color:#24181a;background:#ffd36b;box-shadow:inset 0 -2px 0 #c2662f;pointer-events:auto;cursor:inherit}
+#boss{position:absolute;left:50%;top:0;transform:translateX(-50%);width:min(460px,calc(100vw - 620px));padding:5px 10px 6px;background:var(--p1);border:solid var(--k);border-width:0 2px 2px;box-shadow:inset 2px -2px 0 var(--p4),inset -2px 0 0 var(--p4),inset 0 2px 0 #8e26ba}
+#boss .t{display:flex;justify-content:space-between;gap:8px;white-space:nowrap}#boss .t b{color:#ffbcf8;font-weight:400}#boss .t span{color:#d79af0;overflow:hidden;text-overflow:ellipsis}
+#boss .bar{height:14px}#boss .bar i{--a:#ff9adf;--b:#b02a8c;--c:#50157a}#boss.shut .bar i{--a:#d6dee7;--b:#8d9bb0;--c:#425068}#boss .bar span{line-height:14px;z-index:1}
+#boss .bar::after{content:"";position:absolute;inset:2px;background:linear-gradient(90deg,transparent calc(25% - 1px),var(--k) 0,var(--k) calc(25% + 1px),transparent 0,transparent calc(30% - 1px),#ff70f0 0,#ff70f0 calc(30% + 1px),transparent 0,transparent calc(50% - 1px),#ff70f0 0,#ff70f0 calc(50% + 1px),transparent 0,transparent calc(65% - 1px),var(--k) 0,var(--k) calc(65% + 1px),transparent 0)}
+#boss .now{min-height:14px;color:#d8ae88;text-align:center}#boss .now b{color:#ff9adf;font-weight:400}
 #skillbar{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;align-items:flex-end;gap:2px;pointer-events:auto}
 .slot{position:relative;width:52px;height:52px;padding:2px;border:0;background:var(--k);box-shadow:inset 0 0 0 2px var(--s1);cursor:inherit}
 .slot>.ic,.slot>.sk,.slot>.ico{display:block}
@@ -226,7 +231,7 @@ table{border-collapse:collapse;width:100%}td{padding:3px 4px;border-bottom:2px s
 @keyframes areacard{0%{opacity:0;transform:translateY(8px)}10%,78%{opacity:1;transform:none}100%{opacity:0}}
 
 @media (max-height:520px){
-  #hud-left{width:236px;padding:4px 10px 4px 4px}#toasts{top:58px}.loc b{font:12px/18px "Galmuri11",sans-serif}
+  #hud-left{width:236px;padding:4px 10px 4px 4px}#boss{width:min(420px,calc(100vw - 500px));padding:3px 8px 4px}#toasts{top:58px}.loc b{font:12px/18px "Galmuri11",sans-serif}
   #panel{grid-template:34px 1fr/52px 1fr}.tabs{padding:4px 0 2px 2px}.tab{justify-content:center;flex:1 1 0;padding:0;min-height:26px}.tab span{display:none}
   .phead{padding:0 2px 0 12px}.phead .btn.x{width:36px;height:26px}.pbody{padding:8px 12px 12px}
   #modal.dialog .mbox{margin-bottom:8px}.dlg{padding:8px 14px 8px 10px}.dlg .say{min-height:0;line-height:20px}
@@ -236,6 +241,6 @@ table{border-collapse:collapse;width:100%}td{padding:3px 4px;border-bottom:2px s
 @media (max-width:720px){.cols{grid-template-columns:1fr}.region{grid-template-columns:1fr}#log{width:min(330px,60vw);bottom:78px}}
 @media (max-width:560px){ /* a phone held upright: the tabs become a row, notices and menu buttons move off the two corner boxes */
   #panel{grid-template:46px 40px 1fr/1fr}.tabs{grid-row:auto;flex-direction:row;padding:4px 4px 0;box-shadow:inset 0 -2px 0 var(--k)}.tab{flex:1 1 0;min-width:0;justify-content:center;padding:0;margin:0}.tab span{display:none}
-  .tab.on{box-shadow:inset 0 4px 0 #ffb24a,inset 0 6px 0 #7d5442}#hud-left{width:224px}#hud-right{top:84px;min-width:0;max-width:60vw}#tmenu{left:6px;top:auto;bottom:196px;transform:none}#toasts{top:236px}.new .line,.li{flex-wrap:wrap}.li>span:first-child{flex-basis:130px}.stat .dim{display:none}.stat b{flex:1}.doll{grid-template-columns:52px 1fr 52px}.eslot>div:last-child{display:none}
+  .tab.on{box-shadow:inset 0 4px 0 #ffb24a,inset 0 6px 0 #7d5442}#hud-left{width:224px}#boss{top:166px;width:auto;left:6px;right:6px;transform:none;border-width:2px}#hud-right{top:84px;min-width:0;max-width:60vw}#tmenu{left:6px;top:auto;bottom:196px;transform:none}#toasts{top:236px}.new .line,.li{flex-wrap:wrap}.li>span:first-child{flex-basis:130px}.stat .dim{display:none}.stat b{flex:1}.doll{grid-template-columns:52px 1fr 52px}.eslot>div:last-child{display:none}
 }
 @media (prefers-reduced-motion:reduce){.pts,.slot.pulse,#touch .tb.pulse,.sub .m,.toast{animation:none}#areacard.show{animation-duration:2.4s}}

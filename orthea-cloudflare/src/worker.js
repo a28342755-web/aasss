@@ -151,7 +151,7 @@ export class OrtheaWorld extends DurableObject {
   //   info · notice(text) · give/take(item: an item id, 'or', 'points', 'level', 'exp' or 'job:<id>'; n) · stat(stat, n) · rep(fac, n)
   //   prof(prof: a proficiency, 'job:<id>', 'skill:<id>' or 'all:<weapon|life|skill|job|all>'; n) · bot(job, n) · unbot(id, or none for all)
   //   botcfg(sync '1'|'0', skill often|some|boss|off, hp, mp: 0 30 50 70)
-  //   rename(name) · title/untitle(text) · guardian(g: a guardian id, or '' to take it away) · heal · move(sub) · kick · delete · pw(pw) · ban · unban
+  //   rename(name) · title/untitle(text) · guardian(g: a guardian id, or '' to take it away) · raids (counts as having felled the other Grade 5 bosses, so the last boss appears) · heal · move(sub) · kick · delete · pw(pw) · ban · unban
   // Every reply carries the character list and one character in full (the named one, else the first), so the forms stay current.
   async admin(c, m, reply) {
     const w = this.world, T = O.DATA.T, sql = this.ctx.storage.sql;
@@ -311,6 +311,10 @@ export class OrtheaWorld extends DurableObject {
           (prev ? ', ' + prev.name + '은(는) 자격을 잃음' : '');
       } else what = '수호신 대리인 「' + mine.title + '」 해제';
       w.refresh(ch);
+    } else if (m.do === 'raids') { // the last boss shows itself to whoever has felled the bosses of the other Grade 5 lairs
+      if (!O.apeiron.missing(ch).length) return fail(ch.name + '에게는 이미 아페이론이 나타나요');
+      for (const id in O.apeiron.RAIDS) ch.flags['g5:' + id] = 1;
+      what = '궁극 보스 토벌 기록 (이제 아페이론의 공허 구덩이에 아페이론이 나타남)';
     } else if (m.do === 'heal') {
       const av = w.avatarOf(ch), dead = !!(av && av.dead);
       if (dead) O.handlers.respawn.call(w, ch); // as if they pressed 부활: back at their last town, full
@@ -379,7 +383,7 @@ export class OrtheaWorld extends DurableObject {
     return { id: ch.id, name: ch.name, level: ch.level, exp: ch.exp, next: O.stats.expToNext(ch.level), job: ch.job, or: ch.or, points: ch.points,
       stats: ch.stats, rep: (ch.rep && ch.rep.fac) || {}, profs, sub: ch.sub, titles: ch.titles, bag, slots: ch.inv.length, invMax: ch.invMax,
       guardian: (O.DATA.world.guardians.find((g) => reg[g.id] === ch.id) || { id: '' }).id, gd,
-      skills: profSkills(ch), skillProf: ch.skillProf || {}, bots: (ch.companions || []).map((x) => ({ id: x.id, name: x.name, job: x.job, escort: !!x.escort })), botMax: O.companions.CAP, botCfg: ch.botCfg || null,
+      skills: profSkills(ch), skillProf: ch.skillProf || {}, bots: (ch.companions || []).map((x) => ({ id: x.id, name: x.name, job: x.job, escort: !!x.escort })), botMax: O.companions.CAP, botCfg: ch.botCfg || null, last: !O.apeiron.missing(ch).length,
       on: !!w.sessionOf(ch.id), dead: !!(av && av.dead), acct: a ? a.id : '', ban: !!a && a.lock >= BANNED };
   }
 

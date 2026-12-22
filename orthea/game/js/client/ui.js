@@ -103,7 +103,7 @@ O.ui = (function () {
     meter(L.querySelector('.hp'), Math.round(av.hp), sh.maxHP); meter(L.querySelector('.mp'), Math.round(av.mp), sh.maxMP); meter(L.querySelector('.end'), Math.round(av.end), sh.maxEND);
     L.querySelector('.xp i').style.width = ch.exp / O.stats.expToNext(ch.level) * 100 + '%';
     h = EVENTS.map(function (e) { return clock[e[0]] && clock[e[0]].active ? '<div class="ev ' + e[1] + '">' + mi(e[2]) + e[3] + '</div>' : ''; }).join('') +
-      (G.envList || []).map(function (p) { return '<div class="env">' + mi(p.key === 'cold' ? 'snow' : p.key === 'heat' ? 'heat' : 'dot') + p.name + ' ' + p.level + '단계</div>'; }).join('');
+      (G.envList || []).map(function (p) { return '<div class="env">' + mi(p.type === 'cold' ? 'snow' : p.type === 'heat' ? 'heat' : 'dot') + p.name + ' ' + p.level + '단계</div>'; }).join('');
     put($('hud-right'), '<div class="loc"><b>' + esc(sub.name) + '</b><span>' + esc(regById[sub.region].name) + (sub.kind === 'safe' ? ', 안전지대' : sub.grade ? ', G' + sub.grade : '') + '</span></div>' +
       '<div class="clock">' + mi(clock.phase === 'night' ? 'moon' : 'sun') + esc(O.time.label(sub.realm, clock).replace(' · ', ' ')) + ' ' + mi(SEASON_IC[clock.season]) + esc(O.time.realmSeason(sub.realm, clock).replace(/ *\(.*/, '')) + '</div>' + h +
       (G.net && G.net.code ? '<div class="room" data-cmd="share">방 ' + G.net.code + ', ' + (G.net.status || (G.net.peers + 1) + '명') + ' <u>초대</u></div>' : ''));
@@ -120,6 +120,16 @@ O.ui = (function () {
       document.querySelector('#touch [data-a="oo"]').style.display = ['weapon', 'offhand', 'art1', 'art2', 'art3'].some(function (s) { return ch.equip[s] && (C.items[ch.equip[s].id] || {}).cat === 'oo'; }) ? '' : 'none';
     }
     if (panelOpen && (curTab === 'char' || curTab === 'bag') && Math.random() < 0.1) renderPanel();
+  }
+  // the last boss: its life across the top, a notch where each phase and each barrier begins, and what is going on now
+  var PHASE = [0, ['창세의 이면', '네 대륙의 환경이 45초마다 번갈아 덮쳐 온다'], ['균형의 붕괴', '공허 잠식이 쌓이고, 체력 50%와 30%에서 무적 결계가 선다'], ['절대 무(無)의 강림', '전장 양 끝에서 공허가 밀려온다']];
+  function boss(v, me) {
+    var el = $('boss'), now;
+    if (!v) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'boss'; el.innerHTML = '<div class="t"><b>절대공허 아페이론</b><span></span></div><div class="bar hp"><i></i><span></span></div><div class="now"></div>'; $('hud').appendChild(el); }
+    now = v.b ? '<b>무적 결계</b> ' + Math.ceil(v.b) + '초, 균열 반전으로 깨뜨려라' : v.f ? v.f[0] > 0 ? '<b>공허의 단층</b> 공중 발판으로 올라가라' : '<b>공허의 단층</b> 바닥에 닿지 마라' : v.env ? '<b>영역 침식</b> ' + T.env[v.env].name + ' 2단계' : '';
+    if (v.c[me]) now += (now ? ', ' : '') + '<b>공허 잠식 ' + v.c[me] + '</b>' + (v.c[me] > 2 && !v.b && !v.f ? ' 받는 피해 +30%, 회복 -50%' : '');
+    put(el.querySelector('.t span'), v.p + '페이즈, ' + PHASE[v.p][0]); put(el.querySelector('.now'), now); el.classList.toggle('shut', !!v.b); meter(el.querySelector('.bar'), v.hp, v.mh);
   }
   function countPot(ch) { return ch.inv.filter(function (it) { return /con_potion_hp/.test(it.id); }).reduce(function (s, it) { return s + it.n; }, 0); }
   function toast(text, kind) {
@@ -432,6 +442,7 @@ O.ui = (function () {
         admRow('보내기 <small>지금 ' + esc(here.name) + '</small>', admSel('admreg', W.regions.map(function (r) { return opt(r.id, realmById[r.realm].name + ', ' + r.name, reg); }).join('')) +
           admSel('admsub', regById[reg].subregions.map(function (id) { return opt(id, subById[id].name + ' (' + (ADM_KIND[subById[id].kind] || subById[id].kind) + ')', f.admsub); }).join('')) +
           B('adm', '보내기', { do: 'move', sub: '#admsub' }), '내 캐릭터는 지도 탭에서 장소를 눌러도 바로 가요.') +
+        admRow('최종 보스 <small>지금 ' + (i.last ? '나타남' : '나타나지 않음') + '</small>', i.last ? '' : B('adm', '나타나게 하기', { do: 'raids' }), '다른 궁극 보스를 모두 쓰러뜨린 것으로 해요. 아페이론의 공허 구덩이로 가면 3초 뒤 절대공허 아페이론이 나와요.') +
         admRow('그 밖에', B('adm', i.dead ? '부활시키기' : 'HP·MP·지구력 채우기', { do: 'heal' }) + B('adm', '접속 끊기', { do: 'kick' }) +
           B('adm', '캐릭터 지우기', { do: 'delete', ask: i.name + ' 캐릭터를 정말 지울까요? 되돌릴 수 없어요.' }, 'warn'));
     },
@@ -666,7 +677,7 @@ O.ui = (function () {
         send(am); break;
     }
   }
-  return { init: init, hud: hud, toast: toast, log: log, openPanel: openPanel, closePanel: closePanel, renderPanel: renderPanel, dialog: dialog, service: service,
+  return { init: init, hud: hud, boss: boss, PHASE: PHASE, toast: toast, log: log, openPanel: openPanel, closePanel: closePanel, renderPanel: renderPanel, dialog: dialog, service: service,
     offer: offer, unlock: unlock, dead: dead, modal: modal, closeModal: closeModal, isOpen: function () { return panelOpen || !!$('modal').className; }, cmd: cmd, esc: esc, ic: ic, stand: stand, look: lookOf, idle: idleOf,
     refresh: function () { if (panelOpen && curTab !== 'admin') renderPanel(); } }; // the admin form keeps what is typed while the character updates
 })();

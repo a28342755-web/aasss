@@ -376,28 +376,29 @@ O.worldEvents = (function () {
     if (!ch.guardianPower) return world.toast(ch.id, '수호신의 대리인이 아니다.', 'bad');
     var inst = world.instances[ch.sub], av = world.avatarOf(ch); if (!inst || !av) return;
     if ((ch.powerCdUntil || 0) > Date.now()) return world.toast(ch.id, Math.ceil((ch.powerCdUntil - Date.now()) / 1000) + '초 뒤에 권능을 다시 쓸 수 있다.', 'bad');
-    var sub = inst.sub, now = inst.time, ok = true;
+    var sub = inst.sub, now = inst.time, ok = true, last = inst.vo && inst.vo.at; // against the last boss every one of the four answers, wherever its home is
     if (ch.guardianPower === 'life') {
       if (!(av.combatUntil > now)) return world.toast(ch.id, '싸우는 중이거나 레이드에서만 깨어나는 권능이다.', 'bad');
       inst.alliesNear(av, 30).forEach(function (a) { a.hp = a.st.maxHP; a.status = {}; a.immuneUntil = now + 10; });
       inst.emit({ t: 'fx', k: 'power', x: av.x, y: av.y, p: 'life' });
     } else if (ch.guardianPower === 'tectonic') {
       var floor = regById[sub.region].num;
-      if (!(sub.realm === 'katabra' && floor >= 12 || sub.kind === 'raid')) return world.toast(ch.id, '지하 4층 아래나 레이드 보스 앞에서만 깨어나는 권능이다.', 'bad');
+      if (!(sub.realm === 'katabra' && floor >= 12 || sub.kind === 'raid') && !last) return world.toast(ch.id, '지하 4층 아래나 레이드 보스 앞에서만 깨어나는 권능이다.', 'bad');
       inst.monsters.forEach(function (m) { if (!m.dead) { m.debuffs.push({ key: 'R', v: -1, until: now + 10 }); if (m.grade <= 2) O.physics.knock(m, 0, 0.1, 3); } });
       inst.emit({ t: 'fx', k: 'power', x: av.x, y: av.y, p: 'tectonic' });
     } else if (ch.guardianPower === 'sky') {
-      if (sub.realm !== 'aerion' && !inst.monsters.some(function (m) { return m.cls.flying && m.boss; })) return world.toast(ch.id, '하늘 위 전장이나 날아다니는 거대한 보스 앞에서만 깨어나는 권능이다.', 'bad');
+      if (sub.realm !== 'aerion' && !last && !inst.monsters.some(function (m) { return m.cls.flying && m.boss; })) return world.toast(ch.id, '하늘 위 전장이나 날아다니는 거대한 보스 앞에서만 깨어나는 권능이다.', 'bad');
       inst.monsters.forEach(function (m) { if (!m.dead && m.cls.flying) m.grounded = now + 12; });
       world.send(ch.id, { t: 'power', p: 'sky', dur: 20 });
       inst.emit({ t: 'fx', k: 'power', x: av.x, y: av.y, p: 'sky' });
     } else if (ch.guardianPower === 'abyss') {
-      if (sub.realm !== 'thalassia') return world.toast(ch.id, '탈라시아 바다 밑에서만 깨어나는 권능이다.', 'bad');
+      if (sub.realm !== 'thalassia' && !last) return world.toast(ch.id, '탈라시아 바다 밑에서만 깨어나는 권능이다.', 'bad');
       inst.alliesNear(av, 40).forEach(function (a) { a.envImmune = true; a.st.resist.pressure = 1; });
       inst.monsters.forEach(function (m) { m.cls = Object.assign({}, m.cls, { ranged: false }); });
       setTimeoutSafe(function () { inst.alliesNear(av, 999).forEach(function (a) { a.envImmune = false; }); }, 30000);
       inst.emit({ t: 'fx', k: 'power', x: av.x, y: av.y, p: 'abyss' });
     }
+    if (last) inst.vo.envOff = true; // the field is itself again until the next phase
     if (ok) { ch.powerCdUntil = Date.now() + 180000; world.toast(ch.id, '수호신의 권능이 깨어났다!', 'rare'); }
   }
   function setTimeoutSafe(fn, ms) { if (typeof setTimeout !== 'undefined') setTimeout(fn, ms); }
@@ -461,7 +462,7 @@ O.worldEvents = (function () {
     }
     if (!clock.eclipse.active && inst.gateOpen) { inst.gateOpen = false; inst.extraNodes = inst.extraNodes.filter(function (n) { return n.type !== 'gate'; }); pushNodes(world, inst); }
     // void night mutants
-    if (voidOn && !inst.voidSpawned && sub.monsters.length) {
+    if (voidOn && !inst.voidSpawned && sub.monsters.length && sub.id !== O.apeiron.LAIR) {
       inst.voidSpawned = true;
       for (var v = 0; v < 3; v++) { var vx = inst.map.w * (0.2 + Math.random() * 0.6); var mm = O.sim.spawnMonster(inst, { x: vx, y: inst.map.surfAt(vx), species: sub.monsters[v % sub.monsters.length], grade: Math.min(5, (sub.grade || 1) + 1) }, { night: true, minion: true }); if (mm) mm.aggressive = true; }
     }
@@ -474,7 +475,24 @@ O.worldEvents = (function () {
       pushNodes(world, inst);
     }
     if (O.regionTime.rockfall(sub, clock) && Math.random() < dt / 25) rockfall(world, inst);
+    if (sub.id === O.apeiron.LAIR) lair(world, inst, dt);
     raidTick(world, inst, dt);
+  }
+  // the last boss rises before someone who has felled the boss of every other Grade 5 lair
+  function lair(world, inst, dt) {
+    if (inst.monsters.some(function (m) { return m.species === O.apeiron.ID; })) { inst.lairT = 0; return; }
+    if ((inst.lairT = (inst.lairT || 0) + dt) < 3) return;
+    var ids = Object.keys(inst.avatars).filter(function (id) { return !inst.avatars[id].companion; });
+    if (ids.some(function (id) { return !O.apeiron.missing(world.state.chars[id]).length; })) {
+      var m = O.sim.spawnMonster(inst, inst.map.spawns[0]);
+      inst.emit({ t: 'fx', k: 'vbreak', x: m.x, y: m.y - m.h / 2 });
+      return ids.forEach(function (id) { world.toast(id, '공허가 눈을 떴다. 절대공허 아페이론이 모습을 드러낸다!', 'rare'); });
+    }
+    ids.forEach(function (id) {
+      if (inst.avatars[id].lairTold) return; inst.avatars[id].lairTold = 1; // once a visit
+      var left = '아직 살아 있는 궁극 보스가 있는 곳: ' + O.apeiron.missing(world.state.chars[id]).map(function (s) { return subById[s].name; }).join(', ');
+      world.toast(id, '구덩이는 고요하다. ' + left, 'rumor'); world.log(world.state.chars[id], '아페이론의 공허 구덩이는 비어 있었다. ' + left);
+    });
   }
   // 지각 활성기: rocks fall a second after the warning; step aside or take 8% max HP
   function rockfall(world, inst) {

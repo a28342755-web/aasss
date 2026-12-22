@@ -255,7 +255,7 @@ O.World = (function () {
     return { mons: mons, avs: avs, drops: inst.drops.map(function (d) { return { id: d.id, x: d.x, y: d.y, item: d.item, or: d.or }; }),
       proj: inst.projectiles.map(function (p) { return { x: p.x, y: p.y, vx: p.vx, vy: p.vy, tm: p.team, sk: p.hit && p.hit.skill, mg: p.hit && p.hit.text === '마력탄' ? 1 : undefined, sp: p.sp || undefined, big: p.big || undefined, ow: p.sp && p.traveled < 3 ? p.owner : undefined, tr: p.sp ? +p.traveled.toFixed(1) : undefined }; }), // sk, mg, sp ... tr: how the client draws it
       sums: inst.summons.map(function (s) { return { id: s.id, x: s.x, y: s.y, k: s.kind, n: s.name, o: s.owner }; }),
-      zones: inst.zones.map(function (z) { return { x: z.x, y: z.y, r: z.r, el: z.el, sk: z.hit && z.hit.skill }; }), nodes: full ? O.worldEvents.nodeState(this, inst) : undefined };
+      zones: inst.zones.map(function (z) { return { x: z.x, y: z.y, r: z.r, el: z.el, sk: z.hit && z.hit.skill }; }), nodes: full ? O.worldEvents.nodeState(this, inst) : undefined, vo: O.apeiron.view(inst) };
   };
 
   // ---------- progression glue ----------
@@ -353,7 +353,7 @@ O.World = (function () {
         if (inst.snapTimer >= 0.08) {
           inst.snapTimer = 0;
           var snap = this.snapshot(inst, false);
-          for (var pid in inst.avatars) { var pa = inst.avatars[pid]; if (!pa.companion) this.send(pid, { t: 'snap', snap: snap, me: { hp: pa.hp, mp: pa.mp, end: pa.end, shield: pa.shield, dead: pa.dead } }); }
+          for (var pid in inst.avatars) { var pa = inst.avatars[pid]; if (!pa.companion) this.send(pid, { t: 'snap', snap: snap, me: { hp: pa.hp, mp: pa.mp, end: pa.end, shield: pa.shield, dead: pa.dead, rs: pa.rs } }); }
         }
       }
       O.worldEvents.instanceTick(this, inst, dt);

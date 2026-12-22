@@ -204,6 +204,7 @@ for realm in realms:
                             'desc': reg['desc'] or REGION_DESC_FALLBACK.get(reg['name'], ''), 'realm': rid,
                             'depth': depth, 'theme': theme, 'faction': REGION_FACTION[num], 'subregions': sub_ids})
 
+mon_id('아페이론의 추종자')  # on no map's list: the last boss calls them to its side
 monsters_out = [{'id': v, 'name': k, 'title': mon_index.get('_meta_' + k, '')}
                 for k, v in mon_index.items() if not k.startswith('_meta_')]
 sub_by_name = {s['name']: s['id'] for s in subs_out}

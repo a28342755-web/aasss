@@ -181,6 +181,7 @@ O.game = (function () {
     G.sub = m.sub; G.map = O.mapgen.build(m.sub); R.setMap(G.map);
     G.me = { x: m.x, y: m.y, w: T.frames.hurtbox[0], h: T.frames.hurtbox[1], vx: 0, vy: 0, facing: 1, onGround: false, kbTime: 0, dashTime: 0, stunUntil: 0, fallStartY: null };
     G.inst = G.net.instance(m.sub); G.mirror = m.snap; G.nodes = (m.snap && m.snap.nodes) || []; G.envAt = 0; G.envLocal = null; G.avState = {}; G.avAnim = {}; G.met = {};
+    if (!G.inst) { G.padAt = 0; O.apeiron.pads(G.map, null); }
     if (m.clock) G.clock = m.clock;
     if (G.cardSub !== G.map.sub.id) { G.cardSub = G.map.sub.id; areaCard(G.map.sub.name, O.DATA.world.regions.find(function (r) { return r.id === G.map.sub.region; }).name); }
   }
@@ -239,11 +240,14 @@ O.game = (function () {
         else if (e.k === 'groggy') { R.text(e.x, e.y, 'GROGGY!', '#ffb030', 13, 1.4); R.ink(); }
         else if (e.k === 'splat') { R.text(e.x, e.y, '벽 충돌!', '#ffd0a0', 11); R.burst(e.x, e.y, '#e0c0a0', 10, 4); }
         else if (e.k === 'power') { R.ring(e.x, e.y, 10, '#ffe080'); R.ring(e.x, e.y, 6, '#ffffff'); }
+        else if (e.k === 'vphase') { R.ring(e.x, e.y, 14, '#d644e2'); R.shake(4, 0.5); R.punch(0.04, 0.8, 0.2); if (e.n) { areaCard(UI.PHASE[e.n][0], UI.PHASE[e.n][1]); O.audio.play('kill'); } }
+        else if (e.k === 'vbar') { R.ring(e.x, e.y, 9, '#ff70f0'); R.shake(3, 0.3); UI.toast('절대 무적 결계! 10초 안에 균열 반전 콤보로 깨뜨려라. 못 깨면 전멸기가 온다!', 'bad'); }
+        else if (e.k === 'vbreak') { R.text(e.x, e.y, '결계 파괴!', '#ff70f0', 14, 1.6); R.burst(e.x, e.y, '#ff70f0', 26, 9); R.ring(e.x, e.y, 9, '#ffbcf8'); R.shake(4, 0.35); R.ink(); }
         else if (e.txt) R.text(e.x, e.y, e.txt, e.k === 'mark' ? '#ffe9a0' : '#ffd040', e.k === 'hwatu' ? 13 : 10, 1.6);
         else R.burst(e.x, e.y - 0.5, '#ffffff', 8, 3);
         R.fxAlpha = 1;
         break;
-      case 'tele': R.tele(e.id, e.dur); if (e.k === 'wipe') UI.toast('치명적인 공격이 온다! 구르거나 막아라!', 'bad'); break;
+      case 'tele': R.tele(e.id, e.dur); if (e.k === 'wipe') UI.toast(e.p === 3 ? '창세 말소! 구르거나 막아라!' : '치명적인 공격이 온다! 구르거나 막아라!', 'bad'); else if (e.k === 'fault') UI.toast('바닥이 공허로 무너진다! 공중 발판으로 올라가라!', 'bad'); else if (e.k === 'gaze') UI.toast('아페이론이 노려본다. 곧 돌진해 온다!', 'bad'); break;
       case 'cast': { // the skill's own motion: cast phases over the sim's cast time, release + recovery after it
         var sc = { skill: e.skill, t0: G.t, cast: e.dur || 0, rec: recOf(e.skill) }; sc.until = G.t + sc.cast + sc.rec;
         if (e.id === meId) { G.poses.cast = G.t + Math.max(0.25, e.dur || 0.25); G.poses.skill = sc; } else G.avAnim[e.id] = sc;
@@ -383,7 +387,7 @@ O.game = (function () {
     // offline the in-page instance computes envFx; online it is derived locally from the same shared rules (once a second)
     if (G.t > G.envAt) {
       G.envAt = G.t + 1; var ck = O.time.now();
-      if (!G.inst) { var el = O.env.active(G.map.sub, ck); G.envLocal = el.length ? O.env.effects(el, sheet.resist || {}) : null; }
+      if (!G.inst) { var el = O.env.active(G.map.sub, ck); if (G.mirror && G.mirror.vo && G.mirror.vo.env) el = el.concat(O.apeiron.envEntry(G.mirror.vo.env)); G.envLocal = el.length ? O.env.effects(el, G.meStats && G.meStats.rs || sheet.resist || {}) : null; }
       G.rtJump = O.regionTime.avatar(G.map.sub, ck, G.char.job).jump / 100; // 아에리온 순풍기
     }
     var env = av && av.envFx ? av.envFx : G.envLocal;
@@ -441,7 +445,9 @@ O.game = (function () {
     // frame state
     var clock = O.time.now();
     G.envList = G.inst ? (G.inst.envList || []) : O.env.active(G.map.sub, clock);
-    var fs = { me: meDraw, time: G.t, clock: clock, daylight: clock.light, nodes: G.nodes, reveal: G.reveal, primers: G.primers, rhythm: G.rhythm, secretOk: G.char.secretOk, vision: env && env.vision ? env.vision : 0,
+    var vo = G.inst ? O.apeiron.view(G.inst) : G.mirror && G.mirror.vo, pad = vo && vo.f ? vo.f[2] : 0; // the last boss's field
+    if (!G.inst) { if (vo && vo.env) G.envList = G.envList.concat(O.apeiron.envEntry(vo.env)); if (pad !== G.padAt) { G.padAt = pad; O.apeiron.pads(G.map, pad ? vo.f.slice(2) : null); } }
+    var fs = { vo: vo, meId: G.char.id, me: meDraw, time: G.t, clock: clock, daylight: clock.light, nodes: G.nodes, reveal: G.reveal, primers: G.primers, rhythm: G.rhythm, secretOk: G.char.secretOk, vision: env && env.vision ? env.vision : 0,
       npcs: G.map.npcs.map(function (n) { return { x: n.x, y: n.y, def: npcById[n.id], mark: markFor(n.id) }; }), nearLabel: uiOpen ? null : nearLabel(), lights: [] };
     if (G.inst) {
       fs.monsters = G.inst.monsters; fs.drops = G.inst.drops; fs.projectiles = G.inst.projectiles; fs.summons = G.inst.summons; fs.zones = G.inst.zones;
@@ -458,7 +464,7 @@ O.game = (function () {
     }
     R.draw(fs, O.pfx ? O.pfx.dt(dt) : dt);
     var avStats = av || (G.meStats ? { hp: G.meStats.hp, mp: G.meStats.mp, end: G.meStats.end } : { hp: sheet.maxHP, mp: sheet.maxMP, end: sheet.maxEND });
-    UI.hud(G.char, avStats, clock, G.map.sub, env);
+    UI.hud(G.char, avStats, clock, G.map.sub, env); UI.boss(vo, G.char.id);
   }
   // job family of another avatar (stance and signature moves)
   function avRaw(id) { return G.inst ? G.inst.avatars[id] : (G.mirror && (G.mirror.avs || []).find(function (v) { return v.id === id; })); } // another avatar, offline sim or online snapshot

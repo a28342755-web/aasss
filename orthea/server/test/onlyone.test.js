@@ -69,7 +69,8 @@ w.handle(sid, { op: 'pos', x: m.x - 2, y: m.y, vx: 0, vy: 0, f: 1, g: 1 });
 av.facing = 1; av.mp = 999; av.end = 999; av.cds = {};
 const skill = O.DATA.skills.find(s => s.id === 'scholar.a1');
 O.sim.execSkill(inst, av, skill, O.skillparse.get(skill), {});
-assert(m.analyzed && m.analyzed.until > inst.time, 'scholar analysis mark');
+m = inst.monsters.find(x => x.analyzed && x.analyzed.until > inst.time); // the nearest in front, whoever wandered there
+assert(m, 'scholar analysis mark');
 const bard = O.DATA.skills.find(s => s.id === 'bard.a3');
 O.sim.execSkill(inst, av, bard, O.skillparse.get(bard), {});
 assert(av.rhythm && av.rhythm.bard, 'bard rhythm');

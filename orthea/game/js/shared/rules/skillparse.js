@@ -73,7 +73,9 @@ O.skillparse = (function () {
       if (!out.some(function (o) { return o.key === 'dmgTaken' && Math.abs(o.at - r2.index) < 12; }))
         out.push({ key: 'dmgTaken', v: -parseFloat(r2[1]), pct: true, at: r2.index, dur: durNear(t, r2.index) });
     }
-    return out;
+    // relief from the environment is always a plus, counts once, and is no relief from blows
+    function near(o, i) { return out.some(function (p, j) { return p.key === 'envRes' && (i == null ? 1 : j < i) && Math.abs(p.at - o.at) < 12; }); }
+    return out.filter(function (o, i) { if (o.key === 'envRes') { o.v = Math.abs(o.v); return !near(o, i); } return o.key !== 'dmgTaken' || !near(o); });
   }
 
   function parseStatuses(t) {
@@ -90,6 +92,16 @@ O.skillparse = (function () {
     });
     return out;
   }
+
+  // texts the rules above misread; each entry says what the skill's own sentence says
+  var FIX = {
+    'oracle.a2': { invuln: 2.5, shieldPct: 0 },
+    'bulwark.a1': { mods: [{ key: 'link', v: 25, pct: true }] },
+    'music_master.a2': { party: true, radius: 14, dur: 1.5, mods: [{ key: 'dmgTaken', v: -45, pct: true }, { key: 'kbRes', v: 100, pct: true }] },
+    'alchemist.a1': { party: true, radius: 10, dur: 600, mods: [{ key: 'envRes', v: 60, pct: true }] },
+    'geographer.a2': { mods: [{ key: 'envRes', v: 40, pct: true }], statuses: [] },
+    'firefighter.p1': { mods: [] }, 'alchemist.p2': { mods: [] } // one kind of environment each: the sheet has those lines
+  };
 
   function parse(skill) {
     var d = (skill.detail || '').replace(/\s+/g, ' ');
@@ -245,6 +257,7 @@ O.skillparse = (function () {
         : /콤보|연계|기폭/.test(d) ? 'combo' : /시전\s*시|발동\s*시|사용\s*시|스킬\s*명중/.test(d) ? 'cast' : /명중|적중|타격\s*시|공격\s*시|타격할/.test(d) ? 'hit'
         : fx.every ? 'periodic' : null;
     }
+    for (var fk in FIX[skill.id]) fx[fk] = FIX[skill.id][fk];
     return fx;
   }
 

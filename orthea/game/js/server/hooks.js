@@ -5,6 +5,7 @@ var O = globalThis.O || (globalThis.O = {});
 O.serverHooks = function (world) {
   var T = O.DATA.T, W = O.DATA.world, U = O.util, C = O.content;
   var subById = U.byId(W.subregions), jobById = U.byId(O.DATA.jobs.jobs), skillById = U.byId(O.DATA.skills);
+  var LAST_TITLE = '절대공허를 잠재운 자';
   function chOf(av) { return av && !av.companion ? world.state.chars[av.id] : null; }
   var defLog = {};
   function defOk(ch, m) { // v2.64: repeated defence/dodge against the same target counts at most 5 times per 10 s
@@ -42,7 +43,7 @@ O.serverHooks = function (world) {
       var ids = Object.keys(m.dmgBy).filter(function (id) { return inst.avatars[id]; });
       var party = {};
       ids.forEach(function (id) { var a = inst.avatars[id]; var key = a.party || a.id; (party[key] = party[key] || []).push(id); });
-      var loot = [];
+      var loot = [], last = m.species === O.apeiron.ID, team = [];
       Object.keys(party).forEach(function (key) {
         var members = [];
         for (var aid in inst.avatars) { var a = inst.avatars[aid]; if ((a.party || a.id) === key && !a.dead) members.push(a); }
@@ -54,12 +55,18 @@ O.serverHooks = function (world) {
           var profLv = Math.max(O.prog.profLevel(ch, wkey), O.prog.maxCombatProf(ch));
           var support = ch.job && jobById[ch.job].kind === 'special' && !m.dmgBy[a.id];
           var exp = O.econ.combatExp(g, sub.depth, m.night || m.eco === 'night', size, profLv, ch.level, support);
+          if (last) exp = Math.round(O.econ.combatExp(g, 2, false, size, profLv, ch.level, support) * 135 / 95); // 135M as the plan gives it, without the depth and night the common table adds
+          team.push(ch);
           if (clock.voidNight && clock.voidNight.active) exp *= 1;
           world.addExp(ch, exp, m.name + ' 처치');
           world.addProf(ch, 'job:' + (ch.job || 'adventurer'), T.profGain.jobKill, g);
           world.addCounter(ch, 'kill:' + m.species, 1);
           ch.codex[m.species] = (ch.codex[m.species] || 0) + 1;
           if (g >= 3) world.addCounter(ch, 'boss_g3', 1);
+          if (g >= 5 && m.boss && !m.minion && !ch.flags['g5:' + sub.id]) {
+            ch.flags['g5:' + sub.id] = 1;
+            if (!last && !O.apeiron.missing(ch).length) { world.log(ch, '궁극 보스를 모두 쓰러뜨렸다. 타르타로스 맨 밑, 아페이론의 공허 구덩이에서 무언가 눈을 뜬다.'); world.toast(ch.id, '타르타로스 맨 밑에서 공허가 눈을 뜬다…', 'rare'); }
+          }
           if (m.raid) world.addCounter(ch, 'raid_kill', 1);
           O.handlers._questKill.call(world, ch, m);
           if (/타락|블라이트|섀도우 우드/.test(m.name) && sub.realm === 'erdeon') world.addCounter(ch, 'eco_restore', 1);
@@ -74,8 +81,17 @@ O.serverHooks = function (world) {
       var luck = killer && killer.st ? 1 + killer.st.drop : 1;
       var dropMul = (m.night || (clock.voidNight && clock.voidNight.active) ? 2 : 1) * luck;
       var r = Math.random;
-      var or = O.econ.monsterOr(g, r);
+      var or = last ? 0 : O.econ.monsterOr(g, r);
       if (or > 0) loot.push({ item: null, or: or });
+      if (last) { // 3,500~5,000 Or shared out, the finest void shards and a title of their own
+        var pot = 3500 + Math.floor(r() * 1501);
+        team.forEach(function (ch) {
+          loot.push({ item: null, or: Math.floor(pot / team.length), owner: ch.id }, { item: 'mat_voidshard_5', n: 3, owner: ch.id });
+          if (ch.titles.indexOf(LAST_TITLE) < 0) { ch.titles.unshift(LAST_TITLE); world.log(ch, '칭호: ' + LAST_TITLE); world.toast(ch.id, '칭호 「' + LAST_TITLE + '」을(를) 얻었다!', 'rare'); }
+          world.log(ch, '절대공허 아페이론을 쓰러뜨렸다.'); world.refresh(ch);
+        });
+        world.broadcast({ t: 'msg', text: (team[0] ? team[0].name + (team.length > 1 ? ' 일행' : '') + '이(가) ' : '') + '절대공허 아페이론을 쓰러뜨렸다! 공허가 물러간다.', kind: 'rumor' });
+      }
       if (r() < 0.55 * dropMul) loot.push({ item: 'mob_' + m.species, n: 1, inst: { grade: g } });
       var rr = T.monsterGrades[g].rare;
       if (r() < (rr[0] + r() * (rr[1] - rr[0])) * dropMul) loot.push({ item: 'rare_' + m.species, n: 1, inst: { grade: g } });

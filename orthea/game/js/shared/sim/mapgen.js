@@ -66,7 +66,8 @@ O.mapgen = (function () {
     var h = safe || arena ? 30 : 38;
     var tiles = new Uint8Array(w * h);
     function set(x, y, v) { if (x >= 0 && y >= 0 && x < w && y < h) tiles[y * w + x] = v; }
-    function get(x, y) { return x < 0 || x >= w ? SOLID : y < 0 ? AIR : y >= h ? (sky ? AIR : SOLID) : tiles[y * w + x]; }
+    var map = null; // map.extra: tiles laid over it for a while (the last boss's footholds)
+    function get(x, y) { return x < 0 || x >= w ? SOLID : y < 0 ? AIR : y >= h ? (sky ? AIR : SOLID) : map && map.extra && map.extra[y * w + x] || tiles[y * w + x]; }
     var base = h - 5;
     var ground = new Int16Array(w);
     var g = 0;
@@ -212,7 +213,7 @@ O.mapgen = (function () {
     if (subId === hub && deep && Math.abs(chain.indexOf(deep) - hi) >= 2) { var sp = placeOnGround(w * 0.82); portals.push({ x: sp.x, y: sp.y, to: deep, side: 'gate', label: '비밀 통로 → ' + subById[deep].name, secret: true, gate: true }); }
     if (!safe && subId !== hub && hi >= 0 && Math.abs(idx - hi) >= 2) { var bp = placeOnGround(w * 0.62); portals.push({ x: bp.x, y: bp.y, to: hub, side: 'gate', label: '안전지대 숏컷 → ' + subById[hub].name, secret: true, back: true, gate: true }); }
     var entry = { x: idx > 0 ? 5 : w * 0.3, y: surfAt(idx > 0 ? 5 : w * 0.3) };
-    var map = { id: subId, sub: sub, region: reg, w: w, h: h, tiles: tiles, sky: sky, water: water, cave: cave, safe: safe, arena: arena,
+    map = { id: subId, sub: sub, region: reg, w: w, h: h, tiles: tiles, sky: sky, water: water, cave: cave, safe: safe, arena: arena,
       spawns: spawns, npcs: npcs, stations: stations, nodes: nodes, portals: portals, entry: entry, platforms: platforms, islands: islands,
       hazards: hazards, base: base, get: get, surfAt: surfAt, surfBelow: surfBelow };
     cache[subId] = map;
