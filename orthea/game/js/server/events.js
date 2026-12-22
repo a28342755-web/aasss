@@ -406,7 +406,7 @@ O.worldEvents = (function () {
   function callGuards(world, ch) {
     var inst = world.instances[ch.sub]; if (!inst || inst.sub.kind !== 'safe') return;
     var av = world.avatarOf(ch); if (!av) return;
-    var pool = W.monsters.filter(function (m) { return /경비|친위대|가드/.test(m.name); });
+    var pool = W.monsters.filter(function (m) { return /친위대/.test(m.name); }); // people in armour: '가드' would pick a skeleton
     var sp = pool[0] ? pool[0].id : inst.sub.raid[0] || W.monsters[0].id;
     for (var i = 0; i < 2; i++) {
       var m = O.sim.spawnMonster(inst, { x: av.x + (i ? 6 : -6), y: av.y, species: sp, grade: 2 }, { minion: true });

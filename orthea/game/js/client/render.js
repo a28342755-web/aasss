@@ -212,7 +212,7 @@ O.render = (function () {
     (st.projectiles || []).forEach(function (p) { L(p.team === 'm' || p.tm === 'm' ? '#ff6060' : '#ffe8b0', 46, sx(p.x), sy(p.y)); });
     (st.zones || []).forEach(function (z) { L(EL_COL[z.el] || '#a0c0ff', Math.min(140, z.r * PX * 1.2), sx(z.x), sy(z.y) - 6, 0.8); });
     nodeGlow(st, function (a, x, y) { L(hueOf(a.m), a.r * 1.7, x, y, 0.6); });
-    (st.monsters || []).forEach(function (m) { if (m.dead || m.d) return; var cls = m.cls || O.monsters.classify(m.name || m.n); if (/fire|holy|crystal|dark/.test(cls.element) || cls.body === 'ghost' || cls.body === 'core') L(cls.palette[1], Math.max(40, m.w * PX * 1.6), sx(m.x), sy(m.y) - m.h * PX * 0.5, 0.55); });
+    (st.monsters || []).forEach(function (m) { if (m.dead || m.d) return; var cls = kindOf(m); if (/fire|holy|crystal|dark/.test(cls.element) || cls.body === 'ghost' || cls.body === 'core') L(cls.palette[1], Math.max(40, m.w * PX * 1.6), sx(m.x), sy(m.y) - m.h * PX * 0.5, 0.55); });
     particles.forEach(function (p) { if (p.add && p.lit !== false && p.t !== 'mote') L(p.c, (p.t === 'flash' ? 70 : 26) * (p.life / p.max), sx(p.x), sy(p.y), 0.5); });
     (st.lights || []).forEach(function (q) { L('#a0d8ff', q.r * PX, sx(q.x), sy(q.y)); });
     if (O.skillfx) O.skillfx.lights(L); if (O.pfx) O.pfx.lights(L); // spells light up their surroundings
@@ -350,11 +350,12 @@ O.render = (function () {
   // the motion each kind of blow is struck with, and how long its telegraph lasts where nobody has said
   var ACT = { basic: 'atk', strong: 'hard', aoe: 'slam', proj: 'cast', volley: 'cast', summon: 'roar', wipe: 'roar' }, WARN = { basic: 0.55, strong: 0.9, proj: 0.6, wipe: 3 };
   function tele(id, dur) { var f = mfx[id]; if (f) f.dur = dur; }
+  function kindOf(m) { return m.cls || O.monsters.classify((O.monsters.byId[m.sp] || { name: m.n }).name); } // by species: outlaws, poachers and guards go by names of their own
   // monsters: frame cycles that go with the ground covered, a wind-up drawn out over the telegraph, the blow, the way back, hit flash + squash
   function drawMonster(m, st) {
     if (m.dead || m.d || corpses.some(function (c) { return c.id === m.id; })) return;
     var f = mfx[m.id] || (mfx[m.id] = { px: m.x, py: m.y, mv: 0, ph: (O.util.hash(m.id) >>> 0) % 100 / 25, ph0: (O.util.hash(m.id) >>> 0) % 7 });
-    var x = sx(m.x), y = sy(m.y), cls = m.cls || O.monsters.classify(m.name || m.n);
+    var x = sx(m.x), y = sy(m.y), cls = kindOf(m);
     if (!f.H) { f.g = m.grade || m.g; f.night = m.night || m.ng; f.H = m.H || O.monsters.size(f.g, cls).px; O.bake.get(cls, f.H, 'idle', 0, f.g, f.night); } // its pictures are ready before it comes into view
     if (x < -180 || x > VW + 180) { f.px = m.x; f.py = m.y; f.spr = null; return; } // one that dies out of sight leaves no body
     var gone = Math.abs(m.x - f.px) * PX, moving = gone > 0.07, air = !cls.flying && !mapRef.water && Math.abs(m.y - f.py) * PX > Math.max(0.4, gone * 1.2); f.px = m.x; f.py = m.y; f.v = (f.v || 0) + (gone / Math.max(0.001, st.dt) - (f.v || 0)) * Math.min(1, st.dt * 9);
@@ -614,7 +615,7 @@ O.render = (function () {
     var io = T < 0.14 ? 1 - Math.pow(1 - T / 0.14, 3) : T > 1.4 ? 1 - (T - 1.4) / 0.3 : 1, y0 = 78, h = 132, sl = 24, g = m.grade || m.g || 3, acc = g >= 4 ? '#e8283c' : '#f0a020';
     var bx = VW * 0.72, by = y0 + h * 0.5, ink0 = '#0c0a10', paper = '#f4efe6', font = function (z) { return z + 'px "DungGeunMo","Galmuri11",monospace,sans-serif'; };
     if (!cut.spr) {
-      var cl = m.cls || O.monsters.classify(m.name || m.n), s = O.bake.get(cl, cut.H || 60, 'roar', 6, g, m.night || m.ng, true); if (!s) { cut.t0 = st.time; return; } // it waits for the picture:
+      var cl = kindOf(m), s = O.bake.get(cl, cut.H || 60, 'roar', 6, g, m.night || m.ng, true); if (!s) { cut.t0 = st.time; return; } // it waits for the picture:
       if (!cut.H) { cut.H = 60 * Math.min(156 / s.height, 270 / s.width); cut.t0 = st.time; return; } // a small one first, to see how large the roar may be drawn with its head on the panel
       var w = document.createElement('canvas'), wx = w.getContext('2d');
       w.width = s.width; w.height = s.height; wx.drawImage(s, 0, 0); wx.globalCompositeOperation = 'source-in'; wx.fillStyle = '#fff'; wx.fillRect(0, 0, w.width, w.height);
