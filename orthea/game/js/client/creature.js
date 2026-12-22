@@ -136,9 +136,10 @@ O.creature = (function () {
   // running round the shape, smooth through every point, sharp at a point marked !. It is filled and blown up into clay,
   // round toward its edge. fold() then lets one side of a line stand over the other (a muscle over the next, a lip, a
   // hem), groove() cuts along a line, patch() changes the coat or the tone inside an outline.
-  var PATHS = {};
+  var PATHS = {}, PATHN = 0;
   function path(d) {
-    return PATHS[d] || (PATHS[d] = d.split(',').map(function (q) { var c = q.indexOf('!') >= 0, v = q.replace('!', '').trim().split(/\s+/); return [+v[0], +v[1], c]; }));
+    if (PATHS[d]) return PATHS[d]; if (++PATHN > 4000) { PATHS = {}; PATHN = 0; } // outlines that move are new strings every frame
+    return (PATHS[d] = d.split(',').map(function (q) { var c = q.indexOf('!') >= 0, v = q.replace('!', '').trim().split(/\s+/); return [+v[0], +v[1], c]; }));
   }
   function trace(F, d, s, open) { // the outline as short world-space segments
     var P = path(d), n = P.length, o = [], k, m, q, W = P.map(function (p) { return F(p[0] * s, p[1] * s); });
@@ -4309,7 +4310,7 @@ O.creature = (function () {
 
   // ---------------- public ----------------
   var BODYFIN = { golem: STONE, slime: GOO, kraken: GLOSS, fish: GLOSS, bug: GLOSS, core: STONE, brute: SKIN, dragon: SKIN, serpent: SKIN };
-  var SIZE = { chest: [2, 1.6], beast: [2.4, 1.35], dragon: [3.2, 1.65], serpent: [2.8, 1.25], bird: [2.4, 1.2], bug: [2.6, 1.2], fish: [2.4, 1.1], plant: [1.8, 1.2], kraken: [1.9, 1.3], core: [2, 1.2], ghost: [1.8, 1.2], golem: [2.8, 1.75], brute: [2.8, 1.7], slime: [2, 1.45] };
+  var SIZE = { chest: [2, 1.6], beast: [3, 1.75], dragon: [3.6, 1.9], serpent: [3.4, 1.7], bird: [2.4, 1.2], bug: [2.6, 1.2], fish: [2.4, 1.1], plant: [1.8, 1.2], kraken: [1.9, 1.3], core: [2, 1.2], ghost: [2.8, 1.75], golem: [2.8, 1.75], brute: [2.8, 1.7], slime: [2, 1.45] };
   function sprite(cls, hpx, anim, idx, grade, night) {
     var P = spec(cls); P.name = cls.name;
     if (P.body === 'rig') return rigSprite(P, hpx, anim, idx, grade, night);
