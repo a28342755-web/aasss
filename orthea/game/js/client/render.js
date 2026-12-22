@@ -12,7 +12,7 @@ O.render = (function () {
   var gameCv, cv, cx, tv, tx, glCv, dpr = 1, usePost = false, quality = 'high';
   var tileLayer = null, mapRef = null, light = null, lx = null, emitters = [], fgProps = [], fogTex = null;
   var bgCv = null, bgx = null, mask = null, mk = null; // backdrop pass + world coverage mask
-  var particles = [], texts = [], weather = [], motes = [], npcLooks = {}, meTrail = [], mfx = {}, ghosts = [], cloth = {}, rt = 0, rimC = '#ffe6b8';
+  var particles = [], texts = [], weather = [], npcLooks = {}, meTrail = [], mfx = {}, ghosts = [], cloth = {}, rt = 0, rimC = '#ffe6b8';
   var shk = { tr: 0, on: true }, fxs = { flash: 0, ca: 0, zoom: 0, ink: 0 }, inkAt = 0, perf = { n: 0, acc: 0, done: false };
   var PRIMER_COL = { '빙결': '#7fe9ff', '혹한': '#7fe9ff', '화상': '#ff9a3c', '침수': '#4aa8ff', '습기': '#4aa8ff', '감전': '#ffe95a', '부식': '#b6ff4a', '산성': '#b6ff4a',
     '출혈': '#8a2be2', '맹독': '#8a2be2', '에어본': '#d0a070', '속박': '#ff5a5a', '골절': '#ff5a5a', '기절': '#ffd0d0', '수면': '#8080ff', '공포': '#5a3d8a',
@@ -55,7 +55,7 @@ O.render = (function () {
   }
   var vines = [];
   function setMap(map) {
-    mapRef = map;
+    mapRef = map; O.backdrop.open(map.sub, map.portals.map(function (p) { return p.to; }));
     var theme = map.sub.theme, dec = S.DECOR[theme] || S.DECOR.plains, r = O.util.rng(O.util.hash(map.id + ':decor'));
     vines = [];
     var vc = /forest|swamp|jungle|grove|marsh|bog/.test(theme) ? ['#2c6440', '#5c9e56'] : /cave|ruin|dwarf|necro|deep|crystal|mine/.test(theme) ? ['#3c4a36', '#6a7a4a'] : null;
@@ -84,7 +84,7 @@ O.render = (function () {
     fgProps = [];
     for (var fx = 2; fx < map.w * 1.2; fx += 5 + r() * 7) fgProps.push({ x: fx, k: Math.floor(r() * 3), s: 0.7 + r() * 0.6 });
     fogTex = fogTexture(theme);
-    particles = []; texts = []; weather = []; motes = []; mfx = {}; ghosts = []; meTrail = []; cloth = {};
+    particles = []; texts = []; weather = []; mfx = {}; ghosts = []; meTrail = []; cloth = {};
     if (O.skillfx) O.skillfx.clear(); if (O.pfx) O.pfx.clear();
   }
   function fogTexture(theme) {
@@ -105,15 +105,6 @@ O.render = (function () {
   function sx(x) { return Math.round(x * PX - cam.x); }
   function sy(y) { return Math.round(y * PX - cam.y); }
 
-  function skyColors(st, sub) {
-    var P = S.THEME[sub.theme] || S.THEME.plains, l = st.daylight, night = ['#05060c', '#16203a'];
-    var underground = sub.realm === 'katabra' || /deep|abyss/.test(sub.theme);
-    if (underground) return [P.sky[0], P.sky[1]];
-    var day = [S.mix(P.sky[0], '#26344c', 0.32), S.mix(P.sky[1], '#7d8ea6', 0.28)]; // cinematic: even the day sky is a little overcast
-    var ph = st.clock && st.clock.phase, hz = ph === 'dawn' ? '#ff9a5a' : ph === 'dusk' ? '#ff5a4a' : null;
-    return [S.mix(night[0], day[0], l), hz ? S.mix(S.mix(night[1], day[1], l), hz, 0.5) : S.mix(night[1], day[1], l)];
-  }
-
   // ---------------- frame ----------------
   function draw(st, dt) {
     if (!mapRef) return;
@@ -124,20 +115,13 @@ O.render = (function () {
     var shx = 0, shy = 0;
     if (shk.tr > 0) { shk.tr = Math.max(0, shk.tr - dt * 1.5); var kk = shk.tr * shk.tr * 9 * U, tq = st.time * 29; // trauma model: big hits shake hard, small ones barely
       shx = Math.round(kk * (Math.sin(tq) * 0.6 + Math.sin(tq * 2.13 + 1.7) * 0.4)); shy = Math.round(kk * (Math.sin(tq * 1.37 + 0.5) * 0.6 + Math.sin(tq * 2.71 + 2.3) * 0.4)); cam.x += shx; cam.y += shy; }
-    var theme = mapRef.sub.theme, sub = mapRef.sub, P0 = S.THEME[theme] || S.THEME.plains;
-    var open = sub.realm !== 'katabra' && sub.realm !== 'thalassia' && !/cave|crystal|dwarf|necro|inferno|void|abyss|deep/.test(theme);
+    var theme = mapRef.sub.theme, sub = mapRef.sub, hor = sy(mapRef.base);
     var ph0 = st.clock && st.clock.phase; // the key light (upper left, like the light shafts) rims every sprite in the scene's colour
     rimC = sub.realm === 'thalassia' ? '#7ab8ff' : sub.realm === 'katabra' || /crystal/.test(theme) ? '#d29cff' : /inferno|lava/.test(theme) ? '#ff8a3d' : ph0 === 'night' ? '#a8c8ff' : ph0 === 'dusk' || ph0 === 'dawn' ? '#ff9a5a' : '#ffe6b8';
-    // backdrop pass on its own canvas, lit on its own: the world's light map must neither crush it at night nor halo it
-    var cx0 = cx; cx = bgx;
-    var layers = backdrop(st, sub, sy(mapRef.base));
-    if (mapRef.water) { cx.fillStyle = 'rgba(20,80,140,0.16)'; cx.fillRect(0, 0, VW, VH); }
-    var amb0 = ambient(st);
-    if (amb0) { // the silhouettes already carry the time of day through the haze colour: only part of the ambient tint
-      cx.globalCompositeOperation = 'multiply'; cx.fillStyle = 'rgb(' + amb0.map(function (v) { return Math.round(v + (255 - v) * 0.55); }).join(',') + ')'; cx.fillRect(0, 0, VW, VH); cx.globalCompositeOperation = 'source-over';
-    }
-    backdropLights(st, layers);
-    cx = cx0; cx.clearRect(0, 0, VW, VH);
+    // backdrop pass on its own canvas (client/backdrop.js), painted in the light of the hour: the world's light map must neither crush it at night nor halo it
+    O.backdrop.draw(bgx, st, sub, cam.x, hor, { lite: quality === 'low', calm: !shk.on, mist: function (y) { var c0 = cx; cx = bgx; fogBand(st, y, 0.2, 0.18); cx = c0; } });
+    if (st.vision && st.vision > 0) { bgx.fillStyle = 'rgba(4,4,10,' + (st.vision <= 7 ? 0.65 : 0.45) + ')'; bgx.fillRect(0, 0, VW, VH); }
+    cx.clearRect(0, 0, VW, VH);
     // world
     cx.drawImage(tileLayer, Math.round(cam.x), Math.round(cam.y), VW, VH, 0, 0, VW, VH);
     mapRef.portals.forEach(function (p, i) {
@@ -189,11 +173,11 @@ O.render = (function () {
     if (O.pfx) O.pfx.mid(cx); // pixelfx: dust and smoke, lit with the world
     updateParticles(st, dt, false);
     drawForeground(st);
-    framing(st);
     drawWeather(st, dt);
     var amb = lightMap(st);
     cx.globalCompositeOperation = 'destination-over'; cx.drawImage(bgCv, 0, 0); cx.globalCompositeOperation = 'source-over';
     glowPass(st, amb);
+    O.backdrop.front(cx, cam.x, hor);
     if (O.pfx) O.pfx.front(cx); // pixelfx: what shines
     if (O.skillfx) O.skillfx.front(cx, st); // skill effects: emissive layer, after the light map so they stay bright
     updateParticles(st, dt, true); // additive particles after lighting so they stay bright
@@ -204,106 +188,23 @@ O.render = (function () {
     cam.x -= shx; cam.y -= shy;
     fxs.flash = Math.max(0, fxs.flash - dt * 4); fxs.ca = Math.max(0, fxs.ca - dt * 3); fxs.zoom = Math.max(0, fxs.zoom - dt * 0.25); fxs.ink = Math.max(0, fxs.ink - dt);
   }
-  // sky + cinematic parallax (+ light shafts) on the current context; returns the layers for backdropLights
-  function backdrop(st, sub, hor) {
-    var theme = sub.theme, P0 = S.THEME[theme] || S.THEME.plains, q = { daylight: Math.round(st.daylight * 10) / 10, clock: st.clock }, sk = skyColors(q, sub);
-    var open = sub.realm !== 'katabra' && sub.realm !== 'thalassia' && !/cave|crystal|dwarf|necro|inferno|void|abyss|deep/.test(theme);
-    proceduralSky(st, theme, sub, P0, open);
-    // cinematic parallax: silhouettes tinted from the sky haze (far) to the realm's dark tone (near), lit top edges
-    var layers = S.parallax(theme), dark = S.mix(S.shade(P0.mid, -0.8), '#070912', 0.5), lit = q.daylight > 0.5 ? '#ffd9a0' : '#9fc0ff';
-    layers.forEach(function (L, i) {
-      var body = S.mix(sk[1], dark, L.t), tc = S.tintLayer(L, body, S.mix(body, lit, 0.3 + 0.1 * i));
-      L.x0 = -Math.round((cam.x * L.par) % S.LW); L.y0 = Math.round(VH - S.LH + (hor - VH * 0.85) * L.v);
-      for (var xx = L.x0; xx < VW; xx += S.LW) cx.drawImage(tc, xx, L.y0);
-      if (L.y0 + S.LH < VH) { cx.fillStyle = body; cx.fillRect(0, L.y0 + S.LH, VW, VH - L.y0 - S.LH); }
-      var hz = cx.createLinearGradient(0, L.y0 + S.LH * 0.45, 0, L.y0 + S.LH); // haze pooling at the foot of each layer
-      hz.addColorStop(0, S.rgba(sk[1], 0)); hz.addColorStop(1, S.rgba(sk[1], (0.32 - i * 0.07) * (1 - 0.5 * q.daylight)));
-      cx.fillStyle = hz; cx.fillRect(0, L.y0 + S.LH * 0.45, VW, S.LH * 0.55);
-      if (i === 1) fogBand(st, L.y0 + S.LH * 0.8, 0.16, 0.18);
-    });
-    lightShafts(st, open, sub);
-    return layers;
-  }
-  function backdropLights(st, layers) {
-    // emissive points stay bright: windows, lanterns, crystals, lava, spirit lights (bloom picks them up)
-    layers.forEach(function (L, i) {
-      L.lights.forEach(function (l, n) {
-        var fl = l.f ? 0.75 + 0.25 * Math.sin(st.time * (2 + n % 5) + n) : 1;
-        for (var xx = L.x0; xx < VW; xx += S.LW) {
-          var lx = Math.round(xx + l.x), ly = Math.round(L.y0 + l.y); if (lx < -20 || lx > VW + 20) continue;
-          cx.globalAlpha = fl * (0.55 + i * 0.12); add(S.glow(l.c, l.g), lx, ly); cx.globalAlpha = 1;
-          cx.fillStyle = l.c; cx.fillRect(lx, ly, l.s, l.s);
-        }
-      });
-    });
-  }
-  // title screen: the same cinematic parallax under a night sky, panning slowly behind the menu
+  // title screen: a village on the plains at night, panning slowly behind the menu
+  var TITLE = { id: 'r1_1', theme: 'plains', realm: 'erdeon' };
   function title(t) {
     if (!cv) return;
-    var st = { time: t, dt: 0.016, daylight: 0.08, clock: { phase: 'night' } }, sub = { theme: 'plains', realm: 'erdeon' };
-    cam.x = t * 14; cam.y = 0; tx.setTransform(1, 0, 0, 1, 0, 0); tx.clearRect(0, 0, tv.width, tv.height); // no names left over from the world
-    cx.drawImage(bgCv, 0, 0); // keep the last frame under the redraw (no flash)
-    var cx0 = cx; cx = bgx; backdropLights(st, backdrop(st, sub, Math.round(VH * 0.85))); cx = cx0;
-    cx.drawImage(bgCv, 0, 0);
+    var st = { time: t, dt: 0.016, clock: { phase: 'night', phaseProgress: 0.5 } };
+    O.backdrop.open(TITLE); tx.setTransform(1, 0, 0, 1, 0, 0); tx.clearRect(0, 0, tv.width, tv.height); // no names left over from the world
+    O.backdrop.draw(cx, st, TITLE, t * 14, Math.round(VH * 0.85), {}); O.backdrop.front(cx, t * 14, 285);
     if (usePost) O.post.frame(cv, { lift: [0, 0.012, 0.05], gain: [0.86, 0.93, 1.1], gam: [1.12, 1.1, 1.03], sat: 0.85, con: 1.2, bloom: 1.0, th: 0.52, vig: 0.9, grain: 0.035, tint: [1, 1, 1], time: t, zc: [0.5, 0.5], zoom: 1 });
     else cx.drawImage(S.vignette(VW, VH), 0, 0);
   }
-  // sky: gradient, eclipse / big moon with stars / soft sun, a distant flock
-  function proceduralSky(st, theme, sub, P0, open) {
-    var sk = skyColors(st, sub), g = cx.createLinearGradient(0, 0, 0, VH);
-    g.addColorStop(0, sk[0]); g.addColorStop(1, sk[1]); cx.fillStyle = g; cx.fillRect(0, 0, VW, VH);
-    if (st.clock && st.clock.eclipse && st.clock.eclipse.active && sub.realm !== 'katabra') { add(S.glow('#ff3020', 70), 540, 74); cx.fillStyle = '#a01818'; cx.beginPath(); cx.arc(540, 74, 24, 0, 7); cx.fill(); }
-    else if (st.daylight < 0.5 && open) {
-      for (var s2 = 0; s2 < 90; s2++) { cx.globalAlpha = 0.25 + 0.75 * Math.abs(Math.sin(st.time * 1.3 + s2 * 1.7)); cx.fillStyle = s2 % 7 ? '#d6dee7' : '#7ab8ff'; cx.fillRect((s2 * 97.3) % VW, (s2 * 53.7) % 230, s2 % 13 ? 1 : 2, s2 % 13 ? 1 : 2); } cx.globalAlpha = 1;
-      add(S.glow('#9fc0ff', 120), 540, 78); add(S.glow('#d6dee7', 40), 540, 78);
-      cx.fillStyle = '#e9eef3'; cx.beginPath(); cx.arc(540, 78, 26, 0, 7); cx.fill();
-      cx.fillStyle = '#b0bccb'; [[531, 70, 5], [550, 84, 4], [545, 66, 3], [534, 88, 2]].forEach(function (c) { cx.beginPath(); cx.arc(c[0], c[1], c[2], 0, 7); cx.fill(); });
-    } else if (open) { cx.globalAlpha = 0.22; add(S.glow('#ffd9a0', 90), 560, 70); cx.globalAlpha = 0.6; add(S.glow('#fff0a8', 22), 560, 70); cx.globalAlpha = 1; cx.fillStyle = '#fff0d0'; cx.beginPath(); cx.arc(560, 70, 13, 0, 7); cx.fill(); }
-    if (open && st.daylight > 0.3) birds(st);
-  }
-  function add(img, x, y) { cx.globalCompositeOperation = 'lighter'; cx.drawImage(img, Math.round(x - img.width / 2), Math.round(y - img.height / 2)); cx.globalCompositeOperation = 'source-over'; }
 
   // ---------------- atmosphere ----------------
-  function birds(st) { // a distant flock drifting across the sky, wings beating out of phase
-    var t = st.time, base = ((t * 18) % (VW + 400)) - 200 - cam.x * 0.05;
-    cx.fillStyle = 'rgba(40,40,60,0.55)';
-    for (var i = 0; i < 7; i++) { var bx = Math.round(base + i * 17 - (i % 3) * 9), by = Math.round(70 + (i % 4) * 9 + Math.sin(t * 0.8 + i) * 4), f = Math.sin(t * 9 + i * 1.7) > 0; cx.fillRect(bx, by, 2, 1); cx.fillRect(bx - 2, by + (f ? -1 : 1), 2, 1); cx.fillRect(bx + 2, by + (f ? -1 : 1), 2, 1); }
-  }
-  // big dark framing silhouettes hanging into the top of the screen (parallax 1.3) — foreground depth like a stage proscenium
-  function framing(st) {
-    var th = mapRef.sub.theme, P = S.THEME[th] || S.THEME.plains, col = S.shade(P.fill, -0.75);
-    var kind = /forest|swamp|seaforest/.test(th) ? 'leaves' : /cave|crystal|dwarf|necro|inferno|void|abyss/.test(th) ? 'stalac' : /coral|seacity|seamount|deep/.test(th) ? 'kelp' : null;
-    if (!kind) return;
-    var span = 520, off = -((cam.x * 1.3) % span);
-    cx.fillStyle = col; cx.globalAlpha = 0.95;
-    for (var k = -1; k < 3; k++) {
-      var bx = Math.round(off + k * span), seed = Math.floor((cam.x * 1.3) / span) + k, r = O.util.rng(O.util.hash(th + seed));
-      if (kind === 'leaves') { for (var i = 0; i < 9; i++) { var lx2 = bx + r() * 260, ly = -10 + r() * 34, rr = 14 + r() * 24; cx.beginPath(); cx.ellipse(lx2, ly + Math.sin(st.time * 0.9 + i) * 2, rr, rr * 0.55, r() - 0.5, 0, 6.283); cx.fill(); } cx.fillRect(bx + 40, -4, 160, 10); for (var v = 0; v < 3; v++) { var vx2 = bx + 60 + v * 60 + r() * 20, vl = 30 + r() * 50; for (var q = 0; q < vl; q += 2) cx.fillRect(Math.round(vx2 + Math.sin(q * 0.15 + st.time + v) * 2), q, 2, 2); } }
-      else if (kind === 'stalac') { for (var s2 = 0; s2 < 5; s2++) { var sx2 = bx + r() * 300, sw2 = 16 + r() * 28, sh2 = 30 + r() * 70; cx.beginPath(); cx.moveTo(sx2, -2); cx.lineTo(sx2 + sw2, -2); cx.lineTo(sx2 + sw2 * 0.55, sh2); cx.fill(); } }
-      else for (var e = 0; e < 4; e++) { var ex = bx + r() * 300, el = 40 + r() * 70; for (var q2 = 0; q2 < el; q2 += 2) cx.fillRect(Math.round(ex + Math.sin(q2 * 0.08 + st.time * 1.2 + e) * 4), VH - q2, 5, 2); }
-    }
-    cx.globalAlpha = 1;
-  }
+  function add(img, x, y) { cx.globalCompositeOperation = 'lighter'; cx.drawImage(img, Math.round(x - img.width / 2), Math.round(y - img.height / 2)); cx.globalCompositeOperation = 'source-over'; }
   function fogBand(st, y, a, par) {
     if (!fogTex) return;
     var ox = -((cam.x * par + st.time * 6) % 1440);
     cx.globalAlpha = a; cx.drawImage(fogTex, ox, Math.round(y - 60)); cx.drawImage(fogTex, ox + 1440, Math.round(y - 60)); cx.globalAlpha = 1;
-  }
-  function lightShafts(st, open, sub) {
-    var c = st.clock || {}, day = st.daylight > 0.45;
-    var on = (open && day) || (sub.realm === 'thalassia' && day && !/deep|abyss/.test(sub.theme)) || /forest|crystal/.test(sub.theme);
-    if (!on) return;
-    var col = sub.realm === 'thalassia' ? '170,230,255' : /crystal/.test(sub.theme) ? '220,180,255' : c.phase === 'dusk' || c.phase === 'dawn' ? '255,200,150' : '255,246,220';
-    cx.globalCompositeOperation = 'lighter';
-    for (var i = 0; i < 5; i++) {
-      var bx = ((i * 211 + 90) - cam.x * 0.25) % (VW + 300) - 150 + Math.sin(st.time * 0.3 + i) * 14, w = 40 + (i % 3) * 26, a = 0.05 + 0.03 * Math.sin(st.time * 0.7 + i * 2);
-      var gr = cx.createLinearGradient(0, 0, 0, VH); gr.addColorStop(0, 'rgba(' + col + ',' + (a * 2).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(' + col + ',0)');
-      cx.fillStyle = gr; cx.beginPath(); cx.moveTo(bx, 0); cx.lineTo(bx + w, 0); cx.lineTo(bx + w + 150, VH); cx.lineTo(bx + 150, VH); cx.fill();
-    }
-    cx.globalCompositeOperation = 'source-over';
-    if (motes.length < 40) motes.push({ x: Math.random() * VW, y: Math.random() * VH, v: Math.random(), p: Math.random() * 6 });
-    motes.forEach(function (m) { m.y += (sub.realm === 'thalassia' ? -4 : 2) * st.dt * (0.5 + m.v); m.x += Math.sin(st.time * 0.6 + m.p) * 4 * st.dt; if (m.y > VH) m.y = 0; if (m.y < 0) m.y = VH; cx.globalAlpha = 0.25 + 0.5 * Math.abs(Math.sin(st.time * 1.7 + m.p)); cx.fillStyle = 'rgb(' + col + ')'; cx.fillRect(Math.round(m.x), Math.round(m.y), m.v > 0.8 ? 2 : 1, m.v > 0.8 ? 2 : 1); });
-    cx.globalAlpha = 1;
   }
 
   // ---------------- lighting ----------------
