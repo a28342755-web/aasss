@@ -39,7 +39,7 @@ assert(O.regionTime.rockfall(inst.sub, w.clock), 'winter = crust active');
 Math.random = () => 0.0001; inst.emitted = [];
 const emit0 = inst.emit; const seen = []; inst.emit = (e) => { seen.push(e); emit0.call(inst, e); };
 w.tick(1 / 30); Math.random = rnd;
-assert(seen.some(e => e.txt === '⚠ 낙석!'), 'rockfall warning');
+assert(seen.some(e => e.txt === '낙석!'), 'rockfall warning');
 console.log('rockfall OK');
 // --- black market night discount (Katabra silence)
 const bm = O.DATA.world.npcs.find(n => O.content.shopFor(n) === 'black' && O.DATA.world.subregions.find(s => s.id === n.sub).realm === 'katabra');

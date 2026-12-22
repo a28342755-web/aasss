@@ -8,7 +8,7 @@
 const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib'), { chromium } = require('playwright');
 const GAME = path.join(__dirname, '..', 'game'), OUT = path.join(GAME, 'assets', 'items.js');
 const args = process.argv.slice(2), SRC = args.find(a => a.endsWith('.json')), opt = k => { const i = args.indexOf(k); return i < 0 ? null : args[i + 1]; };
-if (!SRC) { console.error('usage: node build_item_icons.js <game-icons icons.json> [--sheet out.png] [--parts a,b]'); process.exit(1); }
+if (!SRC && require.main === module) { console.error('usage: node build_item_icons.js <game-icons icons.json> [--sheet out.png] [--parts a,b]'); process.exit(1); }
 
 // ---- materials: five tones each (shadow, dark, base, light, highlight), all from the game palette ----
 const M = {
@@ -138,7 +138,7 @@ const ID = { // [icon, slots, extra]
   fas_novice: ['shirt', { A: M.green, B: M.leather }], fas_knight: ['chest-armor', { A: M.steel, B: M.blue }], fas_desert: ['robe', { A: M.sand, B: M.amber }],
   fas_snow: ['pirate-coat', { A: M.cloth, B: M.blue, C: M.gold }], fas_sky: ['large-dress', { A: M.cloth, B: M.sky }], fas_sea: ['dress', { A: M.teal, B: M.ice }],
   fas_noble: ['ample-dress', { A: M.crimson, B: M.gold }], fas_social: ['bow-tie', { A: M.dark, B: M.gold }],
-  tool_lute: ['banjo', { A: M.wood, B: M.amber, C: M.bone }], tool_sketch: ['notebook', { A: M.leather, B: M.paper }], tool_chisel: ['chisel', { A: M.steel, B: M.wood }],
+  tool_lute: ['guitar', { A: M.orange, B: M.wood, C: M.bone }], tool_sketch: ['notebook', { A: M.leather, B: M.paper }], tool_chisel: ['chisel', { A: M.steel, B: M.wood }],
   tool_knife: ['bowie-knife', { A: M.steel, B: M.leather, C: M.bronze }],
   trade_erdeon: ['wooden-crate', { A: M.wood, B: M.iron }], trade_katabra: ['metal-bar', { A: M.steel }], trade_aerion: ['rolled-cloth', { A: M.sky, B: M.gold }],
   trade_thalassia: ['pearl-necklace', { A: M.gold, B: M.cloth, C: M.teal }],
@@ -190,7 +190,8 @@ function png8(w, h, px) {
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
 const srv = http.createServer((q, s) => { const f = path.join(GAME, decodeURIComponent(q.url.split('?')[0])); if (!f.startsWith(GAME)) { s.writeHead(403); s.end(); return; }
   fs.readFile(f, (e, d) => { if (e) { s.writeHead(404); s.end(); return; } s.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' }); s.end(d); }); });
-(async () => {
+module.exports = { M, png8, srv, GAME }; // tools/build_ui_art.js paints the interface with the same tools
+if (require.main === module) (async () => {
   const icons = JSON.parse(fs.readFileSync(SRC, 'utf8')).icons;
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const b = await chromium.launch(), p = await b.newPage();
@@ -206,17 +207,7 @@ const srv = http.createServer((q, s) => { const f = path.join(GAME, decodeURICom
   const need = {}; Object.values(recs).forEach(r => { if (!icons[r.icon]) throw new Error('no icon ' + r.icon); need[r.icon] = [...icons[r.icon].body.matchAll(/ d="([^"]+)"/g)].map(m => m[1]); });
   const parts = opt('--parts');
   const res = await p.evaluate(({ ids, recs, need, SLOTS, parts }) => {
-    const IS = ICONSHADE, N = IS.N, S = IS.S, A = {};
-    const big = document.createElement('canvas'); big.width = big.height = 512; const bx = big.getContext('2d', { willReadFrequently: true });
-    const c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d', { willReadFrequently: true });
-    function raster(d) { // fit the silhouette's box into the middle 22/24 of the cell, 8x supersampled
-      bx.clearRect(0, 0, 512, 512); bx.fillStyle = '#fff'; d.forEach(q => bx.fill(new Path2D(q)));
-      const P = bx.getImageData(0, 0, 512, 512).data; let x0 = 512, y0 = 512, x1 = -1, y1 = -1;
-      for (let y = 0; y < 512; y++) for (let i = 0; i < 512; i++) if (P[(y * 512 + i) * 4 + 3] > 127) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-      const bw = x1 - x0 + 1, bh = y1 - y0 + 1, s = S * 22 / 24 / Math.max(bw, bh);
-      x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, S, S); x.setTransform(s, 0, 0, s, (S - bw * s) / 2 - x0 * s, (S - bh * s) / 2 - y0 * s); x.fillStyle = '#fff'; d.forEach(q => x.fill(new Path2D(q)));
-      const D = x.getImageData(0, 0, S, S).data, a = new Uint8Array(S * S); for (let i = 0; i < S * S; i++) a[i] = D[i * 4 + 3]; return a;
-    }
+    const IS = ICONSHADE, N = IS.N, raster = IS.raster, A = {};
     const OPT = { 'ring': { open: 1 }, 'diamond-ring': { open: 1 }, 'big-diamond-ring': { open: 1 }, 'fire-ring': { open: 1 }, 'power-ring': { open: 1 }, 'pocket-bow': { open: 1 }, 'bow-arrow': { open: 1 },
       'crossbow': { open: 1 }, 'lightning-bow': { open: 1 }, 'heart-necklace': { open: 1 }, 'gem-necklace': { open: 1 }, 'pearl-necklace': { open: 1 }, 'intricate-necklace': { open: 1 }, 'gem-pendant': { open: 1 },
       'anchor': { open: 1 }, 'skeleton-key': { open: 1 }, 'crown-coin': {}, 'speedometer': { open: 1 }, 'dream-catcher': { open: 1 }, 'wood-frame': {}, 'abacus': { thin: 3 } };

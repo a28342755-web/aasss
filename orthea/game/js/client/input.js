@@ -41,11 +41,10 @@ O.input = (function () {
     if (!touch) { root.style.display = 'none'; return; }
     document.body.classList.add('touch');
     // fixed positions (right, bottom, size) so nothing overlaps on small landscape phones
-    var L = [['attack', '공격', 14, 18, 72], ['jump', '점프', 96, 14, 60], ['dodge', '회피', 16, 100, 50], ['guard', '가드', 74, 90, 50], ['interact', '상호', 130, 80, 50],
-      ['potion', '포션', 166, 14, 46], ['s1', '1', 16, 160, 46], ['s2', '2', 68, 156, 46], ['s3', '3', 120, 146, 46], ['s4', '4', 172, 132, 46], ['s5', '5', 220, 112, 46], ['s6', '6', 266, 86, 42]];
-    root.innerHTML = '<div id="stick"><div id="knob"></div></div>' + L.map(function (b) {
-      return '<button class="tb" data-a="' + b[0] + '" style="right:' + b[2] + 'px;bottom:' + b[3] + 'px;width:' + b[4] + 'px;height:' + b[4] + 'px">' + b[1] + '</button>';
-    }).join('') + '<div id="tmenu">' + btn('menu', '메뉴') + btn('bag', '가방') + btn('map', '지도') + btn('power', '권능') + btn('oo', '온리원') + '</div>';
+    var L = [['attack', '공격', 14, 18, 72], ['jump', '점프', 92, 12, 60], ['dodge', '회피', 10, 96, 56], ['guard', '가드', 70, 94, 56], ['interact', '말 걸기, 줍기', 130, 78, 56], ['potion', '포션', 158, 14, 56],
+      ['s1', '스킬 1', 14, 156, 56], ['s2', '스킬 2', 72, 154, 56], ['s3', '스킬 3', 130, 138, 56], ['s4', '스킬 4', 188, 124, 56], ['s5', '스킬 5', 246, 98, 56], ['s6', '스킬 6', 304, 68, 56]];
+    root.innerHTML = '<div id="stick"><div id="knob"></div></div>' + L.map(function (b) { return btn(b[0], b[1], 'right:' + b[2] + 'px;bottom:' + b[3] + 'px;width:' + b[4] + 'px;height:' + b[4] + 'px'); }).join('') +
+      '<div id="tmenu">' + btn('menu', '메뉴') + btn('bag', '가방') + btn('map', '지도') + btn('power', '수호신의 권능') + btn('oo', '온리원 능력') + '</div>';
     var stick = document.getElementById('stick'), knob = document.getElementById('knob'), sid = null, ox = 0, oy = 0;
     function setStick(dx, dy) {
       var m = Math.min(1, Math.hypot(dx, dy) / 40);
@@ -64,7 +63,9 @@ O.input = (function () {
       b.addEventListener('touchcancel', function () { up(a); b.classList.remove('on'); });
     });
   }
-  function btn(a, label, cls) { return '<button class="tb ' + (cls || '') + '" data-a="' + a + '">' + label + '</button>'; }
+  function btn(a, label, place) { // the HUD draws the skills' own icons into s1..s6
+    return '<button class="tb" data-a="' + a + '" aria-label="' + label + '"' + (place ? ' style="' + place + '"' : '') + '>' + (/^s\d/.test(a) ? '' : O.ui.ic(a, !!place)) + (a === 'potion' ? '<em></em>' : '') + '</button>';
+  }
   function take() { var p = pressed; pressed = {}; return p; }
   function setEnabled(v) { enabled = v; if (!v) { st.left = st.right = st.up = st.down = st.jumpHeld = false; } }
   return { init: init, state: st, take: take, setEnabled: setEnabled, press: down, release: up };

@@ -105,7 +105,7 @@ git clone https://github.com/patch-gg/pixelfx /tmp/pixelfx && git -C /tmp/pixelf
 node orthea/tools/build_pfx.js /tmp/pixelfx   # esbuild는 orthea-cloudflare/node_modules의 것 -> orthea/game/js/lib/pfx.js
 ```
 
-서버 없이 열어 볼 수 있는 단일 파일 미리보기(스크립트·스타일·폰트·초상화를 모두 넣은 HTML)는 아래로 만듭니다.
+서버 없이 열어 볼 수 있는 단일 파일 미리보기(스크립트·스타일·폰트를 모두 넣은 HTML)는 아래로 만듭니다.
 
 ```bash
 node orthea/tools/make_preview.js   # -> orthea/build/orthea-preview.html
@@ -123,12 +123,7 @@ node orthea/tools/export_sheets.js
 node orthea/tools/verify_motions.js
 ```
 
-NPC 대화 초상화만 무료 이미지 생성 API [Pollinations.ai](https://pollinations.ai)(API 키 없이 사용)로 만든 뒤 48px 도트로 변환했습니다.
-다시 만들려면 아래를 실행합니다. 이미 있는 파일은 건너뛰고, 내려받은 원본은 `~/.cache/orthea-gen`에 캐시합니다.
-
-```bash
-python3 orthea/tools/gen_art.py npc
-```
+이미지 생성 AI로 만든 그림은 쓰지 않습니다. NPC 대화창에는 맵에 서 있는 그 캐릭터의 얼굴이 그대로 나옵니다.
 
 아이템 아이콘 679개는 [game-icons.net](https://game-icons.net) 실루엣(CC BY 3.0, Lorc, Delapouite 외 기여자)을 8배로 그린 뒤
 게임 팔레트의 24px 도트(외곽선·명암·재질·등급별 재질, 몬스터 드롭은 그 몬스터의 색, 희귀 드롭은 보라 테두리와 별빛)로 바꿔
@@ -139,11 +134,18 @@ npm i --no-save --prefix /tmp/gi @iconify-json/game-icons@1.2.4
 node orthea/tools/build_item_icons.js /tmp/gi/node_modules/@iconify-json/game-icons/icons.json --sheet /tmp/items.png
 ```
 
+스킬 아이콘 925개와 메뉴·버튼 아이콘도 같은 game-icons.net 실루엣(CC BY 3.0)을 같은 방식으로 칠한 것이고, 스킬 색은 그 스킬 이펙트의 색입니다.
+창틀·가죽 이름표·양피지·커서·로고는 `tools/ui_art_draw.js`가 직접 그립니다. 전부 `game/assets/ui.js` 한 파일에 담기며 다시 만들려면 아래를 실행합니다.
+
+```bash
+node orthea/tools/build_ui_art.js /tmp/gi/node_modules/@iconify-json/game-icons/icons.json --sheet /tmp/ui.png
+```
+
 방 연결은 [PeerJS](https://peerjs.com) 1.5.5(MIT, `game/js/lib/`)를 씁니다.
 
 이펙트는 [pixelfx](https://github.com/patch-gg/pixelfx) 0.3.1(MIT, © 2026 Patch, © 2026 Hugo Duprez, 일부 © 2026 rehan-remade)을 씁니다. 라이선스와 NOTICE 전문은 `pixelfx/LICENSE-pixelfx`에 있고 `game/js/lib/pfx.js` 맨 앞에도 붙어 있습니다.
 
-UI와 게임 안 글자는 도트 폰트 [갈무리 Galmuri11](https://github.com/quiple/galmuri)(SIL OFL 1.1, `game/css/fonts/`)을 씁니다.
+UI와 게임 안 글자는 도트 폰트 [갈무리 Galmuri11·Galmuri14](https://github.com/quiple/galmuri)(SIL OFL 1.1, `game/css/fonts/`)를 씁니다. Galmuri14는 자주 쓰는 한글 2,351자와 기본 문자만 남겨 용량을 줄인 것이고, 빠진 글자는 Galmuri11로 나옵니다.
 
 ## 구조
 
@@ -157,8 +159,8 @@ UI와 게임 안 글자는 도트 폰트 [갈무리 Galmuri11](https://github.co
 | `game/js/lib/` | 묶음 라이브러리: PeerJS, pixelfx(`pfx.js`, `tools/build_pfx.js`로 만듦) |
 | `pixelfx/` | pixelfx를 게임에 잇는 코드(`pfx.js`), 자체 이펙트(`own.js`), 라이선스 |
 | `server/` | Node 온라인 서버, 로더, 셀프테스트 |
-| `game/assets/` | 생성 아트: NPC 초상화 이미지 팩(`pack/*.js`)과 목록(`index.js`), 아이템 아이콘 한 장(`items.js`) |
+| `game/assets/` | 만들어 둔 도트 그림: 아이템 아이콘 한 장(`items.js`), 스킬·메뉴 아이콘과 창틀·양피지·로고(`ui.js`) |
 | `android/` | Gradle `:orthea` 모듈 (assets = `../game`) |
-| `tools/` | PDF 추출·데이터 생성 스크립트, 초상화 생성기(`gen_art.py`, 묘사 표 `npc_prompts.json`), 아이템 아이콘 생성기(`build_item_icons.js`, 도트 변환 `item_icons_shade.js`) |
+| `tools/` | PDF 추출·데이터 생성 스크립트, 아이템 아이콘 생성기(`build_item_icons.js`, 도트 변환 `item_icons_shade.js`), 스킬 아이콘·UI 그림 생성기(`build_ui_art.js`, 그리기 `ui_art_draw.js`, 스킬별 실루엣 표 `skill_icons.txt`) |
 
 기획서 각 장과 코드의 대응 관계는 [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md), 설계 결정과 메시지 프로토콜은 [docs/DESIGN-NOTES.md](docs/DESIGN-NOTES.md)에 있습니다.

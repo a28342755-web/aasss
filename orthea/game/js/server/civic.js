@@ -30,7 +30,7 @@ O.civic = (function () {
     m.name = '현상수배범 ' + U.pick(Math.random, ALIAS); m.title = ''; m.aggressive = true;
     m.hp = m.maxHp = Math.round(m.maxHp * 1.5);
     m.wanted = { bounty: 500 + 50 * (m.grade - 1) * (inst.sub.depth || 1) }; // 현상금 기본 500 Or 이상
-    for (var id in inst.avatars) if (!inst.avatars[id].companion) world.toast(id, '⚠ ' + m.name + ' 출몰! 현상금 ' + m.wanted.bounty + ' Or', 'rumor');
+    for (var id in inst.avatars) if (!inst.avatars[id].companion) world.toast(id, m.name + ' 출몰! 현상금 ' + m.wanted.bounty + ' 오르', 'rumor');
     return m;
   }
   // poachers stalk Erdeon's forests; stopping them is the protector side of the 밀렵꾼 vs 보호관 conflict (forester unlock)
@@ -55,7 +55,7 @@ O.civic = (function () {
     if (m.poacher && ch) {
       world.addCounter(ch, 'eco_restore', 1); world.addCounter(ch, 'devote:deer', 1);
       if (FORESTER) world.repChange(ch, { npc: FORESTER.id }, 100, '밀렵꾼 처단');
-      world.toast(ch.id, m.name + ' 처단 — 숲이 안도한다.', 'good'); world.checkDiscovery(ch);
+      world.toast(ch.id, m.name + ' 처단. 숲이 안도한다.', 'good'); world.checkDiscovery(ch);
     }
     if (!m.wanted || !ch) return;
     var pay = Math.round(m.wanted.bounty * bountyShare(ch));
@@ -65,8 +65,8 @@ O.civic = (function () {
     world.state.security[reg] = Math.min(100, (world.state.security[reg] || 50) + 5); // 마을 치안 → 물가 안정
     if (CAPTAIN) world.repChange(ch, { npc: CAPTAIN.id }, 250, '현상수배범 검거');
     world.repChange(ch, { fac: regById[reg].faction }, 60, '치안 기여');
-    world.toast(ch.id, m.name + ' 검거! 현상금 ' + pay + ' Or', 'rare');
-    world.log(ch, m.name + '을(를) 검거하고 현상금 ' + pay + ' Or를 받았다.');
+    world.toast(ch.id, m.name + ' 검거! 현상금 ' + pay + ' 오르', 'rare');
+    world.log(ch, m.name + '을(를) 검거하고 현상금 ' + pay + ' 오르를 받았다.');
     world.checkDiscovery(ch);
   }
   // online: take a Stage -3 player in (3 s to break free)
@@ -93,8 +93,8 @@ O.civic = (function () {
       world.addCounter(c, 'arrest', 1);
       if (CAPTAIN) world.repChange(c, { npc: CAPTAIN.id }, 250, '현상수배범 검거');
       var f = O.rep.ensure(t).fac; for (var k in f) if (O.rep.stageOf(f[k]) <= -3) f[k] = Math.max(f[k], -5000); // 형을 치르고 Stage -3 → -2 경계로
-      world.toast(c.id, t.name + ' 검거! 포상금 ' + pay + ' Or', 'rare');
-      world.toast(t.id, '검거되었다. 벌금 ' + fine + ' Or를 내고 구금소에서 풀려났다.', 'bad');
+      world.toast(c.id, t.name + ' 검거! 포상금 ' + pay + ' 오르', 'rare');
+      world.toast(t.id, '검거되었다. 벌금 ' + fine + ' 오르를 내고 구금소에서 풀려났다.', 'bad');
       world.changeMap(t, t.respawnSub || 'r1_2');
       world.pushChar(c); world.pushChar(t); world.checkDiscovery(c);
       return false;
@@ -115,12 +115,12 @@ O.civic = (function () {
     ch.companions = ch.companions || []; ch.companions.push(cp); ch.party = ch.party || ch.id;
     ch.escort = { name: name, cp: cp.id, to: to.id, npc: npc.id };
     var inst = world.instances[ch.sub]; if (inst) O.companions.place(world, inst, ch, cp);
-    world.toast(ch.id, name + '을(를) ' + to.name + '까지 안전하게 데려다 주자. (사망 시 실패)', 'good');
+    world.toast(ch.id, name + '을(를) ' + to.name + '까지 데려다 주자. 도중에 쓰러지면 실패한다.', 'good');
     world.refresh(ch);
   }
   function escortFailed(world, ch) {
     if (!ch.escort) return;
-    world.toast(ch.id, ch.escort.name + '이(가) 쓰러져 동행을 포기하고 귀환했다… (안내 실패)', 'bad');
+    world.toast(ch.id, ch.escort.name + '이(가) 쓰러져 마을로 돌아갔다… 안내에 실패했다.', 'bad');
     ch.companions = (ch.companions || []).filter(function (c) { return c.id !== ch.escort.cp; });
     var inst = world.instances[ch.sub]; if (inst) O.sim.removeAvatar(inst, ch.escort.cp);
     ch.escort = null; world.refresh(ch);
@@ -165,7 +165,7 @@ O.civic = (function () {
   }
   function mediateNpc(world, ch, inst, n) {
     var wil = ch.stats.WIL || 0;
-    if (wil < 20) return world.toast(ch.id, '마음을 열게 하려면 정신력(WIL) 20 이상이 필요하다.', 'bad');
+    if (wil < 20) return world.toast(ch.id, '마음을 열게 하려면 정신력이 20은 되어야 한다.', 'bad');
     var chance = Math.min(0.95, 0.45 + (wil - 20) * 0.02);
     if (Math.random() > chance) { inst.nodeCd[n.id] = Date.now() + 60000; return world.toast(ch.id, '대화가 엇나갔다… 잠시 후 다시 설득해 보자.', 'bad'); }
     inst.extraNodes = inst.extraNodes.filter(function (x) { return x !== n; });
@@ -173,14 +173,14 @@ O.civic = (function () {
     world.repChange(ch, { fac: regById[inst.sub.region].faction }, 40, '속죄 중재');
     ch.or += 15;
     world.lifeAction(ch, { base: 150, grade: 2, why: '속죄 중재' });
-    world.toast(ch.id, '무법자의 속죄를 중재했다. 그는 벌금을 내고 마을 봉사를 약속했다. (+15 Or 중재 보수)', 'good');
+    world.toast(ch.id, '무법자의 속죄를 중재했다. 그는 벌금을 내고 마을 봉사를 약속했다. (+15 오르)', 'good');
     O.worldEvents.pushNodes(world, inst); world.checkDiscovery(ch);
   }
   function mediate(world, ch, targetId) {
     var t = chars(world)[targetId], inst = world.instances[ch.sub];
     if (!t || t === ch || t.sub !== ch.sub || !inst) return;
     if (!near(inst.avatars[ch.id], inst.avatars[t.id], 3)) return world.toast(ch.id, '대화하기엔 너무 멀다.', 'bad');
-    if ((ch.stats.WIL || 0) < 20) return world.toast(ch.id, '중재하려면 정신력(WIL) 20 이상이 필요하다.', 'bad');
+    if ((ch.stats.WIL || 0) < 20) return world.toast(ch.id, '중재하려면 정신력이 20은 되어야 한다.', 'bad');
     if (worstStage(t) > -2) return world.toast(ch.id, t.name + '은(는) 속죄가 필요한 상태가 아니다.', 'bad');
     ch.mediated = ch.mediated || {};
     if (ch.mediated[t.id] > Date.now() - 86400000) return world.toast(ch.id, '오늘은 이미 ' + t.name + '의 속죄를 중재했다.', 'bad');
@@ -189,7 +189,7 @@ O.civic = (function () {
     for (var k in f) if (O.rep.stageOf(f[k]) <= -2) f[k] += boost;
     var fee = Math.min(t.or, 20); t.or -= fee; ch.or += fee;
     world.addCounter(ch, 'mediate', 1);
-    world.toast(ch.id, t.name + '의 속죄를 중재했다. (+' + fee + ' Or 보수)', 'good');
+    world.toast(ch.id, t.name + '의 속죄를 중재했다. (+' + fee + ' 오르)', 'good');
     world.toast(t.id, ch.name + '의 중재로 적대 평판이 누그러졌다. (+' + boost + ')', 'good');
     world.pushChar(ch); world.pushChar(t); world.checkDiscovery(ch);
   }
@@ -210,7 +210,7 @@ O.civic = (function () {
     world.state.elections = world.state.elections || {};
     var E = world.state.elections, info = boardInfo(world, ch);
     if (m.do === 'run') {
-      if (!info.canRun) return world.toast(ch.id, '출마 자격: 행정관/치안관 숙련 50 + 이 마을 평판 Stage 3(영웅/혈맹)', 'bad');
+      if (!info.canRun) return world.toast(ch.id, '출마하려면 행정관이나 치안관 숙련 50이 필요하고, 이 마을의 영웅으로 불려야 한다.', 'bad');
       E[reg] = { cand: ch.id, name: ch.name, start: Date.now(), end: Date.now() + ELECTION_MS, votes: {} };
       world.broadcast({ t: 'msg', text: '[' + regById[reg].name + '] ' + ch.name + '이(가) 시장 선거에 출마했다! 마을 게시판에서 투표할 수 있다.', kind: 'rumor' });
     }
@@ -219,7 +219,7 @@ O.civic = (function () {
       world.state.festivals = world.state.festivals || {};
       world.state.festivals[reg] = { until: Date.now() + 3600000, by: ch.id };
       world.addCounter(ch, 'festival', 1); world.addCounter(ch, 'popularity', 5);
-      world.broadcast({ t: 'msg', text: '[' + regById[reg].name + '] ' + ch.name + ' 시장이 지역 축제를 열었다! 1시간 동안 상점가 할인' + (world.clock.season === 'autumn' ? ' (가을 축제 효과 극대화)' : ''), kind: 'rare' });
+      world.broadcast({ t: 'msg', text: '[' + regById[reg].name + '] ' + ch.name + ' 시장이 지역 축제를 열었다! 한 시간 동안 물건값이 싸진다.' + (world.clock.season === 'autumn' ? ' 가을 축제라 더 많이 깎아 준다!' : ''), kind: 'rare' });
     }
     world.send(ch.id, { t: 'ui', kind: 'board', data: boardInfo(world, ch) });
   }
@@ -237,7 +237,7 @@ O.civic = (function () {
         ch.flags.elected = 1; ch.title = regById[reg].name + ' 시장';
         world.broadcast({ t: 'msg', text: '[' + regById[reg].name + '] ' + ch.name + ' 시장 당선! (득표율 ' + Math.round(Math.min(0.99, share) * 100) + '%)', kind: 'rare' });
         world.checkDiscovery(ch); world.pushChar(ch);
-      } else world.toast(ch.id, '시장 선거 낙선 (득표율 ' + Math.round(share * 100) + '%). 평판과 치안을 더 쌓자.', 'bad');
+      } else world.toast(ch.id, '시장 선거에서 졌다. (득표율 ' + Math.round(share * 100) + '%) 평판과 치안을 더 쌓자.', 'bad');
     });
   }
 

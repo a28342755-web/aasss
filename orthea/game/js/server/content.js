@@ -41,7 +41,7 @@ O.content = (function () {
     def('rare_' + m.id, { name: '희귀 ' + m.name + ' ' + part, cat: 'mat', grade: 0, price: 0, stack: 1, mob: m.id, rare: 1, byp: 1 });
   });
   // consumables
-  def('con_potion_hp1', { name: '초보자 포션', cat: 'con', grade: 1, price: 1, stack: 1, use: { healPct: 30 }, desc: 'HP 30% 회복 (1 Or 기준 물가)' });
+  def('con_potion_hp1', { name: '초보자 포션', cat: 'con', grade: 1, price: 1, stack: 1, use: { healPct: 30 }, desc: '마시면 HP를 30% 되찾는다.' });
   def('con_potion_hp2', { name: '중급 회복 포션', cat: 'con', grade: 2, price: 4, stack: 1, use: { healPct: 50 } });
   def('con_potion_hp3', { name: '상급 회복 포션', cat: 'con', grade: 3, price: 12, stack: 1, use: { healPct: 70 } });
   def('con_potion_hp4', { name: '영웅의 비약', cat: 'con', grade: 4, price: 40, stack: 1, use: { healPct: 100 } });
@@ -52,7 +52,7 @@ O.content = (function () {
   def('con_meal', { name: '여관 기본 식사', cat: 'con', grade: 1, price: 3, stack: 1, use: { healPct: 40, endFlat: 80, buff: [{ key: 'endRegen', v: 10, min: 10 }] } });
   def('con_fish_grill', { name: '구운 생선', cat: 'con', grade: 1, price: 2, stack: 1, use: { healPct: 25, buff: [{ key: 'endRegen', v: 15, min: 15 }] } });
   def('con_stew', { name: '정예 생선 스튜', cat: 'con', grade: 2, price: 6, stack: 1, use: { healPct: 35, buff: [{ key: 'endRegen', v: 25, min: 20 }, { key: 'hpMax', v: 5, min: 20 }] } });
-  def('con_feast', { name: '셰프의 만찬', cat: 'con', grade: 3, price: 25, stack: 1, use: { healPct: 60, buff: [{ key: 'endRegen', v: 40, min: 30 }, { key: 'hpMax', v: 10, min: 30 }, { key: 'atk', v: 8, min: 30 }] }, desc: 'END·VIT 회복 속도 증가 및 스탯 보너스 (셰프 전문)' });
+  def('con_feast', { name: '셰프의 만찬', cat: 'con', grade: 3, price: 25, stack: 1, use: { healPct: 60, buff: [{ key: 'endRegen', v: 40, min: 30 }, { key: 'hpMax', v: 10, min: 30 }, { key: 'atk', v: 8, min: 30 }] }, desc: '든든한 한 상. 30분 동안 지구력이 빨리 차고 최대 HP와 공격력이 오른다.' });
   def('con_feast_royal', { name: '왕실 만찬', cat: 'con', grade: 5, price: 120, stack: 1, use: { healPct: 100, endFlat: 999, buff: [{ key: 'endRegen', v: 80, min: 60 }, { key: 'hpMax', v: 15, min: 60 }, { key: 'atk', v: 12, min: 60 }] } });
   def('con_cold_dish', { name: '냉각 요리', cat: 'con', grade: 2, price: 6, stack: 1, use: { resist: { type: 'heat', v: 0.4, min: 20 } } });
   def('con_warm_stew', { name: '방한 스튜', cat: 'con', grade: 2, price: 6, stack: 1, use: { resist: { type: 'cold', v: 0.4, min: 20 } } });
@@ -70,7 +70,7 @@ O.content = (function () {
   def('con_campfire', { name: '야영 모닥불 키트', cat: 'con', grade: 1, price: 4, stack: 1, use: { resist: { type: 'cold', v: 0.5, min: 10 }, healPct: 20 } });
   def('con_seed', { name: '작물 씨앗', cat: 'con', grade: 1, price: 1, stack: 1 });
   def('con_dye', { name: '염료', cat: 'con', grade: 1, price: 2, stack: 1 });
-  def('tool_lute', { name: '류트', cat: 'tool', grade: 1, price: 12, stack: 0, desc: '악기 연주 (바드 해금 행동)' });
+  def('tool_lute', { name: '류트', cat: 'tool', grade: 1, price: 12, stack: 0, desc: '무대에서 켤 수 있는 악기.' });
   def('tool_sketch', { name: '스케치북', cat: 'tool', grade: 1, price: 5, stack: 0 });
   def('tool_chisel', { name: '조각칼', cat: 'tool', grade: 1, price: 6, stack: 0 });
   def('tool_knife', { name: '갈무리 칼', cat: 'tool', grade: 1, price: 4, stack: 0 });
@@ -84,8 +84,8 @@ O.content = (function () {
   def('license_trade', { name: '마차/잠수정 면허', cat: 'key', grade: 2, price: T.econ.licenseTrade, stack: 0 });
   def('letter_union', { name: '상단 연합 추천서', cat: 'key', grade: 3, price: 0, stack: 0 });
   def('letter_chief', { name: '촌장/행정관 추천서', cat: 'key', grade: 3, price: 0, stack: 0 });
-  def('book_knowledge', { name: '지식 서적', cat: 'book', grade: 2, price: 15, stack: 1, use: { read: 1, buff: [{ key: 'rep', v: 10, min: 60 }, { key: 'exp', v: 5, min: 60 }] }, desc: '열람 시 지역 평판 획득량 +10% 및 탐색 경험치 버프' });
-  def('mentor_coin', { name: '멘토 주화', cat: 'mat', grade: 3, price: 60, stack: 1, desc: '초보자 동행을 완수하면 시스템이 수여하는 주화.' });
+  def('book_knowledge', { name: '지식 서적', cat: 'book', grade: 2, price: 15, stack: 1, use: { read: 1, buff: [{ key: 'rep', v: 10, min: 60 }, { key: 'exp', v: 5, min: 60 }] }, desc: '읽으면 한 시간 동안 평판을 10%, 경험치를 5% 더 얻는다.' });
+  def('mentor_coin', { name: '멘토 주화', cat: 'mat', grade: 3, price: 60, stack: 1, desc: '초보자의 길동무가 되어 준 사람에게 주어지는 주화.' });
   def('col_memory_crystal', { name: '기억의 결정', cat: 'mat', grade: 5, price: 400, stack: 1, desc: '수면 중인 보스에게서 강탈한 기억. 약점 정보가 담겨 있다.' });
   def('map_treasure', { name: '커스텀 보물지도', cat: 'book', grade: 3, price: 40, stack: 1, use: { treasure: 1 } });
   def('script_play', { name: '연극 대본', cat: 'book', grade: 3, price: 30, stack: 1 });
@@ -114,7 +114,7 @@ O.content = (function () {
   // fashion (defence 0 — cosmetic only; social bonus for designer brands)
   [['fas_novice', '견습 모험가 복장', 1], ['fas_knight', '견습 기사 외투', 1], ['fas_desert', '사막 로브', 2], ['fas_snow', '설원 코트', 2], ['fas_sky', '천족 예복', 3],
     ['fas_sea', '인어족 비늘옷', 3], ['fas_noble', '귀족 연회복', 3]].forEach(function (f) { def(f[0], { name: f[1], cat: 'fas', grade: f[2], price: 10 * f[2] * f[2], stack: 0 }); });
-  def('fas_social', { name: '사교 예복 (브랜드)', cat: 'fas', grade: 4, price: 600, stack: 0, social: 10, desc: '특정 세력 NPC 초기 평판 +500 보정 및 흥정 우대' });
+  def('fas_social', { name: '사교 예복', cat: 'fas', grade: 4, price: 600, stack: 0, social: 10, desc: '입고 있으면 평판을 10% 더 얻는다.' });
   // only-one artifacts
   T.onlyOne.forEach(function (o) { def('oo_' + o.id, { name: o.name, cat: 'oo', grade: 6, price: 0, stack: 0, onlyOne: o.id, desc: o.gimmick }); });
 
@@ -224,7 +224,7 @@ O.content = (function () {
   var SPECIAL_QUESTS = [
     { id: 'garden_arbor', npc: '수목원 관리인', title: '수목원의 희귀 식물 이식', obj: { gather: ['mat_herb_1', 10] }, reward: { rep: 300, or: 10 } },
     { id: 'garden_sea', npc: '로이드', title: '해저정원 해초 교배', obj: { gather: ['mat_seaweed_1', 10] }, reward: { rep: 300, or: 10 } },
-    { id: 'forester_recommend', npc: '포레스터', title: '포레스터의 추천 — 훼손 없는 채벌', obj: { deliver: ['mat_tree_2', 15] }, reward: { rep: 500 } },
+    { id: 'forester_recommend', npc: '포레스터', title: '포레스터의 추천: 훼손 없는 채벌', obj: { deliver: ['mat_tree_2', 15] }, reward: { rep: 500 } },
     { id: 'forge_test', npc: '대장장이', title: '대장간 입문 시험', obj: { deliver: ['mat_ore_1', 10] }, reward: { rep: 200 } },
     { id: 'forge_test', npc: '전설의 대장장이 제자', title: '전설의 대장간 입문 시험', obj: { deliver: ['mat_ore_2', 8] }, reward: { rep: 200 } },
     { id: 'antidote', npc: '해독제 제조사', title: '베네눔 해독제 원료 수집', obj: { deliver: ['mat_mushroom_2', 8] }, reward: { rep: 300, or: 15 } },
@@ -233,7 +233,7 @@ O.content = (function () {
     { id: 'luna_recipe', npc: '루나', title: '루나의 레시피 시험', obj: { deliver: ['con_stew', 1] }, reward: { rep: 300 } },
     { id: 'license', npc: '항구 관리소장', title: '마차/잠수정 면허 시험', obj: { deliver: ['trade_erdeon', 1] }, reward: { item: 'license_trade', rep: 200 } },
     { id: 'smuggler_hidden', npc: '밀수업자 상인', title: '[히든] 검문 돌파 밀수 운송', obj: { deliver: ['mat_contraband', 2] }, reward: { or: 120, rep: -800, repFac: 'dwarmar_gov' }, hidden: true },
-    { id: 'observatory', npc: '메타트론', title: '대현자의 관측소 — 성좌 기록', obj: { counter: ['night_observe', 10] }, reward: { rep: 500 } },
+    { id: 'observatory', npc: '메타트론', title: '대현자의 관측소: 성좌 기록', obj: { counter: ['night_observe', 10] }, reward: { rep: 500 } },
     { id: 'statue', npc: '고고학 스콜라', title: '고대 조각상 복원', obj: { deliver: ['mat_stone_2', 10] }, reward: { rep: 300 } },
     { id: 'cleanse_moras', npc: '실종자 수색대원', title: '모라스·카르케스 정화 활동', obj: { counter: ['cleanup', 20] }, reward: { rep: 300 } },
     { id: 'morpheus_dream', npc: '모르페우스', title: '꿈의 시련', obj: { counter: ['dream_trial', 1] }, reward: { rep: 500 }, need: [['inn', 10]] },

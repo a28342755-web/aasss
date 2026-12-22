@@ -111,8 +111,8 @@ O.worldEvents = (function () {
     switch (n.type) {
       case 'fossil': if (!spend()) return; if (!flagDay(n.id)) return world.toast(ch.id, '오늘은 더 발굴할 화석이 없다.', 'info');
         ch.collect.col_fossil = (ch.collect.col_fossil || 0) + 1; world.lifeAction(ch, { base: 120, grade: g, prof: 'research', why: '화석 발굴' }); world.toast(ch.id, '화석을 발굴했다! (도감 ' + ch.collect.col_fossil + ')', 'good'); break;
-      case 'rune': if (!spend()) return; if (!flagDay(n.id)) return world.toast(ch.id, '룬 석판은 하루 한 번만 회수할 수 있다.', 'info');
-        ch.collect.col_rune_tablet = (ch.collect.col_rune_tablet || 0) + 1; world.lifeAction(ch, { base: 150, grade: g, prof: 'research', why: '룬 석판 회수' }); world.toast(ch.id, '미확인 룬 석판 회수 (' + ch.collect.col_rune_tablet + ')', 'good'); break;
+      case 'rune': if (!spend()) return; if (!flagDay(n.id)) return world.toast(ch.id, '룬 석판은 하루에 하나만 챙길 수 있다.', 'info');
+        ch.collect.col_rune_tablet = (ch.collect.col_rune_tablet || 0) + 1; world.lifeAction(ch, { base: 150, grade: g, prof: 'research', why: '룬 석판 회수' }); world.toast(ch.id, '낯선 룬 석판을 챙겼다. (모은 석판 ' + ch.collect.col_rune_tablet + ')', 'good'); break;
       case 'relic': if (!flagDay(n.id)) return world.toast(ch.id, '오늘 이 유적은 이미 조사했다.', 'info');
         world.addCounter(ch, 'schism_events', 1);
         if (sub.name === '고대 에테리움 유적') world.addCounter(ch, 'ruins_contrib', 1);
@@ -120,44 +120,44 @@ O.worldEvents = (function () {
         world.lifeAction(ch, { base: 300, grade: g, prof: 'research', why: '대붕괴 유적 사건 해결' });
         var scholar = W.npcs.find(function (x) { return x.sub === sub.id && /학술|연구|고고학/.test(x.type + x.title + x.name); }) || W.npcs.find(function (x) { return /고고학/.test(x.name + x.title); });
         if (scholar) world.repChange(ch, { npc: scholar.id }, 300 + Math.floor(Math.random() * 700), '유적 좌표 정보 제공');
-        world.toast(ch.id, '대붕괴(The Great Schism)의 흔적을 해독했다.', 'rare'); break;
-      case 'score': if (world.countItem(ch, 'tool_lute') < 1) return world.toast(ch.id, '악보를 완주하려면 류트가 필요하다.', 'bad');
-        if (!flagDay(n.id)) return world.toast(ch.id, '이미 완주한 악보다.', 'info');
+        world.toast(ch.id, '대붕괴의 흔적을 읽어 냈다.', 'rare'); break;
+      case 'score': if (world.countItem(ch, 'tool_lute') < 1) return world.toast(ch.id, '이 악보를 켜려면 류트가 필요하다.', 'bad');
+        if (!flagDay(n.id)) return world.toast(ch.id, '이미 끝까지 켜 본 악보다.', 'info');
         ch.collect.col_score = (ch.collect.col_score || 0) + 1; world.lifeAction(ch, { base: 200, grade: g, prof: 'performance', why: '고대 악보 완주' }); break;
-      case 'clue': if (!(world.clock.eclipse.active || FORBIDDEN[sub.name])) return world.toast(ch.id, '희미한 공허의 흔적… 월식이 필요하다.', 'info');
+      case 'clue': if (!(world.clock.eclipse.active || FORBIDDEN[sub.name])) return world.toast(ch.id, '희미한 공허의 흔적… 월식 때만 읽을 수 있다.', 'info');
         if (!flagDay(n.id)) return; ch.collect.col_apeiron_clue = (ch.collect.col_apeiron_clue || 0) + 1; world.toast(ch.id, '절대공허 아페이론의 단서를 해독했다 (' + ch.collect.col_apeiron_clue + ')', 'rare');
         world.lifeAction(ch, { base: 600, grade: 5, prof: 'research', why: '아페이론 단서' }); break;
       case 'memory': if (!flagDay(n.id)) return; ch.collect.col_memory_crystal = (ch.collect.col_memory_crystal || 0) + 1; world.toast(ch.id, '기억의 결정을 흡수했다 (' + ch.collect.col_memory_crystal + ')', 'rare'); break;
       case 'shadow':
         if (!(world.clock.isNight || inst.map.cave)) return world.toast(ch.id, '그림자가 고요하다. 밤에 다시 오자.', 'info');
         ch.flags.shadow_anomaly = 1;
-        if (!ch.collect.col_shadow_relic) { ch.collect.col_shadow_relic = 1; world.toast(ch.id, '그림자를 조종하는 고대 유물을 습득했다!', 'rare'); }
-        else { ch.flags.shadow_awaken = 1; world.toast(ch.id, '어둠 속에서 유물이 각성했다…', 'rare'); }
+        if (!ch.collect.col_shadow_relic) { ch.collect.col_shadow_relic = 1; world.toast(ch.id, '그림자를 부리는 고대 유물을 손에 넣었다!', 'rare'); }
+        else { ch.flags.shadow_awaken = 1; world.toast(ch.id, '어둠 속에서 유물이 깨어났다…', 'rare'); }
         break;
-      case 'anomaly': ch.flags.space_collapse = 1; world.toast(ch.id, '공간 붕괴! 히트박스가 일그러진다… 살아서 안전지대로 돌아가야 한다.', 'rare'); break;
+      case 'anomaly': ch.flags.space_collapse = 1; world.toast(ch.id, '공간이 무너진다! 몸이 일그러진다… 살아서 안전지대로 돌아가야 한다.', 'rare'); break;
       case 'scenic': if (world.countItem(ch, 'tool_sketch') < 1) return world.toast(ch.id, '스케치북이 필요하다.', 'bad');
         if (!flagDay(n.id)) return world.toast(ch.id, '오늘 이 절경은 이미 그렸다.', 'info');
         if (!spend()) return; world.addCounter(ch, 'sketch', 1); world.addCounter(ch, 'popularity', 1);
         if (world.clock.phase === 'dawn' || world.clock.phase === 'dusk') world.addCounter(ch, 'popularity', 1);
         world.lifeAction(ch, { base: 90, grade: g, prof: 'art', why: '절경 스케치' }); if (ch.job === 'painter') world.give(ch, 'art_painting', 1); break;
-      case 'docs': if (!spend()) return; if ((ch.flags['docs@' + dayKey() + n.id] || 0) >= 5) return world.toast(ch.id, '오늘은 더 열람할 수 없다.', 'info');
+      case 'docs': if (!spend()) return; if ((ch.flags['docs@' + dayKey() + n.id] || 0) >= 5) return world.toast(ch.id, '오늘은 더 읽을 수 없다.', 'info');
         ch.flags['docs@' + dayKey() + n.id] = (ch.flags['docs@' + dayKey() + n.id] || 0) + 1;
         world.addCounter(ch, 'ancient_docs', 1); world.lifeAction(ch, { base: 50, grade: 2, prof: 'research', why: '고문서 열람' });
         if (ch.counters.ancient_docs % 10 === 0) world.addCounter(ch, 'books_read', 1);
         if (Math.random() < 0.15) { var sname = O.content.items.book_knowledge.name; world.give(ch, 'book_knowledge', 1); world.toast(ch.id, sname + '을(를) 빌렸다.', 'info'); }
         break;
-      case 'telescope': if (!world.clock.isNight) return world.toast(ch.id, '밤에만 천체를 관측할 수 있다.', 'info');
-        if (!flagDay(n.id + world.clock.phase + Math.floor(world.clock.minutesIntoDay / 10))) return world.toast(ch.id, '조금 뒤에 다시 관측하자.', 'info');
+      case 'telescope': if (!world.clock.isNight) return world.toast(ch.id, '별은 밤에만 볼 수 있다.', 'info');
+        if (!flagDay(n.id + world.clock.phase + Math.floor(world.clock.minutesIntoDay / 10))) return world.toast(ch.id, '조금 뒤에 다시 보자.', 'info');
         world.addCounter(ch, 'night_observe', 1); world.addCounter(ch, 'devote:fox', 1);
         world.lifeAction(ch, { base: 100, grade: 2, prof: 'research', why: '천체 관측' });
         world.toast(ch.id, forecast(world), 'rumor'); break;
       case 'debris': if (!spend()) return; world.addCounter(ch, 'cleanup', 1); if (sub.realm === 'thalassia') world.addCounter(ch, 'devote:turtle', 1);
-        world.lifeAction(ch, { base: 40, grade: g, why: '잔해 청소' }); if (Math.random() < 0.2) { var found = 1 + Math.floor(Math.random() * 5); ch.or += found; world.toast(ch.id, '분실된 오르 ' + found + ' Or를 회수했다.', 'info'); } cd(30); break;
+        world.lifeAction(ch, { base: 40, grade: g, why: '잔해 청소' }); if (Math.random() < 0.2) { var found = 1 + Math.floor(Math.random() * 5); ch.or += found; world.toast(ch.id, '잃어버렸던 ' + found + ' 오르를 되찾았다.', 'info'); } cd(30); break;
       case 'fire': if (!spend()) return; world.addCounter(ch, 'rescue', 1); world.addCounter(ch, 'devote:fox', sub.realm === 'aerion' ? 1 : 0);
-        world.lifeAction(ch, { base: 120, grade: g, prof: 'firstaid', why: '재난 구조' }); world.toast(ch.id, '고립된 광부를 구조했다!', 'good'); cd(120); break;
-      case 'acro': var e = O.stats.effStats(ch.stats); if (e.DEX < 18) return world.toast(ch.id, '곡예 이동 실패! (손재주 부족)', 'bad');
+        world.lifeAction(ch, { base: 120, grade: g, prof: 'firstaid', why: '재난 구조' }); world.toast(ch.id, '갇혀 있던 광부를 구했다!', 'good'); cd(120); break;
+      case 'acro': var e = O.stats.effStats(ch.stats); if (e.DEX < 18) return world.toast(ch.id, '발을 헛디뎠다! 손재주가 더 필요하다.', 'bad');
         if (!spend()) return; if (!ch.flags['acro:' + n.id]) { ch.flags['acro:' + n.id] = 1; world.addCounter(ch, 'acrobat', 1); }
-        world.lifeAction(ch, { base: 150, grade: g, why: '곡예 이동' }); world.toast(ch.id, '외줄 곡예 성공!', 'good'); break;
+        world.lifeAction(ch, { base: 150, grade: g, why: '곡예 이동' }); world.toast(ch.id, '외줄을 무사히 건넜다!', 'good'); break;
       case 'sapling': if (!spend()) return; world.addCounter(ch, 'eco_restore', 1); world.addCounter(ch, 'devote:deer', 1);
         world.lifeAction(ch, { base: 80, grade: g, prof: 'logging', why: '묘목 복원' }); world.repChange(ch, { fac: 'forest_order' }, 60, '생태 보존'); cd(60); break;
       case 'injured': if (world.countItem(ch, 'con_bandage') < 1) return world.toast(ch.id, '붕대가 필요하다.', 'bad');
@@ -187,7 +187,7 @@ O.worldEvents = (function () {
         world.addCounter(ch, 'pioneer', 1); world.give(ch, 'mat_ice_4', 2); if (Math.random() < 0.3) world.give(ch, 'mat_ice_5', 1);
         if (Math.random() < 0.35) { ch.collect.col_fossil = (ch.collect.col_fossil || 0) + 1; world.toast(ch.id, '얼음 속에 갇힌 고대 화석을 발견했다! (도감 ' + ch.collect.col_fossil + ')', 'rare'); }
         world.lifeAction(ch, { base: 260, grade: 3, prof: 'research', why: '결빙 히든 구역 탐사' });
-        world.toast(ch.id, '얼어붙은 수면 위로 겨울에만 열리는 히든 구역을 탐사했다.', 'good'); world.checkDiscovery(ch); break;
+        world.toast(ch.id, '겨울에만 열리는 얼음 위의 숨은 땅을 둘러보았다.', 'good'); world.checkDiscovery(ch); break;
       case 'farmplot': return farm(world, ch, inst, n);
       case 'livestock': case 'livestock_wild': return livestock(world, ch, inst, n);
       case 'stage': return world.send(ch.id, { t: 'ui', kind: 'stage' });
@@ -205,7 +205,7 @@ O.worldEvents = (function () {
     ch.farm = ch.farm || {};
     var p = ch.farm[n.id], now = Date.now();
     if (!p) {
-      if (world.countItem(ch, 'con_seed') < 1) return world.toast(ch.id, '작물 씨앗이 필요하다. (잡화점)', 'bad');
+      if (world.countItem(ch, 'con_seed') < 1) return world.toast(ch.id, '작물 씨앗이 필요하다. 잡화점에서 판다.', 'bad');
       world.take(ch, 'con_seed', 1);
       var growMin = world.clock.season === 'spring' ? 2.4 : world.clock.season === 'winter' ? 4.5 : 3; // XIV: spring growth bonus
       if (ch.job === 'farmer') growMin *= 0.7;
@@ -252,8 +252,8 @@ O.worldEvents = (function () {
     var audience = Object.keys(inst.avatars).length - 1 + W.npcs.filter(function (n) { return n.sub === sub.id; }).length;
     if (m.kind === 'perform') {
       if (world.countItem(ch, 'tool_lute') < 1) return world.toast(ch.id, '류트가 필요하다.', 'bad');
-      if (av.end < 10) return world.toast(ch.id, '지구력 부족', 'bad'); av.end -= 10;
-      if (audience < 1) return world.toast(ch.id, '관객이 없다. (빈 광장 연주는 경험치 0)', 'info');
+      if (av.end < 10) return world.toast(ch.id, '지구력이 모자라다.', 'bad'); av.end -= 10;
+      if (audience < 1) return world.toast(ch.id, '듣는 사람이 없다. 빈 광장에서는 실력이 늘지 않는다.', 'info');
       world.addCounter(ch, 'perform', 1); world.addCounter(ch, 'popularity', 1 + Math.floor(audience / 3));
       if (!ch.flags['tour:' + sub.realm] && sub.kind === 'safe') { ch.flags['tour:' + sub.realm] = 1; ch.counters.tour_realms = Object.keys(ch.flags).filter(function (k) { return k.indexOf('tour:') === 0; }).length; }
       world.lifeAction(ch, { base: 70, grade: Math.max(1, sub.depth), prof: 'performance', pro: ch.job === 'bard' || ch.job === 'music_master', why: '연주' });
@@ -263,17 +263,17 @@ O.worldEvents = (function () {
       var tips = sub.kind === 'safe' ? Math.min(10, Math.ceil(audience / 2)) : 0; // 관중 팁 (바드 주점의 인기인 +20%)
       if (ch.job === 'bard') tips = Math.round(tips * 1.2);
       ch.or += tips;
-      world.toast(ch.id, '♪ 연주했다. 관객 ' + audience + '명' + (tips ? ' · 팁 +' + tips + ' Or' : ''), 'good');
+      world.toast(ch.id, '연주했다. 들은 사람 ' + audience + '명' + (tips ? ', 팁 +' + tips + ' 오르' : ''), 'good');
     } else if (m.kind === 'dance') {
-      if (av.end < 10) return world.toast(ch.id, '지구력 부족', 'bad'); av.end -= 10;
+      if (av.end < 10) return world.toast(ch.id, '지구력이 모자라다.', 'bad'); av.end -= 10;
       world.addCounter(ch, 'dance', 1); world.addCounter(ch, 'popularity', 1);
       world.lifeAction(ch, { base: 60, grade: 1, prof: 'art', pro: ch.job === 'dancer', why: '광장 무도' });
-      world.toast(ch.id, '화려한 제스처 연계로 춤을 췄다!', 'good');
+      world.toast(ch.id, '화려한 몸짓으로 춤을 추었다!', 'good');
     } else if (m.kind === 'play') {
-      if (!ch.job || !/playwright|archivist|bard/.test(ch.job)) return world.toast(ch.id, '희곡은 아르키비스트·바드·극작가만 집필할 수 있다.', 'bad');
-      if (av.end < 30) return world.toast(ch.id, '지구력 부족', 'bad'); av.end -= 30;
+      if (!ch.job || !/playwright|archivist|bard/.test(ch.job)) return world.toast(ch.id, '희곡은 아르키비스트, 바드, 극작가만 쓸 수 있다.', 'bad');
+      if (av.end < 30) return world.toast(ch.id, '지구력이 모자라다.', 'bad'); av.end -= 30;
       world.addCounter(ch, 'plays', 1); world.give(ch, 'script_play', 1);
-      world.lifeAction(ch, { base: 300, grade: 3, prof: 'art', pro: true, why: '희곡 집필' }); world.toast(ch.id, 'NPC 역사 사건을 바탕으로 희곡을 집필했다.', 'good');
+      world.lifeAction(ch, { base: 300, grade: 3, prof: 'art', pro: true, why: '희곡 집필' }); world.toast(ch.id, '마을에서 들은 옛일로 희곡을 썼다.', 'good');
     } else if (m.kind === 'gamble') {
       var bet = Math.max(1, Math.min(ch.or, Math.floor(m.bet || 1)));
       if (bet <= 0 || ch.or < bet) return world.toast(ch.id, '판돈이 없다.', 'bad');
@@ -282,8 +282,8 @@ O.worldEvents = (function () {
       world.addCounter(ch, 'gamble', 1);
       var hands = ['광땡', '38광땡', '장땡', '구땡', '알리', '독사', '세륙', '끗', '망통'];
       var hand = hands[Math.floor(Math.random() * hands.length)];
-      if (Math.random() < p) { ch.or += bet; ch.gambleStreak = (ch.gambleStreak || 0) + 1; ch.counters.gamble_streak = Math.max(ch.counters.gamble_streak || 0, ch.gambleStreak); world.toast(ch.id, '[' + hand + '] 승리! +' + bet + ' Or (연승 ' + ch.gambleStreak + ')', 'good'); }
-      else { ch.or -= bet; ch.gambleStreak = 0; world.toast(ch.id, '[' + hand + '] 꽝… −' + bet + ' Or (Gold Sink)', 'bad'); }
+      if (Math.random() < p) { ch.or += bet; ch.gambleStreak = (ch.gambleStreak || 0) + 1; ch.counters.gamble_streak = Math.max(ch.counters.gamble_streak || 0, ch.gambleStreak); world.toast(ch.id, '[' + hand + '] 승리! +' + bet + ' 오르 (연승 ' + ch.gambleStreak + ')', 'good'); }
+      else { ch.or -= bet; ch.gambleStreak = 0; world.toast(ch.id, '[' + hand + '] 꽝… −' + bet + ' 오르', 'bad'); }
       if (sub.name === '아르카디움 지하시장') ch.flags['seen:red_hwatu'] = 1;
     } else if (m.kind === 'tour') {
     }
@@ -304,9 +304,9 @@ O.worldEvents = (function () {
     inst.extraNodes = inst.extraNodes.filter(function (x) { return x !== n; });
     pushNodes(world, inst);
     var o = T.onlyOne.find(function (x) { return x.id === n.oo; });
-    world.toast(ch.id, '서버에 단 하나뿐인 「' + o.name + '」을(를) 최초 발견했다! (봉인 상태 — 앱레이저 감정 필요)', 'rare');
+    world.toast(ch.id, '세상에 하나뿐인 「' + o.name + '」을(를) 찾아냈다! 봉인되어 있어 앱레이저의 감정이 필요하다.', 'rare');
     world.log(ch, '온리원 발견: ' + o.name);
-    world.broadcast({ t: 'msg', text: '어딘가에서 온리원 아티팩트가 깨어났다는 소문이 돈다…', kind: 'rumor' });
+    world.broadcast({ t: 'msg', text: '어딘가에서 온리원 유물이 깨어났다는 소문이 돈다…', kind: 'rumor' });
     world.checkDiscovery(ch);
   }
   function releaseOnlyOne(world, id) {
@@ -351,7 +351,7 @@ O.worldEvents = (function () {
       var stage = O.rep.stageOf(O.rep.fac(ch, rule.fac));
       if (reg[g.id] === ch.id && stage < 1) { // revoked forever
         delete reg[g.id]; ch.guardianPower = null; ch.titles = ch.titles.filter(function (t) { return t !== g.title; });
-        world.toast(ch.id, g.name + '이(가) 대리인 자격을 박탈했다. 권능이 영구 소멸했다.', 'bad');
+        world.toast(ch.id, g.name + '이(가) 대리인 자격을 거두었다. 권능이 사라졌다.', 'bad');
       }
     });
   }
@@ -375,30 +375,30 @@ O.worldEvents = (function () {
   function usePower(world, ch) {
     if (!ch.guardianPower) return world.toast(ch.id, '수호신의 대리인이 아니다.', 'bad');
     var inst = world.instances[ch.sub], av = world.avatarOf(ch); if (!inst || !av) return;
-    if ((ch.powerCdUntil || 0) > Date.now()) return world.toast(ch.id, '권능 재사용 대기 ' + Math.ceil((ch.powerCdUntil - Date.now()) / 1000) + '초', 'bad');
+    if ((ch.powerCdUntil || 0) > Date.now()) return world.toast(ch.id, Math.ceil((ch.powerCdUntil - Date.now()) / 1000) + '초 뒤에 권능을 다시 쓸 수 있다.', 'bad');
     var sub = inst.sub, now = inst.time, ok = true;
     if (ch.guardianPower === 'life') {
-      if (!(av.combatUntil > now)) return world.toast(ch.id, '전투 중이거나 레이드 참여 시에만 발현한다.', 'bad');
+      if (!(av.combatUntil > now)) return world.toast(ch.id, '싸우는 중이거나 레이드에서만 깨어나는 권능이다.', 'bad');
       inst.alliesNear(av, 30).forEach(function (a) { a.hp = a.st.maxHP; a.status = {}; a.immuneUntil = now + 10; });
       inst.emit({ t: 'fx', k: 'power', x: av.x, y: av.y, p: 'life' });
     } else if (ch.guardianPower === 'tectonic') {
       var floor = regById[sub.region].num;
-      if (!(sub.realm === 'katabra' && floor >= 12 || sub.kind === 'raid')) return world.toast(ch.id, '지하 4층 이후 또는 레이드 보스전에서만 발현한다.', 'bad');
+      if (!(sub.realm === 'katabra' && floor >= 12 || sub.kind === 'raid')) return world.toast(ch.id, '지하 4층 아래나 레이드 보스 앞에서만 깨어나는 권능이다.', 'bad');
       inst.monsters.forEach(function (m) { if (!m.dead) { m.debuffs.push({ key: 'R', v: -1, until: now + 10 }); if (m.grade <= 2) O.physics.knock(m, 0, 0.1, 3); } });
       inst.emit({ t: 'fx', k: 'power', x: av.x, y: av.y, p: 'tectonic' });
     } else if (ch.guardianPower === 'sky') {
-      if (sub.realm !== 'aerion' && !inst.monsters.some(function (m) { return m.cls.flying && m.boss; })) return world.toast(ch.id, '공중 전장이나 거대 비행형 보스 앞에서만 발현한다.', 'bad');
+      if (sub.realm !== 'aerion' && !inst.monsters.some(function (m) { return m.cls.flying && m.boss; })) return world.toast(ch.id, '하늘 위 전장이나 날아다니는 거대한 보스 앞에서만 깨어나는 권능이다.', 'bad');
       inst.monsters.forEach(function (m) { if (!m.dead && m.cls.flying) m.grounded = now + 12; });
       world.send(ch.id, { t: 'power', p: 'sky', dur: 20 });
       inst.emit({ t: 'fx', k: 'power', x: av.x, y: av.y, p: 'sky' });
     } else if (ch.guardianPower === 'abyss') {
-      if (sub.realm !== 'thalassia') return world.toast(ch.id, '탈라시아 해저에서만 발현한다.', 'bad');
+      if (sub.realm !== 'thalassia') return world.toast(ch.id, '탈라시아 바다 밑에서만 깨어나는 권능이다.', 'bad');
       inst.alliesNear(av, 40).forEach(function (a) { a.envImmune = true; a.st.resist.pressure = 1; });
       inst.monsters.forEach(function (m) { m.cls = Object.assign({}, m.cls, { ranged: false }); });
       setTimeoutSafe(function () { inst.alliesNear(av, 999).forEach(function (a) { a.envImmune = false; }); }, 30000);
       inst.emit({ t: 'fx', k: 'power', x: av.x, y: av.y, p: 'abyss' });
     }
-    if (ok) { ch.powerCdUntil = Date.now() + 180000; world.toast(ch.id, '수호신의 권능이 발현했다!', 'rare'); }
+    if (ok) { ch.powerCdUntil = Date.now() + 180000; world.toast(ch.id, '수호신의 권능이 깨어났다!', 'rare'); }
   }
   function setTimeoutSafe(fn, ms) { if (typeof setTimeout !== 'undefined') setTimeout(fn, ms); }
 
@@ -481,7 +481,7 @@ O.worldEvents = (function () {
     var ids = Object.keys(inst.avatars).filter(function (k) { return !inst.avatars[k].companion && !inst.avatars[k].dead; });
     if (!ids.length) return;
     var a0 = inst.avatars[U.pick(Math.random, ids)], x = a0.x + (Math.random() - 0.5) * 2;
-    inst.emit({ t: 'fx', k: 'mark', x: x, y: a0.y - 3, txt: '⚠ 낙석!' });
+    inst.emit({ t: 'fx', k: 'mark', x: x, y: a0.y - 3, txt: '낙석!' });
     inst.later(1.0, function () {
       for (var k in inst.avatars) {
         var a = inst.avatars[k]; if (a.dead || Math.abs(a.x - x) > 1.5 || a.dodgeUntil > inst.time || a.invulnUntil > inst.time) continue;
@@ -495,7 +495,7 @@ O.worldEvents = (function () {
   // locked chests (thief a2 함정·자물쇠 해체, runic decipherer a1 암호 상자, atlantis key opens everything)
   function openChest(world, ch, inst, n, av, st, how) {
     var now = Date.now(), rune = n.type === 'runechest', key = how === 'atlantis' || O.onlyone.on(av) === 'atlantis_key';
-    if (rune && !key && ch.job !== 'runic_decipherer') return world.toast(ch.id, '고대 룬 결계가 걸린 암호 상자다. (루닉 디사이퍼러 · 아틀란티스의 태엽 열쇠)', 'bad');
+    if (rune && !key && ch.job !== 'runic_decipherer') return world.toast(ch.id, '고대 룬 결계가 걸린 상자다. 루닉 디사이퍼러나 아틀란티스의 태엽 열쇠가 있어야 열린다.', 'bad');
     var g = grade(inst.sub), picking = (ch.lockpickUntil || 0) > now;
     if (!rune && !key) {
       var chance = [0, 0.7, 0.55, 0.4, 0.25, 0.1][g] + (/thief/.test(ch.job || '') ? 0.2 : 0) + (picking ? 0.35 : 0) + (st.E.DEX || 0) / 400;
@@ -503,7 +503,7 @@ O.worldEvents = (function () {
         var d = Math.round(av.st.maxHP * 0.08); av.hp -= d; inst.nodeCd[n.id] = now + 60000;
         inst.emit({ t: 'hurt', id: av.id, v: d, x: av.x, y: av.y - 1.7, kb: 0, dir: 1, stun: 0.4 });
         if (av.hp <= 0) inst.killPlayer(av, null);
-        return world.toast(ch.id, '자물쇠 해체 실패 — 함정이 발동했다!', 'bad');
+        return world.toast(ch.id, '자물쇠를 풀지 못했다. 함정이 발동했다!', 'bad');
       }
     }
     var or = Math.round((30 + Math.random() * 120) * g), mat = (inst.map.nodes.find(function (x) { return NODE_PROF[x.type] && x.type !== 'scrap'; }) || { type: 'ore' }).type;
@@ -512,7 +512,7 @@ O.worldEvents = (function () {
     if (picking) world.give(ch, 'mat_automaton_scrap', 1 + Math.floor(Math.random() * 2)); // 함정 부품 회수
     world.addCounter(ch, 'chest_open', 1);
     inst.extraNodes = inst.extraNodes.filter(function (x) { return x !== n; }); pushNodes(world, inst);
-    world.toast(ch.id, (rune ? '룬 결계를 해제했다! ' : '보물상자를 열었다! ') + '+' + or + ' Or', 'rare'); world.pushChar(ch);
+    world.toast(ch.id, (rune ? '룬 결계를 해제했다! ' : '보물상자를 열었다! ') + '+' + or + ' 오르', 'rare'); world.pushChar(ch);
     return true;
   }
   function openLocked(world, ch, inst) {
@@ -529,7 +529,7 @@ O.worldEvents = (function () {
     var region = regById[sub.region];
     var grudge = 0; for (var k in inst.grudge) grudge += inst.grudge[k];
     var due = now >= rs.next || (grudge > 300 && now >= rs.next - 3 * 86400000) || (clock.eclipse.active && now >= rs.next - 2 * 86400000) || rs.security < 40;
-    if (due && clock.phase === 'dusk' && !rs.warned) { rs.warned = true; world.broadcast({ t: 'msg', text: '[경보] ' + sub.name + '에 마을 경보종이 울린다! 오늘 밤 습격 예정 — 초보자는 마을 중심부로 대피하라.', kind: 'bad' }); }
+    if (due && clock.phase === 'dusk' && !rs.warned) { rs.warned = true; world.broadcast({ t: 'msg', text: '[경보] ' + sub.name + '에 마을 경보종이 울린다! 오늘 밤 습격이 온다. 초보자는 마을 중심부로 대피하라.', kind: 'bad' }); }
     if (rs.warned && clock.phase === 'night' && !inst.raid) {
       var pool = sub.raid.length ? sub.raid : [];
       region.subregions.forEach(function (sid) { subById[sid].monsters.forEach(function (m) { if (subById[sid].grade <= 2) pool.push(m); }); });
@@ -577,7 +577,7 @@ O.worldEvents = (function () {
         world.toast(ch.id, '방어 성공! 방어 보급품을 받았다.', 'good');
       }
     });
-    world.broadcast({ t: 'msg', text: sub.name + ' 야간 습격 ' + (success ? '방어 성공!' : '— 날이 밝아 습격대가 물러갔다.'), kind: success ? 'good' : 'info' });
+    world.broadcast({ t: 'msg', text: sub.name + ' 야간 습격 ' + (success ? '방어 성공!' : '날이 밝아 습격대가 물러갔다.'), kind: success ? 'good' : 'info' });
     inst.monsters.forEach(function (m) { if (m.raid) { m.dead = true; m.respawnAt = Infinity; } });
   }
 
@@ -595,13 +595,13 @@ O.worldEvents = (function () {
         if (now >= l.due) {
           var profit = Math.round(l.amount * l.rate); ch.bank += l.amount + profit; ch.loans.splice(ch.loans.indexOf(l), 1);
           if (ch.job && T.tradeK[ch.job]) world.addExp(ch, O.econ.tradeExp(ch.job, profit, 1.2, ch.level, 2), '투자 정산');
-          world.toast(ch.id, '원정대 투자 정산: +' + profit + ' Or (은행)', 'good');
+          world.toast(ch.id, '원정대가 돌아왔다. ' + profit + ' 오르를 벌어 은행에 넣었다.', 'good');
         }
       });
       if (ch.house && now > ch.house.taxDue) {
         var tax = Math.round(T.econ.houseTax * (ch.job === 'tycoon' ? 0.82 : 1));
-        if (ch.bank >= tax) { ch.bank -= tax; ch.house.taxDue += T.econ.houseTaxDays * 86400000; world.toast(ch.id, '주간 보유세 ' + tax + ' Or 자동 납부', 'info'); }
-        else { world.toast(ch.id, '보유세 미납으로 주택이 압수되었다!', 'bad'); world.log(ch, '주택 압수 (보유세 미납)'); ch.house = null; }
+        if (ch.bank >= tax) { ch.bank -= tax; ch.house.taxDue += T.econ.houseTaxDays * 86400000; world.toast(ch.id, '이번 주 집 세금 ' + tax + ' 오르가 은행에서 나갔다.', 'info'); }
+        else { world.toast(ch.id, '세금을 내지 못해 집을 빼앗겼다!', 'bad'); world.log(ch, '세금을 내지 못해 집을 빼앗겼다.'); ch.house = null; }
       }
     }
     T.onlyOne.forEach(function (o) {
@@ -637,13 +637,13 @@ O.worldEvents = (function () {
       var copy = U.clone(it); copy.n = n;
       it.n -= n; if (it.n <= 0) ch.inv.splice(m.idx, 1);
       A.unshift({ id: 'a' + (world.state.seq++), seller: ch.id, sellerName: ch.name, item: copy, price: price, until: now + 6 * 3600000, listed: now });
-      world.toast(ch.id, '경매 등록: ' + C.items[copy.id].name + ' (' + price + ' Or)', 'info');
+      world.toast(ch.id, C.items[copy.id].name + '을(를) 경매에 올렸다. (' + price + ' 오르)', 'info');
     }
     if (m.do === 'buy') {
       var lot = A.find(function (a) { return a.id === m.id; }); if (!lot) return;
       if (lot.seller === ch.id) return;
-      if (ch.or < lot.price) return world.toast(ch.id, '오르 부족', 'bad');
-      if (ch.inv.length >= ch.invMax) return world.toast(ch.id, '인벤토리 가득', 'bad');
+      if (ch.or < lot.price) return world.toast(ch.id, '오르가 모자라다.', 'bad');
+      if (ch.inv.length >= ch.invMax) return world.toast(ch.id, '가방이 가득 찼다.', 'bad');
       ch.or -= lot.price; ch.inv.push(lot.item);
       A.splice(A.indexOf(lot), 1);
       settle(world, lot, ch.id, fee);
@@ -661,7 +661,7 @@ O.worldEvents = (function () {
     var cut = Math.round(lot.price * fee);
     if (seller) {
       seller.bank += lot.price - cut; world.addCounter(seller, 'trade_volume', lot.price);
-      world.toast(seller.id, '경매 낙찰: ' + C.items[lot.item.id].name + ' +' + (lot.price - cut) + ' Or (수수료 ' + cut + ', 은행 입금)', 'good');
+      world.toast(seller.id, C.items[lot.item.id].name + '이(가) 경매에서 팔렸다. 수수료 ' + cut + '을(를) 떼고 ' + (lot.price - cut) + ' 오르가 은행에 들어왔다.', 'good');
       if (seller.job === 'auctioneer' && buyerId !== seller.id) world.addExp(seller, O.econ.tradeExp('auctioneer', cut, 1, seller.level, 2), '경매 중개');
       world.checkDiscovery(seller);
     }
@@ -683,7 +683,7 @@ O.worldEvents = (function () {
     }
     // NPC buyers take reasonably priced player listings
     A.slice().forEach(function (lot) {
-      if (now > lot.until) { var s = world.state.chars[lot.seller]; if (s) { s.inv.length < s.invMax ? s.inv.push(lot.item) : null; world.toast(s.id, '경매 유찰: ' + C.items[lot.item.id].name, 'info'); } A.splice(A.indexOf(lot), 1); return; }
+      if (now > lot.until) { var s = world.state.chars[lot.seller]; if (s) { s.inv.length < s.invMax ? s.inv.push(lot.item) : null; world.toast(s.id, C.items[lot.item.id].name + '이(가) 경매에서 팔리지 않았다.', 'info'); } A.splice(A.indexOf(lot), 1); return; }
       if (lot.seller === 'npc' || now - lot.listed < 120000) return;
       var value = C.priceOf(lot.item.id, lot.item) * (lot.item.n || 1) * (lot.item.great ? 1.8 : 1) + (lot.item.onlyOne ? 20000 : 0);
       var ratio = lot.price / Math.max(1, value);
@@ -702,7 +702,7 @@ O.worldEvents = (function () {
     var or = 20 + Math.floor(Math.random() * 80);
     ch.or += or; world.give(ch, 'mat_crystal_' + (2 + Math.floor(Math.random() * 2)), 2);
     world.addCounter(ch, 'pioneer', 1);
-    world.toast(ch.id, '보물지도의 비밀 장소를 찾았다! +' + or + ' Or', 'rare');
+    world.toast(ch.id, '보물지도의 비밀 장소를 찾았다! +' + or + ' 오르', 'rare');
   }
   function partyOp(world, ch, m) {
     if (m.do === 'invite') {
@@ -714,7 +714,7 @@ O.worldEvents = (function () {
       var leader = world.state.chars[m.party] || null;
       var members = Object.keys(world.state.chars).filter(function (k) { return world.state.chars[k].party === m.party; }).length;
       var cap = subById[ch.sub].kind === 'raid' ? 8 : 6;
-      if (members >= cap) return world.toast(ch.id, '파티 정원 초과 (파티 6인 / 레이드 8인)', 'bad');
+      if (members >= cap) return world.toast(ch.id, '파티가 가득 찼다. 파티는 여섯 명, 레이드는 여덟 명까지다.', 'bad');
       ch.party = m.party; if (leader) leader.party = m.party;
       world.refresh(ch); if (leader) world.refresh(leader);
     }

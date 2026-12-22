@@ -62,9 +62,9 @@ O.World = (function () {
       s.send({ t: 'msg', text: '서버 오류: ' + (e && e.message), kind: 'error' });
     }
   };
-  P.charList = function (s) {
+  P.charList = function (s) { // look, jid and equip draw each character's figure
     var out = [];
-    for (var id in this.state.chars) { var c = this.state.chars[id]; if (this.mine(s, c)) out.push({ id: id, name: c.name, level: c.level, job: c.job ? jobById[c.job].name : '모험가', sub: subById[c.sub].name }); }
+    for (var id in this.state.chars) { var c = this.state.chars[id]; if (this.mine(s, c)) out.push({ id: id, name: c.name, level: c.level, job: c.job ? jobById[c.job].name : '모험가', sub: subById[c.sub].name, look: c.look, jid: c.job, equip: c.equip }); }
     return out;
   };
 
@@ -222,7 +222,7 @@ O.World = (function () {
     O.sim.addAvatar(inst, av);
     (ch.companions || []).forEach(function (cp) { O.companions.place(this, inst, ch, cp); }, this);
     var sub = subById[subId];
-    for (var rq in ch.npcReq) { var q = ch.npcReq[rq]; if (q.accepted && q.obj.visit === subId && !q.visited) { q.visited = true; this.toast(ch.id, '정찰 완료: ' + sub.name + ' — 의뢰인에게 보고하자.', 'good'); } }
+    for (var rq in ch.npcReq) { var q = ch.npcReq[rq]; if (q.accepted && q.obj.visit === subId && !q.visited) { q.visited = true; this.toast(ch.id, '정찰 완료: ' + sub.name + '. 의뢰인에게 알리자.', 'good'); } }
     if (firstVisit) { this.addCounter(ch, 'pioneer', 1); this.lifeAction(ch, { base: 200, grade: Math.max(1, sub.grade || 1), sub: sub, prof: null }); this.log(ch, '새 지역 발견: ' + sub.name); }
     if (sub.kind === 'safe') { ch.respawnSub = subId; if (ch.flags.space_collapse && !ch.flags.glitch_return) { ch.flags.glitch_return = 1; this.toast(ch.id, '공간 붕괴에서 살아 돌아왔다…', 'rare'); } }
     O.worldEvents.onEnter(this, ch, sub);
@@ -267,7 +267,7 @@ O.World = (function () {
     this.send(ch.id, { t: 'exp', v: amount, why: why });
     if (ups) {
       this.toast(ch.id, '레벨 업! Lv ' + ch.level + ' (스탯 포인트 +' + ups * T.pointsPerLevel + ')', 'level');
-      this.log(ch, 'Lv ' + ch.level + ' 달성');
+      this.log(ch, '레벨 ' + ch.level + '이(가) 되었다.');
       var av = this.avatarOf(ch);
       if (av) { this.buildAvatar(ch, av); av.hp = av.st.maxHP; av.mp = av.st.maxMP; }
       var off = O.prog.offers(ch);
@@ -279,11 +279,11 @@ O.World = (function () {
   P.addProf = function (ch, key, base, grade, mult) {
     var st = O.derive.sheet(ch), cents = T.stats.map(function (s) { return Math.floor(ch.stats[s] * 100); });
     var up = O.prog.addProf(ch, key, base, grade, (mult || 1) * (1 + (st.life.prof || 0) / 100));
-    if (up) { this.toast(ch.id, profName(key) + ' 숙련도 ' + up + 'Lv', 'prof'); if (up % 5 === 0) this.checkDiscovery(ch); }
+    if (up) { this.toast(ch.id, profName(key) + ' 숙련도 Lv ' + up, 'prof'); if (up % 5 === 0) this.checkDiscovery(ch); }
     // 단련: a new 0.1 rebuilds the combat sheet and is announced; a new 0.01 only updates the stat panel (pushes are throttled)
     var grew = T.stats.filter(function (s, i) { return Math.floor(ch.stats[s] * 10) > Math.floor(cents[i] / 10); });
     if (grew.length) {
-      this.toast(ch.id, '단련: ' + grew.map(function (s) { return T.statNames[s] + ' ' + ch.stats[s].toFixed(1); }).join(' · '), 'prof');
+      this.toast(ch.id, '단련: ' + grew.map(function (s) { return T.statNames[s] + ' ' + ch.stats[s].toFixed(1); }).join(', '), 'prof');
       this.refresh(ch); this.checkDiscovery(ch);
     } else if (T.stats.some(function (s, i) { return Math.floor(ch.stats[s] * 100) > cents[i]; })) this.pushChar(ch);
     return up;
@@ -308,7 +308,7 @@ O.World = (function () {
     res.forEach(function (r) {
       var name = r.kind === 'fac' ? (W.factions.find(function (f) { return f.id === r.id; }) || {}).name : (npcById[r.id] || {}).name;
       if (r.delta) self.send(ch.id, { t: 'rep', name: name, delta: Math.round(r.delta), stage: r.to, why: why });
-      if (r.to !== r.from) self.toast(ch.id, name + ' 평판 단계: ' + O.rep.stageInfo(r.to).name, r.to > r.from ? 'good' : 'bad');
+      if (r.to !== r.from) self.toast(ch.id, name + '의 평판이 「' + O.rep.stageInfo(r.to).name + '」(으)로 바뀌었다.', r.to > r.from ? 'good' : 'bad');
     });
     O.worldEvents.checkGuardian(this, ch);
     this.checkDiscovery(ch);
@@ -324,11 +324,11 @@ O.World = (function () {
       if (ph > before) {
         ch.phases[jid] = ph;
         var job = jobById[jid];
-        if (ph === 1) { self.log(ch, '[소문] ' + O.DATA.rumors[job.family]); self.toast(ch.id, '탐험 일지에 새로운 소문이 기록되었다.', 'rumor'); }
-        if (ph === 2) { self.log(ch, '[시련] 어딘가에서 금빛 표식이 깜박인다… (' + job.name + '의 길)'); self.toast(ch.id, '숨겨진 시련이 활성화되었다!', 'rare'); }
+        if (ph === 1) { self.log(ch, '[소문] ' + O.DATA.rumors[job.family]); self.toast(ch.id, '새 소문을 일지에 적어 두었다.', 'rumor'); }
+        if (ph === 2) { self.log(ch, '[시련] 어딘가에서 금빛 표식이 깜박인다… (' + job.name + '의 길)'); self.toast(ch.id, '숨겨진 시련이 열렸다!', 'rare'); }
         if (ph === 3) {
           ch.unlocked[jid] = 1;
-          self.log(ch, '[해금] 특수 직업 「' + job.name + '」 발견!');
+          self.log(ch, '특수 직업 「' + job.name + '」을(를) 찾아냈다!');
           self.send(ch.id, { t: 'unlock', job: jid });
         }
       }

@@ -30,7 +30,7 @@ cast('tycoon.a3'); assert(Object.values(w.state.prosper || {}).some(t => t > Dat
 cast('tycoon.a1');
 // cartographer pass + constable tracker + thief lockpick
 ch.job = 'cartographer'; cast('cartographer.a2'); assert(ch.shortcutPass > Date.now(), 'shortcut pass');
-ch.job = 'constable'; inbox.length = 0; cast('constable.a1'); assert(msgs().some(t => /수배범 추적망/.test(t)), 'tracker');
+ch.job = 'constable'; inbox.length = 0; cast('constable.a1'); assert(msgs().some(t => /수배범/.test(t)), 'tracker');
 ch.job = 'thief'; cast('thief.a2'); assert(ch.lockpickUntil > Date.now(), 'lockpick');
 // livestock crime in a safe village
 const safeWithLivestock = O.DATA.world.subregions.find(s => O.mapgen.build(s.id).nodes.some(n => n.type === 'livestock'));

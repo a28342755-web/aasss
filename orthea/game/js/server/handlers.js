@@ -37,7 +37,7 @@ O.handlers = (function () {
         this.addCounter(ch, 'livestock_kill', 1);
         H._crime.call(this, ch, 'crime', null);
         O.rep.change(ch, { fac: regById[inst.sub.region].faction }, 0, { fixStage: -3 });
-        this.toast(ch.id, '마을의 가축을 해쳤다! 주민들이 당신을 적으로 기억한다. (즉시 Stage -3)', 'bad'); this.pushChar(ch);
+        this.toast(ch.id, '마을의 가축을 해쳤다! 주민들이 이 일을 오래 기억할 것이다.', 'bad'); this.pushChar(ch);
       }
     }
   };
@@ -69,14 +69,14 @@ O.handlers = (function () {
     var av = this.avatarOf(ch); if (!av || av.dead) return;
     var map = O.mapgen.build(ch.sub), p = map.portals[m.idx];
     if (!p || !near(av, p.x, p.y, 2.5)) return;
-    if (p.secret && !H._secretOk.call(this, ch, p)) return this.toast(ch.id, '비밀 통로가 막혀 있다. (지역 평판 Stage 2 신뢰 · 커스텀 보물지도 · 카토그래퍼 우회 개방)', 'bad');
+    if (p.secret && !H._secretOk.call(this, ch, p)) return this.toast(ch.id, '비밀 통로가 막혀 있다. 이 고장의 신뢰를 얻거나, 보물지도나 카토그래퍼의 솜씨가 있어야 한다.', 'bad');
     if (p.transport) {
       var fee = p.fee;
       if (ch.job === 'postman') fee = Math.round(fee * 0.2);
       var st = O.derive.sheet(ch); fee = Math.round(fee * (1 + (st.life.travel || 0) / 100));
-      if (ch.or < fee) return this.toast(ch.id, '운임 ' + fee + ' Or 부족', 'bad');
+      if (ch.or < fee) return this.toast(ch.id, '운임 ' + fee + ' 오르가 모자라다.', 'bad');
       ch.or -= fee;
-      this.toast(ch.id, p.label + ' 탑승 (−' + fee + ' Or)', 'info');
+      this.toast(ch.id, p.label + ' 탑승 (−' + fee + ' 오르)', 'info');
     }
     var side = p.side === 'gate' ? null : p.side;
     this.changeMap(ch, p.to, side);
@@ -98,9 +98,9 @@ O.handlers = (function () {
     this.enterMap(ch, ch.respawnSub || 'r1_2');
   };
   H.teleport = function (ch, m) { // mage-family privilege (II: 순간이동은 마법사 계열 고유 특권)
-    if (!ch.job || jobById[ch.job].family !== 'mage') return this.toast(ch.id, '순간이동은 마법사 계열의 고유 특권이다.', 'bad');
-    var dest = subById[m.to]; if (!dest || !ch.visited[m.to] || dest.kind !== 'safe') return this.toast(ch.id, '방문한 안전지대로만 이동할 수 있다.', 'bad');
-    var av = this.avatarOf(ch); if (!av || av.mp < 60) return this.toast(ch.id, 'MP 60 필요', 'bad');
+    if (!ch.job || jobById[ch.job].family !== 'mage') return this.toast(ch.id, '순간이동은 마법사 계열만 쓸 수 있다.', 'bad');
+    var dest = subById[m.to]; if (!dest || !ch.visited[m.to] || dest.kind !== 'safe') return this.toast(ch.id, '가 본 안전지대로만 갈 수 있다.', 'bad');
+    var av = this.avatarOf(ch); if (!av || av.mp < 60) return this.toast(ch.id, 'MP가 60 있어야 한다.', 'bad');
     av.mp -= 60;
     this.changeMap(ch, m.to);
   };
@@ -111,7 +111,7 @@ O.handlers = (function () {
   H.equip = function (ch, m) {
     var it = inv(ch, m.idx); if (!it) return;
     var d = C.items[it.id]; var slot = SLOT_OF[d.cat]; if (!slot) return;
-    if (d.onlyOne === 'red_hwatu' && ch.job !== 'gambler') return this.toast(ch.id, '붉은 화투는 갬블러만 사용할 수 있다.', 'bad');
+    if (d.onlyOne === 'red_hwatu' && ch.job !== 'gambler') return this.toast(ch.id, '붉은 화투는 갬블러만 쓸 수 있다.', 'bad');
     if (slot === 'art') slot = !ch.equip.art1 ? 'art1' : !ch.equip.art2 ? 'art2' : !ch.equip.art3 ? 'art3' : 'art1';
     if (slot === 'offhand' && m.main) slot = 'weapon';
     var old = ch.equip[slot];
@@ -122,7 +122,7 @@ O.handlers = (function () {
   };
   H.unequip = function (ch, m) {
     var it = ch.equip[m.slot]; if (!it) return;
-    if (ch.inv.length >= ch.invMax) return this.toast(ch.id, '인벤토리가 가득 찼다.', 'bad');
+    if (ch.inv.length >= ch.invMax) return this.toast(ch.id, '가방이 가득 찼다.', 'bad');
     ch.inv.push(it); delete ch.equip[m.slot]; this.refresh(ch);
   };
   H.discard = function (ch, m) { var it = inv(ch, m.idx); if (!it) return; if (it.onlyOne) return this.toast(ch.id, '온리원은 버릴 수 없다.', 'bad'); it.n -= m.n || it.n; if (it.n <= 0) ch.inv.splice(m.idx, 1); this.pushChar(ch); };
@@ -151,11 +151,11 @@ O.handlers = (function () {
     }
     if (u.capture) {
       var tgt = inst.monsters.filter(function (mm) { return !mm.dead && mm.grade <= 2 && Math.abs(mm.x - av.x) < 3 && mm.hp < mm.maxHp * 0.3; })[0];
-      if (!tgt) return this.toast(ch.id, '체력이 30% 이하인 근처 Grade 1~2 몬스터에게만 사용할 수 있다.', 'bad');
+      if (!tgt) return this.toast(ch.id, '가까이 있는 1~2등급 몬스터의 체력이 30% 아래일 때만 던질 수 있다.', 'bad');
       tgt.hp = 0; inst.killMonster(tgt, av);
       if (tgt.name === '트레저 미믹') { ch.flags.mimic_capture = 1; }
       this.addCounter(ch, 'capture', 1);
-      this.toast(ch.id, tgt.name + ' 포획 성공!', 'good');
+      this.toast(ch.id, tgt.name + '을(를) 붙잡았다!', 'good');
     }
     if (u.decoy) inst.monsters.forEach(function (mm) { if (!mm.dead && Math.abs(mm.x - av.x) < 10) { mm.threat = {}; mm.target = null; mm.stunUntil = inst.time + 2; } });
     if (u.read) { this.addCounter(ch, 'books_read', 1); this.lifeAction(ch, { base: 60, grade: 2, prof: 'research' }); }
@@ -183,7 +183,7 @@ O.handlers = (function () {
     // parcel delivery: talking to the addressee completes the request of the original client
     for (var rid in ch.npcReq) {
       var pq = ch.npcReq[rid];
-      if (pq.accepted && pq.obj.talk === npc.id) { H._reward.call(this, ch, npcById[rid], pq); delete ch.npcReq[rid]; this.toast(ch.id, npc.name + '에게 물품을 전달했다.', 'good'); }
+      if (pq.accepted && pq.obj.talk === npc.id) { H._reward.call(this, ch, npcById[rid], pq); delete ch.npcReq[rid]; this.toast(ch.id, npc.name + '에게 물건을 전했다.', 'good'); }
     }
     if (/순회|방랑|유목민/.test(npc.title + npc.name)) { ch.flags['met:' + npc.id] = 1; ch.counters.wanderer_met = Object.keys(ch.flags).filter(function (k) { return k.indexOf('met:') === 0; }).length; }
     var stage = npcStage(ch, npc);
@@ -229,7 +229,7 @@ O.handlers = (function () {
     if (opt === 'house') return this.send(ch.id, { t: 'ui', kind: 'house', npc: npc.id, data: H._houseInfo.call(this, ch, npc) });
     if (opt === 'atone') return H._atone.call(this, ch, npc);
     if (opt === 'dream') { this.addCounter(ch, 'dream_trial', 1); this.toast(ch.id, '꿈의 시련을 통과했다… 모르페우스가 미소 짓는다.', 'rare'); return H._special.call(this, ch, npc, 'morpheus_dream', 'turnin'); }
-    if (opt === 'soul') { if (ch.or < 50) return this.toast(ch.id, '공물 50 Or 필요', 'bad'); ch.or -= 50; this.addCounter(ch, 'soul_offering', 1); return H._special.call(this, ch, npc, 'soul_contract', 'turnin'); }
+    if (opt === 'soul') { if (ch.or < 50) return this.toast(ch.id, '바칠 공물 50 오르가 모자라다.', 'bad'); ch.or -= 50; this.addCounter(ch, 'soul_offering', 1); return H._special.call(this, ch, npc, 'soul_contract', 'turnin'); }
     if (opt === 'appraise') return H._appraise.call(this, ch, npc);
     if (opt === 'escort') return O.civic.startEscort(this, ch, npc);
     if (opt === 'rep') return this.send(ch.id, { t: 'ui', kind: 'rep' });
@@ -240,7 +240,7 @@ O.handlers = (function () {
     var q = ch.npcReq[npc.id];
     var sub = subById[npc.sub];
     if (!q) { q = C.makeRequest(npc, sub, U.rng(U.hash(npc.id + ch.id + (ch.counters['req:' + npc.name] || 0)))); ch.npcReq[npc.id] = q; }
-    if (sub2 === 'accept') { q.accepted = true; q.progress = q.progress || 0; if (q.parcel) this.toast(ch.id, '배달 물품을 받았다. 사망 시 소멸한다.', 'info'); this.pushChar(ch); }
+    if (sub2 === 'accept') { q.accepted = true; q.progress = q.progress || 0; if (q.parcel) this.toast(ch.id, '배달할 물건을 받았다. 쓰러지면 잃어버린다.', 'info'); this.pushChar(ch); }
     if (sub2 === 'turnin') return H._turnin.call(this, ch, npc, q);
     if (sub2 === 'abandon') { delete ch.npcReq[npc.id]; this.pushChar(ch); }
     this.send(ch.id, { t: 'ui', kind: 'request', npc: npc.id, q: ch.npcReq[npc.id] || null, status: ch.npcReq[npc.id] ? H._reqStatus.call(this, ch, ch.npcReq[npc.id]) : null });
@@ -259,8 +259,8 @@ O.handlers = (function () {
   H._turnin = function (ch, npc, q) {
     if (!q.accepted) return;
     var stt = H._reqStatus.call(this, ch, q);
-    if (q.obj.talk) return this.toast(ch.id, stt.to + '(' + stt.toSub + ')에게 전달해야 한다.', 'info');
-    if (stt.have < stt.need) return this.toast(ch.id, '조건 미달성 (' + stt.have + '/' + stt.need + ')', 'bad');
+    if (q.obj.talk) return this.toast(ch.id, stt.to + '(' + stt.toSub + ')에게 전해야 한다.', 'info');
+    if (stt.have < stt.need) return this.toast(ch.id, '아직 다 하지 못했다. (' + stt.have + '/' + stt.need + ')', 'bad');
     if (q.obj.deliver) { var tk = this.take(ch, q.obj.deliver[0], q.obj.deliver[1]); if (tk.recycled) q.recycled = true; }
     if (q.obj.gather) this.take(ch, q.obj.gather[0], q.obj.gather[1]);
     H._reward.call(this, ch, npc, q);
@@ -278,8 +278,8 @@ O.handlers = (function () {
     if (r.rep) this.repChange(ch, { npc: npc.id }, r.rep, '의뢰 완수');
     var base = (q.parcel ? 200 : 120) * (q.cross ? 2 : 1);
     this.lifeAction(ch, { base: base, grade: q.grade || 1, why: '의뢰', recycled: q.recycled });
-    this.toast(ch.id, '의뢰 완료: ' + q.title + (r.or ? ' (+' + r.or + ' Or)' : ''), 'good');
-    this.log(ch, '의뢰 완료 — ' + npc.name + ': ' + q.title);
+    this.toast(ch.id, '의뢰 완료: ' + q.title + (r.or ? ' (+' + r.or + ' 오르)' : ''), 'good');
+    this.log(ch, '의뢰 완료: ' + npc.name + ': ' + q.title);
     this.checkDiscovery(ch);
     this.pushChar(ch);
   };
@@ -301,7 +301,7 @@ O.handlers = (function () {
     if (sub2 === 'turnin' && act) {
       var stt = H._reqStatus.call(this, ch, act);
       if (q.obj.kill) stt = { have: act.progress || 0, need: q.obj.kill[1] };
-      if (stt.have < stt.need) return this.toast(ch.id, '조건 미달성 (' + stt.have + '/' + stt.need + ')', 'bad');
+      if (stt.have < stt.need) return this.toast(ch.id, '아직 다 하지 못했다. (' + stt.have + '/' + stt.need + ')', 'bad');
       if (q.obj.deliver) this.take(ch, q.obj.deliver[0], q.obj.deliver[1]);
       if (q.obj.gather) this.take(ch, q.obj.gather[0], q.obj.gather[1]);
       ch.quests.active = ch.quests.active.filter(function (a) { return a !== act; });
@@ -315,7 +315,7 @@ O.handlers = (function () {
       if (r.rep) this.repChange(ch, r.repFac ? { fac: r.repFac } : { npc: npc.id }, r.rep, q.title);
       this.lifeAction(ch, { base: 600, grade: Math.max(2, subById[npc.sub].depth), why: q.title });
       this.toast(ch.id, '특수 의뢰 완료: ' + q.title, 'rare');
-      this.log(ch, '특수 의뢰 완료 — ' + q.title);
+      this.log(ch, '특수 의뢰 완료: ' + q.title);
       this.checkDiscovery(ch);
     }
     var cur = ch.quests.active.find(function (a) { return a.id === key; });
@@ -354,7 +354,7 @@ O.handlers = (function () {
     var price = unitPrice(this, m.item, mult) * n;
     if (ch.or < price) return this.toast(ch.id, '오르가 부족하다.', 'bad');
     H._commerceTax.call(this, ch, price);
-    if (!this.give(ch, m.item, n)) return this.toast(ch.id, '인벤토리가 가득 찼다.', 'bad');
+    if (!this.give(ch, m.item, n)) return this.toast(ch.id, '가방이 가득 찼다.', 'bad');
     ch.or -= price;
     this.addCounter(ch, 'trade_volume', price);
     if (/잡화점|순회상인|메이|단/.test(npc.title + npc.name) && subById[npc.sub].realm === 'erdeon') this.addCounter(ch, 'trade_npc_erdeon', 1);
@@ -362,13 +362,13 @@ O.handlers = (function () {
     if (C.items[m.item].cat === 'trade') { this.addCounter(ch, 'trade_goods', 1); ch.tradeCost = (ch.tradeCost || {}); ch.tradeCost[m.item] = C.priceOf(m.item) * mult; }
     if (C.shopFor(npc) === 'black' && O.rep.fac(ch, 'dwarmar_gov') > 0 && subById[npc.sub].region !== 'r11') { /* not witnessed */ }
     if (C.shopFor(npc) === 'black' && Math.random() < 0.08 && this.clock.phase === 'day') H._crime.call(this, ch, 'smuggling', npc);
-    this.toast(ch.id, C.items[m.item].name + ' ×' + n + ' 구매 (−' + price + ' Or)', 'info');
+    this.toast(ch.id, C.items[m.item].name + ' ' + n + '개를 샀다. (−' + price + ' 오르)', 'info');
     this.checkDiscovery(ch);
     this.pushChar(ch);
   };
   H.sell = function (ch, m) {
     var it = inv(ch, m.idx); if (!it) return;
-    var d = C.items[it.id]; if (d.onlyOne) return this.toast(ch.id, '온리원은 상점에 팔 수 없다. (암시장·특별 경매)', 'bad');
+    var d = C.items[it.id]; if (d.onlyOne) return this.toast(ch.id, '온리원은 상점에 팔 수 없다. 암시장이나 경매장에서만 거래한다.', 'bad');
     var npc = m.npc && npcById[m.npc];
     var n = Math.max(1, Math.min(it.n, m.n || it.n));
     var st = O.derive.sheet(ch);
@@ -394,7 +394,7 @@ O.handlers = (function () {
     it.n -= n; if (it.n <= 0) ch.inv.splice(m.idx, 1);
     ch.or += total;
     this.addCounter(ch, 'trade_volume', total);
-    this.toast(ch.id, d.name + ' ×' + n + ' 판매 (+' + total + ' Or)', 'info');
+    this.toast(ch.id, d.name + ' ' + n + '개를 팔았다. (+' + total + ' 오르)', 'info');
     this.checkDiscovery(ch);
     this.pushChar(ch);
   };
@@ -405,7 +405,7 @@ O.handlers = (function () {
     var chance = 0.25 + e.DEX * 0.006 + e.AGI * 0.004 + (night ? 0.2 : 0) + (ch.job === 'thief' || ch.job === 'phantom_thief' ? 0.2 : 0);
     if (Math.random() < chance) {
       var list = C.SHOPS[C.shopFor(npc)]; var id = list[Math.floor(Math.random() * list.length)];
-      this.give(ch, id, 1); this.toast(ch.id, C.items[id].name + ' 슬쩍했다…', 'rare');
+      this.give(ch, id, 1); this.toast(ch.id, C.items[id].name + '을(를) 슬쩍했다…', 'rare');
       O.prog.addAS(ch, 'T05', 'disarm', Date.now());
     } else H._crime.call(this, ch, 'theft', npc);
     this.pushChar(ch);
@@ -416,8 +416,8 @@ O.handlers = (function () {
     ch.bounty = (ch.bounty || 0) + T.econ.bounty;
     this.repChange(ch, { fac: fac }, delta, kind === 'smuggling' ? '밀거래 적발' : '범죄 목격');
     if (npc) O.rep.change(ch, { npc: npc.id, noFaction: true }, delta);
-    this.toast(ch.id, (kind === 'smuggling' ? '밀거래가 적발되었다!' : '목격자가 신고했다! 현상수배') + ' (현상금 ' + ch.bounty + ' Or)', 'bad');
-    this.log(ch, '범죄 기록: ' + kind + ' — 주민들의 기억에 남았다.');
+    this.toast(ch.id, (kind === 'smuggling' ? '밀거래가 적발되었다!' : '목격자가 신고했다! 현상수배') + ' (현상금 ' + ch.bounty + ' 오르)', 'bad');
+    this.log(ch, (kind === 'smuggling' ? '밀거래' : '도둑질') + '를 들켰다. 주민들의 기억에 남았다.');
     O.worldEvents.callGuards(this, ch);
   };
   H._vandal = function (ch, inst) {
@@ -428,7 +428,7 @@ O.handlers = (function () {
   H._atone = function (ch, npc) {
     if (!ch.bounty && O.rep.minValue(ch) > -500) return this.toast(ch.id, '속죄할 죄가 없다.', 'info');
     var fine = Math.max(T.econ.bounty, ch.bounty || 0);
-    if (ch.or < fine) return this.toast(ch.id, '벌금 ' + fine + ' Or 필요 (Gold Sink)', 'bad');
+    if (ch.or < fine) return this.toast(ch.id, '벌금 ' + fine + ' 오르가 필요하다', 'bad');
     ch.or -= fine; ch.bounty = 0;
     var worst = null, wv = 0; for (var f in ch.rep.fac) if (ch.rep.fac[f] < wv) { wv = ch.rep.fac[f]; worst = f; }
     if (worst) this.repChange(ch, { fac: worst }, Math.min(2500, -wv / 2) * (ch.job === 'counselor' ? 1.5 : 1), '속죄 중재');
@@ -470,7 +470,7 @@ O.handlers = (function () {
   H.mediate = function (ch, m) { O.civic.mediate(this, ch, m.target); };
   H.rest = function (ch, m) { // inn: 2~3 Or, full rest, respawn point, consecutive stays (Dreamwalker), hotelier death mitigation
     var price = T.econ.inn[0] + (subById[ch.sub].depth > 1 ? 1 : 0);
-    if (ch.or < price) return this.toast(ch.id, '숙박비 ' + price + ' Or 부족', 'bad');
+    if (ch.or < price) return this.toast(ch.id, '숙박비 ' + price + ' 오르가 모자라다.', 'bad');
     ch.or -= price;
     var av = this.avatarOf(ch);
     if (av) { av.hp = av.st.maxHP; av.mp = av.st.maxMP; av.end = av.st.maxEND; av.status = {}; }
@@ -478,7 +478,7 @@ O.handlers = (function () {
     this.addCounter(ch, 'inn_use', 1);
     ch.innStreak = (ch.innStreak || 0) + 1;
     ch.innBuffUntil = Date.now() + 3600000; // 5% death-penalty mitigation (호텔리어 숙박 패키지)
-    if (ch.innStreak === 7) this.toast(ch.id, '꿈속에서 누군가의 목소리가 들린다… "심연에서 기다리마" — 모르페우스', 'rumor');
+    if (ch.innStreak === 7) this.toast(ch.id, '꿈속에서 누군가의 목소리가 들린다… "심연에서 기다리마." 모르페우스였다.', 'rumor');
     if (ch.job === 'dreamwalker') { this.give(ch, 'mat_dream', 1 + Math.floor(Math.random() * 2)); this.lifeAction(ch, { base: 200, grade: 3, prof: 'research', remote: true, why: '몽환 자원 채집' }); }
     this.toast(ch.id, '푹 쉬었다. (연속 숙박 ' + ch.innStreak + '회)', 'good');
     this.checkDiscovery(ch); this.pushChar(ch);
@@ -491,16 +491,16 @@ O.handlers = (function () {
     var map = O.mapgen.build(ch.sub);
     var station = map.stations.find(function (s) { return near(av, s.x, s.y, 4); });
     if (r.weapon) {
-      if (!station || (station.type !== 'forge')) return this.toast(ch.id, '무기 제작은 대장간 전용이다.', 'bad');
-      if (r.station === 'legend' && !/이그나르|골라이어스|마스터포지/.test(subById[ch.sub].name) && !(/드워마르 수도/.test(subById[ch.sub].name))) return this.toast(ch.id, 'Grade 5 신화 무기는 3대 전설 공방에서만 제련할 수 있다.', 'bad');
-    } else if (!station && ch.job !== 'chef' && ch.job !== 'alchemist') return this.toast(ch.id, '작업대·대장간·모닥불 근처에서 제작할 수 있다.', 'bad');
-    if (r.job && !proJob(ch, r.job)) return this.toast(ch.id, '전문 직업(' + r.job.map(function (j) { return jobById[j] ? jobById[j].name : j; }).join('/') + ') 전용 제작이다.', 'bad');
+      if (!station || (station.type !== 'forge')) return this.toast(ch.id, '무기는 대장간에서만 만들 수 있다.', 'bad');
+      if (r.station === 'legend' && !/이그나르|골라이어스|마스터포지/.test(subById[ch.sub].name) && !(/드워마르 수도/.test(subById[ch.sub].name))) return this.toast(ch.id, '신화 무기는 세 곳의 전설 공방에서만 벼릴 수 있다.', 'bad');
+    } else if (!station && ch.job !== 'chef' && ch.job !== 'alchemist') return this.toast(ch.id, '작업대, 대장간, 모닥불 곁에서만 만들 수 있다.', 'bad');
+    if (r.job && !proJob(ch, r.job)) return this.toast(ch.id, r.job.map(function (j) { return jobById[j] ? jobById[j].name : j; }).join(', ') + '만 만들 수 있다.', 'bad');
     var pro = !!(r.job && proJob(ch, r.job)) || (ch.job && jobById[ch.job].family === 'craft');
     var endCost = O.econ.craftEnd(r.grade, pro);
-    if (av.end < endCost) return this.toast(ch.id, '지구력 부족 — 즉시 제작 정지 (필요 END ' + endCost + ')', 'bad');
+    if (av.end < endCost) return this.toast(ch.id, '지구력이 모자라 만들지 못했다. (지구력 ' + endCost + ' 필요)', 'bad');
     var self = this;
     var missing = r.in.filter(function (x) { return self.countItem(ch, x[0]) < x[1]; });
-    if (missing.length) return this.toast(ch.id, '재료 부족: ' + missing.map(function (x) { return (C.items[x[0]] || { name: x[0].replace('byp:', '등급 부산물 G').replace('rare:', '희귀 부산물 G') }).name + '×' + x[1]; }).join(', '), 'bad');
+    if (missing.length) return this.toast(ch.id, '재료가 모자라다: ' + missing.map(function (x) { return (C.items[x[0]] || { name: x[0].replace('byp:', '부산물 G').replace('rare:', '희귀한 부산물 G') }).name + ' ' + x[1] + '개'; }).join(', '), 'bad');
     av.end -= endCost;
     var recycled = false;
     r.in.forEach(function (x) { if (self.take(ch, x[0], x[1]).recycled) recycled = true; });
@@ -515,7 +515,7 @@ O.handlers = (function () {
     if (res === 'fail') {
       var ret = ch.job === 'legendary_craftsman' ? T.craft.returnLegend : (ch.job === 'blacksmith' || ch.job === 'artisan') ? T.craft.returnBlacksmith : T.craft.returnRate;
       r.in.forEach(function (x) { var back = Math.floor(x[1] * ret); if (back > 0 && x[0].indexOf(':') < 0) self.give(ch, x[0], back, { recycled: 1 }); });
-      this.toast(ch.id, '제작 실패… 재료의 ' + Math.round((1 - ret) * 100) + '% 소멸 (' + Math.round(ret * 100) + '% 반환)', 'bad');
+      this.toast(ch.id, '만들다 실패했다… 재료를 ' + Math.round((1 - ret) * 100) + '% 잃었다.', 'bad');
     } else {
       var outInst = res === 'great' ? { great: true } : null;
       if (recycled) outInst = Object.assign(outInst || {}, { recycled: 1 });
@@ -523,7 +523,7 @@ O.handlers = (function () {
       if (res === 'great') { this.addCounter(ch, 'great_success', 1); if (r.weapon) this.addCounter(ch, 'weapon_great', 1); }
       if (r.out[0].indexOf('wpn_shield') === 0) this.addCounter(ch, 'craft_shield', 1);
       if (r.counter) this.addCounter(ch, r.counter, 1);
-      this.toast(ch.id, (res === 'great' ? '대성공! (성능치 +15%) ' : '제작 성공: ') + C.items[r.out[0]].name, res === 'great' ? 'rare' : 'good');
+      this.toast(ch.id, C.items[r.out[0]].name + (res === 'great' ? ' 걸작이 나왔다! (성능 +15%)' : '을(를) 만들었다.'), res === 'great' ? 'rare' : 'good');
     }
     this.addCounter(ch, 'crafted', 1);
     // EXP_life: recycled materials give 0 (재가공 태그), fail 0.25x
@@ -538,10 +538,10 @@ O.handlers = (function () {
     var it = m.slot ? ch.equip[m.slot] : inv(ch, m.idx); if (!it || !it.maxDur) return;
     var cost = O.econ.repairCost(it);
     var st = O.derive.sheet(ch); cost = Math.round(cost * (1 + (st.life.repair || 0) / 100));
-    if (ch.or < cost) return this.toast(ch.id, '수리비 ' + cost + ' Or 부족', 'bad');
+    if (ch.or < cost) return this.toast(ch.id, '수리비 ' + cost + ' 오르가 모자라다.', 'bad');
     ch.or -= cost; it.dur = it.maxDur; it.wearCount = 0;
     if (ch.job === 'blacksmith' || ch.job === 'sharpener') this.lifeAction(ch, { base: 40, grade: it.grade, prof: 'smithing', why: '수리' });
-    this.toast(ch.id, '수리 완료 (−' + cost + ' Or)', 'info');
+    this.toast(ch.id, '말끔히 고쳤다. (−' + cost + ' 오르)', 'info');
     this.refresh(ch);
   };
   H.modify = function (ch, m) { // artisan / dye: cosmetic modification count
@@ -560,15 +560,15 @@ O.handlers = (function () {
     if (m.do === 'deposit') { a = Math.min(a, ch.or); ch.or -= a; ch.bank += a; }
     if (m.do === 'withdraw') { a = Math.min(a, ch.bank); ch.bank -= a; ch.or += a; }
     if (m.do === 'cert') {
-      if (ch.bank < 1000 || O.rep.anyStage(ch) < 2) return this.toast(ch.id, '자격증 구매 조건: 은행 자산 1,000 Or + 평판 Stage 2', 'bad');
-      if (ch.or < T.econ.certBanker) return this.toast(ch.id, T.econ.certBanker + ' Or 필요', 'bad');
+      if (ch.bank < 1000 || O.rep.anyStage(ch) < 2) return this.toast(ch.id, '은행에 맡긴 돈 1,000 오르와 이 마을의 신뢰가 있어야 살 수 있다.', 'bad');
+      if (ch.or < T.econ.certBanker) return this.toast(ch.id, '자격증 값 ' + T.econ.certBanker + ' 오르가 모자라다.', 'bad');
       ch.or -= T.econ.certBanker; this.give(ch, 'cert_banker', 1);
     }
     if (m.do === 'invest') { // banker / financier: lend to NPC caravans, repaid after one in-game day
-      if (!proJob(ch, ['banker', 'financier', 'tycoon'])) return this.toast(ch.id, '뱅커·파이낸시어 전용 업무', 'bad');
+      if (!proJob(ch, ['banker', 'financier', 'tycoon'])) return this.toast(ch.id, '뱅커와 파이낸시어만 할 수 있는 일이다.', 'bad');
       a = Math.min(a, ch.bank); if (a < 100) return;
       ch.bank -= a; ch.loans.push({ amount: a, due: Date.now() + T.time.dayMs, rate: 0.05 + Math.random() * 0.05 });
-      this.toast(ch.id, a + ' Or를 상단 원정대에 투자했다. 인게임 1일 후 정산.', 'info');
+      this.toast(ch.id, a + ' 오르를 상단 원정대에 맡겼다. 하루가 지나면 돌아온다.', 'info');
     }
     this.addCounter(ch, 'bank_ops', 1);
     this.checkDiscovery(ch); this.pushChar(ch);
@@ -583,20 +583,20 @@ O.handlers = (function () {
   H.house = function (ch, m) {
     var sub = subById[ch.sub];
     if (m.do === 'buy') {
-      if (ch.house) return this.toast(ch.id, '이미 주택을 보유하고 있다.', 'bad');
+      if (ch.house) return this.toast(ch.id, '이미 집이 있다.', 'bad');
       if (sub.kind !== 'safe') return;
       var info = H._houseInfo.call(this, ch);
-      if (ch.or + ch.bank < info.price) return this.toast(ch.id, info.price + ' Or 필요', 'bad');
+      if (ch.or + ch.bank < info.price) return this.toast(ch.id, '집값 ' + info.price + ' 오르가 모자라다.', 'bad');
       var pay = Math.min(ch.or, info.price); ch.or -= pay; ch.bank -= info.price - pay;
       ch.house = { sub: ch.sub, storage: [], taxDue: Date.now() + T.econ.houseTaxDays * 86400000, exalted: info.stage >= 3 };
       this.addCounter(ch, 'house_bought', 1);
-      this.toast(ch.id, sub.name + '에 주택을 매입했다!', 'rare');
+      this.toast(ch.id, sub.name + '에 집을 샀다!', 'rare');
     }
     if (m.do === 'store' && ch.house) { var it = inv(ch, m.idx); if (!it || it.onlyOne) return; ch.house.storage.push(it); ch.inv.splice(m.idx, 1); }
     if (m.do === 'take' && ch.house) { var it2 = ch.house.storage[m.idx]; if (!it2 || ch.inv.length >= ch.invMax) return; ch.inv.push(it2); ch.house.storage.splice(m.idx, 1); }
     if (m.do === 'tax' && ch.house) {
       var tax = Math.round(T.econ.houseTax * (ch.job === 'tycoon' ? 0.82 : 1));
-      if (ch.bank + ch.or < tax) return this.toast(ch.id, '보유세 ' + tax + ' Or 부족', 'bad');
+      if (ch.bank + ch.or < tax) return this.toast(ch.id, '세금 ' + tax + ' 오르가 모자라다.', 'bad');
       if (ch.bank >= tax) ch.bank -= tax; else { ch.or -= tax - ch.bank; ch.bank = 0; }
       ch.house.taxDue += T.econ.houseTaxDays * 86400000;
     }
@@ -607,24 +607,24 @@ O.handlers = (function () {
   // ---------------- jobs: 3-choice evolution, inheritance, re-class, discovery ----------------
   H.chooseJob = function (ch, m) {
     var off = O.prog.offers(ch);
-    if (!off || off.choices.indexOf(m.job) < 0) return this.toast(ch.id, '전직 조건이 아니다.', 'bad');
+    if (!off || off.choices.indexOf(m.job) < 0) return this.toast(ch.id, '아직 그 길로 나아갈 수 없다.', 'bad');
     var prev = ch.job;
     var inh = (m.inherit || []).filter(function (id) { return O.prog.inheritable(ch).indexOf(id) >= 0; }).slice(0, T.inheritMax);
     if (prev) { ch.jobHistory.push(prev); ch.inherited = inh; }
     ch.job = m.job; ch.unlocked[m.job] = 1; ch.evoLv = ch.level; ch.offerShown = 0; ch.activesLost = false;
-    this.log(ch, '전직: ' + jobById[m.job].name + (inh.length ? ' (계승: ' + inh.map(function (i) { return skillById[i].name; }).join(', ') + ')' : ''));
-    this.toast(ch.id, jobById[m.job].name + '(으)로 진화했다!', 'level');
+    this.log(ch, '전직: ' + jobById[m.job].name + (inh.length ? ' (물려받은 기술: ' + inh.map(function (i) { return skillById[i].name; }).join(', ') + ')' : ''));
+    this.toast(ch.id, jobById[m.job].name + '(으)로 전직했다!', 'level');
     this.refresh(ch); this.checkDiscovery(ch);
   };
   H.unlockChoice = function (ch, m) { // [지금 전향하기] / [발견 이력에만 보관하기]
     if (!ch.unlocked[m.job]) return;
     if (m.now) H._switchJob.call(this, ch, m.job, 'discovery');
-    else this.toast(ch.id, '발견 이력에 보관했다. 안전지대 전향 의식에서 언제든 전환할 수 있다.', 'info');
+    else this.toast(ch.id, '기억해 두었다. 안전지대의 전향 제단에서 언제든 이 직업으로 바꿀 수 있다.', 'info');
   };
   H.reclass = function (ch, m) {
-    if (!ch.unlocked[m.job] && ch.jobHistory.indexOf(m.job) < 0) return this.toast(ch.id, '해금한 직업만 선택할 수 있다.', 'bad');
+    if (!ch.unlocked[m.job] && ch.jobHistory.indexOf(m.job) < 0) return this.toast(ch.id, '아직 열지 못한 직업이다.', 'bad');
     var sub = subById[ch.sub];
-    if (sub.kind !== 'safe') return this.toast(ch.id, '안전지대 전향 의식(제단)에서만 가능하다.', 'bad');
+    if (sub.kind !== 'safe') return this.toast(ch.id, '안전지대의 전향 제단에서만 바꿀 수 있다.', 'bad');
     H._switchJob.call(this, ch, m.job, 'reclass');
   };
   H._switchJob = function (ch, jid, how) {
@@ -633,9 +633,9 @@ O.handlers = (function () {
     var free = how === 'admin' || promotion || ch.freeReclass && ch.level < T.freeReclassBefore || !ch.job; // admin: no fee, cooldown or frozen skills
     if (!free) {
       var wait = ch.lastReclass + T.econ.reclassCooldownH * 3600000 - Date.now();
-      if (wait > 0) return this.toast(ch.id, '재전향 쿨다운: ' + Math.ceil(wait / 3600000) + '시간 남음', 'bad');
+      if (wait > 0) return this.toast(ch.id, Math.ceil(wait / 3600000) + '시간 뒤에 다시 바꿀 수 있다.', 'bad');
       var fee = ch.level * T.econ.reclassFeePerLv;
-      if (ch.or < fee) return this.toast(ch.id, '전향 수수료 ' + fee + ' Or 필요', 'bad');
+      if (ch.or < fee) return this.toast(ch.id, '제단에 바칠 ' + fee + ' 오르가 모자라다.', 'bad');
       ch.or -= fee; ch.lastReclass = Date.now();
       // previous job's active skill proficiency is frozen (returns at 50%)
       if (ch.job) ['a1', 'a2', 'a3'].forEach(function (s) { var id = ch.job + '.' + s; if (ch.skillProf[id]) { ch.frozenProf[id] = ch.skillProf[id]; ch.skillProf[id] = 0; } });
@@ -661,8 +661,8 @@ O.handlers = (function () {
     if (protect) {
       if (inst.raid && inst.raid.active) ch.raidProtectUsed = true;
       ch.protectUntil = 0;
-      this.toast(ch.id, '초보자 보호 가호가 사망 페널티를 막아냈다!', 'good');
-      this.log(ch, '사망했으나 보호 가호로 페널티 면제');
+      this.toast(ch.id, '초보자의 가호가 지켜 주어 아무것도 잃지 않았다!', 'good');
+      this.log(ch, '쓰러졌지만 가호 덕에 아무것도 잃지 않았다.');
     } else {
       [ch.equip.weapon, ch.equip.offhand].concat(ch.inv).forEach(function (it) { if (it && it.onlyOne) lostOO.push(it.onlyOne); });
       var hotel = (ch.innBuffUntil || 0) > now;
@@ -676,7 +676,7 @@ O.handlers = (function () {
       ch.innStreak = 0;
       ch.npcReq = Object.keys(ch.npcReq).reduce(function (o, k) { if (!ch.npcReq[k].parcel) o[k] = ch.npcReq[k]; return o; }, {});
       lostOO.forEach(function (id) { O.worldEvents.releaseOnlyOne(self, id); });
-      this.log(ch, '사망 — Lv ' + lost.level + ' → 1, 소지 오르·인벤토리 소멸, 모든 숙련도 10% 감소' + (lostOO.length ? ', 온리원 소멸' : ''));
+      this.log(ch, '쓰러졌다. Lv ' + lost.level + '에서 1로 돌아가고, 가진 물건과 오르를 모두 잃고, 숙련도가 10% 줄었다.' + (lostOO.length ? ' 온리원 유물도 잃었다.' : ''));
     }
     ch.raidProtectUsed = ch.raidProtectUsed || false;
     this.send(ch.id, { t: 'dead', protect: protect, by: m ? m.name : '환경', lostOO: lostOO });
@@ -720,10 +720,10 @@ O.handlers = (function () {
   };
   H._appraise = function (ch, npc, self) {
     var it = [ch.equip.weapon].concat(ch.inv).find(function (x) { return x && x.onlyOne && x.sealed; });
-    if (!it) return this.toast(ch.id, '감정할 봉인 아이템이 없다.', 'info');
-    var fee = self ? 0 : 200; if (ch.or < fee) return this.toast(ch.id, '감정 수수료 200 Or', 'bad');
+    if (!it) return this.toast(ch.id, '감정할 물건이 없다.', 'info');
+    var fee = self ? 0 : 200; if (ch.or < fee) return this.toast(ch.id, '감정료 200 오르가 모자라다.', 'bad');
     ch.or -= fee; it.sealed = false;
-    this.toast(ch.id, C.items['oo_' + it.onlyOne].name + '의 봉인이 풀렸다! 고유 기믹 발현.', 'rare');
+    this.toast(ch.id, C.items['oo_' + it.onlyOne].name + '의 봉인이 풀렸다! 유물의 힘이 깨어났다.', 'rare');
     this.refresh(ch);
   };
 
@@ -773,11 +773,11 @@ O.handlers = (function () {
     ch.inbox = ch.inbox || [];
     if (m.do === 'take') {
       var p = ch.inbox[m.idx]; if (!p) return;
-      if (p.item && !this.give(ch, p.item.id, p.item.n || 1, p.item)) return this.toast(ch.id, '인벤토리가 가득 찼다.', 'bad');
+      if (p.item && !this.give(ch, p.item.id, p.item.n || 1, p.item)) return this.toast(ch.id, '가방이 가득 찼다.', 'bad');
       ch.or += p.or || 0; ch.inbox.splice(m.idx, 1); return this.pushChar(ch);
     }
     if (m.do !== 'send') return;
-    if (ch.job !== 'postman') return this.toast(ch.id, '원격 배송은 우체부만 할 수 있다.', 'bad');
+    if (ch.job !== 'postman') return this.toast(ch.id, '편지와 소포는 우체부만 부칠 수 있다.', 'bad');
     var self = this, name = String(m.to || '').trim();
     var t = Object.keys(this.state.chars).map(function (k) { return self.state.chars[k]; }).find(function (c) { return c.name === name; });
     if (!t || t === ch) return this.toast(ch.id, '받는 사람을 찾을 수 없다.', 'bad');
@@ -796,11 +796,11 @@ O.handlers = (function () {
     t.inbox.push(post);
     this.addCounter(ch, 'mail_sent', 1);
     this.lifeAction(ch, { base: 60, grade: 2, why: '원격 배송' });
-    this.toast(ch.id, t.name + '에게 우편을 보냈다.', 'good'); this.toast(t.id, ch.name + '에게서 우편이 도착했다. (가방 › 우편)', 'good');
+    this.toast(ch.id, t.name + '에게 우편을 보냈다.', 'good'); this.toast(t.id, ch.name + '에게서 우편이 왔다. 가방에서 열어 보자.', 'good');
     this.pushChar(ch); this.pushChar(t);
   };
   H.mailbox = function (ch, m) { // postman's registered mailbox: safe from death
-    if (ch.job !== 'postman') return this.toast(ch.id, '우체부 전용 특수 등기 우편함', 'bad');
+    if (ch.job !== 'postman') return this.toast(ch.id, '등기 우편함은 우체부만 쓸 수 있다.', 'bad');
     ch.mailbox = ch.mailbox || [];
     if (m.do === 'store') { var it = inv(ch, m.idx); if (!it || it.onlyOne) return; ch.mailbox.push(it); ch.inv.splice(m.idx, 1); }
     if (m.do === 'take') { var it2 = ch.mailbox[m.idx]; if (!it2) return; ch.inv.push(it2); ch.mailbox.splice(m.idx, 1); }

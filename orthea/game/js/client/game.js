@@ -36,15 +36,14 @@ O.game = (function () {
     var site = O.siteServer, saved = session(); // site: this page's own server (Cloudflare build), where an account follows the player to any browser
     try { url = localStorage.getItem('orthea.server') || ''; code = localStorage.getItem('orthea.lastRoom') || ''; } catch (e) { /* no storage */ }
     document.getElementById('title').className = 'open';
-    document.getElementById('title').innerHTML = '<div class="tbox"><h1>오르테아 <small>Orthea — A World Beyond Limits</small></h1>' +
-      '<p class="sub">정해진 정답이 없는 자유도 중심의 2D 횡스크롤 MMORPG</p>' +
-      (site ? '<div class="row"><input id="aid" maxlength="16" placeholder="아이디" autocomplete="username" value="' + (saved.id || '') + '"><input id="apw" type="password" maxlength="64" placeholder="' + (saved.token ? '비밀번호 (저장된 로그인은 비워 둬도 됨)' : '비밀번호') + '" autocomplete="current-password"><button class="btn" id="b-pw" aria-label="비밀번호 보기">보기</button></div>' +
-        '<div class="row"><button class="btn big" id="b-login">로그인</button><button class="btn" id="b-signup">새 계정 만들기</button></div>' : '') +
-      '<div class="row"><button class="btn big" id="b-off">오프라인 플레이</button><button class="btn big" id="b-host">방 만들기</button></div>' +
-      (site ? '' : '<div class="row"><input id="code" maxlength="5" placeholder="친구의 방 코드" value="' + code + '"><button class="btn big" id="b-join">방 참가</button></div>') + // the site is https, so friends join a room by its invite link; builds without a link (APK) still need the code box
-      (site ? '' : '<div class="row"><input id="srv" placeholder="ws://서버주소:8080" value="' + url + '"><button class="btn" id="b-on">서버 접속</button></div>') +
-      '<p id="tmsg" class="small"></p>' +
-      '<p class="small dim">' + (site ? '로그인: 캐릭터가 서버에 저장되어 어느 브라우저·기기에서든 이어서 한다. ' : '') + '방 만들기: 내 월드를 열고 ' + (site ? '초대 링크' : '코드') + '를 친구에게 보내면 끝 (설치·서버 필요 없음, 방장은 게임 화면을 켜 둔다). ' + (site ? '' : '방 참가: 친구에게 받은 코드를 넣는다. ') + '오프라인: 이 기기에 월드가 저장되고, 여관에서 AI 모험가를 고용해 파티를 꾸릴 수 있다.' + (site ? '' : ' 서버 접속: orthea/server를 실행한 서버.') + '</p></div>';
+    document.getElementById('title').innerHTML = '<div class="tbox"><img class="logo" alt="오르테아" src="' + O.UIART.art.logo + '">' +
+      (site ? '<div class="login"><div class="line"><input id="aid" maxlength="16" placeholder="아이디" autocomplete="username" value="' + (saved.id || '') + '"></div>' +
+        '<div class="line"><input id="apw" type="password" maxlength="64" placeholder="' + (saved.token ? '비밀번호 (이어서 하려면 비워 두세요)' : '비밀번호') + '" autocomplete="current-password"><button class="btn" id="b-pw" aria-label="비밀번호 보기">보기</button></div>' +
+        '<div class="line"><button class="btn big" id="b-login">로그인</button><button class="btn" id="b-signup">새 계정 만들기</button></div></div>' : '') +
+      '<div class="menu"><button id="b-off">혼자 하기</button><button id="b-host">방 만들기</button></div>' +
+      (site ? '' : '<div class="login"><div class="line"><input id="code" maxlength="5" placeholder="친구의 방 코드" value="' + code + '"><button class="btn" id="b-join">방 참가</button></div>' + // the site is https, so friends join a room by its invite link; builds without a link (APK) still need the code box
+        '<div class="line"><input id="srv" placeholder="ws://서버주소:8080" value="' + url + '"><button class="btn" id="b-on">서버 접속</button></div></div>') +
+      '<p id="tmsg"></p><p class="hint">' + (site ? '로그인하면 어느 기기에서든 이어서 할 수 있어요.<br>방을 만들면 초대 링크로 친구를 부를 수 있어요.' : '방을 만들면 다섯 글자 코드로 친구를 부를 수 있어요.') + '</p></div>';
     document.getElementById('b-off').onclick = function () { connect(new O.net.Local()); };
     document.getElementById('b-host').onclick = function () { var net = new O.net.Local(); connect(net); net.host(roomState); };
     if (!site) document.getElementById('b-join').onclick = function () { join(document.getElementById('code').value); };
@@ -76,7 +75,7 @@ O.game = (function () {
   }
   function account(first) {
     var net;
-    try { net = new O.net.Remote(O.siteServer, function (s) { if (G.net === net && (s === 'close' || s === 'error')) note('서버 연결 ' + (s === 'close' ? '종료' : '오류') + ' — 다시 로그인해 주세요', 'bad'); }); } catch (e) { return note('서버 연결 오류', 'bad'); }
+    try { net = new O.net.Remote(O.siteServer, function (s) { if (G.net === net && (s === 'close' || s === 'error')) note('서버 연결 ' + (s === 'close' ? '종료' : '오류') + '. 다시 로그인해 주세요', 'bad'); }); } catch (e) { return note('서버 연결 오류', 'bad'); }
     first.old = net.key; // this browser's characters from before accounts move into the account
     note(first.create ? '계정 만드는 중…' : '로그인 중…');
     connect(net, first);
@@ -89,7 +88,7 @@ O.game = (function () {
   // connection trouble shows where the player is looking: in the title box while it is open (the HUD is hidden then)
   function note(text, kind) {
     var el = document.getElementById('tmsg');
-    if (el && document.getElementById('title').className === 'open') { el.textContent = text; el.className = 'small ' + (kind || ''); } else UI.toast(text, kind);
+    if (el && document.getElementById('title').className === 'open') { el.textContent = text; el.className = kind || ''; } else UI.toast(text, kind);
   }
   function join(code) {
     code = code.trim().toUpperCase();
@@ -98,15 +97,15 @@ O.game = (function () {
     note('방 ' + code + ' 찾는 중…');
     var net = new O.net.Room(code, function (s) {
       if (G.net !== net) return; // a room we already left
-      if (s === 'missing') note('방 ' + code + '을(를) 찾지 못했다 — 코드가 맞는지, 방장이 게임을 켜 뒀는지 확인', 'bad');
-      else if (s === 'close' || s === 'error') note(s === 'close' ? '방 연결이 끊겼다 (방장이 나갔을 수 있다)' : '방 연결 오류 — 인터넷 연결 확인', 'bad');
+      if (s === 'missing') note(code + ' 방을 찾지 못했어요. 코드가 맞는지, 방장이 게임을 켜 두었는지 확인해 주세요.', 'bad');
+      else if (s === 'close' || s === 'error') note(s === 'close' ? '방 연결이 끊겼어요. 방장이 나갔을 수 있어요.' : '방에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.', 'bad');
     });
     connect(net);
   }
   function roomState(s, why) { // the host's side; the HUD badge shows the code, head count and status
     if (s === 'join') UI.toast('친구가 들어왔다 (' + (G.net.peers + 1) + '명)', 'good');
     else if (s === 'leave') UI.toast('친구가 나갔다', 'info');
-    else if (s === 'error') note('방 열기 실패 (' + why + ') — 인터넷 연결 확인. 혼자서는 계속 할 수 있다', 'bad');
+    else if (s === 'error') note('방을 열지 못했어요 (' + why + '). 인터넷 연결을 확인해 주세요. 혼자서는 계속할 수 있어요.', 'bad');
   }
   function connect(net, first) {
     if (G.net) G.net.close();
@@ -115,20 +114,22 @@ O.game = (function () {
     G.awaitChars = true;
   }
   function charSelect(list) {
-    var h = '<div class="tbox"><h2>캐릭터 선택</h2>' + (G.net && G.net.code ? '<p class="gold">방 코드 <b>' + G.net.code + '</b> — 친구에게 알려 주면 바로 들어온다</p>' : '') +
-      (G.account ? '<p class="small">계정 <b>' + G.account + '</b> · 어느 브라우저에서든 이 아이디로 로그인하면 같은 캐릭터 <button class="btn tiny" id="b-logout">로그아웃</button></p>' : '') + '<p id="tmsg" class="small"></p>';
-    list.forEach(function (c) { h += '<div class="li"><span><b>' + c.name + '</b> Lv ' + c.level + ' · ' + c.job + ' · ' + c.sub + '</span><button class="btn" data-join="' + c.id + '">입장</button><button class="btn warn tiny" data-del="' + c.id + '">삭제</button></div>'; });
-    h += '<h3>새 모험가</h3><div class="row"><input id="cname" maxlength="12" placeholder="이름"><select id="cskin"><option value="0">피부 1</option><option value="1">피부 2</option><option value="2">피부 3</option><option value="3">피부 4</option></select>' +
-      '<select id="chair"><option value="0">흑발</option><option value="1">갈색</option><option value="2">금발</option><option value="3">은발</option><option value="4">적발</option><option value="5">청발</option></select>' +
-      '<button class="btn big" id="b-new">생성</button></div><p class="small dim">모험가(무직)로 시작한다. 레벨 제한 없이 모든 대륙에 진입할 수 있지만, 사망 시 매우 무거운 페널티가 있다.</p>' +
-      '<button class="btn" id="b-back">뒤로</button></div>';
-    var el = document.getElementById('title'); el.innerHTML = h; el.className = 'open';
+    var P = O.sprites.PEOPLE, neu = { skin: 0, hair: 0, color: Math.floor(Math.random() * 8) }, el = document.getElementById('title'), h = '<div class="tbox wide">';
+    function swatches(k, name) { return '<div class="line"><span>' + name + '</span>' + P[k].map(function (c, i) { return '<button class="sw' + (i ? '' : ' on') + '" data-k="' + k + '" data-i="' + i + '" style="--c:' + c + '" aria-label="' + name + ' ' + (i + 1) + '"></button>'; }).join('') + '</div>'; }
+    function figure() { return UI.stand(UI.look(neu), 2); }
+    if (G.net && G.net.code) h += '<p class="gold">방 코드는 <b>' + G.net.code + '</b>예요. 친구에게 알려 주면 바로 들어와요.</p>';
+    if (list.length) h += '<div class="heroes">' + list.map(function (c) {
+      return '<div class="pick">' + UI.stand(UI.look(c.look, c.jid, c.equip), 2, UI.idle(c.jid)) + '<div class="ttl">' + UI.esc(c.name) + '</div><div>Lv ' + c.level + ' ' + c.job + '</div><div class="dim">' + c.sub + '</div>' +
+        '<button class="btn big" data-join="' + c.id + '">시작</button><button class="btn warn tiny del" data-del="' + c.id + '" aria-label="' + UI.esc(c.name) + ' 삭제">삭제</button></div>'; }).join('') + '</div>';
+    h += '<div class="new"><div id="cfig">' + figure() + '</div><div><h3>새 모험가</h3><div class="line"><input id="cname" maxlength="12" placeholder="이름" aria-label="이름"></div>' + swatches('skin', '피부') + swatches('hair', '머리') +
+      '<button class="btn big" id="b-new">만들기</button></div></div><p id="tmsg"></p><div class="foot"><button class="btn" id="b-back">처음 화면으로</button>' + (G.account ? '<button class="btn" id="b-logout">' + UI.esc(G.account) + ' 로그아웃</button>' : '') + '</div></div>';
+    el.innerHTML = h; el.className = 'open';
     Array.prototype.forEach.call(el.querySelectorAll('[data-join]'), function (b) { b.onclick = function () { G.send({ op: 'join', id: b.getAttribute('data-join') }); }; });
     Array.prototype.forEach.call(el.querySelectorAll('[data-del]'), function (b) { b.onclick = function () { if (confirm('삭제할까요?')) G.send({ op: 'deleteChar', id: b.getAttribute('data-del') }); }; });
-    document.getElementById('b-new').onclick = function () {
-      var n = document.getElementById('cname').value.trim() || '모험가';
-      G.send({ op: 'create', name: n, look: { skin: +document.getElementById('cskin').value, hair: +document.getElementById('chair').value, color: Math.floor(Math.random() * 8) } });
-    };
+    Array.prototype.forEach.call(el.querySelectorAll('.sw'), function (b) {
+      b.onclick = function () { b.parentNode.querySelector('.on').classList.remove('on'); b.classList.add('on'); neu[b.getAttribute('data-k')] = +b.getAttribute('data-i'); document.getElementById('cfig').innerHTML = figure(); };
+    });
+    document.getElementById('b-new').onclick = function () { G.send({ op: 'create', name: document.getElementById('cname').value.trim() || '모험가', look: neu }); };
     document.getElementById('b-back').onclick = G.toTitle; // also closes the room or connection
     if (G.account) document.getElementById('b-logout').onclick = function () { G.send({ op: 'logout' }); onAccount({ drop: true }); G.toTitle(); };
   }
@@ -150,7 +151,7 @@ O.game = (function () {
       case 'admin': var ad = G.admin || {}, af = ad.form || {}; if (m.info) af.admchar = m.info.id; // the server answers with this character (the first one at the start)
         G.admin = { chars: m.chars || ad.chars, info: m.chars ? m.info : ad.info, msg: m.msg, why: m.why, form: af };
         if (!ad.go) UI.openPanel('admin'); else if (m.why) UI.toast(m.why, 'bad'); break; // a map-tab trip: the move itself is the answer, only a refusal needs words
-      case 'welcome': G.char = m.char; G.registry = m.registry; G.awaitChars = false; G.running = true; document.getElementById('title').className = ''; UI.toast(G.net.code ? '방 ' + G.net.code + ' 열림 — 오른쪽 위를 눌러 친구에게 공유' : G.offline ? '오프라인 월드에 입장했다.' : '온라인 월드에 입장했다.', 'good'); break;
+      case 'welcome': G.char = m.char; G.registry = m.registry; G.awaitChars = false; G.running = true; document.getElementById('title').className = ''; UI.toast(G.net.code ? G.net.code + ' 방을 열었다. 오른쪽 위를 눌러 친구를 부르자.' : G.offline ? '혼자 하는 월드에 들어왔다.' : '온라인 월드에 들어왔다.', 'good'); break;
       case 'char': var off = G.char && G.char.offer; G.char = m.char; if (!off && m.char.offer && !UI.isOpen()) UI.offer(m.char.offer); UI.refresh(); break;
       case 'map': enterMap(m); break;
       case 'nodes': G.nodes = m.list; break;
@@ -159,7 +160,7 @@ O.game = (function () {
       case 'msg': if (O.pfx && m.kind === 'level') O.pfx.news('level'); if (!m.quiet) UI.toast(m.text, m.kind); break;
       case 'exp': if (G.me) R.text(G.me.x, G.me.y - 2.2, '+' + U.fmt(m.v) + ' EXP', '#c0ffa0', 9, 1.2); break;
       case 'rep': UI.log((m.delta > 0 ? '+' : '') + m.delta + ' ' + m.name + ' 평판 (' + (m.why || '') + ')', m.delta > 0 ? 'good' : 'bad'); break;
-      case 'loot': O.audio.play('coin'); UI.log(m.or ? '+' + m.or + ' Or' : '획득: ' + (O.content.items[m.item] || { name: m.item }).name + (m.n > 1 ? ' ×' + m.n : ''), 'info'); break;
+      case 'loot': O.audio.play('coin'); UI.log(m.or ? '+' + m.or + ' 오르' : '획득: ' + (O.content.items[m.item] || { name: m.item }).name + (m.n > 1 ? ' ×' + m.n : ''), 'info'); break;
       case 'dlg': UI.dialog(m); break;
       case 'ui': UI.service(m); break;
       case 'offer': UI.offer(m.offer); O.audio.play('rare'); break;
@@ -202,7 +203,7 @@ O.game = (function () {
       case 'heal': R.text(e.x, e.y, '+' + U.fmt(e.v), '#70ff90', 10); break;
       case 'hurt':
         if (e.id === meId && G.me) {
-          R.text(e.x, e.y, e.just ? 'JUST GUARD!' : e.guard ? '가드 ' + U.fmt(e.v) : '-' + U.fmt(e.v), e.just ? '#80d0ff' : e.guard ? '#a0c0ff' : '#ff5050', e.just ? 12 : 11);
+          R.text(e.x, e.y, e.just ? '완벽한 가드!' : e.guard ? '가드 ' + U.fmt(e.v) : '-' + U.fmt(e.v), e.just ? '#80d0ff' : e.guard ? '#a0c0ff' : '#ff5050', e.just ? 12 : 11);
           if (e.kb) O.physics.knock(G.me, e.dir, e.kb);
           if (e.just) G.counterUntil = G.t + 0.6; // the next swing becomes a riposte
           var front = e.dir === -G.me.facing; // knocked away from a foe it faces
@@ -219,8 +220,8 @@ O.game = (function () {
         break;
       case 'kill': { var km = findMon(e.id); R.kill(e.id); R.burst(e.x, e.y - 0.6, '#ffe0a0', 8, 5); if (km && (km.boss || km.b)) { R.shake(4, 0.35); R.punch(0.05, 0.8, 0.25); R.ink(); G.hitstop = Math.max(G.hitstop, 0.25); } O.audio.play('kill'); break; }
       case 'combo': R.text(e.x, e.y - 0.6, e.name + '! ' + e.eng.toUpperCase() + ' ' + U.fmt(e.dmg), e.color, 16, 1.6); R.ring(e.x, e.y + 0.4, 4, e.color); G.hitstop = Math.max(G.hitstop, e.hitstop || 0.075); R.shake(3, 0.25); R.punch(0.04, 0.7, 0.15); if (e.by === meId) R.ink(); O.audio.play('combo'); break;
-      case 'primer': var mon = findMon(e.id); if (mon) R.text(mon.x, mon.y - mon.h - 0.4, '◎ ' + e.k, R.PRIMER_COL[e.k] || '#fff', 9, 1); G.primers[e.id] = { k: e.k, t0: G.t, win: e.win || 6 }; break;
-      case 'rhythm': if (e.ids.indexOf(meId) >= 0) { G.rhythm = { t0: G.t, period: e.period, until: G.t + e.dur }; UI.toast('리듬 신호: 링이 닫히는 순간 기폭하면 공명!', 'good'); } break;
+      case 'primer': var mon = findMon(e.id); if (mon) R.text(mon.x, mon.y - mon.h - 0.4, e.k, R.PRIMER_COL[e.k] || '#fff', 9, 1); G.primers[e.id] = { k: e.k, t0: G.t, win: e.win || 6 }; break;
+      case 'rhythm': if (e.ids.indexOf(meId) >= 0) { G.rhythm = { t0: G.t, period: e.period, until: G.t + e.dur }; UI.toast('고리가 닫히는 순간 콤보를 터뜨리면 공명한다!', 'good'); } break;
       case 'fx':
         R.fxAlpha = e.id && e.id !== meId && /^(aoe|zone|slash|power)$/.test(e.k) ? G.settings.partyFx / 100 : 1;
         if (/^(aoe|zone|slash|slam)$/.test(e.k) && O.skillfx.event(e, R.fxAlpha, weaponOf(e.id))) { if (e.k === 'slam') R.shake(3, 0.25); } // pixel-art skill effects
@@ -238,7 +239,7 @@ O.game = (function () {
         else R.burst(e.x, e.y - 0.5, '#ffffff', 8, 3);
         R.fxAlpha = 1;
         break;
-      case 'tele': if (e.k === 'wipe') UI.toast('⚠ 전멸기 전조! 회피(무적 프레임)·보호막을 준비하라!', 'bad'); break;
+      case 'tele': if (e.k === 'wipe') UI.toast('치명적인 공격이 온다! 구르거나 막아라!', 'bad'); break;
       case 'cast': { // the skill's own motion: cast phases over the sim's cast time, release + recovery after it
         var sc = { skill: e.skill, t0: G.t, cast: e.dur || 0, rec: recOf(e.skill) }; sc.until = G.t + sc.cast + sc.rec;
         if (e.id === meId) { G.poses.cast = G.t + Math.max(0.25, e.dur || 0.25); G.poses.skill = sc; } else G.avAnim[e.id] = sc;
@@ -254,7 +255,7 @@ O.game = (function () {
           G.avAnim[e.id] = { anim: O.rig.attackAnim(e.w, oj.family, so.n, oj.tier, G.t < (so.counterUntil || 0)), t0: G.t, until: G.t + sd, dur: sd }; so.counterUntil = 0; }
         break;
       }
-      case 'pstatus': if (e.id === meId) { UI.toast('상태이상: ' + e.k, 'bad'); G.pst[e.k] = G.t + (e.dur || 1); } break;
+      case 'pstatus': if (e.id === meId) { UI.toast(e.k + '에 걸렸다.', 'bad'); G.pst[e.k] = G.t + (e.dur || 1); } break;
     }
   }
   function findMon(id) { var list = G.inst ? G.inst.monsters : (G.mirror ? G.mirror.mons : []); return list.find(function (m) { return m.id === id; }); }
@@ -265,7 +266,7 @@ O.game = (function () {
     var s = skillById[id], fx = SP.get(s);
     if ((G.cds[id] || 0) > G.t) return;
     var av = myAv();
-    if (av && (av.end < fx.cost.END || av.mp < fx.cost.MP)) { UI.toast(av.end < fx.cost.END ? 'END 부족' : 'MP 부족', 'bad'); return; }
+    if (av && (av.end < fx.cost.END || av.mp < fx.cost.MP)) { UI.toast(av.end < fx.cost.END ? '지구력이 모자라다.' : 'MP가 모자라다.', 'bad'); return; }
     var startX = G.me.x;
     // client owns movement: dashes / back-steps / blinks move the local body, server checks hits along the path
     if (fx.dash && !fx.projectile) {
@@ -331,7 +332,7 @@ O.game = (function () {
   };
   G.importSave = function () {
     var i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json';
-    i.onchange = function () { var f = i.files[0]; if (!f) return; var r = new FileReader(); r.onload = function () { try { JSON.parse(r.result); localStorage.setItem(O.net.KEY, r.result); UI.toast('가져왔다. 타이틀로 돌아가 다시 시작한다.', 'good'); G.toTitle(); } catch (e) { UI.toast('잘못된 세이브 파일', 'bad'); } }; r.readAsText(f); };
+    i.onchange = function () { var f = i.files[0]; if (!f) return; var r = new FileReader(); r.onload = function () { try { JSON.parse(r.result); localStorage.setItem(O.net.KEY, r.result); UI.toast('기록을 가져왔다. 처음 화면으로 돌아간다.', 'good'); G.toTitle(); } catch (e) { UI.toast('오르테아 기록 파일이 아니다.', 'bad'); } }; r.readAsText(f); };
     i.click();
   };
 

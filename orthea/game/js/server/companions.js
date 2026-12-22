@@ -34,9 +34,9 @@ O.companions = (function () {
   function hire(world, ch, m) {
     var sub = O.DATA.world.subregions.find(function (s) { return s.id === ch.sub; });
     if (sub.kind !== 'safe') return world.toast(ch.id, '용병은 마을 여관에서만 고용할 수 있다.', 'bad');
-    if ((ch.companions || []).length >= CAP) return world.toast(ch.id, '파티 정원(6인)이 가득 찼다. 레이드(8인)는 궁극 보스 지역에서 확장된다.', 'bad');
+    if ((ch.companions || []).length >= CAP) return world.toast(ch.id, '파티가 여섯 명으로 가득 찼다. 궁극 보스가 있는 곳에서는 여덟 명까지 함께한다.', 'bad');
     var cost = 20 + ch.level * 2;
-    if (ch.or < cost) return world.toast(ch.id, '고용비 ' + cost + ' Or 필요', 'bad');
+    if (ch.or < cost) return world.toast(ch.id, '고용비 ' + cost + ' 오르가 모자라다.', 'bad');
     ch.or -= cost;
     var fams = J.families.filter(function (f) { return f.kind === 'combat'; });
     var fam = m.family ? fams.find(function (f) { return f.id === m.family; }) : fams[Math.floor(Math.random() * fams.length)];
@@ -44,7 +44,7 @@ O.companions = (function () {
     var cands = J.jobs.filter(function (j) { return j.family === fam.id && j.tier === tier; });
     var job = cands[Math.floor(Math.random() * cands.length)];
     var cp = add(world, ch, job);
-    world.toast(ch.id, cp.name + ' (' + job.name + ', Lv ' + cp.level + ') 고용! (−' + cost + ' Or)', 'good');
+    world.toast(ch.id, cp.name + ' (' + job.name + ', Lv ' + cp.level + ') 고용! (−' + cost + ' 오르)', 'good');
     world.refresh(ch);
   }
   function dismiss(world, ch, id) {
@@ -64,7 +64,7 @@ O.companions = (function () {
   function died(world, inst, av) {
     var ch = world.state.chars[av.owner];
     if (ch && ch.escort && ch.escort.cp === av.id) return O.civic.escortFailed(world, ch);
-    if (ch) world.toast(ch.id, av.name + '이(가) 쓰러졌다. 30초 후 복귀한다.', 'bad');
+    if (ch) world.toast(ch.id, av.name + '이(가) 쓰러졌다. 30초 뒤에 돌아온다.', 'bad');
     inst.later(30, function () { if (inst.avatars[av.id]) { av.dead = false; av.hp = av.st.maxHP * 0.5; var o = inst.avatars[av.owner]; if (o) { av.x = o.x - 1; av.y = o.y; } } });
   }
   function sync(av, owner, on) { // the owner's numbers on the bot's own sheet; redone only when the owner's sheet changes (world.refresh builds a new one)

@@ -193,15 +193,15 @@ export class OrtheaWorld extends DurableObject {
         O.handlers._switchJob.call(w, ch, job, 'admin');
         what = '직업 「' + def.name + '」';
       } else if (m.item === 'or' || m.item === 'points') { // money, or unspent stat points
-        if (take) { got = Math.min(n, ch[m.item]); if (!got) return fail(ch.name + '에게 ' + (m.item === 'or' ? 'Or가' : '스탯 포인트가') + ' 없어요'); ch[m.item] -= got; }
+        if (take) { got = Math.min(n, ch[m.item]); if (!got) return fail(ch.name + '에게 ' + (m.item === 'or' ? '오르가' : '스탯 포인트가') + ' 없어요'); ch[m.item] -= got; }
         else ch[m.item] += n;
-        what = got.toLocaleString() + (m.item === 'or' ? ' Or' : ' 스탯 포인트');
+        what = got.toLocaleString() + (m.item === 'or' ? ' 오르' : ' 스탯 포인트');
       } else if (m.item === 'level' && take) { // straight down: stats, points and skills stay as they are
         const lv = ch.level;
         if (lv <= 1) return fail(ch.name + '은(는) 이미 레벨 1이에요');
         ch.level = Math.max(1, lv - n); ch.exp = 0; got = lv - ch.level;
         w.refresh(ch);
-        what = '레벨 -' + got + ' (Lv ' + lv + ' → ' + ch.level + ')'; msg = ch.name + ' — ' + what;
+        what = '레벨 -' + got + ' (Lv ' + lv + ' → ' + ch.level + ')'; msg = ch.name + ': ' + what;
       } else if (!take && (m.item === 'level' || m.item === 'exp')) {
         // through the game's own level-up (stat points, job offers, a full heal when online)
         const max = T.maxLevel, lv = ch.level;
@@ -281,7 +281,7 @@ export class OrtheaWorld extends DurableObject {
       if (!pot.includes(hp) || !pot.includes(mp)) return fail('포션 먹는 때는 ' + pot.join('·') + '% 중에서 골라 주세요 (0은 안 먹음)');
       ch.botCfg = { sync: m.sync === '1' ? 1 : 0, skill: m.skill, hp, mp };
       const line = (k, v) => k + (v ? ' ' + v + '% 아래' : ' 안 먹음');
-      what = '봇 설정 — 스펙 ' + (ch.botCfg.sync ? '캐릭터와 같게' : '각자') + ' · 스킬 ' + modes[m.skill] + ' · 포션 ' + line('HP', hp) + ', ' + line('MP', mp);
+      what = '봇 설정 (스펙 ' + (ch.botCfg.sync ? '캐릭터와 같게' : '각자') + ', 스킬 ' + modes[m.skill] + ', 포션 ' + line('HP', hp) + ' ' + line('MP', mp) + ')';
     } else if (m.do === 'rename') {
       const name = typeof m.name === 'string' ? m.name.trim().slice(0, 12) : ''; // the game's own name length
       if (!name) return fail('새 이름을 써 주세요');
@@ -307,8 +307,8 @@ export class OrtheaWorld extends DurableObject {
         const ex = O.rep.stageInfo(3).min, had = O.rep.fac(ch, g.faction);
         if (had < ex) O.rep.change(ch, { fac: g.faction }, ex - had, { noZeroSum: true });
         reg[g.id] = ch.id; ch.guardianPower = g.power; ch.powerCdUntil = 0; ch.titles = [g.title].concat(ch.titles.filter((t) => t !== g.title));
-        what = '수호신 대리인 「' + g.title + '」 (' + g.name + ')' + (had < ex ? ' · ' + O.DATA.world.factions.find((f) => f.id === g.faction).name + ' 평판 ' + ex.toLocaleString() : '') +
-          (prev ? ' · ' + prev.name + '은(는) 자격을 잃음' : '');
+        what = '수호신 대리인 「' + g.title + '」 (' + g.name + ')' + (had < ex ? ', ' + O.DATA.world.factions.find((f) => f.id === g.faction).name + ' 평판 ' + ex.toLocaleString() : '') +
+          (prev ? ', ' + prev.name + '은(는) 자격을 잃음' : '');
       } else what = '수호신 대리인 「' + mine.title + '」 해제';
       w.refresh(ch);
     } else if (m.do === 'heal') {
@@ -352,7 +352,7 @@ export class OrtheaWorld extends DurableObject {
     w.toast(ch.id, word[1] + what, word[2]);
     w.pushChar(ch);
     w.save();
-    send({ ok: true, msg: msg || ch.name + ' — ' + what });
+    send({ ok: true, msg: msg || ch.name + ': ' + what });
   }
   // closes every connection whose world session matches, after telling it why; returns how many
   adminKick(match, why) {

@@ -108,7 +108,7 @@ O.combat = (function () {
     if (onBeat && rh.bard && (av.rhythmIcd || 0) <= now) { // bard chord: resonance S 0.6 + MP/END 8 (icd 2 s)
       av.rhythmIcd = now + 2; dmg += S.damage(A, 0.6, R);
       av.mp = Math.min(av.st.maxMP, av.mp + 8); av.end = Math.min(av.st.maxEND, av.end + 8);
-      inst.emit({ t: 'fx', k: 'mark', x: m.x, y: m.y - m.h - 0.6, txt: '♪ 공명' });
+      inst.emit({ t: 'fx', k: 'mark', x: m.x, y: m.y - m.h - 0.6, txt: '공명!' });
     }
     if (c.id === 'meltdown' && m.eco === 'heavy') dmg *= 1.5;
     if (c.id === 'purify' && (m.eco === 'undead' || m.eco === 'night')) dmg *= 1.4;

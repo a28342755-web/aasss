@@ -158,6 +158,16 @@ var ICONSHADE = (function () {
       else if (rec.pattern === 'speckle' && h % 9 === 0) out[i] = m[Math.max(0, tone[i] - 1)];
     }
   }
-  return { N: N, K: K, S: S, PAL: PAL, rampFrom: rampFrom, analyze: analyze, render: render, edt: edt, label: label };
+  var bx = null, sx = null;
+  function pen(n) { var c = document.createElement('canvas'); c.width = c.height = n; return c.getContext('2d', { willReadFrequently: true }); }
+  function raster(d, fit) { // the paths of one 512 px icon: fit its box into the middle fit/24 (22) of the cell, 8x supersampled
+    bx = bx || pen(512); sx = sx || pen(S); bx.clearRect(0, 0, 512, 512); bx.fillStyle = '#fff'; d.forEach(function (q) { bx.fill(new Path2D(q)); });
+    var P = bx.getImageData(0, 0, 512, 512).data, x0 = 512, y0 = 512, x1 = -1, y1 = -1, i, y;
+    for (y = 0; y < 512; y++) for (i = 0; i < 512; i++) if (P[(y * 512 + i) * 4 + 3] > 127) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    var bw = x1 - x0 + 1, bh = y1 - y0 + 1, s = S * (fit || 22) / 24 / Math.max(bw, bh);
+    sx.setTransform(1, 0, 0, 1, 0, 0); sx.clearRect(0, 0, S, S); sx.setTransform(s, 0, 0, s, (S - bw * s) / 2 - x0 * s, (S - bh * s) / 2 - y0 * s); sx.fillStyle = '#fff'; d.forEach(function (q) { sx.fill(new Path2D(q)); });
+    var D = sx.getImageData(0, 0, S, S).data, a = new Uint8Array(S * S); for (i = 0; i < S * S; i++) a[i] = D[i * 4 + 3]; return a;
+  }
+  return { N: N, K: K, S: S, PAL: PAL, rampFrom: rampFrom, analyze: analyze, render: render, raster: raster, edt: edt, label: label };
 })();
 if (typeof module !== 'undefined') module.exports = ICONSHADE;

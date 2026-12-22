@@ -957,33 +957,7 @@ O.sprites = (function () {
     return c;
   }
 
-  // ---- generated art (tools/gen_art.py). Each image ships as a script holding a PNG data URI, listed in O.ART
-  // (assets/index.js): a data URI never taints the canvas, also when the Android app runs from file://. Getters return null
-  // until the image has loaded, or for good if it was never generated, and callers then keep the procedural art.
-  var imgs = {};
-  function img(key) {
-    if (!(key in imgs)) {
-      imgs[key] = null;
-      if (typeof document === 'undefined' || !(O.ART && O.ART[key])) return null;
-      var sc = document.createElement('script');
-      function use() {
-        var data = O.ARTDATA && O.ARTDATA[key], im = new Image();
-        if (!data) { imgs[key] = false; return; }
-        delete O.ARTDATA[key];
-        im.onload = function () { imgs[key] = im; };
-        im.onerror = function () { imgs[key] = false; };
-        im.src = data;
-      }
-      if (O.ARTDATA && O.ARTDATA[key]) { use(); return null; } // already in the page (tools/make_preview.js bundles every pack)
-      sc.onload = function () { use(); sc.remove(); };
-      sc.onerror = function () { imgs[key] = false; };
-      sc.src = 'assets/pack/' + key.replace('/', '_') + '.js';
-      document.head.appendChild(sc);
-    }
-    return imgs[key] || null;
-  }
-  return { iconV: function () { return art.v; }, PX: PX, SC: SC, rimLight: rimLight, sctx: sctx, lookFor: lookFor, jobLook: jobLook, npcLook: npcLook, avatarSprite: avatarSprite, silhouette: silhouette, sceneRim: sceneRim, realmOf: realmOf, monster: monster, tile: tile, parallax: parallax, tintLayer: tintLayer, LW: LW, LH: LH, snap: snap, itemIcon: itemIcon,
-    img: img,
+  return { iconV: function () { return art.v; }, PEOPLE: { skin: SKIN, hair: HAIR }, PX: PX, SC: SC, rimLight: rimLight, sctx: sctx, lookFor: lookFor, jobLook: jobLook, npcLook: npcLook, avatarSprite: avatarSprite, silhouette: silhouette, sceneRim: sceneRim, realmOf: realmOf, monster: monster, tile: tile, parallax: parallax, tintLayer: tintLayer, LW: LW, LH: LH, snap: snap, itemIcon: itemIcon,
     decor: decor, DECOR: DECOR, glow: glow, vignette: vignette, station: station, portal: portal, mix: mix, rgba: rgba,
     nodeIcon: nodeIcon, THEME: THEME, shade: shade, FAM_COLOR: FAM_COLOR, canvas: canvas, outline: outline, rgb: rgb, near: near };
 })();

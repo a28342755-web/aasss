@@ -56,8 +56,6 @@ O.render = (function () {
   var vines = [];
   function setMap(map) {
     mapRef = map;
-    (map.sub.monsters || []).forEach(function (id) { S.img('mon/' + id); }); // and this area's monster sprites and portraits
-    O.DATA.world.npcs.forEach(function (n) { if (n.sub === map.sub.id) S.img('npc/' + n.id); });
     var theme = map.sub.theme, dec = S.DECOR[theme] || S.DECOR.plains, r = O.util.rng(O.util.hash(map.id + ':decor'));
     vines = [];
     var vc = /forest|swamp|jungle|grove|marsh|bog/.test(theme) ? ['#2c6440', '#5c9e56'] : /cave|ruin|dwarf|necro|deep|crystal|mine/.test(theme) ? ['#3c4a36', '#6a7a4a'] : null;
@@ -243,7 +241,7 @@ O.render = (function () {
   function title(t) {
     if (!cv) return;
     var st = { time: t, dt: 0.016, daylight: 0.08, clock: { phase: 'night' } }, sub = { theme: 'plains', realm: 'erdeon' };
-    cam.x = t * 14; cam.y = 0;
+    cam.x = t * 14; cam.y = 0; tx.setTransform(1, 0, 0, 1, 0, 0); tx.clearRect(0, 0, tv.width, tv.height); // no names left over from the world
     cx.drawImage(bgCv, 0, 0); // keep the last frame under the redraw (no flash)
     var cx0 = cx; cx = bgx; backdropLights(st, backdrop(st, sub, Math.round(VH * 0.85))); cx = cx0;
     cx.drawImage(bgCv, 0, 0);
@@ -660,26 +658,37 @@ O.render = (function () {
   }
 
   // ---------------- text overlay ----------------
+  // pixel text with a dark outline, kept as a picture: n device px to a font pixel (Galmuri 11 is drawn on a 12 px grid, so other sizes would blur)
+  var tags = {}, tagN = 0, placed = [];
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { tags = {}; }); // drawn before the font came
+  function tag(s, c, n, bold) {
+    var k = s + c + n + (bold || ''), t = tags[k], g, f = (bold ? 'bold ' : '') + 12 * n + 'px "Galmuri11","Noto Sans KR",sans-serif'; if (t) return t;
+    if (++tagN > 300) { tags = {}; tagN = 1; }
+    t = tags[k] = document.createElement('canvas'); g = t.getContext('2d'); g.font = f; t.width = Math.ceil(g.measureText(s).width) + 2 * n; t.height = 16 * n;
+    g.font = f; g.textBaseline = 'alphabetic'; g.fillStyle = '#07090e';
+    [[0, 1], [2, 1], [1, 0], [1, 2], [2, 2]].forEach(function (d) { g.fillText(s, d[0] * n, (11 + d[1]) * n); });
+    g.fillStyle = c; g.fillText(s, n, 12 * n); return t;
+  }
+  function label(s, x, y, c) { // names that would cover each other are stacked upwards
+    var n = Math.max(1, Math.round(dpr)), t = tag(s, c, n), i, q; x = Math.round(x - t.width / 2); y = Math.round(y - t.height);
+    for (i = 0; i < placed.length; i++) { q = placed[i]; if (x < q[0] + q[2] && q[0] < x + t.width && y < q[1] + t.height - 2 * n && q[1] < y + t.height - 2 * n) { y = q[1] - t.height + 2 * n; i = -1; } }
+    placed.push([x, y, t.width]); tx.drawImage(t, x, y);
+  }
   function drawText(st, dt) {
-    tx.setTransform(1, 0, 0, 1, 0, 0); tx.clearRect(0, 0, tv.width, tv.height);
+    tx.setTransform(1, 0, 0, 1, 0, 0); tx.clearRect(0, 0, tv.width, tv.height); tx.imageSmoothingEnabled = false; placed = [];
     var k = tv.width / VW;
-    tx.textAlign = 'center'; tx.textBaseline = 'bottom';
-    var Z = 10 * k * TS / 2.2;
-    (st.npcs || []).forEach(function (n) { var x = sx(n.x), y = sy(n.y) - 52; if (x < -40 || x > VW + 40) return; label(n.def.name, x * k, y * k, '#ffe9a8', Z); });
-    (st.avatars || []).forEach(function (a) { var x = sx(a.x), y = sy(a.y) - 52; label((a.title || a.tl ? '«' + (a.title || a.tl) + '» ' : '') + (a.name || a.n), x * k, y * k, a.companion || a.cp ? '#a0e0ff' : '#ffffff', Z); });
-    if (st.me) label(st.me.name, sx(st.me.x) * k, (sy(st.me.y) - 52) * k, '#b0ffb0', Z);
-    (st.monsters || []).forEach(function (m) { if (m.dead || m.d) return; var g = m.grade || m.g; if (g >= 3 || m.boss || m.b) label((m.title ? m.title + ' ' : '') + (m.name || m.n) + ' [G' + g + ']', sx(m.x) * k, (sy(m.y) - m.h * PX - 14) * k, g >= 4 ? '#ffb347' : '#ff9090', Z); });
-    mapRef.portals.forEach(function (p, i) { var x = sx(p.x); if (x < -60 || x > VW + 60 || (p.secret && !(st.secretOk || [])[i])) return; label('▲ ' + p.label, x * k, (sy(p.y) - 52) * k, p.transport ? '#ffd860' : '#9fe7ff', Z * 0.9); });
-    mapRef.stations.forEach(function (s) { var x = sx(s.x); if (x < -60 || x > VW + 60) return; label(STATION_NAME[s.type] || s.type, x * k, (sy(s.y) - (s.type === 'campfire' ? 30 : 58)) * k, '#fff', Z * 0.9); });
-    if (st.nearLabel) label(st.nearLabel, sx(st.me.x) * k, (sy(st.me.y) - 68) * k, '#ffff80', Z);
+    if (st.me) label(st.me.name, sx(st.me.x) * k, (sy(st.me.y) - 52) * k, '#b8e89a');
+    if (st.nearLabel) label(st.nearLabel, sx(st.me.x) * k, (sy(st.me.y) - 68) * k, '#ffd36b');
+    (st.npcs || []).forEach(function (n) { var x = sx(n.x), y = sy(n.y) - 52; if (x < -40 || x > VW + 40) return; label(n.def.name, x * k, y * k, '#fff0a8'); });
+    (st.avatars || []).forEach(function (a) { var x = sx(a.x), y = sy(a.y) - 52; if (x < -60 || x > VW + 60) return; label((a.title || a.tl ? '«' + (a.title || a.tl) + '» ' : '') + (a.name || a.n), x * k, y * k, a.companion || a.cp ? '#9fd0ff' : '#f4f7fa'); });
+    (st.monsters || []).forEach(function (m) { if (m.dead || m.d) return; var g = m.grade || m.g; if (g >= 3 || m.boss || m.b) label((m.title ? m.title + ' ' : '') + (m.name || m.n) + ' G' + g, sx(m.x) * k, (sy(m.y) - m.h * PX - 14) * k, g >= 4 ? '#ffb24a' : '#ff9a8a'); });
+    mapRef.portals.forEach(function (p, i) { var x = sx(p.x); if (x < -60 || x > VW + 60 || (p.secret && !(st.secretOk || [])[i])) return; label('▲ ' + p.label, x * k, (sy(p.y) - 52) * k, p.transport ? '#ffd36b' : '#bff8ff'); });
+    mapRef.stations.forEach(function (s) { var x = sx(s.x); if (x < -60 || x > VW + 60) return; label(STATION_NAME[s.type] || s.type, x * k, (sy(s.y) - (s.type === 'campfire' ? 30 : 58)) * k, '#d6dee7'); });
     texts = texts.filter(function (t) { t.life -= dt; return t.life > 0; });
     texts.forEach(function (t) {
       t.y += t.vy * dt; t.x += t.vx * dt; t.vy *= Math.exp(-dt * 3);
-      var age = t.t0 - t.life, pop = 1 + 0.7 * Math.max(0, 1 - age / 0.12);
-      tx.globalAlpha = Math.min(1, t.life / t.t0 * 2);
-      tx.font = 'bold ' + Math.round(t.z * k * TS * pop) + 'px "DungGeunMo","Galmuri11",monospace,sans-serif';
-      tx.lineWidth = 3 * k * TS / 2.2; tx.strokeStyle = '#140a14'; tx.strokeText(t.s, sx(t.x) * k, sy(t.y) * k);
-      tx.fillStyle = t.c; tx.fillText(t.s, sx(t.x) * k, sy(t.y) * k);
+      var age = t.t0 - t.life, pop = age < 0.05 ? 2 : age < 0.1 ? 1.5 : 1, i = tag(t.s, t.c, Math.max(1, Math.round(t.z * k / 8)), 1), w = i.width * pop, h = i.height * pop;
+      tx.globalAlpha = Math.min(1, t.life / t.t0 * 2); tx.drawImage(i, Math.round(sx(t.x) * k - w / 2), Math.round(sy(t.y) * k - h), w, h);
     });
     tx.globalAlpha = 1;
     drawCutin(st, k); drawSkillcut(st, k);
@@ -718,7 +727,7 @@ O.render = (function () {
     tx.save(); tx.translate(bx + dw / 2 + (1 - io) * 200, y0 + h + sl * 0.5 - dh); tx.scale(-1, 1); // faces the caption
     [[-2, 0], [2, 0], [0, -2], [0, 2]].forEach(function (o) { tx.drawImage(cut.sil, o[0], o[1], dw, dh); });
     tx.drawImage(cut.spr, 0, 0, dw, dh); tx.restore();
-    var ti = m.title || (O.monsters.byId[m.species || m.sp] || {}).title, title = (ti ? ti + '  ·  ' : '') + 'G' + g, name = m.name || m.n || '', bh = 52, cx0 = 40 + (io - 1) * 260, cy0 = y0 + h * 0.36; // caption box (online snapshots carry no title, so it comes from the species table)
+    var ti = m.title || (O.monsters.byId[m.species || m.sp] || {}).title, title = (ti ? ti + '  ' : '') + 'G' + g, name = m.name || m.n || '', bh = 52, cx0 = 40 + (io - 1) * 260, cy0 = y0 + h * 0.36; // caption box (online snapshots carry no title, so it comes from the species table)
     tx.font = font(11); var tw = tx.measureText(title).width; tx.font = font(22); var bw = Math.max(tw, tx.measureText(name).width) + 28;
     tx.fillStyle = paper; tx.fillRect(cx0, cy0, bw, bh); tx.lineWidth = 2; tx.strokeStyle = ink0; tx.strokeRect(cx0, cy0, bw, bh);
     tx.fillStyle = acc; tx.fillRect(cx0 - 6, cy0 + 6, 6, bh - 12);
@@ -752,11 +761,6 @@ O.render = (function () {
     tx.restore();
   }
   var STATION_NAME = { inn: '여관', shop: '잡화점', bank: '은행', board: '공공 의뢰 게시판', altar: '전향 의식 제단', workbench: '작업대', forge: '대장간', auction: '경매장', house: '하우징', campfire: '야영 모닥불' };
-  function label(s, x, y, c, z) {
-    tx.font = Math.round(z * 2.2) + 'px "DungGeunMo","Galmuri11",monospace,sans-serif';
-    tx.lineWidth = Math.max(2, z * 0.6); tx.strokeStyle = 'rgba(10,6,14,0.85)'; tx.strokeText(s, x, y); tx.fillStyle = c; tx.fillText(s, x, y);
-  }
-
   // ---------------- weather ----------------
   function drawWeather(st, dt) {
     var sub = mapRef.sub, c = st.clock || {}, kind = null;

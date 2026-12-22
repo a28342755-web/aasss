@@ -1305,6 +1305,6 @@ O.skillfx = (function () {
   function clear() { E = []; P = []; GL.length = 0; LI.length = 0; REP = {}; PEND = {}; DIM.a = DIM.n = 0; }
   // cosmetic code must never break the game: on an error it logs once and switches itself off (render falls back)
   function guard(f) { return function (a, b, c) { if (off) return false; try { return f(a, b, c); } catch (err) { off = true; CH = 0; AL = 1; HD = 0; if (window.console) console.error('skillfx off:', err); return false; } }; }
-  return { cast: guard(cast), event: guard(event), back: guard(back), front: guard(front), lights: guard(lights), clear: clear, info: info, on: function () { return !off; },
+  return { cast: guard(cast), event: guard(event), back: guard(back), front: guard(front), lights: guard(lights), clear: clear, info: info, ramps: function () { return RH; }, on: function () { return !off; },
     stats: function () { var f = [], i; for (i = 0; i < E.length; i++) if (E[i].fin) f.push(E[i].fin); else if (E[i].f === fxEmblem) f.push('@'); return { fx: E.length, parts: P.length, fin: f }; } };
 })();

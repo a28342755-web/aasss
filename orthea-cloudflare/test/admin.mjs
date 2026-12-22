@@ -52,8 +52,8 @@ assert.deepEqual([row.name, row.acct, row.on], ['받는이', id, true], 'list sh
 const give = async (item, n, char = cid) => { a.send({ op: 'admin', do: 'give', char, item, n }); return a.next('admin'); };
 
 let r = await give('or', 1500);
-assert.ok(r.ok && /1,500 Or/.test(r.msg), JSON.stringify(r));
-assert.match((await p.next('msg', (m) => /관리자 선물/.test(m.text))).text, /1,500 Or/, 'the player is told');
+assert.ok(r.ok && /1,500 오르/.test(r.msg), JSON.stringify(r));
+assert.match((await p.next('msg', (m) => /관리자 선물/.test(m.text))).text, /1,500 오르/, 'the player is told');
 const c1 = (await p.next('char', (m) => m.char.or === or0 + 1500)).char;
 
 // EXP and levels: exact amounts, through the game's own level-up (stat points), capped at the game's max level
@@ -139,7 +139,7 @@ const bw = await q2.next('welcome'), back = bw.char;
 assert.equal(back.or, qw.char.or + 77, 'offline Or kept');
 assert.equal(back.job, 'squire', 'offline job kept');
 assert.equal(back.sub, 'r2_6', 'offline move kept');
-assert.ok(back.journal.some((j) => /관리자 지급: 77 Or/.test(j.text)), 'journal says so');
+assert.ok(back.journal.some((j) => /관리자 지급: 77 오르/.test(j.text)), 'journal says so');
 if (oo) {
   assert.equal(count(back, 'oo_' + oo), 1, 'exactly one copy');
   assert.equal(bw.registry.onlyOne[oo].held, true, 'registered as held');
@@ -153,12 +153,12 @@ assert.match((await act({ do: 'nope' })).why, /모르는 관리자 명령/);
 
 // take: only what they have
 r = await act({ do: 'take', item: 'or', n: 100 });
-assert.ok(r.ok && r.msg.includes('100 Or 회수'), r.msg);
-assert.match((await p.next('msg', (m) => /관리자가 가져감/.test(m.text))).text, /100 Or/, 'the player is told');
+assert.ok(r.ok && r.msg.includes('100 오르 회수'), r.msg);
+assert.match((await p.next('msg', (m) => /관리자가 가져감/.test(m.text))).text, /100 오르/, 'the player is told');
 r = await act({ do: 'take', item: 'or', n: 1e9 });
 assert.ok(r.ok && r.msg.includes('가진 만큼만') && r.info.or === 0, r.msg);
 const pt = r.info.points, hide = r.info.bag.mat_hide;
-assert.match((await act({ do: 'take', item: 'or', n: 1 })).why, /Or가 없어요/);
+assert.match((await act({ do: 'take', item: 'or', n: 1 })).why, /오르가 없어요/);
 assert.equal((await act({ do: 'give', item: 'points', n: 5 })).info.points, pt + 5);
 assert.equal((await act({ do: 'take', item: 'points', n: 7 })).info.points, pt - 2);
 assert.equal((await act({ do: 'take', item: 'mat_hide', n: 50 })).info.bag.mat_hide, hide - 50);
@@ -242,13 +242,13 @@ assert.ok(r.info.botCfg === null && two, 'no settings yet');
 const vit0 = r.info.stats.VIT; await act({ do: 'stat', stat: 'VIT', n: 400 }); // a sturdier character, so its HP differs from the bots' own
 await p.next('snap', (m) => { const s = mh(m); return s.length === 2 && s.every((same) => !same); }); // their own spec at first
 r = await act({ do: 'botcfg', sync: '1', skill: 'often', hp: '50', mp: '30' });
-assert.ok(r.ok && r.msg.includes('봇 설정 — 스펙 캐릭터와 같게 · 스킬 쿨마다 바로 · 포션 HP 50% 아래, MP 30% 아래'), r.msg);
+assert.ok(r.ok && r.msg.includes('봇 설정 (스펙 캐릭터와 같게, 스킬 쿨마다 바로, 포션 HP 50% 아래 MP 30% 아래)'), r.msg);
 assert.deepEqual(r.info.botCfg, { sync: 1, skill: 'often', hp: 50, mp: 30 });
 await p.next('snap', (m) => { const s = mh(m); return s.length === 2 && s.every(Boolean); }); // synced in the live map
 for (const [m, why] of [[{ skill: 'nope' }, /스킬 쓰는 때/], [{ skill: '__proto__' }, /스킬 쓰는 때/], [{ hp: '45' }, /포션 먹는 때/], [{ mp: 'x' }, /포션 먹는 때/], [{ hp: undefined }, /포션 먹는 때/]])
   assert.match((await act({ do: 'botcfg', sync: '1', skill: 'boss', hp: '70', mp: '0', ...m })).why, why, JSON.stringify(m));
 r = await act({ do: 'botcfg', sync: '0', skill: 'some', hp: '0', mp: '0' });
-assert.ok(r.ok && r.msg.includes('스펙 각자 · 스킬 가끔 (기본) · 포션 HP 안 먹음, MP 안 먹음') && r.info.botCfg.sync === 0, r.msg);
+assert.ok(r.ok && r.msg.includes('스펙 각자, 스킬 가끔 (기본), 포션 HP 안 먹음 MP 안 먹음') && r.info.botCfg.sync === 0, r.msg);
 await p.next('snap', (m) => { const s = mh(m); return s.length === 2 && s.every((same) => !same); }); // their own again
 assert.ok((await act({ do: 'stat', stat: 'VIT', n: vit0 })).ok, 'VIT back');
 for (const [m, why] of [[{ do: 'bot', job: 'nope', n: 1 }, /전투 직업만/], [{ do: 'bot', job: farmer, n: 1 }, /전투 직업만/], [{ do: 'bot', job: '__proto__', n: 1 }, /전투 직업만/],

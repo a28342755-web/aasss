@@ -63,7 +63,7 @@ O.serverHooks = function (world) {
           if (m.raid) world.addCounter(ch, 'raid_kill', 1);
           O.handlers._questKill.call(world, ch, m);
           if (/타락|블라이트|섀도우 우드/.test(m.name) && sub.realm === 'erdeon') world.addCounter(ch, 'eco_restore', 1);
-          if (m.name === '트레저 미믹' && (ch.counters.mimic_hit || 0) >= 3) { ch.flags.mimic_capture = 1; world.toast(ch.id, '트레저 미믹을 포획했다!', 'rare'); }
+          if (m.name === '트레저 미믹' && (ch.counters.mimic_hit || 0) >= 3) { ch.flags.mimic_capture = 1; world.toast(ch.id, '트레저 미믹을 붙잡았다!', 'rare'); }
           if (a.hp < a.st.maxHP * 0.4) O.prog.addAS(ch, 'T02', 'lowHpKill', inst.time);
           world.checkDiscovery(ch);
         });
@@ -104,7 +104,7 @@ O.serverHooks = function (world) {
       if (tag) O.prog.addAS(ch, tag[0], tag[1], inst.time, m.id);
       if (hit.kb) O.prog.addAS(ch, 'T02', 'knockback', inst.time, m.id);
       var w = ch.equip.weapon;
-      if (w && !hit.proc && !hit.summon && O.econ.wear(w, 'hit')) { if (w.dur === Math.floor(w.maxDur * 0.2)) world.toast(ch.id, '무기 내구도 경고 (20% 이하)', 'bad'); world.refresh(ch); }
+      if (w && !hit.proc && !hit.summon && O.econ.wear(w, 'hit')) { if (w.dur === Math.floor(w.maxDur * 0.2)) world.toast(ch.id, '무기가 곧 망가질 것 같다. 고쳐야 한다.', 'bad'); world.refresh(ch); }
       av.rage = Math.min(100, (av.rage || 0) + 2);
       av.ki = Math.min(100, (av.ki || 0) + 1);
     },
@@ -157,7 +157,7 @@ O.serverHooks = function (world) {
       var ch = chOf(av);
       if (!ch) return false;
       if (d.or) { ch.or += d.or; world.send(ch.id, { t: 'loot', or: d.or }); world.pushChar(ch); return true; }
-      if (!world.give(ch, d.item, d.n, d.inst)) { if (!d.warned) { world.toast(ch.id, '인벤토리가 가득 찼다.', 'bad'); d.warned = 1; } return false; }
+      if (!world.give(ch, d.item, d.n, d.inst)) { if (!d.warned) { world.toast(ch.id, '가방이 가득 찼다.', 'bad'); d.warned = 1; } return false; }
       if (d.item === 'mat_automaton_scrap') { ch.collect.mat_automaton_scrap = (ch.collect.mat_automaton_scrap || 0) + 1; world.checkDiscovery(ch); }
       world.send(ch.id, { t: 'loot', item: d.item, n: d.n, grade: d.inst && d.inst.grade });
       world.pushChar(ch);
@@ -190,7 +190,7 @@ O.serverHooks = function (world) {
       }
       if (skill.id === 'jongleur.a3' && inst.sub.kind === 'safe') { // 거리 기예: 팁 1~8 Or, 마을당 인게임 하루 3회, 치안 불만도 완화
         var tk = 'tips:' + inst.sub.id + '@' + Math.floor(now / T.time.dayMs);
-        if ((ch.flags[tk] || 0) < 3) { ch.flags[tk] = (ch.flags[tk] || 0) + 1; var tip = 1 + Math.floor(Math.random() * 8); ch.or += tip; world.toast(ch.id, '관중이 팁 ' + tip + ' Or를 던졌다!', 'good'); }
+        if ((ch.flags[tk] || 0) < 3) { ch.flags[tk] = (ch.flags[tk] || 0) + 1; var tip = 1 + Math.floor(Math.random() * 8); ch.or += tip; world.toast(ch.id, '관중이 팁 ' + tip + ' 오르를 던졌다!', 'good'); }
         world.state.security[inst.sub.region] = Math.min(100, (world.state.security[inst.sub.region] || 50) + 2);
         world.addCounter(ch, 'popularity', 1); world.pushChar(ch);
       }
@@ -199,14 +199,14 @@ O.serverHooks = function (world) {
         tgt.fallImmuneUntil = inst.time + 3; tgt.buffs.push({ key: 'moveSpd', v: 20, until: inst.time + 3, src: skill.id });
       }
       if (skill.id === 'tycoon.a1') world.send(ch.id, { t: 'ui', kind: 'house', data: O.handlers._houseInfo.call(world, ch) });
-      if (skill.id === 'tycoon.a2') { world.state.tycoonTax = world.state.tycoonTax || {}; var due = world.state.tycoonTax[ch.id] || 0; world.state.tycoonTax[ch.id] = 0; ch.or += due; world.toast(ch.id, '상업세 정산: +' + due + ' Or', due ? 'good' : 'info'); world.pushChar(ch); }
-      if (skill.id === 'tycoon.a3') { var hs = ch.house && O.mapgen.build(ch.house.sub || ch.sub).sub; (world.state.prosper = world.state.prosper || {})[(hs || inst.sub).region] = now + 1800000; world.toast(ch.id, '자본 투하: 30분간 상업지구 제작 대성공 +1.5%p · 유동 인구 +25%', 'good'); }
-      if (skill.id === 'cartographer.a2') inst.alliesNear(av, 20).forEach(function (a) { var c2 = chOf(a); if (c2) { c2.shortcutPass = now + 15000; world.toast(c2.id, '비밀 숏컷 임시 출입구가 열렸다! (15초)', 'good'); world.pushChar(c2); } });
+      if (skill.id === 'tycoon.a2') { world.state.tycoonTax = world.state.tycoonTax || {}; var due = world.state.tycoonTax[ch.id] || 0; world.state.tycoonTax[ch.id] = 0; ch.or += due; world.toast(ch.id, due ? '상업세 ' + due + ' 오르를 거두었다.' : '아직 거둘 상업세가 없다.', due ? 'good' : 'info'); world.pushChar(ch); }
+      if (skill.id === 'tycoon.a3') { var hs = ch.house && O.mapgen.build(ch.house.sub || ch.sub).sub; (world.state.prosper = world.state.prosper || {})[(hs || inst.sub).region] = now + 1800000; world.toast(ch.id, '상업지구에 돈이 돈다! 30분 동안 걸작이 더 잘 나오고 사람도 더 모인다.', 'good'); }
+      if (skill.id === 'cartographer.a2') inst.alliesNear(av, 20).forEach(function (a) { var c2 = chOf(a); if (c2) { c2.shortcutPass = now + 15000; world.toast(c2.id, '비밀 지름길이 15초 동안 열렸다!', 'good'); world.pushChar(c2); } });
       if (skill.id === 'constable.a1') { // 수배범 추적망: wanted outlaws in this region + wanted players online
         var reg = inst.sub.region, seen = [];
-        for (var id in world.instances) { var o = world.instances[id]; if (o.sub.region === reg) o.monsters.forEach(function (m) { if (m.wanted && !m.dead) seen.push(m.name + ' @' + o.sub.name); }); }
-        for (var k in world.state.chars) { var w = world.state.chars[k]; if (w !== ch && world.sessionOf(w.id) && O.civic.worstStage(w) <= -3) seen.push(w.name + ' @' + O.mapgen.build(w.sub).sub.name); }
-        world.toast(ch.id, seen.length ? '[수배범 추적망] ' + seen.join(' · ') : '[수배범 추적망] 관할 내 수배범 없음', 'rumor');
+        for (var id in world.instances) { var o = world.instances[id]; if (o.sub.region === reg) o.monsters.forEach(function (m) { if (m.wanted && !m.dead) seen.push(m.name + ' (' + o.sub.name + ')'); }); }
+        for (var k in world.state.chars) { var w = world.state.chars[k]; if (w !== ch && world.sessionOf(w.id) && O.civic.worstStage(w) <= -3) seen.push(w.name + ' (' + O.mapgen.build(w.sub).sub.name + ')'); }
+        world.toast(ch.id, seen.length ? '수배범이 있는 곳: ' + seen.join(', ') : '이 고장에는 수배범이 없다.', 'rumor');
       }
     }
   };
