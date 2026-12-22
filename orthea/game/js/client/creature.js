@@ -54,6 +54,10 @@ O.creature = O.part('O.creature=', function () {
   function px(x, X, Y, col) { decal(Math.round(X), Math.round(Y), col); }
   function lit(X, Y, col) { X = Math.round(X); Y = Math.round(Y); decal(X, Y, col); X += G.ox; Y += G.oy; if (X >= 0 && Y >= 0 && X < G.w && Y < G.h) G.d[Y * G.w + X] |= 1 << 24; } // light, not matter: no contour round it
   // the crescent a heavy blow leaves in the air: from angle a0 to a1 round C, sharp at its tail, widest near the head
+  // what a thrust leaves behind its point p: a sliver L px long, thickest (w) a quarter of the way back, white at the core
+  function streak(p, a, L, w, cols) {
+    var c = Math.cos(a), s = Math.sin(a), k, j, hw; for (k = 0; k < L; k += 0.7) { var q = k / L; hw = Math.max(0.4, w / 2 * (q < 0.25 ? 0.2 + q * 3.2 : (1 - q) / 0.75)); for (j = -hw; j <= hw; j += 0.7) lit(p[0] - c * k - s * j, p[1] - s * k + c * j, cols[Math.min(cols.length - 1, Math.floor((Math.abs(j) / hw * 0.5 + q * 0.75) * cols.length))]); }
+  }
   function slash(C, r, a0, a1, w, cols) {
     var x0 = Math.floor(C[0] - r - 1), x1 = Math.ceil(C[0] + r + 1), y0 = Math.floor(C[1] - r - 1), y1 = Math.ceil(C[1] + r + 1), da = a1 - a0;
     for (var Y = y0; Y <= y1; Y++) for (var X = x0; X <= x1; X++) {
@@ -4362,7 +4366,7 @@ O.creature = O.part('O.creature=', function () {
     folk: [], draw: DRAW, ramp: ramp, finish: finish, lined: lined, shade: function (c, a) { return S().shade(c, a); }, FUR: FUR, SKIN: SKIN, GLOSS: GLOSS, METAL: METAL, GOO: GOO, GLOW: GLOW, STONE: STONE,
     form: form, fold: fold, groove: groove, patch: patch, bone: bone, sub: sub, frame: qframe, mass: function () { return LAST; }, coat: function (M, t) { G.tex[matId(M)] = t; return M; },
     blob: blob, tube: tube, box: box, poly: poly, hewn: hewn, CUT: CUT, rc: rc, px: px, Z: Z, sep: function (on) { SEP = !!on; }, blink: function () { return BLINK; }, topAt: topAt, onMass: onMass, tuft: tuft, shard: shard,
-    ik: ik, step: step, atkK: atkK, mix: mix, dst: dst, ang: ang2, line: gline, bolt: gbolt, smear: smear, slash: slash, lit: lit, dust: dust, speed: speed, puff: puff, hash: qhash, bez: bez, flame: flame, spec: spec, front: function (d) { ZB = G.zmax + (d || 3); }, level: function (z) { ZB = z || 0; }, top: function () { return G.zmax; }
+    ik: ik, step: step, atkK: atkK, mix: mix, dst: dst, ang: ang2, line: gline, bolt: gbolt, smear: smear, slash: slash, streak: streak, lit: lit, dust: dust, speed: speed, puff: puff, hash: qhash, bez: bez, flame: flame, spec: spec, front: function (d) { ZB = G.zmax + (d || 3); }, level: function (z) { ZB = z || 0; }, top: function () { return G.zmax; }
   };
   return { sprite: sprite, spec: spec, count: count, NF: NF, clay: clay, kit: kit };
 });

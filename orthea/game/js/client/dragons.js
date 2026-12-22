@@ -3,7 +3,7 @@
 O.part('', function () {
   var K = O.creature.kit, B0 = K.body, C = B0.cut, A = B0.air, Q4 = B0.four, Q5 = B0.coil, form = K.form, fold = K.fold, groove = K.groove, patch = K.patch, sub = K.sub, ramp = K.ramp, fin = B0.fin, eye = B0.eye, rock = C.rock, shard = C.shard, glow = C.glow, tongue = A.tongue, wave = A.wave, soft = A.soft, fire = A.fire, strip = Q4.strip, curve = Q4.curve, ridges = Q4.ridges, dim = Q4.dim, scaly = Q5.scaly, along = Q5.along, out = Q5.out, snake = Q5.snake, bez = Q5.bez, lin = Q5.lin, fang = Q5.fang, sin = Math.sin, cos = Math.cos, PI = Math.PI, F3 = null;
   function aloft(W, H, anim, i, n, o) {
-    var B = Q4.stand(W, H, anim, i, n, o), s = B.go ? 2 : 1;
+    var B = Q4.stand(W, H, anim, i, n, o), s = B.go ? 2 : o.beats || 1;
     B.beat = function (lag) { var v = 0.2 + 0.82 * cos(B.t * s - (lag || 0)); v = B.val(v, 1.06 - (lag || 0) * 0.1, -0.72 + (lag || 0) * 0.3); if (B.hurt) v = 0.55 - B.hurt * 0.3; return Math.abs(v) < 0.25 ? (v < 0 ? -0.25 : 0.25) : v; }; // the flat instant of the stroke is skipped
     if (!B.up && !B.hit && !B.hurt) { B.y += cos(B.t * s + 0.9) * (o.heave || 2) * B.u; B.T = K.frame(B.x, B.y, B.pitch + (B.go ? o.tilt || 0.2 : 0)); } return B;
   }
@@ -11,7 +11,7 @@ O.part('', function () {
   // o: s size, M arm, W skin, D its folds, CL claws, sp the bones (SPAN), torn: bites out of the trailing edge
   function wing(B, F, x, y, far, o) {
     var S = o.sp || SPAN, z = o.s || 1, u = B.u, s0 = B.beat(far ? 0.25 : 0), s1 = B.beat(far ? 0.75 : 0.5), k; if (!far) K.Z(1);
-    function P(q, s) { return [x + q[0] * z * (0.86 + 0.14 * Math.abs(s)), y - q[1] * z * s + q[0] * z * 0.12]; } function T2(p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }
+    function P(q, s) { return [x + q[0] * z * (0.86 + 0.14 * Math.abs(s)) - q[1] * z * s * (S.sweep || 0), y - q[1] * z * s + q[0] * z * 0.12]; } function T2(p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }
     var sh = [x, y], el = P(S.e, s0), wr = P(S.w, s0), tp = S.tips.map(function (q) { return P(q, s1); }), at = P(S.att, s0 * 0.4), e = tp.concat([at]), d = T2(sh) + ', ' + T2(el) + ', ' + T2(wr) + '!', M = far ? o.MF || o.M : o.M, WM = far ? o.WF || o.D : o.W;
     for (k = 0; k < e.length; k++) { d += ', ' + T2(e[k]) + '!'; if (k < e.length - 1) { var m = K.mix(e[k], e[k + 1], 0.5), c = K.mix(m, wr, o.torn && k % 2 ? 0.34 : 0.2); d += ', ' + T2(c); } } form(F, d, WM, { own: true, k: 0.35 });
     for (k = 0; k < tp.length; k++) { var nx = K.mix(K.mix(e[k], e[k + 1], 0.5), wr, 0.2); patch(F, T2(wr) + ', ' + T2(e[k]) + ', ' + T2(nx), { tone: 1 }); var v = K.mix(e[k], e[k + 1], 0.62); groove(F, T2(K.mix(wr, v, 0.3)) + ', ' + T2(K.mix(wr, v, 0.72)), 1.4, 1.4); } patch(F, T2(sh) + ', ' + T2(el) + ', ' + T2(wr) + ', ' + T2(K.mix(wr, at, 0.4)) + ', ' + T2(at), { tone: 1 });
@@ -24,6 +24,7 @@ O.part('', function () {
     form(F, Q4.sc('-3 -2, 3 -2, 5 4, 3 9, -3 9, -5 4', w[2] / 5, 1), M, { own: true }); [[-3.4, 0.35], [0, 0], [3.6, -0.35]].forEach(function (t) { form(sub(F, t[0] * w[2] / 5 * u, 6 * u, t[1]), Q4.sc('-1.8 -1, 1.8 -1, 1.6 5, 0 12!, -2 5', w[2] / 5, w[2] / 5), o.CL, { own: true, k: 0.8 }); });
     form(F2, Q4.sc('-6 -2, 5 -2, 4.6 4, 3 10, -3 10, -5 4', w[1] / 5, l[1] / 10), M, { own: true, up: 1 }); form(F1, Q4.sc('-8 -4, 6 -6, 10 -1, 8 5, 4 11, -4 11, -8 5', w[0] / 9, l[0] / 10), M, { own: !!o.own, up: 1, lift: [far ? 0 : 0.6, 2, l[0]] }); if (!far) K.Z(0);
   }
+  B0.sky = { aloft: aloft, wing: wing };
   function horn(N, p, w, M, rg) { form(N, strip(p, w, 1), M, { own: true }); if (rg) ridges(N, p, w, 1, rg, 1.6); }
   function gust(B, x) { if (B.over) K.speed(0, B.T(x * B.u, 0)[0], B.T(x * B.u, 0)[1], 40 * B.u, 16 * B.u); }
   var D = {}, KIND = [[/레서 드래곤/, 'lesser'], [/드레이크/, 'drake'], [/와이번/, 'wyvern'], [/디멘션 드래곤/, 'rift'], [/천상룡/, 'lyre']];

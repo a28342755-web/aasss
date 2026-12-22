@@ -55,7 +55,7 @@ O.part('', function () {
     form(F, d || -w + ' -3!, ' + w + ' -3!, ' + w * 0.9 + ' ' + (-l + w * 2) + '!, 0 ' + -l + '!, ' + -w * 0.9 + ' ' + (-l + w * 2) + '!', M, { own: true, bev: 1.2 }); if (!d && w * u > 1.6) groove(F, '0 -5, 0 ' + -l * 0.7, 1.6, 1.2);
     if (GD) form(F, '-5.4 -4.6!, 5.4 -4.6!, 5 -1.8!, -5 -1.8!', GD, { own: true }); return F;
   }
-  function streak(p, a, l, w, cols) { var L = l * u, k, j; for (k = 0; k < L; k++) { var hw = w * u * (0.15 + 0.85 * k / L) * 0.5; for (j = -hw; j <= hw; j++) K.lit(p[0] - cos(a) * k - sin(a) * j, p[1] - sin(a) * k + cos(a) * j, cols[Math.min(cols.length - 1, Math.floor(k / L * cols.length))]); } } // what a thrust leaves behind its point p
+  function streak(p, a, l, w, cols) { K.streak(p, a, l * u, w * u, cols); }
   function sweep(B, c, p, back, w, cols) { K.slash(c, K.dst(c, p), K.ang(c, p) - back, K.ang(c, p) + 0.06, w * u, cols); }
   var WHITE = ['#ffffff', '#e8eef6', '#b4c0d4', '#7c88a4'], COLD = ['#ffffff', '#d4fff8', '#7fe0dc', '#3a8a9a'], BLOOD = ['#ffffff', '#ffc4b0', '#f0503c', '#8a1c30'], GOLDEN = ['#ffffff', '#fff2b8', '#ffc94a', '#c07a2a'], BRUTAL = ['#ffffff', '#f4ead0', '#d8b48a', '#8a6248'];
   B0.folk = { lock: lock, hem: hem, cape: cape, robe: robe, body: body, leg: leg, arm: arm, face: face, at: at, haft: haft, blade: blade, streak: streak, sweep: sweep, WHITE: WHITE, COLD: COLD, BLOOD: BLOOD, GOLDEN: GOLDEN, BRUTAL: BRUTAL, THIGH: THIGH, SHIN: SHIN, FOOT: FOOT, UP: UP, FO: FO };

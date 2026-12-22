@@ -19,26 +19,27 @@ O.part('', function () {
   }
   function wing(B, F, x, y, far, o) { // o: s size, sp bones, M quills (or a list of them, one per feather), T their tips, C coverts, A the arm
     var S = o.sp || EAGLE, z = o.s || 1, s0 = B.beat(far ? 0.3 : 0), s1 = B.beat(far ? 0.9 : 0.6), n = S.n, k, j, L = o.F && far ? o.F : o; if (!far) K.Z(1);
-    function P(p, s) { return [x + p[0] * z * (0.86 + 0.14 * Math.abs(s)), y - p[1] * z * s + p[0] * z * 0.12]; }
+    function P(p, s) { return [x + p[0] * z * (0.86 + 0.14 * Math.abs(s)) - p[1] * z * s * (S.sweep || 0), y - p[1] * z * s + p[0] * z * 0.12]; }
     var J = [[0, 0], S.e, S.w, S.h], B2 = [[x, y], P(S.e, s0), P(S.w, s0), P(S.h, (s0 + s1) / 2)];
     function quill(q, len, w, M, tip) {
       var t = q * 3, m = Math.min(2, Math.floor(t)), r = K.mix(J[m], J[m + 1], t - m), a = S.a[0] + (S.a[1] - S.a[0]) * Math.pow(q, S.p || 1.2), l = (q < 0.6 ? S.l[0] + (S.l[1] - S.l[0]) * q / 0.6 : S.l[1] + (S.l[2] - S.l[1]) * (q - 0.6) / 0.4) * len, ss = s0 + (s1 - s0) * q, e = [r[0] - sin(a) * l, r[1] + cos(a) * l], c = [r[0] - sin(a + 0.16) * l * 0.55, r[1] + cos(a + 0.16) * l * 0.55], R = P(r, s0), E = P(e, ss), D = P(c, (s0 + ss) / 2);
       form(F, vane(R, D, E, w * z, S.t || 0.6), M, { own: true, k: 0.5 }); if (tip) { var g = K.mix(D, E, S.g || 0.2), v = K.mix(D, E, 1.3); patch(F, strip([g, v], w * z * 1.8, w * z * 1.8), { M: tip }); }
     }
-    for (k = 0; k < n; k++) quill(k / (n - 1), 1, S.q, L.M.length ? L.M[k % L.M.length] : L.M, L.T); if (L.C) for (k = 0; k < n - 1; k++) quill((k + 0.4) / (n - 0.6), 0.46, S.q * 1.05, L.C); if (L.D) for (k = 0; k < n - 2; k++) quill((k + 0.5) / (n - 1.4), 0.24, S.q, L.D);
+    for (k = 0; k < n; k++) quill(k / (n - 1), 1, S.q, L.M.length ? L.M[k % L.M.length] : L.M, L.T); if (L.C) for (k = 0; k < n - 1; k++) quill((k + 0.4) / (n - 0.6), 0.46, S.q * 1.05, L.C, L.CT); if (L.D) for (k = 0; k < n - 2; k++) quill((k + 0.5) / (n - 1.4), 0.24, S.q, L.D);
     form(F, strip([B2[0], K.mix(B2[0], B2[1], 0.5), B2[1], K.mix(B2[1], B2[2], 0.5), B2[2], B2[3]], (S.b || 11) * z, 4 * z), L.A, { own: true, k: 0.8, tex: o.bare ? 0 : 1 }); if (!far) K.Z(0); return { el: B2[1], wr: B2[2], hd: B2[3] };
   }
   // a bird's leg hanging in flight; the blow swings both forward, talons open. o: M thigh, S shank, CL claws, a angles, l lengths, w
   function claw(B, x, y, far, o) {
-    var a = o.a || [0.25, 0.75, 0.1], l = o.l || [13, 15], w = o.w || 1, sw = wave(B, far ? 1.4 : 0.5, 0.09), h = B.hit * (o.hit === undefined ? 1.35 : o.hit) + (far ? 0.12 : 0) * B.hit, r = B.up * 0.35 - h, F1 = sub(B.T, x * u, y * u, a[0] + sw + r), F2 = sub(F1, 0, l[0] * u, a[1] - a[0] + sw * 0.6 - h * 0.4 + B.up * 0.5), F3 = sub(F2, 0, l[1] * u, a[2] - a[1] + sw * 0.5 - B.up * 0.6 + B.hit * 0.3), S = far ? o.SF || dimmed(o.S) : o.S, op = 0.5 + B.hit * 0.45; if (!far) K.Z(1);
+    var u = B.u, a = o.a || [0.25, 0.75, 0.1], l = o.l || [13, 15], w = o.w || 1, sw = wave(B, far ? 1.4 : 0.5, 0.09), h = B.hit * (o.hit === undefined ? 1.35 : o.hit) + (far ? 0.12 : 0) * B.hit, r = B.up * 0.35 - h, F1 = sub(B.T, x * u, y * u, a[0] + sw + r), F2 = sub(F1, 0, l[0] * u, a[1] - a[0] + sw * 0.6 - h * 0.4 + B.up * 0.5), F3 = sub(F2, 0, l[1] * u, a[2] - a[1] + sw * 0.5 - B.up * 0.6 + B.hit * 0.3), S = far ? o.SF || dimmed(o.S) : o.S, op = 0.5 + B.hit * 0.45; if (!far) K.Z(1);
     form(F2, strip([[0, -2], [0.6, l[1] * 0.5], [0, l[1]]], 4.4 * w, 3.4 * w), S, { own: true, up: 1 }); if (u > 0.7) for (var k = 0; k < 3; k++) groove(F2, '-2 ' + (2 + k * 4) + ', 2 ' + (2.6 + k * 4), 2, 1.2);
     [[op, 9], [0.02, 10], [-op, 8.4], [2.3, 6]].forEach(function (t, j) { var d = t[0], e = [-sin(d) * t[1] * w, cos(d) * t[1] * w], m = [-sin(d) * t[1] * 0.55 * w + 0.8, cos(d) * t[1] * 0.55 * w], q = d - 0.5; form(F3, strip([[0, 0], m, e], 3.8 * w, 2.8 * w), S, { own: true, up: 1 }); form(F3, strip([e, [e[0] - sin(q) * 3 * w, e[1] + cos(q) * 3 * w], [e[0] - sin(q - 0.6) * (o.cl || 6) * w, e[1] + cos(q - 0.6) * (o.cl || 6) * w]], 2.8 * w, 1), o.CL, { own: true }); });
     form(F1, o.thigh || '-7 -6, 0 -9, 7 -6, 9 2, 7 9, 4 12, 3 17!, 0 14, -3 18!, -5 12, -8 6', far ? o.MF : o.M, { own: true, k: 0.85, tex: 1 }); if (!far) K.Z(0); return F3;
   }
   function dimmed(M) { return K.finish(ramp(K.shade(M.b, -0.3)), M.fin || K.SKIN); }
-  function tailf(B, x, y, a, n, sp, l, w, M, T) { for (var k = 0; k < n; k++) { var q = n > 1 ? k / (n - 1) - 0.5 : 0, F = sub(B.T, x * u, y * u, a + q * sp + wave(B, 1 + Math.abs(q), 0.07) - B.hit * 0.3 + B.up * 0.2); form(F, strip([[0, 0], [0, l * 0.5], [0, l * (1 - Math.abs(q) * 0.25)]], w * 0.7, w * 0.8), M, { own: true, k: 0.5 }); if (T) patch(F, '-20 ' + l * 0.72 + ', 20 ' + l * 0.72 + ', 20 ' + l * 1.2 + ', -20 ' + l * 1.2, { M: T }); } } // a fan of tail feathers
+  function tailf(B, x, y, a, n, sp, l, w, M, T) { var u = B.u; for (var k = 0; k < n; k++) { var q = n > 1 ? k / (n - 1) - 0.5 : 0, F = sub(B.T, x * u, y * u, a + q * sp + wave(B, 1 + Math.abs(q), 0.07) - B.hit * 0.3 + B.up * 0.2); form(F, strip([[0, 0], [0, l * 0.5], [0, l * (1 - Math.abs(q) * 0.25)]], w * 0.7, w * 0.8), M, { own: true, k: 0.5 }); if (T) patch(F, '-20 ' + l * 0.72 + ', 20 ' + l * 0.72 + ', 20 ' + l * 1.2 + ', -20 ' + l * 1.2, { M: T }); } } // a fan of tail feathers
   function rake(B, F3, cols) { if (!B.over) return; var c = B.T(0, 0), e = F3(0, 10 * u); K.slash(c, K.dst(c, e) + 2 * u, K.ang(c, e) + 1.5, K.ang(c, e) - 0.1, 10 * u, cols || FK.WHITE); K.slash(c, K.dst(c, e) - 6 * u, K.ang(c, e) + 1.2, K.ang(c, e), 5 * u, cols || FK.WHITE); } // what the talons leave in the air
   function brow(B, N, x, y, w, h, c, k) { eye(N, u, x, y, w, h, c, k || '#ffffff'); }
+  B0.plume = { wing: wing, claw: claw, tail: tailf };
   var AIR = {};
 
   // the desert harpy: a vulture of a woman, bald and hunched, a ruff of dirty down round a bare bent neck, wings slotted like
