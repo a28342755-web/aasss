@@ -404,7 +404,7 @@ O.creature = (function () {
     M.b = unlch(L, C, h);
     M.li = unlch(L + up * 0.3, C * 0.96, toward(h, sun, 9)); M.hi = unlch(L + up * 0.62, C * 0.72, toward(h, sun, 18)); M.sp = unlch(Math.min(0.985, L + up * 0.93), C * 0.22, toward(h, sun, 20));
     M.sd = unlch(L * 0.77, C * 0.98, toward(h, vi, 13)); M.dk = unlch(L * 0.57, C * 0.84, toward(h, vi, 26)); M.ol = unlch(0.1 + L * 0.13, Math.min(0.055, C * 0.5 + 0.012), toward(h, vi, 40));
-    M.rf = unlch(L * 0.72 + 0.03, C * 0.7 + 0.012, toward(h, 262, 34));
+    M.rf = unlch(L * 0.72 + 0.03, C * 0.7 + 0.012, toward(h, warm > 80 && warm < 125 ? 20 : 262, 34)); // gold turns to copper in the shade, never to green
     for (k in M) MIXED[M[k]] = 1;
     return (RAMPS[c] = M);
   }
