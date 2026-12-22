@@ -17,6 +17,7 @@ O.part('', function () {
     B.mouth = B0.mouth(B); return B;
   }
   function sc(d, a, b) { return d.replace(/(-?[\d.]+) (-?[\d.]+)/g, function (m, x, y) { return (x * a).toFixed(2) + ' ' + (y * b).toFixed(2); }); }
+  function at(d, x, y) { return d.replace(/(-?[\d.]+) (-?[\d.]+)/g, function (m, a, b) { return (+a + x).toFixed(1) + ' ' + (+b + y).toFixed(1); }); }
   var THIGH = '-9 -2, -3 -5, 6 -4, 10 0, 9 4, 5 9, 3.4 11, -4 11, -7 7, -11 2', SHANK = '-6 -1, 5 -1.4, 5 3, 3 7, 3 10.6, -3 10.6, -4 7, -7 3', CANNON = '-3.4 -0.6, 3.2 -0.6, 2.6 5, 3.2 10.4, -3.2 10.4, -2.8 5', PAW = '-6 -5, 1 -7, 8 -4, 11 0.4!, -6 0.4!, -7.6 -2', HOOF = '-4 -6!, 3.4 -6.4!, 7 0.4!, -5 0.4!';
   // a leg from its root (q.x, q.y) in the trunk to the ground: q.l three lengths, q.w three widths, hind true, ph the beat of
   // its step, base how far ahead of the root it stands, foot the outline of the paw, M coat, D the far side's, FM foot;
@@ -26,7 +27,7 @@ O.part('', function () {
     var ft = B.run ? K.step(B.f + (q.hind ? 0 : 0.5) + (far ? 0.1 : 0), bx, (q.stride || 26) * U, ((q.step || 7) * 1.5 + 2) * U, B.gy, 0.3, (q.stride || 26) * 0.4 * U) : B.walk ? K.step(B.f + q.ph + (far ? 0.5 : 0), bx, (q.stride || 26) * U, (q.step || 7) * U, B.gy) : [bx, B.gy, 0]; if (L) ft = [ft[0] + (L[0][0] * B.up + L[1][0] * B.hit) * U, ft[1] - (L[0][1] * B.up + L[1][1] * B.hit) * U, Math.max(ft[2], Math.min(1, (L[0][1] * B.up + L[1][1] * B.hit) / 14))];
     var hk = [ft[0] + ((q.hind ? -(q.back || 3) : -(q.back || 1)) - ft[2] * q.l[2] * 0.5) * U, ft[1] - q.l[2] * (1 - ft[2] * 0.25) * U], kn = K.ik(r, hk, q.l[0] * U, q.l[1] * U, q.hind ? -1 : 1);
     F = K.frame(ft[0], ft[1], ft[2] * 0.6); form(F, sc(q.foot || PAW, s, s), far ? q.FD || q.FM || M : q.FM || M, { own: !!q.FM });
-    if (!q.hoof) { groove(F, sc('6 -4, 7.4 0', s, s), 1.6, 1.3); groove(F, sc('2.4 -5, 3.4 0', s, s), 1.6, 1.3); if (q.claw) [10, 6.4, 3].forEach(function (c) { form(F, sc((c - 1.4) + ' -2.6!, ' + (c + 1.4) + ' -2.4!, ' + (c + 3.6) + ' 0.6!, ' + (c - 0.6) + ' 0.4!', s, s), q.claw, { own: true, k: 0.6 }); }); } else groove(F, sc('1.6 -6, 2.2 0', s, s), 1.6, 1.3);
+    if (!q.hoof) { groove(F, sc('6 -4, 7.4 0', s, s), 1.6, 1.3); groove(F, sc('2.4 -5, 3.4 0', s, s), 1.6, 1.3); if (q.claw) [10, 6.4, 3].forEach(function (c) { form(F, sc((c - 1.4) + ' -2.6!, ' + (c + 1.4) + ' -2.4!, ' + (c + 3.6) + ' 0.6!, ' + (c - 0.6) + ' 0.4!', s, s), q.claw, { own: true, k: 0.6 }); }); } else if (q.hoof < 2) groove(F, sc('1.6 -6, 2.2 0', s, s), 1.6, 1.3); // cloven, unless hoof: 2
     F = bone(hk, ft, q.l[2]); form(F, sc(CANNON, q.w[2] / 3, q.l[2] / 10), M, { up: 1 }); F = bone(kn, hk, q.l[1]); form(F, sc(SHANK, q.w[1] / 5, q.l[1] / 10), M, { up: 1 });
     F = bone(r, kn, q.l[0]); form(F, sc(q.thigh || THIGH, q.w[0] / 10, q.l[0] / 10), M, { up: 1, lift: [far ? 0 : 0.5, 1.5, q.l[0]] }); return { hk: hk, kn: kn, r: r, F: F, ft: ft };
   }
@@ -46,7 +47,7 @@ O.part('', function () {
   }
   function snort(B, p, m) { if (B.up > 0.3 || B.idle && B.i > 6) for (var k = 0; k < (m || 3); k++) K.puff(0, p[0] + (3 + k * 4 + (B.i % 3)) * U, p[1] + k * 1.2 * U, (1.6 + k * 0.7) * U, '#e9eef4', k > 0); }
   function kick(B, x, col) { if (B.over) { K.dust(0, B.x + x * U, B.gy - 1, 9, Math.max(1, U * 1.5), col || '#a08a6c'); } if (B.up > 0.8 && B.i % 2) K.dust(0, B.x - 40 * U, B.gy - 1, 4, Math.max(1, U), col || '#a08a6c'); }
-  B0.four = { stand: stand, leg: leg, sprawl: sprawl, strip: strip, curve: curve, ridges: ridges, crest: crest, snort: snort, kick: kick, sc: sc, fur: fur, dim: dim, THIGH: THIGH, SHANK: SHANK, PAW: PAW }; // for the drawers in the next files
+  B0.four = { stand: stand, leg: leg, sprawl: sprawl, strip: strip, curve: curve, ridges: ridges, crest: crest, snort: snort, kick: kick, sc: sc, at: at, fur: fur, dim: dim, THIGH: THIGH, SHANK: SHANK, PAW: PAW }; // for the drawers in the next files
   var BEAST = {}, KIND = [[/혼드 불/, 'bull'], [/딥 고트/, 'goat'], [/보어/, 'boar'], [/머드 록키/, 'cobble'], [/몰러/, 'mole'], [/부두 랫/, 'dockrat'], [/갱도 쥐/, 'minerat'], [/미라지 리/, 'frill'], [/화산 살라만다/, 'vent'], [/살라만다/, 'ember'], [/딥 테라/, 'cavern'], [/인페르노 베/, 'inferno'], [/마그마 로드/, 'magma'], [/유적 수호수/, 'ruin'], [/제단 수호수/, 'sphinx'], [/디멘션 왜퍼/, 'warper']], old = K.draw.beast;
   K.draw.beast = function (x, P, W, H, anim, i, n) { for (var k = 0; k < KIND.length; k++) if (KIND[k][0].test(P.name || '')) return BEAST[KIND[k][1]](W, H, anim, i, n, P); return old(x, P, W, H, anim, i, n); };
 

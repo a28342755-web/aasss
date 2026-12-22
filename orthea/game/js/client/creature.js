@@ -818,7 +818,9 @@ O.creature = O.part('O.creature=', function () {
   // ---------------- body drawers: (x, P, W, H, anim, i, n) at the final pixel size ----------------
   // wind-up / recoil (-), strike (+); the first strike frame overshoots (a > 1): pounce peak, hop apex, slam impact
   function atkK(anim, i) { return anim === 'atk' ? [-0.3, -0.6, -0.85, -1, 1.2, 1, 0.7, 0.4, 0.1][i] : anim === 'hurt' ? [-1.3, -1, -0.6, -0.25][i] : 0; }
-  function dust(x, X, Y, n, u, col) { for (var d = 0; d < n; d++) rc(x, X + (d - n / 2) * 2.5 * u, Y - ((d * 7) % 5) * u, 2 * u, 2 * u, d % 2 ? col : '#cfc6b4'); } // impact debris
+  function dust(x, X, Y, n, u, col) { // impact debris: chips of three sizes, never larger than a pebble
+    for (var d = 0; d < n; d++) { var s = Math.max(1, Math.min(3, Math.round(u * [1.7, 1, 1.3][d % 3]))), cx = X + (d - n / 2) * 2.5 * u, cy = Y - ((d * 7) % 5) * u, c = d % 2 ? col : '#cfc6b4'; if (s < 3) rc(x, cx, cy, s, s, c); else { rc(x, cx - 1, cy, 3, 1, c); rc(x, cx, cy - 1, 1, 3, c); } }
+  }
   // crystal or ice shard: a lit facet and a shaded facet meeting at the spine
   function shard(x, b, len, ang, c1, c2) {
     var w = len * 0.28, dx = Math.cos(ang), dy = Math.sin(ang), nx = -dy, ny = dx, tp = [b[0] + dx * len, b[1] + dy * len];
