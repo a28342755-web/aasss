@@ -46,6 +46,7 @@
   }
   function snort(B, p, m) { if (B.up > 0.3 || B.idle && B.i > 6) for (var k = 0; k < (m || 3); k++) K.puff(0, p[0] + (3 + k * 4 + (B.i % 3)) * U, p[1] + k * 1.2 * U, (1.6 + k * 0.7) * U, '#e9eef4', k > 0); }
   function kick(B, x, col) { if (B.over) { K.dust(0, B.x + x * U, B.gy - 1, 9, Math.max(1, U * 1.5), col || '#a08a6c'); } if (B.up > 0.8 && B.i % 2) K.dust(0, B.x - 40 * U, B.gy - 1, 4, Math.max(1, U), col || '#a08a6c'); }
+  B0.four = { stand: stand, leg: leg, sprawl: sprawl, strip: strip, curve: curve, ridges: ridges, crest: crest, snort: snort, kick: kick, sc: sc, fur: fur, dim: dim, THIGH: THIGH, SHANK: SHANK, PAW: PAW }; // for the drawers in the next files
   var BEAST = {}, KIND = [[/혼드 불/, 'bull'], [/딥 고트/, 'goat'], [/보어/, 'boar'], [/머드 록키/, 'cobble'], [/몰러/, 'mole'], [/부두 랫/, 'dockrat'], [/갱도 쥐/, 'minerat'], [/미라지 리/, 'frill'], [/화산 살라만다/, 'vent'], [/살라만다/, 'ember'], [/딥 테라/, 'cavern'], [/인페르노 베/, 'inferno'], [/마그마 로드/, 'magma'], [/유적 수호수/, 'ruin'], [/제단 수호수/, 'sphinx'], [/디멘션 왜퍼/, 'warper']], old = K.draw.beast;
   K.draw.beast = function (x, P, W, H, anim, i, n) { for (var k = 0; k < KIND.length; k++) if (KIND[k][0].test(P.name || '')) return BEAST[KIND[k][1]](W, H, anim, i, n, P); return old(x, P, W, H, anim, i, n); };
 
