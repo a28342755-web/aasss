@@ -1,16 +1,16 @@
-// World renderer (720x405 internal, 24 px/m): sky, sun/moon, clouds, three hazy parallax layers with fog bands and light
-// shafts, a pre-baked shaded tile layer, buildings/portals/nodes, NPCs and players on the skeletal rig with simulated
-// capes/hair/scarves, monsters with hit flash / squash / telegraph, a particle system (sparks, smoke, shock rings,
-// impact flashes, debris, motes), foreground silhouettes, a multiply light map (tinted ambient + coloured lights), an
-// additive bloom-source pass, then hand-off to O.post (WebGL bloom + grading) or a plain canvas blit. Names, damage
-// numbers and labels go on a separate high-resolution text canvas.
+// World renderer (720x405 internal, 24 px/m): the painted scene of the place with its sky (client/backdrop.js), the painted
+// ground, buildings and props of the map on one tile layer, portals/nodes, NPCs and players on the skeletal rig with
+// simulated capes/hair/scarves, monsters with hit flash / squash / telegraph, a particle system (sparks, smoke, shock
+// rings, impact flashes, debris, motes), a multiply light map (light of the hour + coloured lights), an additive
+// bloom-source pass, then hand-off to O.post (WebGL bloom + grading) or a plain canvas blit. Names, damage numbers and
+// labels go on a separate high-resolution text canvas.
 var O = globalThis.O || (globalThis.O = {});
 
 O.render = (function () {
   var S = O.sprites, MG = O.mapgen, RG = O.rig;
-  var PX = S.PX, VW = 720, VH = 405, U = PX / 16, TS = VW / 480; // U scales legacy 16 px offsets, TS keeps label size
+  var PX = S.PX, VW = 720, VH = 405, U = PX / 16; // U scales legacy 16 px offsets
   var gameCv, cv, cx, tv, tx, glCv, dpr = 1, usePost = false, quality = 'high';
-  var tileLayer = null, mapRef = null, light = null, lx = null, emitters = [], fgProps = [], fogTex = null;
+  var tileLayer = null, mapRef = null, light = null, lx = null, nodeCv = {}, emitters = [], moving = [], fogTex = null;
   var bgCv = null, bgx = null, mask = null, mk = null; // backdrop pass + world coverage mask
   var particles = [], texts = [], weather = [], npcLooks = {}, meTrail = [], mfx = {}, ghosts = [], cloth = {}, rt = 0, rimC = '#ffe6b8';
   var shk = { tr: 0, on: true }, fxs = { flash: 0, ca: 0, zoom: 0, ink: 0 }, inkAt = 0, perf = { n: 0, acc: 0, done: false };
@@ -18,7 +18,6 @@ O.render = (function () {
     '출혈': '#8a2be2', '맹독': '#8a2be2', '에어본': '#d0a070', '속박': '#ff5a5a', '골절': '#ff5a5a', '기절': '#ffd0d0', '수면': '#8080ff', '공포': '#5a3d8a',
     '시야 차단': '#c0c0ff', '실명': '#c0c0ff', '저주': '#fff1a8', '역병': '#fff1a8', '암흑': '#fff1a8', '불안정 룬 각인': '#7f9cff', '약점 스캔': '#7f9cff', '공허 잠식': '#ff3cf0', '시간 정지': '#ff3cf0' };
   var EL_COL = { '화염': '#ff7a2a', '빙결': '#8fe8ff', '번개': '#fff060', '신성': '#fff4b0', '암흑': '#a060ff', '대지': '#c09060', '바람': '#d0ffff', '공허': '#ff40f0', '독': '#90ff60', '마력': '#90a0ff', '빛': '#fff8c0' };
-  var EMIT = { crystal: 1, lantern: 1, ember: 1, lamp: 1 };
 
   // ---------------- setup ----------------
   function init(canvas, text) {
@@ -55,38 +54,28 @@ O.render = (function () {
   }
   var vines = [];
   function setMap(map) {
-    mapRef = map; O.backdrop.open(map.sub, map.portals.map(function (p) { return p.to; }));
-    var theme = map.sub.theme, dec = S.DECOR[theme] || S.DECOR.plains, r = O.util.rng(O.util.hash(map.id + ':decor'));
+    mapRef = map; var theme = map.sub.theme, K = O.scenery, G = K.GROUND[theme] || K.GROUND.plains, r = O.util.rng(O.util.hash(map.id + ':decor')), stage = {}, x, y, v;
     vines = [];
     var vc = /forest|swamp|jungle|grove|marsh|bog/.test(theme) ? ['#2c6440', '#5c9e56'] : /cave|ruin|dwarf|necro|deep|crystal|mine/.test(theme) ? ['#3c4a36', '#6a7a4a'] : null;
     if (vc) (map.platforms || []).forEach(function (pl) { for (var n = 1 + Math.floor(r() * 2), i = 0; i < n; i++) {
       var vx = (pl[0] + 0.3 + r() * (pl[1] - pl[0] + 0.4)) * PX, vy = (pl[2] + 0.45) * PX, len = 4 + Math.floor(r() * 6), pts = [];
       for (var k = 0; k <= len; k++) pts.push([vx, vy + k * 4, vx, vy + k * 4]);
       vines.push({ p: pts, c: vc, front: vines.length % 3 === 0, ph: r() * 6.283 }); } });
-    var P = S.THEME[theme] || S.THEME.plains;
-    tileLayer = O.terrain.paint(map, P, theme); // the ground at full resolution with organic edges (client/terrain.js)
-    var t = tileLayer.getContext('2d'), surf = tileLayer.surf;
-    for (var ly = 0; ly < map.h - 1; ly++) for (var lx = 0; lx < map.w; lx++) if (map.get(lx, ly) === MG.PLAT && map.get(lx, ly + 1) === MG.LADDER) t.drawImage(S.tile(theme, 'ladder', 0), lx * PX, ly * PX); // the rope's top rung sits behind its plank, so it no longer hangs a tile short
-    O.terrain.planks(t, map, P, theme);
-    function solid(x, y) { return map.get(x, y) === MG.SOLID; }
-    emitters = [];
-    for (var y = 0; y < map.h; y++) for (var x = 0; x < map.w; x++) {
-      var v = map.get(x, y), px = x * PX, py = y * PX, vr = (x * 7 + y * 13) % 3;
-      if (v === MG.SOLID) {
-        if (!solid(x, y - 1) && map.get(x, y - 1) === MG.AIR && r() < 0.5) {
-          var kind = dec[Math.floor(r() * dec.length)];
-          t.drawImage(S.decor(theme, kind, Math.floor(r() * 5)), px, py + surf[px + 12] - PX + 1);
-          if (EMIT[kind]) emitters.push({ x: x + 0.5, y: y - 0.4, c: kind === 'crystal' ? P.acc : kind === 'ember' ? '#ff7020' : '#ffd070', r: kind === 'crystal' ? 1.6 : 2 });
-        }
-      } else if (v === MG.LADDER) t.drawImage(S.tile(theme, 'ladder', 0), px, py);
-      else if (v === MG.HAZARD) t.drawImage(S.tile(theme, 'hazard', vr), px, py);
-    }
-    fgProps = [];
-    for (var fx = 2; fx < map.w * 1.2; fx += 5 + r() * 7) fgProps.push({ x: fx, k: Math.floor(r() * 3), s: 0.7 + r() * 0.6 });
+    // flat colours to stand on until the painted ground is there (client/backdrop.js asks the painters in client/scenery.js)
+    tileLayer = document.createElement('canvas'); tileLayer.width = map.w * PX; tileLayer.height = map.h * PX; var t = tileLayer.getContext('2d');
+    for (y = 0; y < map.h; y++) for (x = 0; x < map.w; x++) if ((v = map.get(x, y)) !== MG.AIR) { t.fillStyle = shade(v === MG.HAZARD ? 'lava' : v === MG.SOLID ? G.c : G.a); t.fillRect(x * PX + (v === MG.LADDER ? 6 : 0), y * PX, v === MG.LADDER ? 12 : PX, v === MG.PLAT ? 7 : PX); }
+    emitters = []; moving = []; nodeCv = {};
+    O.backdrop.open(map.sub, map.portals.map(function (p) { return p.to; }), function (m, img) {
+      if (m.k === 'ground') t.putImageData(img, 0, 0); else { var c = document.createElement('canvas'); c.width = m.w; c.height = m.h; c.getContext('2d').putImageData(img, 0, 0); t.globalCompositeOperation = 'destination-over'; t.drawImage(c, 0, -m.oy); }
+      stage[m.k] = m.act; moving = (stage.ground || []).concat(stage.dress || []);
+      emitters = moving.filter(function (a) { return a.t === 'glow' || a.t === 'fire'; }).map(function (a) { var D = K.MAT[a.m || 'fire']; return { x: a.x / PX, y: a.y / PX, c: D.e || D.n || D.c, n: D.n, r: (a.r || 34 * (a.s || 1)) / PX }; });
+      moving = moving.filter(function (a) { return a.t !== 'glow'; });
+    });
     fogTex = fogTexture(theme);
     particles = []; texts = []; weather = []; mfx = {}; ghosts = []; meTrail = []; cloth = {};
     if (O.skillfx) O.skillfx.clear(); if (O.pfx) O.pfx.clear();
   }
+  function shade(m) { var K = O.scenery; return '#' + K.shade(K.MAT[m], 3.4, K.DAY).map(function (v) { return (256 + Math.min(255, Math.round(v))).toString(16).slice(1); }).join(''); } // the middle tone of a painter's material
   function fogTexture(theme) {
     var c = document.createElement('canvas'); c.width = 1440; c.height = 120; var x = c.getContext('2d'), r = O.util.rng(O.util.hash(theme + 'fog'));
     var col = /volcano|inferno/.test(theme) ? '255,150,110' : /swamp|necro/.test(theme) ? '190,215,170' : /crystal|void/.test(theme) ? '210,170,255' : /coral|sea|deep|abyss/.test(theme) ? '150,210,240' : '230,236,245';
@@ -104,6 +93,7 @@ O.render = (function () {
   }
   function sx(x) { return Math.round(x * PX - cam.x); }
   function sy(y) { return Math.round(y * PX - cam.y); }
+  function camps(f) { mapRef.stations.forEach(function (s) { var x = sx(s.x); if (s.type === 'campfire' && x > -160 && x < VW + 160) f(s, x, sy(s.y)); }); }
 
   // ---------------- frame ----------------
   function draw(st, dt) {
@@ -120,10 +110,11 @@ O.render = (function () {
     rimC = sub.realm === 'thalassia' ? '#7ab8ff' : sub.realm === 'katabra' || /crystal/.test(theme) ? '#d29cff' : /inferno|lava/.test(theme) ? '#ff8a3d' : ph0 === 'night' ? '#a8c8ff' : ph0 === 'dusk' || ph0 === 'dawn' ? '#ff9a5a' : '#ffe6b8';
     // backdrop pass on its own canvas (client/backdrop.js), painted in the light of the hour: the world's light map must neither crush it at night nor halo it
     O.backdrop.draw(bgx, st, sub, cam.x, hor, { lite: quality === 'low', calm: !shk.on, mist: function (y) { var c0 = cx; cx = bgx; fogBand(st, y, 0.2, 0.18); cx = c0; } });
-    if (st.vision && st.vision > 0) { bgx.fillStyle = 'rgba(4,4,10,' + (st.vision <= 7 ? 0.65 : 0.45) + ')'; bgx.fillRect(0, 0, VW, VH); }
+    if (st.vision && st.vision > 0) { bgx.fillStyle = 'rgba(4,4,10,' + (st.vision <= 7 ? 0.4 : 0.22) + ')'; bgx.fillRect(0, 0, VW, VH); }
     cx.clearRect(0, 0, VW, VH);
     // world
     cx.drawImage(tileLayer, Math.round(cam.x), Math.round(cam.y), VW, VH, 0, 0, VW, VH);
+    O.backdrop.live(cx, moving, Math.round(cam.x), Math.round(cam.y), st.time, quality === 'low');
     mapRef.portals.forEach(function (p, i) {
       if (p.secret && !(st.secretOk || [])[i]) return;
       var x = sx(p.x), y = sy(p.y); if (x < -30 || x > VW + 30) return;
@@ -131,15 +122,14 @@ O.render = (function () {
       cx.drawImage(S.portal(portalKind(p), Math.floor(st.time * 10)), x - 15, y - 48);
       if (Math.random() < 0.3) spawn({ t: 'mote', x: p.x + (Math.random() - 0.5) * 1.2, y: p.y - Math.random() * 2, vx: 0, vy: -0.6, life: 0.8, c: PORTAL_COL[portalKind(p)], s: 1, add: 1 });
     });
-    mapRef.stations.forEach(function (s) { var x = sx(s.x), y = sy(s.y); if (x < -60 || x > VW + 60) return; if (O.pfx && O.pfx.station(cx, x, y, s.type)) return; cx.drawImage(S.station(s.type, Math.floor(rt * 6)), x - 27, y - 54); if (s.type === 'campfire' && Math.random() < 0.4) spawn({ t: 'ember', x: s.x + (Math.random() - 0.5) * 0.5, y: s.y - 0.4, vx: (Math.random() - 0.5) * 0.6, vy: -1.6 - Math.random(), life: 1.2, c: '#ffb040', s: 1, add: 1 }); if (s.type === 'forge' && Math.random() < 0.15) spawn({ t: 'smoke', x: s.x - 0.2, y: s.y - 2.6, vx: 0.2, vy: -0.8, life: 1.6, c: '90,80,80', r: 3, grow: 9 }); });
+    camps(function (s, x, y) { if (O.pfx) O.pfx.station(cx, x, y, s.type); if (Math.random() < 0.4) spawn({ t: 'ember', x: s.x + (Math.random() - 0.5) * 0.5, y: s.y - 0.4, vx: (Math.random() - 0.5) * 0.6, vy: -1.6 - Math.random(), life: 1.2, c: '#ffb040', s: 1, add: 1 }); }); // the buildings are painted with the ground
     (st.nodes || []).forEach(function (n) {
-      var x = sx(n.x), y = sy(n.y); if (x < -24 || x > VW + 24) return;
-      if (n.type === 'onlyone') { var pa = 0.5 + 0.3 * Math.sin(st.time * 4); cx.fillStyle = 'rgba(255,220,80,' + pa + ')'; cx.fillRect(x - 6, y - 22, 12, 18); cx.fillStyle = '#fff'; cx.fillRect(x - 1, y - 20, 3, 13); return; }
-      if (n.type === 'guardian') { var gs = S.monster({ body: n.gd === 'deer' ? 'beast' : n.gd === 'turtle' ? 'slime' : n.gd === 'fox' ? 'beast' : 'bug', seed: O.util.hash(n.gd), palette: ['#ffffff', '#fff8d0', '#c8b070'] }, 1.1, 1.0, 1, Math.floor(st.time * 6) % 4); shadow(n.x, n.y, 0.7); cx.drawImage(gs, x - gs.width / 2, y - gs.height + 3); return; }
+      var x = sx(n.x), y = sy(n.y), a; if (x < -80 || x > VW + 80) return;
       if (n.type === 'corpse') { if (O.pfx && O.pfx.corpse(cx, x, y)) return; cx.fillStyle = 'rgba(120,60,40,0.85)'; cx.fillRect(x - 9, y - 6, 18, 6); return; }
-      var ic = S.nodeIcon(n.type); cx.globalAlpha = n.ready === false ? 0.35 : 1; cx.drawImage(ic, x - 12, y - 24); cx.globalAlpha = 1;
+      a = nodeArt(n); cx.globalAlpha = n.ready === false ? 0.35 : 1; cx.drawImage(a.cv, x - 66, y - 112); cx.globalAlpha = 1;
+      if (n.ready !== false) O.backdrop.live(cx, a.act, 66 - x, -y, st.time, quality === 'low');
     });
-    if (st.reveal) st.reveal.forEach(function (rv) { cx.strokeStyle = 'rgba(255,255,120,0.85)'; cx.lineWidth = 2; cx.strokeRect(sx(rv.x) - 14, sy(rv.y) - 27, 28, 28); cx.lineWidth = 1; });
+    if (st.reveal) st.reveal.forEach(function (rv) { cx.fillStyle = 'rgba(255,255,120,0.9)'; [-1, 1].forEach(function (a) { [-1, 1].forEach(function (b) { var x = sx(rv.x) + a * 26, y = sy(rv.y) - 20 + b * 23; cx.fillRect(a < 0 ? x : x - 7, y - 1, 8, 2); cx.fillRect(x - 1, b < 0 ? y : y - 7, 2, 8); }); }); });
     vinesStep(st, dt); drawVines(false);
     if (!(O.skillfx && O.skillfx.back(cx, st))) (st.zones || []).forEach(function (z) { drawZone(z, st); }); // skill effects: ground layer (client/skillfx.js)
     if (O.pfx) O.pfx.back(cx, st); // pixelfx (client/pfx.js): behind everyone; also steps the effects
@@ -172,7 +162,7 @@ O.render = (function () {
     if (!(O.skillfx && O.skillfx.on())) (st.projectiles || []).forEach(function (p) { drawProjectile(p, st); });
     if (O.pfx) O.pfx.mid(cx); // pixelfx: dust and smoke, lit with the world
     updateParticles(st, dt, false);
-    drawForeground(st);
+    if (/swamp|necro|abyss|deep/.test(theme) || (ph0 !== 'day' && /forest|plains|mountain/.test(theme))) fogBand(st, hor - 18, 0.1, 1.1); // ground mist in front
     drawWeather(st, dt);
     var amb = lightMap(st);
     cx.globalCompositeOperation = 'destination-over'; cx.drawImage(bgCv, 0, 0); cx.globalCompositeOperation = 'source-over';
@@ -181,8 +171,7 @@ O.render = (function () {
     if (O.pfx) O.pfx.front(cx); // pixelfx: what shines
     if (O.skillfx) O.skillfx.front(cx, st); // skill effects: emissive layer, after the light map so they stay bright
     updateParticles(st, dt, true); // additive particles after lighting so they stay bright
-    var ph = st.clock && st.clock.phase;
-    if (!usePost) { if (ph === 'dawn' || ph === 'dusk') { cx.fillStyle = ph === 'dawn' ? 'rgba(255,170,100,0.10)' : 'rgba(255,110,150,0.12)'; cx.fillRect(0, 0, VW, VH); } cx.drawImage(S.vignette(VW, VH), 0, 0); }
+    if (!usePost) cx.drawImage(S.vignette(VW, VH), 0, 0);
     else O.post.frame(cv, grading(st));
     drawText(st, dt);
     cam.x -= shx; cam.y -= shy;
@@ -195,7 +184,7 @@ O.render = (function () {
     var st = { time: t, dt: 0.016, clock: { phase: 'night', phaseProgress: 0.5 } };
     O.backdrop.open(TITLE); tx.setTransform(1, 0, 0, 1, 0, 0); tx.clearRect(0, 0, tv.width, tv.height); // no names left over from the world
     O.backdrop.draw(cx, st, TITLE, t * 14, Math.round(VH * 0.85), {}); O.backdrop.front(cx, t * 14, 285);
-    if (usePost) O.post.frame(cv, { lift: [0, 0.012, 0.05], gain: [0.86, 0.93, 1.1], gam: [1.12, 1.1, 1.03], sat: 0.85, con: 1.2, bloom: 1.0, th: 0.52, vig: 0.9, grain: 0.035, tint: [1, 1, 1], time: t, zc: [0.5, 0.5], zoom: 1 });
+    if (usePost) O.post.frame(cv, { lift: [0, 0.008, 0.03], gain: [0.97, 0.99, 1.08], gam: [1.04, 1.03, 1], sat: 0.98, con: 1.12, bloom: 0.9, th: 0.6, vig: 0.7, grain: 0.012, tint: [1, 1, 1], time: t, zc: [0.5, 0.5], zoom: 1 });
     else cx.drawImage(S.vignette(VW, VH), 0, 0);
   }
 
@@ -208,17 +197,11 @@ O.render = (function () {
   }
 
   // ---------------- lighting ----------------
-  // ambient (multiply) tint per realm / time; null = full daylight (skip the light map)
+  // the light of the place and the hour, against the plain daylight the world is painted in; null = no light map needed
   function ambient(st) {
-    var sub = mapRef.sub, c = st.clock || {}, ph = c.phase, a = null;
-    if (sub.realm === 'katabra') { var floor = mapRef.region.num - 8; a = ph === 'night' ? [34, 28, 54] : ph === 'dusk' || ph === 'dawn' ? [86, 76, 112] : floor <= 3 ? [186, 176, 205] : [118, 108, 146]; }
-    else if (/deep|abyss/.test(sub.theme)) a = ph === 'night' ? [18, 26, 46] : [32, 48, 74];
-    else if (sub.realm === 'thalassia') a = ph === 'night' ? [40, 62, 92] : [Math.max(80, 170 - sub.depth * 25), Math.max(110, 205 - sub.depth * 22), 228];
-    else if (ph === 'night') a = [88, 100, 152];
-    else if (ph === 'dusk') a = [228, 184, 196];
-    else if (ph === 'dawn') a = [236, 206, 188];
-    if (st.vision && st.vision > 0) a = (a || [255, 255, 255]).map(function (v) { return Math.round(v * (st.vision <= 7 ? 0.35 : 0.55)); });
-    return a;
+    var E = O.backdrop.light, D = O.scenery.DAY, v = st.vision > 0 ? (st.vision <= 7 ? 0.55 : 0.75) : 1;
+    var a = [0, 1, 2].map(function (i) { return Math.round(255 * v * Math.min(1, (E.amb[i] * 0.35 + E.sun[i] * 0.65) / (D.amb[i] * 0.35 + D.sun[i] * 0.65))); });
+    return a[0] + a[1] + a[2] > 735 ? null : a;
   }
   function L(col, r, x, y, k) { if (x < -r || x > VW + r || y < -r || y > VH + r) return; lx.globalAlpha = k == null ? 1 : k; lx.drawImage(S.glow(col, Math.round(r)), Math.round(x - r), Math.round(y - r)); }
   function lightMap(st) {
@@ -228,17 +211,12 @@ O.render = (function () {
     var dark = 1 - (a[0] + a[1] + a[2]) / 765, pr = (st.vision && st.vision > 0 ? st.vision : 7.5) * PX;
     L('#ffe2c0', pr, sx(st.me.x), sy(st.me.y) - 20, 0.9); L('#ffffff', pr * 0.45, sx(st.me.x), sy(st.me.y) - 20, 0.5);
     (st.avatars || []).forEach(function (o) { L('#ffe2c0', 4 * PX, sx(o.x), sy(o.y) - 20, 0.6); });
-    mapRef.stations.forEach(function (s) {
-      var x = sx(s.x), y = sy(s.y), fl = 1 + Math.sin(st.time * 11 + s.x) * 0.06;
-      if (s.type === 'campfire') L('#ff9a40', 150 * fl, x, y - 12); else if (s.type === 'forge') L('#ff7a30', 120 * fl, x - 10, y - 18);
-      else if (s.type === 'altar') L('#c890ff', 110, x, y - 40); else L('#ffd890', 90, x, y - 26, 0.85);
-    });
-    mapRef.portals.forEach(function (p, i) { if (p.secret && !(st.secretOk || [])[i]) return; L(PORTAL_COL[portalKind(p)], 100, sx(p.x), sy(p.y) - 24); });
-    mapRef.hazards.forEach(function (h) { for (var k = 0; k < h[1]; k += 2) L('#ff6a20', 70, sx(h[0] + k + 1), sy(mapRef.base) - 4); });
-    emitters.forEach(function (e) { L(e.c, e.r * PX, sx(e.x), sy(e.y), 0.8); });
+    camps(function (s, x, y) { L('#ff9a40', 150 * (1 + Math.sin(st.time * 11 + s.x) * 0.06), x, y - 12); });
+    mapRef.portals.forEach(function (p, i) { if (p.secret && !(st.secretOk || [])[i]) return; L(PORTAL_COL[portalKind(p)], 100, sx(p.x), sy(p.y) - 24, 0.7); });
+    emitters.forEach(function (e) { L(e.c, e.r * PX * 1.7, sx(e.x), sy(e.y), 0.6 * (e.n ? O.backdrop.light.lamp : 1)); });
     (st.projectiles || []).forEach(function (p) { L(p.team === 'm' || p.tm === 'm' ? '#ff6060' : '#ffe8b0', 46, sx(p.x), sy(p.y)); });
     (st.zones || []).forEach(function (z) { L(EL_COL[z.el] || '#a0c0ff', Math.min(140, z.r * PX * 1.2), sx(z.x), sy(z.y) - 6, 0.8); });
-    (st.nodes || []).forEach(function (n) { if (n.type === 'onlyone') L('#ffd860', 80, sx(n.x), sy(n.y) - 12); else if (/crystal|voidshard|windcrystal|clue|memory|meteor|glowcoral|spiritherb|fairy|gate/.test(n.type)) L(n.type === 'spiritherb' || n.type === 'fairy' || n.type === 'glowcoral' ? '#a0ffc0' : '#c8a0ff', 56, sx(n.x), sy(n.y) - 12); });
+    nodeGlow(st, function (a, x, y) { L(hueOf(a.m), a.r * 1.7, x, y, 0.6); });
     (st.monsters || []).forEach(function (m) { if (m.dead || m.d) return; var cls = m.cls || O.monsters.classify(m.name || m.n); if (/fire|holy|crystal|dark/.test(cls.element) || cls.body === 'ghost' || cls.body === 'core') L(cls.palette[1], Math.max(40, m.w * PX * 1.6), sx(m.x), sy(m.y) - m.h * PX * 0.5, 0.55); });
     particles.forEach(function (p) { if (p.add && p.lit !== false && p.t !== 'mote') L(p.c, (p.t === 'flash' ? 70 : 26) * (p.life / p.max), sx(p.x), sy(p.y), 0.5); });
     (st.lights || []).forEach(function (q) { L('#a0d8ff', q.r * PX, sx(q.x), sy(q.y)); });
@@ -251,36 +229,42 @@ O.render = (function () {
   }
   // bright additive halos (they become bloom in the post pass)
   function glowPass(st, dark) {
-    cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = 0.45 + 0.55 * Math.min(1, dark * 1.4);
+    cx.globalCompositeOperation = 'screen'; cx.globalAlpha = 0.45 + 0.55 * Math.min(1, dark * 1.4); // screen, not lighter: many lamps side by side must not burn out to white
     function G(col, r, x, y) { if (x < -r || x > VW + r) return; cx.drawImage(S.glow(col, Math.round(r)), Math.round(x - r), Math.round(y - r)); }
-    mapRef.stations.forEach(function (s) {
-      var x = sx(s.x), y = sy(s.y), fl = Math.sin(st.time * 13 + s.x) * 3;
-      if (s.type === 'campfire') G('#ff8a30', 46 + fl, x, y - 13); else if (s.type === 'forge') G('#ff7020', 38 + fl, x - 12, y - 20);
-      else if (s.type === 'altar') G('#c080ff', 34, x, y - 44); else if (/inn|shop|house/.test(s.type)) { G('#ffd080', 20, x - 14, y - 27); G('#ffd080', 20, x + 14, y - 27); }
-    });
+    camps(function (s, x, y) { G('#ff8a30', 46 + Math.sin(st.time * 13 + s.x) * 3, x, y - 13); });
     mapRef.portals.forEach(function (p, i) { if (p.secret && !(st.secretOk || [])[i]) return; G(PORTAL_COL[portalKind(p)], 30 + Math.round(Math.sin(st.time * 3) * 3), sx(p.x), sy(p.y) - 24); });
-    mapRef.hazards.forEach(function (h) { for (var k = 0; k < h[1]; k += 2) G('#ff6020', 30, sx(h[0] + k + 1), sy(mapRef.base) - 3); });
-    emitters.forEach(function (e) { G(e.c, 14 + Math.sin(st.time * 3 + e.x) * 2, sx(e.x), sy(e.y)); });
     (st.zones || []).forEach(function (z) { G(EL_COL[z.el] || '#a0c0ff', Math.min(70, z.r * PX * 0.7), sx(z.x), sy(z.y) - 6); });
-    (st.nodes || []).forEach(function (n) { if (n.type === 'onlyone') G('#ffd860', 30, sx(n.x), sy(n.y) - 12); else if (/crystal|voidshard|windcrystal|clue|memory|meteor|glowcoral|spiritherb|fairy|gate/.test(n.type)) G(n.type === 'spiritherb' || n.type === 'fairy' ? '#a0ffb0' : '#c8a0ff', 18, sx(n.x), sy(n.y) - 12); });
-    cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over';
+    cx.globalAlpha *= 0.5; nodeGlow(st, function (a, x, y) { G(hueOf(a.m), a.r * 0.6 + Math.sin(st.time * 3 + x) * 2, x, y); });
+    emitters.forEach(function (e) { if (!e.n || O.backdrop.light.lamp > 0.3) G(e.c, e.r * PX * 0.6 + Math.sin(st.time * 3 + e.x) * 2, sx(e.x), sy(e.y)); });
+    cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over'; cx.fillStyle = '#fffbe0';
+    (st.nodes || []).forEach(function (n) { // a glint now and then: this can be gathered
+      var u = st.time * 0.6 + n.x * 0.37, k = Math.floor(u), x = sx(n.x) + Math.round(Math.sin(k * 7 + n.x) * 14), y = sy(n.y) - 9 - Math.round(Math.abs(Math.sin(k * 5 + n.x * 3)) * 18); u -= k;
+      if (n.ready === false || n.type === 'corpse' || u > 0.3) return; k = u < 0.08 || u > 0.22 ? 1 : 3; cx.fillRect(x - k, y, k * 2 + 1, 1); cx.fillRect(x, y - k, 1, k * 2 + 1);
+    });
   }
+  // gathering points, chests and guardians: painted once per kind, place and look (client/scenery.js)
+  function nodeArt(n) {
+    var K = O.scenery, th = mapRef.sub.theme, t = n.type === 'guardian' ? 'guardian_' + n.gd : n.type, v = (O.util.hash(n.id || '') >>> 0) % 3, key = t + v, a = nodeCv[key], Y, c, d;
+    if (a) return a; Y = K.node(t, th, v); c = document.createElement('canvas'); c.width = Y.w; c.height = Y.h; d = new ImageData(Y.w, Y.h); K.colour(Y, K.DAY, new Uint32Array(d.data.buffer)); c.getContext('2d').putImageData(d, 0, 0);
+    return (nodeCv[key] = { cv: c, act: Y.act.filter(function (q) { return q.t !== 'glow'; }), glow: Y.act.filter(function (q) { return q.t === 'glow'; }) });
+  }
+  function hueOf(m) { var D = O.scenery.MAT[m]; return D.e || D.n || D.c || D; }
+  function nodeGlow(st, f) { (st.nodes || []).forEach(function (n) { var x = sx(n.x), y = sy(n.y); if (n.ready === false || n.type === 'corpse' || x < -200 || x > VW + 200) return; nodeArt(n).glow.forEach(function (a) { f(a, x + a.x - 66, y + a.y); }); }); }
   // post-processing grade per realm / time of day + transient hit effects
   function grading(st) {
     var sub = mapRef.sub, c = st.clock || {}, ph = c.phase, th = sub.theme;
-    // cinematic base grade: deep teal-navy shadows, warm highlights, darker mids, strong contrast, bloom on bright emissives
-    var G = { lift: [0.0, 0.01, 0.03], gain: [1.06, 1.0, 0.92], gam: [1.12, 1.1, 1.03], sat: 0.96, con: 1.16, bloom: 0.8, th: 0.62, vig: 0.9, grain: 0.035, tint: [1, 1, 1] };
+    // a light finish only: the scenes and the light map already carry the colours of the place and the hour
+    var G = { lift: [0.0, 0.005, 0.015], gain: [1.03, 1.0, 0.97], gam: [1.05, 1.04, 1.0], sat: 1.02, con: 1.1, bloom: 0.75, th: 0.64, vig: 0.42, grain: 0.012, tint: [1, 1, 1] };
     function set(o) { for (var k in o) G[k] = o[k]; }
-    if (sub.realm === 'katabra') set({ lift: [0.035, 0.0, 0.065], gain: [0.96, 0.92, 1.08], sat: 1.05, con: 1.12, bloom: 0.9, th: 0.62 });
-    else if (sub.realm === 'thalassia') set({ lift: [0.0, 0.025, 0.06], gain: [0.86, 1.02, 1.1], sat: 1.02, con: 1.04, bloom: 0.95, th: 0.62 });
-    else if (sub.realm === 'aerion') set({ gain: [1.02, 1.03, 1.06], sat: 1.06, bloom: 0.7 });
-    if (/volcano|inferno/.test(th)) set({ lift: [0.06, 0.0, 0.0], gain: [1.1, 0.93, 0.84], bloom: 0.9, th: 0.62 });
-    if (/void|necro/.test(th)) set({ lift: [0.03, 0.0, 0.05], gain: [0.95, 0.9, 1.05], sat: 0.9 });
-    if (st.daylight > 0.5 && sub.realm !== 'katabra' && sub.realm !== 'thalassia') set({ th: 0.8, bloom: 0.5 });
+    if (sub.realm === 'katabra') set({ lift: [0.012, 0.0, 0.025], gain: [1.0, 0.98, 1.03], sat: 1.05, bloom: 0.9 });
+    else if (sub.realm === 'thalassia') set({ lift: [0.0, 0.01, 0.025], gain: [0.95, 1.01, 1.05], con: 1.06, bloom: 0.9 });
+    else if (sub.realm === 'aerion') set({ gain: [1.01, 1.01, 1.03], sat: 1.05 });
+    if (/volcano|inferno/.test(th)) set({ lift: [0.02, 0.0, 0.0], gain: [1.05, 0.98, 0.93], bloom: 0.9 });
+    if (st.daylight > 0.5 && sub.realm !== 'katabra' && sub.realm !== 'thalassia') set({ th: 0.82, bloom: 0.45 });
     if (sub.realm === 'erdeon' || sub.realm === 'aerion') {
-      if (ph === 'dawn') set({ lift: [0.04, 0.012, 0.03], gain: [1.09, 0.97, 0.88], sat: 1.18 });
-      if (ph === 'dusk') set({ lift: [0.05, 0.0, 0.06], gain: [1.07, 0.9, 0.96], sat: 1.14 });
-      if (ph === 'night') set({ lift: [0.0, 0.012, 0.05], gain: [0.86, 0.93, 1.1], sat: 0.85, con: 1.2, bloom: 1.0, th: 0.64 }); // lit pale fur / armour keeps its detail, emissives still bloom
+      if (ph === 'dawn') set({ lift: [0.015, 0.004, 0.01], gain: [1.04, 0.99, 0.95], sat: 1.1 });
+      if (ph === 'dusk') set({ lift: [0.018, 0.0, 0.022], gain: [1.03, 0.96, 0.99], sat: 1.08 });
+      if (ph === 'night') set({ lift: [0.0, 0.006, 0.022], gain: [0.95, 0.98, 1.05], sat: 0.96, bloom: 0.95, th: 0.64 });
     }
     G.flash = fxs.flash; G.ink = fxs.ink > 0 ? 1 : 0; G.ca = fxs.ca; G.zoom = 1 + fxs.zoom; G.zc = [(sx(st.me.x)) / VW, 1 - (sy(st.me.y) - 20) / VH]; G.time = st.time;
     return G;
@@ -483,21 +467,6 @@ O.render = (function () {
     cx.fillStyle = 'rgba(10,6,20,' + (0.36 * k).toFixed(3) + ')';
     cx.beginPath(); cx.ellipse(sx(wx), sy(gy) - 1, w * PX * 0.75 * k, 3.4 * k, 0, 0, 6.283); cx.fill();
   }
-  function drawForeground(st) {
-    var theme = mapRef.sub.theme, P = S.THEME[theme] || S.THEME.plains, col = S.shade(P.fill, -0.62);
-    var sea = /coral|seacity|seaforest|seamount|deep|abyss/.test(theme), sky = /sky|cloud|city|wind|storm/.test(theme), cave = /cave|crystal|dwarf|necro|inferno|void/.test(theme);
-    fgProps.forEach(function (f) {
-      var X = Math.round(f.x * PX - cam.x * 1.15); if (X < -50 || X > VW + 50) return;
-      var wx = (X + cam.x) / PX, gy = mapRef.surfAt(Math.max(0, Math.min(mapRef.w - 1, wx))), Y = Math.round(gy * PX - cam.y) + 10, s = f.s * U;
-      cx.fillStyle = col; cx.globalAlpha = 0.92;
-      if (sky) { cx.fillStyle = '#ffffff'; cx.globalAlpha = 0.5; cx.beginPath(); cx.ellipse(X, Y, 16 * s, 6 * s, 0, 0, 6.283); cx.fill(); }
-      else if (sea) for (var k = 0; k < 18 * s; k++) cx.fillRect(Math.round(X + Math.sin(k * 0.35 + st.time * 1.5 + f.x) * 3), Y - k, 4, 1);
-      else if (cave || f.k === 2) { cx.beginPath(); cx.moveTo(X - 7 * s, Y); cx.lineTo(X - 2 * s, Y - 11 * s); cx.lineTo(X + 3 * s, Y - 6 * s); cx.lineTo(X + 8 * s, Y); cx.fill(); }
-      else for (var b = 0; b < 8; b++) { var h = (6 + (b * 37 % 9)) * s, lean = Math.sin(st.time * 1.6 + f.x + b) * 2; cx.beginPath(); cx.moveTo(X - 12 + b * 3, Y); cx.lineTo(X - 11 + b * 3 + lean, Y - h); cx.lineTo(X - 9 + b * 3, Y); cx.fill(); }
-    });
-    cx.globalAlpha = 1;
-    if (/swamp|necro|abyss|deep/.test(theme) || (st.clock && st.clock.phase !== 'day' && /forest|plains|mountain/.test(theme))) fogBand(st, sy(mapRef.base) - 18, 0.1, 1.1); // ground mist in front
-  }
 
   // ---------------- particles ----------------
   function spawn(p) { p.max = p.life; if (p.a == null) p.a = api.fxAlpha; particles.push(p); if (particles.length > 700) particles.shift(); }
@@ -552,7 +521,7 @@ O.render = (function () {
   function ink() { var n = Date.now(); if (!shk.on || n - inkAt < 450) return; inkAt = n; fxs.ink = 0.07; }
   function punch(zoom, ca, flash) { if (!shk.on) return; fxs.zoom = Math.max(fxs.zoom, zoom || 0); fxs.ca = Math.max(fxs.ca, ca || 0); fxs.flash = Math.max(fxs.flash, flash || 0); }
   function dust(x, y, n, col) {
-    var c0 = col || S.shade((S.THEME[mapRef ? mapRef.sub.theme : 'plains'] || S.THEME.plains).top, 0.35);
+    var c0 = col || shade(((mapRef && O.scenery.GROUND[mapRef.sub.theme]) || O.scenery.GROUND.plains).a);
     if (O.pfx && O.pfx.dust(x, y, n || 5, c0)) return;
     for (var i = 0; i < (n || 5); i++) spawn({ x: x + (Math.random() - 0.5) * 0.7, y: y - 0.05, vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 2.2, g: 4, life: 0.25 + Math.random() * 0.3, c: c0, s: Math.random() < 0.4 ? 2 : 1 });
     for (var k = 0; k < Math.ceil((n || 5) / 3); k++) spawn({ t: 'smoke', x: x + (Math.random() - 0.5) * 0.6, y: y - 0.1, vx: (Math.random() - 0.5) * 1.5, vy: -0.4, life: 0.45, c: '220,214,200', r: 2, grow: 6 });
@@ -584,7 +553,7 @@ O.render = (function () {
     (st.avatars || []).forEach(function (a) { var x = sx(a.x), y = sy(a.y) - 52; if (x < -60 || x > VW + 60) return; label((a.title || a.tl ? '«' + (a.title || a.tl) + '» ' : '') + (a.name || a.n), x * k, y * k, a.companion || a.cp ? '#9fd0ff' : '#f4f7fa'); });
     (st.monsters || []).forEach(function (m) { if (m.dead || m.d) return; var g = m.grade || m.g; if (g >= 3 || m.boss || m.b) label((m.title ? m.title + ' ' : '') + (m.name || m.n) + ' G' + g, sx(m.x) * k, (sy(m.y) - m.h * PX - 14) * k, g >= 4 ? '#ffb24a' : '#ff9a8a'); });
     mapRef.portals.forEach(function (p, i) { var x = sx(p.x); if (x < -60 || x > VW + 60 || (p.secret && !(st.secretOk || [])[i])) return; label('▲ ' + p.label, x * k, (sy(p.y) - 52) * k, p.transport ? '#ffd36b' : '#bff8ff'); });
-    mapRef.stations.forEach(function (s) { var x = sx(s.x); if (x < -60 || x > VW + 60) return; label(STATION_NAME[s.type] || s.type, x * k, (sy(s.y) - (s.type === 'campfire' ? 30 : 58)) * k, '#d6dee7'); });
+    mapRef.stations.forEach(function (s) { var x = sx(s.x); if (x < -60 || x > VW + 60) return; label(STATION_NAME[s.type] || s.type, x * k, (sy(s.y) - (s.type === 'campfire' ? 46 : O.scenery.TRADE[s.type][1])) * k, '#d6dee7'); });
     texts = texts.filter(function (t) { t.life -= dt; return t.life > 0; });
     texts.forEach(function (t) {
       t.y += t.vy * dt; t.x += t.vx * dt; t.vy *= Math.exp(-dt * 3);
@@ -665,25 +634,23 @@ O.render = (function () {
   // ---------------- weather ----------------
   function drawWeather(st, dt) {
     var sub = mapRef.sub, c = st.clock || {}, kind = null;
-    if (sub.theme === 'snow' || (c.season === 'winter' && sub.realm === 'erdeon' && sub.kind !== 'safe')) kind = 'snow';
+    if (/volcano|inferno/.test(sub.theme)) kind = 'ember';
+    else if (sub.theme === 'snow' || (c.season === 'winter' && sub.realm === 'erdeon' && sub.kind !== 'safe')) kind = 'snow';
     else if (sub.theme === 'desert' && c.phase === 'day') kind = 'sand';
-    else if (sub.theme === 'swamp') kind = 'fog';
     else if (sub.realm === 'thalassia') kind = 'bubble';
-    else if (/volcano|inferno/.test(sub.theme)) kind = 'ember';
     else if (/crystal|void/.test(sub.theme) || (c.voidNight && c.voidNight.active)) kind = 'spark';
     else if (sub.realm === 'aerion' && (c.phase === 'night' || c.season === 'summer')) kind = 'wind';
     else if (O.env.raining(sub, c)) kind = 'rain';
     else if (c.phase === 'night' && /forest|plains|swamp/.test(sub.theme)) kind = 'firefly';
     if (c.meteor && c.meteor.active && (sub.realm === 'erdeon' || sub.realm === 'aerion') && Math.random() < 0.05) spawn({ t: 'spark', x: cam.x / PX + Math.random() * 30, y: cam.y / PX, vx: -9, vy: 11, life: 1.2, c: '#fff8c0', s: 2, add: 1 });
     if (!kind) return;
-    while (weather.length < (kind === 'fog' ? 8 : kind === 'firefly' ? 24 : 110)) weather.push({ x: Math.random() * VW, y: Math.random() * VH, v: Math.random() });
+    while (weather.length < (kind === 'firefly' ? 24 : 110)) weather.push({ x: Math.random() * VW, y: Math.random() * VH, v: Math.random() });
     weather.forEach(function (w) {
       var z = 0.5 + w.v; // depth: near flakes are bigger and faster
       if (kind === 'snow') { w.y += (16 + w.v * 22) * dt; w.x += Math.sin(st.time + w.v * 6) * 9 * dt; cx.fillStyle = w.v > 0.75 ? '#ffffff' : 'rgba(255,255,255,0.7)'; var sz = w.v > 0.85 ? 3 : w.v > 0.5 ? 2 : 1; cx.fillRect(w.x, w.y, sz, sz); }
       else if (kind === 'rain') { w.y += 300 * z * dt; w.x -= 50 * dt; cx.fillStyle = 'rgba(180,205,255,' + (0.35 + 0.35 * w.v) + ')'; cx.fillRect(w.x, w.y, 1, 4 + 5 * w.v); if (w.y > sy(mapRef.base) - 2 && Math.random() < 0.08) spawn({ x: (w.x + cam.x) / PX, y: mapRef.base - 0.05, vx: (Math.random() - 0.5) * 2, vy: -2, g: 14, life: 0.2, c: '#c0d8ff', s: 1 }); }
       else if (kind === 'sand') { w.x -= (110 + w.v * 120) * dt; w.y += Math.sin(st.time * 2 + w.v) * 14 * dt; cx.fillStyle = 'rgba(230,200,140,' + (0.3 + 0.4 * w.v) + ')'; cx.fillRect(w.x, w.y, 3, 1); }
-      else if (kind === 'fog') { w.x += 9 * dt; cx.fillStyle = 'rgba(200,220,190,0.09)'; cx.fillRect(w.x - 120, w.y - 30, 240, 60); }
-      else if (kind === 'bubble') { w.y -= (14 + w.v * 20) * dt; w.x += Math.sin(st.time * 2 + w.v * 7) * 6 * dt; cx.strokeStyle = 'rgba(210,245,255,' + (0.3 + 0.4 * w.v) + ')'; cx.strokeRect(w.x, w.y, 2 + (w.v > 0.7 ? 2 : 0), 2 + (w.v > 0.7 ? 2 : 0)); }
+      else if (kind === 'bubble') { w.y -= (14 + w.v * 20) * dt; w.x += Math.sin(st.time * 2 + w.v * 7) * 6 * dt; var br = w.v > 0.88 ? 5 : w.v > 0.55 ? 3 : 1, bx = Math.round(w.x), b0 = Math.round(w.y); cx.fillStyle = 'rgba(200,238,252,' + (0.25 + 0.35 * w.v) + ')'; if (br === 1) cx.fillRect(bx, b0, 1, 1); else { cx.fillRect(bx + 1, b0, br - 2, 1); cx.fillRect(bx + 1, b0 + br - 1, br - 2, 1); cx.fillRect(bx, b0 + 1, 1, br - 2); cx.fillRect(bx + br - 1, b0 + 1, 1, br - 2); if (br > 3) { cx.fillStyle = '#ffffff'; cx.fillRect(bx + 1, b0 + 1, 1, 1); } } }
       else if (kind === 'ember') { w.y -= (20 + w.v * 14) * dt; w.x += Math.sin(st.time * 3 + w.v * 9) * 12 * dt; cx.globalCompositeOperation = 'lighter'; cx.fillStyle = w.v > 0.5 ? '#ffb040' : '#ff6020'; cx.fillRect(w.x, w.y, w.v > 0.8 ? 2 : 1, w.v > 0.8 ? 2 : 1); cx.globalCompositeOperation = 'source-over'; }
       else if (kind === 'spark') { cx.globalCompositeOperation = 'lighter'; cx.fillStyle = 'rgba(230,160,255,' + (0.3 + 0.7 * Math.abs(Math.sin(st.time * 2 + w.v * 9))) + ')'; cx.fillRect(w.x, w.y, 1 + (w.v > 0.8 ? 1 : 0), 1 + (w.v > 0.8 ? 1 : 0)); cx.globalCompositeOperation = 'source-over'; }
       else if (kind === 'wind') { w.x += (180 + w.v * 120) * dt; cx.fillStyle = 'rgba(255,255,255,' + (0.2 + 0.25 * w.v) + ')'; cx.fillRect(w.x, w.y, 9 + 6 * w.v, 1); }

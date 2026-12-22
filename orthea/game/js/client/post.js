@@ -21,7 +21,7 @@ O.post = (function () {
     '  vec2 uv = (v - zc) / zoom + zc;',
     '  vec3 c = px(uv);',
     '  if (ca > 0.001) { vec2 dd = (uv - 0.5) * ca * 0.012; c.r = px(uv + dd).r; c.b = px(uv - dd).b; }',
-    '  c += (texture2D(b1, uv).rgb * 0.55 + texture2D(b2, uv).rgb * 0.9) * bloom;',
+    '  c += (texture2D(b1, uv).rgb * 0.55 + texture2D(b2, uv).rgb * 0.9) * bloom * (1.0 - min(c, 1.0) * 0.85);',
     '  c = grade(c) * tint;',
     '  vec2 q = v - 0.5; c *= 1.0 - vig * dot(q, q) * 1.7;',
     '  if (ink > 0.5) { float l = dot(c, vec3(0.299, 0.587, 0.114));', // comic impact frame: paper and ink, only true reds (not wood or skin) kept as the spot colour

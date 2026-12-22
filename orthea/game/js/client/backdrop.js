@@ -2,48 +2,60 @@
 // one canvas per layer and drawn with parallax under a dithered sky with sun, moon, stars and drifting clouds. What moves
 // (water, fire, smoke, mills, flags, fish, storms ...) is drawn right after its own layer, so nearer layers cover it.
 // Two dark strips of near plants, rocks or dripstone frame the view. Without workers the same steps run on the main
-// thread, one a frame.
+// thread, one a frame. The ground of the map and what stands on it come from the same painters and the same worker.
 var O = globalThis.O || (globalThis.O = {});
 
 O.backdrop = (function () {
   var K = O.scenery, S = O.sprites, VW = 720, VH = 405, GL = 285, PI2 = Math.PI * 2;
   var sin = Math.sin, cos = Math.cos, abs = Math.abs, min = Math.min, max = Math.max, fl = Math.floor, rd = Math.round, sqrt = Math.sqrt;
-  var cur = null, next = null, E = null, want = null, asked = '', job = 0, worker = null, steps = [], prop = {}, skyCv = null, skyKey = '', cx = null, bolt = { at: 6, t0: -9 }, motes = [], embers = [];
+  var cur = null, next = null, E = null, want = null, asked = '', job = 0, worker = null, steps = [], prop = {}, skyCv = null, skyKey = '', cx = null, bolt = { at: 6, t0: -9 }, motes = [], embers = [], put = null;
 
   // ---------------- painting: this function runs in the worker (as source text), or here when there is none ----------------
   function studio(K, U, send) {
     var kept = {}, order = [];
-    function scene(id) { // the last few places stay painted, so walking back and forth costs nothing
-      if (kept[id]) return kept[id];
-      var s = K.paint(id), r = U.rng(U.hash('sky' + id)), Q = s.layers.slice();
-      s.clouds = s.cloud === 0 || K.AIR[s.climate].under ? [] : K.clouds(r, s.cloud || {}); s.edges = K.edges(s.climate, r); s.parts = Q.concat(s.clouds, s.edges);
-      s.meta = JSON.parse(JSON.stringify(s, function (k, v) { return k === 'px' || k === 'parts' ? undefined : v; }));
-      order.push(id); if (order.length > 6) delete kept[order.shift()];
-      return (kept[id] = s);
+    function keep(k, f) { if (!kept[k]) { kept[k] = f(); order.push(k); if (order.length > 15) delete kept[order.shift()]; } return kept[k]; } // the last five places stay painted, so walking back and forth costs nothing
+    function scene(id) {
+      return keep(id, function () {
+        var s = K.paint(id), r = U.rng(U.hash('sky' + id)), Q = s.layers.slice();
+        s.clouds = s.cloud === 0 || K.AIR[s.climate].under ? [] : K.clouds(r, s.cloud || {}); s.edges = K.edges(s.climate, r); s.parts = Q.concat(s.clouds, s.edges);
+        s.meta = JSON.parse(JSON.stringify(s, function (k, v) { return k === 'px' || k === 'parts' ? undefined : v; }));
+        return s;
+      });
     }
-    function paint(q, i) { // part i of a place in the light q.E; the near strips stand in the shade
-      var s = scene(q.id), Y = s.parts[i], e = q.E, j, d; if (!Y) return false;
+    function paint(q, s, i) { // part i of a scene in the light q.E; the near strips stand in the shade
+      var Y = s.parts[i], e = q.E, j, d;
       if (i >= s.parts.length - 2) { d = {}; for (j in e) d[j] = e[j]; d.amb = e.amb.map(function (v) { return v * 0.34; }); d.sun = e.sun.map(function (v) { return v * 0.36; }); d.lamp = 0; e = d; }
       send({ job: q.job, i: i, meta: i ? 0 : s.meta, w: Y.w, h: Y.h, px: K.colour(Y, e, new Uint32Array(Y.w * Y.h)).buffer });
-      return i + 1 < s.parts.length;
     }
-    return { scene: scene, paint: paint };
+    function earth(q, k) { // the ground of a map, or what stands on it ('dress'), in plain daylight: the light map of the world tints both
+      var Y = keep(q.id + k, function () { return K[k](q.map) || {}; });
+      if (q.E) send({ job: q.job, k: k, act: Y.act, w: Y.w, h: Y.h, oy: Y.oy, px: Y.px && K.colour(Y, K.DAY, new Uint32Array(Y.w * Y.h)).buffer });
+    }
+    return function (q) { // a job as a list of steps: the ground first, for the feet need it, then the scene, then the props. Without a light (q.E) it only paints ahead
+      var list = []; if (q.map) list.push(function () { earth(q, 'ground'); });
+      list.push(function () { var s = scene(q.id), i; if (q.E) for (i = s.parts.length - 1; i >= 0; i--) list.unshift(paint.bind(null, q, s, i)); });
+      if (q.map) list.push(function () { earth(q, 'dress'); });
+      return list;
+    };
   }
   function start() {
-    worker = false; var local = studio(K, O.util, got);
-    steps.go = function (q) { steps.length = 0; if (!q.E) return; var i = 0; steps.push(function () { local.scene(q.id); return true; }, function () { return local.paint(q, i++); }); };
+    worker = false; var plan = studio(K, O.util, got); steps.go = function (q) { steps.list = q.E ? plan(q) : []; };
     try {
-      var src = 'var U={rng:' + O.util.rng + ',hash:' + O.util.hash + '},O={util:U},K=(' + O.sceneryMaker + ')(),q=[],on=0,S=(' + studio + ')(K,U,function(m){postMessage(m,[m.px]);});' +
-        'function go(){var j=q[0];if(!j){on=0;return;}if(!j.E){S.scene(j.id);q.shift();}else{j.n=j.n||0;if(!S.paint(j,j.n++))q.shift();}setTimeout(go,0);}' + // one step a time, so a newer wish can overtake
-        'onmessage=function(e){if(e.data.E)q=[e.data];else q.push(e.data);if(!on){on=1;setTimeout(go,0);}};';
+      var src = 'var U={rng:' + O.util.rng + ',hash:' + O.util.hash + '},O={util:U},K=(' + O.sceneryMaker + ')(),jobs=[],on=0,plan=(' + studio + ')(K,U,function(m){postMessage(m,m.px?[m.px]:[]);});' +
+        'function go(){while(jobs[0]&&!jobs[0].length)jobs.shift();if(!jobs[0]){on=0;return;}jobs[0].shift()();setTimeout(go,0);}' + // one step a time, so a newer wish can overtake
+        'onmessage=function(e){if(e.data.E)jobs=[];jobs.push(plan(e.data));if(!on){on=1;setTimeout(go,0);}};';
       var w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
       w.onmessage = function (e) { got(e.data); }; w.onerror = function (e) { if (e.preventDefault) e.preventDefault(); worker = false; w.terminate(); if (want) ask(want); }; // blocked or broken: paint here instead
       worker = w;
     } catch (e) { worker = false; }
   }
-  function ask(id) { asked = id + E.key; var q = { id: id, E: E, job: ++job }; if (worker) worker.postMessage(q); else steps.go(q); }
+  function lay(id) { // what the painter of the ground must know about a map; taken: what needs room around it
+    var m = O.mapgen.build(id); return { id: id, theme: m.sub.theme, safe: m.safe, sky: m.sky, w: m.w, h: m.h, tiles: m.tiles, islands: m.islands, taken: m.portals.concat(m.npcs, m.nodes, [m.entry]).map(function (p) { return p.x; }), stations: m.stations.map(function (p) { return [p.type, p.x, p.y]; }) };
+  }
+  function ask(id) { asked = id + E.key; var q = { id: id, E: E, job: ++job, map: put ? lay(id) : 0 }; if (worker) worker.postMessage(q); else steps.go(q); }
   function got(m) { // one coloured part; a new place only shows once all of it is there
     if (m.job !== job) return;
+    if (m.k) { if (m.px) put(m, new ImageData(new Uint8ClampedArray(m.px), m.w, m.h)); if (m.k === 'dress') put = null; return; }
     if (m.meta && !(cur && cur.id === m.meta.id)) { next = m.meta; next.parts = next.layers.concat(next.clouds, next.edges); next.t0 = -1; }
     var s = next || cur; if (!s) return;
     var Y = s.parts[m.i], c = Y.cv; if (!c) { c = Y.cv = document.createElement('canvas'); c.width = m.w; c.height = m.h; }
@@ -51,10 +63,10 @@ O.backdrop = (function () {
     if (next && m.i === s.parts.length - 1) { cur = next; next = null; motes = []; embers = []; }
   }
   var CLIM = { plains: 'open', forest: 'wood', mountain: 'alp', seaforest: 'seawood' };
-  function open(sub, near) { // enter a place; the places next to it are painted ahead
+  function open(sub, near, stage) { // enter a place; stage(part, picture) takes the ground and the props of its map. The places next to it are painted ahead
     if (worker === null) start();
-    if (!cur || cur.id !== sub.id) { cur = null; next = null; asked = ''; want = sub.id; prop = {}; }
-    if (worker) steps.near = near || [];
+    if (want !== sub.id || stage) { if (want !== sub.id) { cur = null; next = null; prop = {}; } asked = ''; job++; want = sub.id; put = stage || null; } // job++: a late picture of the last place must not land on this one
+    steps.near = near || [];
   }
 
   // ---------------- small helpers ----------------
@@ -94,6 +106,7 @@ O.backdrop = (function () {
       for (i = 0; i < 130; i++) { var tw = 0.45 + 0.55 * abs(sin(t * (0.5 + hash(i, 3)) + i * 1.7)), big = i % 17 === 0; cx.globalAlpha = dk * tw * (0.4 + 0.6 * hash(i, 5)); x = fl(hash(i, 1) * VW); y = fl(Math.pow(hash(i, 2), 1.4) * 230); cx.fillStyle = i % 7 ? '#dfe8f4' : i % 2 ? '#9fc8ff' : '#ffdcb0'; cx.fillRect(x, y, 1, 1); if (big) { cx.fillRect(x - 1, y, 3, 1); cx.fillRect(x, y - 1, 1, 3); } } cx.globalAlpha = 1;
     }
     if (cur && cur.aurora && dk > 0.4) aurora(t, dk);
+    if (/volcano|storm/.test(cur.climate)) return; // nothing shines through ash or thunderheads
     if (ph !== 'night') { y = ph === 'day' ? 66 : ph === 'dawn' ? 250 - 184 * sqrt(p) : 66 + 190 * p * p; b = ph === 'day' ? ball(13, '#fff8dc', '#ffeeb0') : ball(17, '#ffe2a0', '#ff9a5a'); halo(ph === 'day' ? '#fff0c0' : '#ff9a50', ph === 'day' ? 84 : 130, 250, y, (1 - dk) * (ph === 'day' ? 0.5 : 0.8)); if (dk < 0.96) { cx.globalAlpha = min(1, 2.2 - dk * 2.2); cx.drawImage(b, rd(250 - b.width / 2), rd(y - b.height / 2)); cx.globalAlpha = 1; } }
     if (dk > 0.5) { y = ph === 'night' ? 70 : 70 + 90 * (1 - dk) * 2; b = ball(20, '#eef3f8', '#9fb0cc', [[-0.3, -0.2, 0.26], [0.34, 0.28, 0.2], [0.12, -0.5, 0.13], [-0.2, 0.46, 0.14], [0.5, -0.22, 0.1]]); halo('#9fc0ff', 120, 262, y, 0.55 * (dk - 0.5) * 2); cx.globalAlpha = min(1, (dk - 0.5) * 3); cx.drawImage(b, rd(262 - b.width / 2), rd(y - b.height / 2)); cx.globalAlpha = 1; }
   }
@@ -209,8 +222,8 @@ O.backdrop = (function () {
   function draw(c, st, sub, camx, hor, o) {
     cx = c; o = o || {}; cx.imageSmoothingEnabled = false; if (worker === null) start();
     var clim = cur ? cur.climate : CLIM[sub.theme] || (K.AIR[sub.theme] ? sub.theme : 'open'), e = K.env(clim, st.clock || {}), under = K.AIR[clim].under, i, Y, t = st.time, lite = o.lite;
-    if (!E || E.key !== e.key) E = e; if (want && !next && asked !== want + E.key) ask(want); if (cur && !next && cur.id === want && steps.near && steps.near.length && worker) worker.postMessage({ id: steps.near.shift() });
-    if (!worker && steps.length && !steps[0]()) steps.shift(); else if (!worker && steps.length === 2) steps.shift();
+    if (!E || E.key !== e.key) E = e; if (want && !next && asked !== want + E.key) ask(want);
+    if (worker && cur && !next && !put && cur.id === want && steps.near.length) { e = steps.near.shift(); worker.postMessage({ id: e, map: lay(e) }); } if (!worker && steps.list && steps.list.length) steps.list.shift()();
     sky(); cx.drawImage(skyCv, 0, 0); if (!cur) return;
     cur.dug = sub.realm === 'katabra'; cur.storm = clim === 'storm'; heavens(st, camx, under); if (!under) { drift(st, camx); if (!lite) flock(st, camx); }
     for (i = 0; i < cur.layers.length; i++) { Y = cur.layers[i]; var x0 = -rd(camx * Y.par) % Y.w, y0 = rd((hor - GL) * Y.v) - Y.oy; layer(Y, x0, y0, cur.heat && i && i < 3 && !lite, t); acts(Y, x0, y0, t, lite); if (!i && cur.bolt) thunder(st, o.calm); if (i === 1 && cur.rain && !lite) rain(st); if (i === 2 && cur.fog && o.mist) o.mist(y0 + Y.oy + 240); }
@@ -221,5 +234,8 @@ O.backdrop = (function () {
     if (!cur) return; cx = c; var a = cur.edges[0], b = cur.edges[1]; if (!a.cv || !b.cv) return;
     layer(a, -rd(camx * a.par) % a.w, 0); layer(b, -rd(camx * b.par) % b.w, rd(VH - b.h + 4 + (hor - GL) * 1.2));
   }
-  return { open: open, draw: draw, front: front, get ready() { return !!cur; }, scene: function () { return cur; } };
+  function live(c, act, camx, camy, t, lite) { // what moves among the props of the world: drawn in daylight, for the light map comes after it
+    if (!E) return; var c0 = cx, e0 = E; cx = c; E = K.DAY; acts({ w: 1e9, act: act, haze: 0, oy: 0 }, -camx, -camy, t, lite); cx = c0; E = e0;
+  }
+  return { open: open, draw: draw, front: front, live: live, get light() { return E || K.DAY; }, get ready() { return !!cur; }, scene: function () { return cur; } };
 })();
