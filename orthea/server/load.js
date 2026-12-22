@@ -2,7 +2,7 @@
 const path = require('path');
 const GAME = path.join(__dirname, '..', 'game', 'js');
 const FILES = [
-  'shared/core.js', 'shared/data/tables.js', 'shared/data/world.js', 'shared/data/jobs.js', 'shared/data/skills.js', 'shared/data/unlocks.js',
+  'shared/core.js', 'shared/data/tables.js', 'shared/data/world.js', 'shared/data/jobs.js', 'shared/data/skills.js', 'shared/data/unlocks.js', 'shared/data/shapes.js',
   'shared/rules/stats.js', 'shared/rules/skillparse.js', 'shared/rules/time.js', 'shared/rules/reputation.js', 'shared/rules/regiontime.js', 'shared/rules/progression.js',
   'shared/rules/economy.js', 'shared/rules/derive.js', 'shared/sim/monsters.js', 'shared/sim/mapgen.js', 'shared/sim/physics.js',
   'shared/sim/combat.js', 'shared/sim/onlyone.js', 'shared/sim/instance.js', 'server/content.js', 'server/hooks.js', 'server/handlers.js', 'server/events.js',

@@ -45,7 +45,7 @@ O.sim = (function () {
     var sz = MON.size(grade, cls);
     var m = {
       kind: 'mon', id: 'm' + (inst.seq++), species: def.id, name: def.name, title: def.title, grade: grade, eco: eco, cls: cls, boss: !!s.boss || grade >= 3,
-      x: s.x, y: s.y - 0.01, w: sz.w, h: sz.h, vx: 0, vy: 0, facing: -1, spawnX: s.x, spawnY: s.y, spawn: s,
+      x: s.x, y: s.y - 0.01, w: sz.w, h: sz.h, pw: sz.pw, ph: sz.ph, vx: 0, vy: 0, facing: -1, spawnX: s.x, spawnY: s.y, spawn: s,
       hp: st.hp, maxHp: st.hp, R: st.R, atk: st.atk, strongMul: st.strong, wipeMul: st.wipe, postureMax: st.posture, posture: 0,
       groggyDur: st.groggy, ccRes: st.cc, ccDur: st.ccDur, shield: 0,
       state: 'idle', target: null, threat: {}, dmgBy: {}, lastCombat: 0, atkCd: 0, windup: null, status: {}, buildup: {}, primer: {},

@@ -1,6 +1,6 @@
 // Wraiths and elementals: things without legs. Each hangs in the air on a frame of its own (drift) and trails off into
 // tongues of cloth, mist, water or flame that follow the body late. Units: hundredths of the height (client/giants.js).
-(function () {
+O.part('', function () {
   var K = O.creature.kit, B0 = K.body, C = B0.cut, form = K.form, fold = K.fold, groove = K.groove, patch = K.patch, bone = K.bone, sub = K.sub, ramp = K.ramp, fin = B0.fin, eye = B0.eye, mouth = B0.mouth, rock = C.rock, shard = C.shard, glow = C.glow, sin = Math.sin, cos = Math.cos, PI = Math.PI, U = 1;
   var unit = C.unit; C.unit = function (H) { U = H / 100; unit(H); }; // every pose sets the scale here, for the golems' stones and for these tongues alike
   function soft(c, f) { return K.lined(K.finish(ramp(c), f === undefined ? K.GLOW : f), c); } // light and water: no dark line between its own layers
@@ -282,4 +282,4 @@
     for (k = 0; k < 6; k++) thing(k, false);
     if (B.over) for (k = 0; k < 4; k++) K.slash([B.hip[0] + 6 * u, B.gy - (20 + k * 17) * u], (30 + k * 7) * u, -0.9, 0.7, 6 * u, ['#ffffff', '#dbe6f0', '#a8bad0']);
   };
-})();
+});

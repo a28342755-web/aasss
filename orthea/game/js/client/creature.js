@@ -6,9 +6,9 @@
 // skeletons, knights, sirens ...) are drawn by the character rig with a monster look. Facing right; the caller mirrors.
 var O = globalThis.O || (globalThis.O = {});
 
-O.creature = (function () {
+O.creature = O.part('O.creature=', function () {
   var cache = {}, cachePx = 0, specs = {}, BLINK = false, EYEH = 0;
-  function keep(key, c) { cachePx += c.width * c.height; if (cachePx > 1.2e7) { cache = {}; cachePx = c.width * c.height; } return (cache[key] = c); } // ~48 MB, frames re-bake on demand
+  function keep(key, c) { if (O.worker) return c; cachePx += c.width * c.height; if (cachePx > 1.2e7) { cache = {}; cachePx = c.width * c.height; } return (cache[key] = c); } // ~48 MB, frames re-bake on demand
   var NF = { idle: 10, walk: 12, atk: 9, hurt: 4 };
   function S() { return O.sprites; }
   function R() { return O.rig; }
@@ -4316,26 +4316,26 @@ O.creature = (function () {
     if (P.body === 'rig') return rigSprite(P, hpx, anim, idx, grade, night);
     var nf = NF[anim] || 6, i = ((idx % nf) + nf) % nf, H = Math.max(10, Math.round(hpx)), key = cls.name + '|' + H + anim + i + (grade >= 4 ? 'g' : '') + (night ? 'n' : '');
     if (cache[key]) return cache[key];
-    var dim = SIZE[P.body] || SIZE.beast, W = Math.round(H * dim[0]) + 8, CH = Math.round(H * dim[1]) + 6, c = S().canvas(W, CH), x = c.getContext('2d');
-    BLINK = (anim === 'idle' && i === 6) || anim === 'hurt'; EYEH = H; CUR = P; FIN = BODYFIN[P.body] || 0; if (P.metal) FIN = METAL; G = gbuf(W, CH, 4, CH - H - 3, H); G.sm = Math.max(2, H * 0.055); ZB = 0; SEP = false;
+    var dim = SIZE[P.body] || SIZE.beast, W = Math.round(H * dim[0]) + 8, CH = Math.round(H * dim[1]) + 6, low = cls.flying ? Math.round(H * 0.5) : 0, c = S().canvas(W, CH + low), x = c.getContext('2d'); // low: a flier's tail and legs may hang below where it would stand
+    BLINK = (anim === 'idle' && i === 6) || anim === 'hurt'; EYEH = H; CUR = P; FIN = BODYFIN[P.body] || 0; if (P.metal) FIN = METAL; G = gbuf(W, CH + low, 4, CH - H - 3, H); G.sm = Math.max(2, H * 0.055); ZB = 0; SEP = false;
     (DRAW[P.body] || DRAW.beast)(x, P, W - 8, H, anim, i, nf);
-    resolve(c); var hw = Math.min(W >> 1, Math.max(W / 2 - G.x0, G.x1 + 1 - W / 2) + 2 | 0), top = Math.max(0, G.y0 - 2), cut = S().canvas(hw * 2, CH - top); // only what was drawn, still standing at the bottom centre
+    resolve(c); var hw = Math.min(W >> 1, Math.max(W / 2 - G.x0, G.x1 + 1 - W / 2) + 2 | 0), top = Math.max(0, G.y0 - 2), cut; low = Math.max(0, Math.min(low, G.y1 + 3 - CH)); cut = S().canvas(hw * 2, CH + low - top); cut.low = low; // only what was drawn, still standing at the bottom centre, .low px above its lower edge
     G = null; ZB = 0; SEP = false; BLINK = false; FIN = 0; x = cut.getContext('2d'); x.drawImage(c, hw - (W >> 1), -top); c = cut; W = hw * 2;
-    if (night || grade >= 4) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = night ? 'rgba(40,16,80,0.34)' : 'rgba(255,220,120,0.14)'; x.fillRect(0, 0, W, CH); x.globalCompositeOperation = 'source-over'; }
+    if (night || grade >= 4) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = night ? 'rgba(40,16,80,0.34)' : 'rgba(255,220,120,0.14)'; x.fillRect(0, 0, W, CH + low); x.globalCompositeOperation = 'source-over'; }
     return keep(key, c);
   }
-  // humanoid monsters: the character rig with their look, scaled by whole steps when much larger than a person
+  // humanoid monsters: the character rig with their look, drawn at their own size
   function rigSprite(P, hpx, anim, idx, grade, night) {
     var look = {}, L = P.look, k;
     look.skin = '#e0a982'; look.hair = '#24181a'; look.cloth = '#263042';
     for (k in L) look[k] = L[k];
     if (night) look.cloth = S().shade(look.cloth, -0.25);
-    var ra = anim === 'atk' ? O.rig.attackAnim(look.weapon) : anim === 'hurt' ? 'hurt' : anim, A = O.rig.ANIM[ra] || O.rig.ANIM.idle, n = A.frames.length, fi = anim === 'atk' ? (idx <= 3 ? idx : Math.min(n - 1, 4 + Math.round((idx - 4) / (NF.atk - 5) * (n - 5)))) : idx % n, fr = O.rig.frame(look, ra, fi);
-    var scale = Math.max(1, Math.round(hpx / (L.small ? 34 : L.big ? 40 : 46))), key = 'rig|' + P.name + scale + ra + fi + (night ? 'n' : '');
-    if (cache[key]) return cache[key];
+    var ra = anim === 'atk' ? O.rig.attackAnim(look.weapon) : anim === 'hurt' ? 'hurt' : anim, A = O.rig.ANIM[ra] || O.rig.ANIM.idle, n = A.frames.length, fi = anim === 'atk' ? (idx <= 3 ? idx : Math.min(n - 1, 4 + Math.round((idx - 4) / (NF.atk - 5) * (n - 5)))) : idx % n;
+    var z = Math.max(0.8, Math.round(hpx / 46 * 20) / 20), key = 'rig|' + P.name + z + ra + fi + (night ? 'n' : ''); if (z > 0.94 && z < 1.06) z = 1; // near enough life size: the players' own pixels
+    if (cache[key]) return cache[key]; var fr = O.rig.frame(look, ra, fi, z === 1 ? 0 : z);
     // re-frame so the feet sit at the bottom centre like every monster sprite (rig frames anchor feet at FX, FY)
-    var half = Math.max(O.rig.FX, O.rig.CW - O.rig.FX), c = S().canvas(half * 2 * scale, (O.rig.FY + 1) * scale), x = c.getContext('2d');
-    x.imageSmoothingEnabled = false; x.drawImage(fr, (half - O.rig.FX) * scale, 0, fr.width * scale, fr.height * scale);
+    var half = Math.ceil(Math.max(O.rig.FX, O.rig.CW - O.rig.FX) * z), c = S().canvas(half * 2, Math.round((O.rig.FY + 1) * z)), x = c.getContext('2d');
+    x.drawImage(fr, half - Math.round(O.rig.FX * z), 0);
     return keep(key, c);
   }
   // the same clay for people (client/figure.js): begin() opens one reused buffer, the shapes go in back to front, end() lights them onto a canvas
@@ -4348,6 +4348,9 @@ O.creature = (function () {
     end: function (cv) { resolve(cv); G = null; ZB = 0; SEP = false; },
     blob: blob, tube: tube, box: box, poly: poly, rc: rc, px: px, front: Z, sep: function (on) { SEP = !!on; }, tex: function (M, t) { G.tex[matId(M)] = t; }, rim: rimTint
   };
+  function count(cls, anim) { // frames of a cycle: people keep the rig's own
+    var P = spec(cls); return P.body === 'rig' && anim !== 'atk' ? (O.rig.ANIM[anim] || O.rig.ANIM.idle).frames.length : NF[anim];
+  }
   // what the drawers in other files (client/giants.js ...) build with
   var kit = {
     draw: DRAW, ramp: ramp, finish: finish, lined: lined, shade: function (c, a) { return S().shade(c, a); }, FUR: FUR, SKIN: SKIN, GLOSS: GLOSS, METAL: METAL, GOO: GOO, GLOW: GLOW, STONE: STONE,
@@ -4355,5 +4358,5 @@ O.creature = (function () {
     blob: blob, tube: tube, box: box, poly: poly, hewn: hewn, CUT: CUT, rc: rc, px: px, Z: Z, sep: function (on) { SEP = !!on; }, blink: function () { return BLINK; }, topAt: topAt, onMass: onMass, tuft: tuft, shard: shard,
     ik: ik, step: step, atkK: atkK, mix: mix, dst: dst, ang: ang2, line: gline, bolt: gbolt, smear: smear, slash: slash, lit: lit, dust: dust, speed: speed, puff: puff, hash: qhash, bez: bez, flame: flame, spec: spec, front: function (d) { ZB = G.zmax + (d || 3); }, level: function (z) { ZB = z || 0; }, top: function () { return G.zmax; }
   };
-  return { sprite: sprite, spec: spec, NF: NF, clay: clay, kit: kit };
-})();
+  return { sprite: sprite, spec: spec, count: count, NF: NF, clay: clay, kit: kit };
+});

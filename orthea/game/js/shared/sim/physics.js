@@ -17,7 +17,7 @@ O.physics = (function () {
     return false;
   }
 
-  // body: {x,y(feet),w,h,vx,vy,onGround,onLadder,inWater,facing,fallStartY,dropUntil}
+  // body: {x,y(feet),w,h (pw,ph: what the terrain feels, where that is less than the body to hit),vx,vy,onGround,onLadder,inWater,facing,fallStartY,dropUntil}
   // input: {left,right,up,down,jump,jumpHeld,move (multiplier),jumpMul,lock}
   function step(b, map, dt, input, now) {
     input = input || {};
@@ -72,8 +72,8 @@ O.physics = (function () {
       }
     }
     // integrate X
-    var nx = b.x + b.vx * dt, hw = b.w / 2;
-    var y0 = b.y - b.h + 0.05, y1 = b.y - 0.05;
+    var nx = b.x + b.vx * dt, hw = (b.pw || b.w) / 2, bh = b.ph || b.h;
+    var y0 = b.y - bh + 0.05, y1 = b.y - 0.05;
     if (b.vx > 0) {
       var ex = nx + hw;
       if (solidAt(map, ex, y0) || solidAt(map, ex, y1) || solidAt(map, ex, (y0 + y1) / 2)) { nx = Math.floor(ex) - hw - EPS; ev.wall = 1; if (b.kbTime > 0) ev.splat = 1; b.vx = 0; }
@@ -100,8 +100,8 @@ O.physics = (function () {
         }
       }
     } else {
-      var head = ny - b.h;
-      if (solidAt(map, b.x - hw + 0.05, head) || solidAt(map, b.x + hw - 0.05, head)) { ny = Math.floor(head) + 1 + b.h; b.vy = 0; }
+      var head = ny - bh;
+      if (solidAt(map, b.x - hw + 0.05, head) || solidAt(map, b.x + hw - 0.05, head)) { ny = Math.floor(head) + 1 + bh; b.vy = 0; }
     }
     b.y = ny;
     if (b.onGround) {

@@ -1,6 +1,6 @@
 // Dragons on the wing. A wing is a real one: shoulder, elbow, wrist and four fingers with skin between, laid out flat and
 // then beaten, so the same bones give every frame of the stroke. Units: hundredths of the height.
-(function () {
+O.part('', function () {
   var K = O.creature.kit, B0 = K.body, C = B0.cut, A = B0.air, Q4 = B0.four, Q5 = B0.coil, form = K.form, fold = K.fold, groove = K.groove, patch = K.patch, sub = K.sub, ramp = K.ramp, fin = B0.fin, eye = B0.eye, rock = C.rock, shard = C.shard, glow = C.glow, tongue = A.tongue, wave = A.wave, soft = A.soft, fire = A.fire, strip = Q4.strip, curve = Q4.curve, ridges = Q4.ridges, dim = Q4.dim, scaly = Q5.scaly, along = Q5.along, out = Q5.out, snake = Q5.snake, bez = Q5.bez, lin = Q5.lin, fang = Q5.fang, sin = Math.sin, cos = Math.cos, PI = Math.PI, F3 = null;
   function aloft(W, H, anim, i, n, o) {
     var B = Q4.stand(W, H, anim, i, n, o), s = B.go ? 2 : 1;
@@ -153,4 +153,4 @@
     [[-78, 50, 13], [-46, 60, 17], [-12, 62, 19], [22, 56, 15], [46, 58, 11]].forEach(function (q, j) { var x0 = T((q[0] + sin(B.t + j * 1.4) * 4) * u, 0)[0], y0 = T(0, q[1] * u)[1]; K.puff(0, x0, y0, q[2] * u, CW, false); K.puff(0, x0 - q[2] * 0.7 * u, y0 + 4 * u, q[2] * 0.7 * u, '#d8e0f0', true); }); for (k = 0; k < 8; k++) { var f = (B.f + k / 8) % 1, mp = T((-80 + (k * 37) % 84 + sin(B.t + k) * 4) * u, (44 - f * 90) * u); K.lit(mp[0], mp[1], k % 2 ? '#c86aff' : '#7a3aa8'); }
     if (B.hit > 0.4) { var mc = N(42 * u, 12 * u); for (k = 0; k < 5; k++) { var rr = (12 + k * 13 + B.hit * 6) * u; for (var aa = -0.7; aa <= 0.7; aa += 0.45 / rr) { K.lit(mc[0] + cos(aa + N.a) * rr, mc[1] + sin(aa + N.a) * rr, ['#ffffff', '#fff6cc', '#ffd66a', '#e0a8ff', '#c86aff'][k]); K.lit(mc[0] + cos(aa + N.a) * (rr - 1), mc[1] + sin(aa + N.a) * (rr - 1), ['#fff6cc', '#ffd66a', '#e0a83c', '#c86aff', '#8a4ac8'][k]); } } }
   };
-})();
+});

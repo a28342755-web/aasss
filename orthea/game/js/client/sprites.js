@@ -2,7 +2,7 @@
 // item & node icons. Everything is drawn at native resolution into cached offscreen canvases with an outline pass.
 var O = globalThis.O || (globalThis.O = {});
 
-O.sprites = (function () {
+O.sprites = O.part('O.sprites=', function () {
   var cache = {};
   function canvas(w, h) { var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
   function rgb(hex) { var n = parseInt(hex.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
@@ -568,4 +568,4 @@ O.sprites = (function () {
   return { iconV: function () { return art.v; }, PEOPLE: { skin: SKIN, hair: HAIR }, PX: PX, SC: SC, rimLight: rimLight, sctx: sctx, lookFor: lookFor, jobLook: jobLook, npcLook: npcLook, avatarSprite: avatarSprite, silhouette: silhouette, sceneRim: sceneRim, realmOf: realmOf, monster: monster, snap: snap, itemIcon: itemIcon,
     glow: glow, vignette: vignette, portal: portal, rgba: rgba,
     THEME: THEME, shade: shade, FAM_COLOR: FAM_COLOR, canvas: canvas, outline: outline, rgb: rgb, hex: hex, near: near };
-})();
+});

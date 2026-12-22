@@ -1,6 +1,6 @@
 // Things that coil: pythons, many-headed snakes, hydras, leviathans, leeches and the lamia. A body is a line of points
 // with a width, wearing belly plates on one side and its pattern on the other. Units: hundredths of the height.
-(function () {
+O.part('', function () {
   var K = O.creature.kit, B0 = K.body, C = B0.cut, A = B0.air, Q4 = B0.four, form = K.form, fold = K.fold, groove = K.groove, patch = K.patch, bone = K.bone, sub = K.sub, ramp = K.ramp, fin = B0.fin, eye = B0.eye, rock = C.rock, shard = C.shard, glow = C.glow, tongue = A.tongue, wave = A.wave, soft = A.soft, fire = A.fire, stand = Q4.stand, strip = Q4.strip, curve = Q4.curve, ridges = Q4.ridges, dim = Q4.dim, sin = Math.sin, cos = Math.cos, PI = Math.PI;
   function scaly(c, f) { return K.coat(fin(c, f === undefined ? K.SKIN : f), 2); }
   function along(p, q) { var n = p.length - 1, z = Math.max(0, Math.min(n - 0.001, q * n)), j = Math.floor(z), c = K.mix(p[j], p[j + 1], z - j), a = K.ang(p[Math.max(0, z - j < 0.5 ? j - 1 : j)], p[Math.min(n, z - j < 0.5 ? j + 1 : j + 2)]); return { x: c[0], y: c[1], a: a, nx: -sin(a), ny: cos(a) }; }
@@ -205,4 +205,4 @@
     if (B.up > 0.4) { K.Z(1); } arm(false); var a1 = B.val(0.5, -2.5, 1.3), KF = K.frame(h1[0], h1[1], a1); K.Z(1); form(KF, '-1.6 6!, 1.6 6!, 1.6 -9!, -1.6 -9!', fin('#5a3a4a', K.SKIN), { own: true }); form(KF, '-1.8 -8!, 2 -8!, 4 -15, 11 -21, 13 -30, 8 -40!, 9 -30, 5 -23, -1 -17', BL, { own: true, bev: 1.4 }); form(KF, '-3.4 -9.6!, 3.4 -9.6!, 3.4 -7!, -3.4 -7!', GD, { own: true, bev: 1 }); B0.fist(h1, a1, SK, 0.42); K.Z(0);
     if (B.over) { var sh = BF(-4 * u, -27 * u), e2 = KF(9 * u, -38 * u); K.slash(sh, K.dst(sh, e2) + 2 * u, -2, K.ang(sh, e2) + 0.3, 11 * u, ['#ffffff', '#f4e0f4', '#c88ad8', '#7a4a9c']); }
   };
-})();
+});

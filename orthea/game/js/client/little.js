@@ -1,6 +1,6 @@
 // The small fry: slimes, each with a life of its own, and the four little fliers of the flower fields. They are drawn
 // barely forty pixels high, so everything on them is big or not there. Units: hundredths of the height.
-(function () {
+O.part('', function () {
   var K = O.creature.kit, B0 = K.body, C = B0.cut, A = B0.air, Q4 = B0.four, Q5 = B0.coil, form = K.form, fold = K.fold, groove = K.groove, patch = K.patch, sub = K.sub, ramp = K.ramp, fin = B0.fin, rock = C.rock, gem = C.gem, shard = C.shard, glow = C.glow, wave = A.wave, soft = A.soft, fire = A.fire, tongue = A.tongue, strip = Q4.strip, curve = Q4.curve, stand = Q4.stand, sin = Math.sin, cos = Math.cos, PI = Math.PI;
   var S = {}, KIND = [[/루키 슬라임/, 'rookie'], [/프로스트 슬라임/, 'frost'], [/라바 슬라임/, 'lava'], [/스톤 슬라임/, 'stone'], [/타임 슬라임/, 'time'], [/플랜트 슬라임/, 'plant'], [/슬러지 몬스터/, 'sludge'], [/버터플라이/, 'butterfly'], [/코랄 스프라이트/, 'coral'], [/클라우드 스프라이트/, 'cloud'], [/플로라 페어리/, 'flora']];
   ['slime', 'bird'].forEach(function (body) { var old = K.draw[body]; K.draw[body] = function (x, P, W, H, anim, i, n) { for (var k = 0; k < KIND.length; k++) if (KIND[k][0].test(P.name || '')) return S[KIND[k][1]](W, H, anim, i, n, P); return old(x, P, W, H, anim, i, n); }; });
@@ -171,4 +171,4 @@
     var hp = T(h[0] * u, h[1] * u), wa = B.val(0.62, -0.7, 1.2), e = [hp[0] + sin(wa) * 24 * u, hp[1] - cos(wa) * 24 * u]; K.Z(1); K.line(0, [hp[0] - sin(wa) * 6 * u, hp[1] + cos(wa) * 6 * u], e, '#4f8a44'); K.line(0, [hp[0] + 1, hp[1]], [e[0] + 1, e[1]], '#8fc85a'); if (B.hit < 0.3) { A.orb(e[0], e[1], 8.6, soft('#ffffff', K.SKIN)); for (k = 0; k < 8; k++) dot([e[0] + cos(k * 0.785 + 0.2) * 9.6 * u, e[1] + sin(k * 0.785 + 0.2) * 9.6 * u], 2, 2, '#eaf4ff', u); } else A.orb(e[0], e[1], 3, LD); K.Z(0);
     if (B.hit > 0.3) for (k = 0; k < 11; k++) { var q = 10 + ((k * 13) % 48) * (1.4 - B.hit * 0.4), z = sin(k * 2.3) * (4 + q * 0.3), p = [e[0] + q * u, e[1] + z * u]; dot(p, k % 3 ? 3 : 5, k % 3 ? 3 : 3.6, k % 3 ? '#ffffff' : k % 2 ? '#ff9abc' : '#f0528c', u); } for (k = 0; k < 4; k++) { var f = (B.f + k / 4) % 1, sp = B.p(-20 - k * 7, 6 + f * 32); K.lit(sp[0], sp[1], k % 2 ? '#fff0a8' : '#d8f890'); }
   };
-})();
+});

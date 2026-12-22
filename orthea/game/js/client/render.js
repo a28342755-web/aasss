@@ -144,7 +144,7 @@ O.render = (function () {
     (st.monsters || []).forEach(function (m) { drawMonster(m, st); });
     ghosts = ghosts.filter(function (gh) { return st.time - gh.t0 < 0.55; });
     ghosts.forEach(function (gh) {
-      var a = (st.time - gh.t0) / 0.55, gx = sx(gh.x), gy = sy(gh.y) + 3, slump = Math.min(1, a * 1.6);
+      var a = (st.time - gh.t0) / 0.55, gx = sx(gh.x), gy = sy(gh.y) + 3 + (gh.spr.low || 0), slump = Math.min(1, a * 1.6);
       cx.save(); cx.translate(gx + Math.round((gh.face < 0 ? 1 : -1) * slump * 3), gy); if (gh.face < 0) cx.scale(-1, 1);
       cx.globalAlpha = a < 0.6 ? 1 : 1 - (a - 0.6) / 0.4; var w = gh.spr.width * (1 + slump * 0.22), h = gh.spr.height * (1 - slump * 0.78);
       cx.drawImage(a < 0.15 ? S.silhouette(gh.spr, '#ffffff') : gh.spr, -Math.round(w / 2), -Math.round(h), Math.round(w), Math.round(h));
@@ -347,30 +347,35 @@ O.render = (function () {
   function drawMonster(m, st) {
     if (m.dead || m.d) return;
     var f = mfx[m.id] || (mfx[m.id] = { px: m.x, mv: 0, ph: (O.util.hash(m.id) >>> 0) % 100 / 25, ph0: (O.util.hash(m.id) >>> 0) % 7 });
-    var x = sx(m.x), y = sy(m.y); if (x < -180 || x > VW + 180) { f.px = m.x; return; }
-    var cls = m.cls || O.monsters.classify(m.name || m.n);
+    var x = sx(m.x), y = sy(m.y), cls = m.cls || O.monsters.classify(m.name || m.n);
+    if (!f.H) { f.H = O.monsters.size(m.grade || m.g, cls).px; O.bake.get(cls, f.H, 'idle', 0, m.grade || m.g, m.night || m.ng); } // its pictures are ready before it comes into view
+    if (x < -180 || x > VW + 180) { f.px = m.x; return; }
     var moving = Math.abs(m.x - f.px) > 0.003; f.px = m.x;
     f.mv = moving ? Math.min(1, f.mv + 0.2) : Math.max(0, f.mv - 0.08);
     f.ph += st.dt * (m.boss || m.b ? 4 : 6) * (1 + f.mv * 0.8);
-    var low = /beast|bug|fish|serpent|slime|bird/.test(cls.body), face = m.facing || m.f || -1, wind = m.windup ? m.windup.kind : m.wu;
+    var face = m.facing || m.f || -1, wind = m.windup ? m.windup.kind : m.wu;
     var hurtT = f.sq ? st.time - f.sq : 9, NF = O.creature.NF;
     if (wind) f.at = (f.at || 0) + st.dt * 12; else if (f.at) { f.st = st.time; f.at = 0; } // telegraph over: the blow lands now
     var strT = f.st ? st.time - f.st : 9, anim = wind || strT < 0.33 ? 'atk' : hurtT < 0.3 ? 'hurt' : f.mv > 0.3 ? 'walk' : 'idle';
     // attack frames 0-3 gather and hold at the coil until the telegraph ends, 4+ strike (overshoot) and settle
     var fi = anim === 'atk' ? (wind ? Math.min(3, Math.floor(f.at)) : Math.min(NF.atk - 1, 4 + Math.floor(strT / 0.066))) : anim === 'hurt' ? Math.min(NF.hurt - 1, Math.floor(hurtT / 0.075)) : Math.floor(f.ph * (anim === 'walk' ? 3 : 2));
-    var spr = O.creature.sprite(cls, m.h * PX * (low ? 0.72 : 1), anim, fi, m.grade || m.g, m.night || m.ng);
+    var spr = O.bake.get(cls, f.H, anim, fi, m.grade || m.g, m.night || m.ng); if (!spr) return;
     var k = f.sq ? Math.max(0, 1 - (st.time - f.sq) / 0.16) : 0, scx = 1 + 0.2 * k, scy = 1 - 0.18 * k;
     var fl = cls.flying ? Math.round(Math.sin(st.time * 2.2 + f.ph0) * 3) : 0; // animated frames: only the float and hit squash here
-    shadow(m.x, m.y, Math.max(0.45, m.w * 0.6));
+    shadow(m.x, m.y, Math.max(0.45, m.w * 0.5));
     var w = Math.round(spr.width * scx), h = Math.round(spr.height * scy);
-    var jolt = O.pfx ? O.pfx.monster(m, f, wind) : 0; // pixelfx: recoil from a hit
-    cx.save(); cx.translate(x + jolt + (wind && f.at > 4 ? Math.floor(st.time * 30) % 2 : 0), y + 3 - fl); if (face < 0) cx.scale(-1, 1);
+    var jolt = O.pfx ? O.pfx.monster(m, f, wind) : 0, foot = y + 3 - fl + Math.round((spr.low || 0) * scy); // pixelfx: recoil from a hit
+    cx.save(); cx.translate(x + jolt + (wind && f.at > 4 ? Math.floor(st.time * 30) % 2 : 0), foot); if (face < 0) cx.scale(-1, 1);
+    if (wind) { // the telegraph: a red edge that pulses round the drawing and only a breath of red over it
+      var red = S.silhouette(spr, '#ff3030'), eo = m.boss || m.b ? 2 : 1, pul = 0.5 + 0.5 * Math.sin(st.time * 24); cx.globalAlpha = 0.55 + 0.45 * pul;
+      for (var e = 0; e < 4; e++) cx.drawImage(red, -Math.round(w / 2) + (e < 2 ? (e ? eo : -eo) : 0), -h + (e < 2 ? 0 : e === 2 ? -eo : eo), w, h); cx.globalAlpha = 1;
+    }
     if (f.flash > st.time) cx.drawImage(S.silhouette(spr, '#ffffff'), -Math.round(w / 2), -h, w, h);
     else { cx.drawImage(spr, -Math.round(w / 2), -h, w, h); cx.globalAlpha = 0.75; cx.drawImage(S.sceneRim(spr, rimC, face < 0 ? -1 : 1), -Math.round(w / 2), -h, w, h); cx.globalAlpha = 1; }
-    if (wind) { cx.globalAlpha = 0.3 + 0.3 * Math.sin(st.time * 24); cx.drawImage(S.silhouette(spr, '#ff3030'), -Math.round(w / 2), -h, w, h); cx.globalAlpha = 1; }
+    if (wind) { cx.globalAlpha = 0.08 + 0.18 * pul; cx.drawImage(red, -Math.round(w / 2), -h, w, h); cx.globalAlpha = 1; }
     cx.restore();
     f.spr = spr; f.x = m.x; f.y = m.y; f.face = face; f.cls = cls;
-    if (O.pfx) O.pfx.suffer(cx, m, f, x + jolt, y + 3 - fl, w, h); // pixelfx: statuses and marks on the body
+    if (O.pfx) O.pfx.suffer(cx, m, f, x + jolt, foot, w, h); // pixelfx: statuses and marks on the body
     var top = y - m.h * PX;
     var prim = m.primer ? Object.keys(m.primer) : (m.pr || []);
     if (prim.length) {
@@ -384,7 +389,7 @@ O.render = (function () {
     if (wind === 'aoe' || wind === 'wipe') { var r = (m.windup && m.windup.r) || (wind === 'wipe' ? 40 : 6); if (!(O.pfx && O.pfx.warn(cx, f, x, y, r * PX, wind === 'wipe'))) { cx.fillStyle = 'rgba(255,40,40,' + (0.14 + 0.1 * Math.sin(st.time * 20)) + ')'; cx.fillRect(x - r * PX, y - 8, r * 2 * PX, 8); } }
     var hp = m.hp, mh = m.maxHp || m.mh;
     if (hp < mh || m.boss || m.b) {
-      var bw = Math.max(26, Math.min(96, m.w * 28)), by = top - 9;
+      var bw = Math.max(26, Math.min(96, m.w * 18)), by = top - 9;
       cx.fillStyle = '#140810'; cx.fillRect(x - bw / 2 - 1, by - 1, bw + 2, 6); cx.fillStyle = '#401018'; cx.fillRect(x - bw / 2, by, bw, 4);
       var fw = Math.round(bw * Math.max(0, hp / mh)); cx.fillStyle = (m.grade || m.g) >= 3 ? '#ff4060' : '#e83a3a'; cx.fillRect(x - bw / 2, by, fw, 4); cx.fillStyle = 'rgba(255,255,255,0.35)'; cx.fillRect(x - bw / 2, by, fw, 1);
     }
@@ -587,14 +592,15 @@ O.render = (function () {
     var io = T < 0.14 ? 1 - Math.pow(1 - T / 0.14, 3) : T > 1.4 ? 1 - (T - 1.4) / 0.3 : 1, y0 = 78, h = 132, sl = 24, g = m.grade || m.g || 3, acc = g >= 4 ? '#e8283c' : '#f0a020';
     var bx = VW * 0.72, by = y0 + h * 0.5, ink0 = '#0c0a10', paper = '#f4efe6', font = function (z) { return z + 'px "DungGeunMo","Galmuri11",monospace,sans-serif'; };
     if (!cut.spr) {
-      var s = O.creature.sprite(m.cls || O.monsters.classify(m.name || m.n), m.h * PX, 'atk', 3, g, m.night || m.ng), w = document.createElement('canvas'), wx = w.getContext('2d');
+      var cl = m.cls || O.monsters.classify(m.name || m.n), z = O.monsters.size(g, cl), s = O.bake.get(cl, z.px * 165 / (z.h * PX), 'atk', 3, g, m.night || m.ng, true); if (!s) { cut.t0 = st.time; return; } // it waits for the picture
+      var w = document.createElement('canvas'), wx = w.getContext('2d');
       w.width = s.width; w.height = s.height; wx.drawImage(s, 0, 0); wx.globalCompositeOperation = 'source-in'; wx.fillStyle = '#fff'; wx.fillRect(0, 0, w.width, w.height);
       cut.spr = s; cut.sil = w; cut.band = cutBand(k, y0, h, sl, acc, bx, by);
     }
     tx.save(); tx.setTransform(k, 0, 0, k, 0, 0); tx.imageSmoothingEnabled = false; tx.globalAlpha = Math.min(1, io * 1.5);
     if (cut.still) io = 1; // reduced motion: fade only, no slides
     tx.drawImage(cut.band, (io - 1) * VW, y0 - 4, VW, h + sl + 8);
-    var sc = Math.max(1, Math.round(170 / cut.spr.height)), dw = cut.spr.width * sc, dh = cut.spr.height * sc; // the boss slides in from the right, its feet breaking the panel edge
+    var dw = cut.spr.width, dh = cut.spr.height; // the boss slides in from the right, its feet breaking the panel edge
     tx.save(); tx.translate(bx + dw / 2 + (1 - io) * 200, y0 + h + sl * 0.5 - dh); tx.scale(-1, 1); // faces the caption
     [[-2, 0], [2, 0], [0, -2], [0, 2]].forEach(function (o) { tx.drawImage(cut.sil, o[0], o[1], dw, dh); });
     tx.drawImage(cut.spr, 0, 0, dw, dh); tx.restore();

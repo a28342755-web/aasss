@@ -1,6 +1,6 @@
 // Beasts drawn one by one: each has its own trunk, head and legs as hand-cut outlines on a four-legged stance. Units:
 // hundredths of the height; the trunk frame T has x running forward along the spine and y down (client/giants.js).
-(function () {
+O.part('', function () {
   var K = O.creature.kit, B0 = K.body, C = B0.cut, A = B0.air, form = K.form, fold = K.fold, groove = K.groove, patch = K.patch, bone = K.bone, sub = K.sub, ramp = K.ramp, fin = B0.fin, eye = B0.eye, rock = C.rock, shard = C.shard, glow = C.glow, tongue = A.tongue, wave = A.wave, soft = A.soft, fire = A.fire, sin = Math.sin, cos = Math.cos, PI = Math.PI, U = 1;
   function fur(c) { return K.coat(ramp(c), 1); }
   function dim(c, a) { return K.shade(c, a === undefined ? -0.3 : a); }
@@ -431,4 +431,4 @@
     for (k = 0; k < 7; k++) { var pa = B.t + k * 0.9, pp = T((cos(pa) * (52 + (k * 7) % 14)) * u, (-6 + sin(pa) * 22) * u), PF = K.frame(pp[0], pp[1], pa * 2); if (k % 2) shard(PF, 0, 0, 0, 7, k % 4 === 1 ? PL : CY, 0.4); else K.lit(pp[0], pp[1], '#ff9ae0'); }
     if (B.over || B.hit > 0.5) { var gx = B.x + 82 * u, gh = B.over ? 96 : 60; [[5, MG], [3, CY], [1.4, DK]].forEach(function (q) { form(K.frame(gx, B.gy - 4 * u, 0), '0 0!, ' + (q[0] * 1.6 + 2) + ' ' + -gh * 0.24 + '!, ' + q[0] * 0.8 + ' ' + -gh * 0.45 + '!, ' + (q[0] * 1.5 + 3) + ' ' + -gh * 0.7 + '!, 1 ' + -gh + '!, ' + (-q[0] * 1.2 + 2) + ' ' + -gh * 0.68 + '!, ' + -q[0] * 1.7 + ' ' + -gh * 0.42 + '!, ' + -q[0] * 0.8 + ' ' + -gh * 0.2 + '!', q[1], { own: true, k: 0.2 }); }); }
   };
-})();
+});

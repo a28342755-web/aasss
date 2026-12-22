@@ -1,7 +1,7 @@
 // Golems: each is built round one idea (a gatehouse, a geode, an iceberg, a cairn, a wound-up toy ...) and cut from
 // outlines drawn by hand (client/creature.js, "drawn forms"), on the skeleton of client/giants.js. Stone parts are masses
 // of their own with a chiselled bevel, so joints read as gaps between blocks. Units: hundredths of the height.
-(function () {
+O.part('', function () {
   var K = O.creature.kit, B0 = K.body, form = K.form, fold = K.fold, groove = K.groove, patch = K.patch, bone = K.bone, sub = K.sub, ramp = K.ramp, fin = B0.fin, eye = B0.eye, mouth = B0.mouth, sin = Math.sin, cos = Math.cos, PI = Math.PI;
   function glow(c) { return K.finish(ramp(c), K.GLOW); }
   function rough(c) { return K.coat(fin(c, K.STONE), 3); }
@@ -653,4 +653,4 @@
     if (B.up > 0.4) { var ch = T((gx + 22) * u, -16 * u); for (k = 0; k < 6; k++) { var a = k * 1.05 + i; K.lit(ch[0] + cos(a) * (3 + B.up * 4) * u, ch[1] + sin(a) * (3 + B.up * 4) * u, k % 2 ? '#ffd36b' : '#ff8a3d'); } }
     if (B.over) { var m0 = T((gx + 23) * u, -16 * u), F = K.frame(m0[0], m0[1], 0); form(F, '0 -6, 9 -10, 8 -4, 22 -7!, 15 -1, 30 0!, 15 2, 21 8!, 8 5, 8 11!, 0 6', HOT, { own: true, k: 0.3 }); form(F, '0 -3, 9 -3, 18 0!, 9 3, 0 3', glow('#fff6d0'), { own: true, k: 0.2 }); for (k = -1; k <= 1; k++) for (var j = 0; j < 26; j++) K.lit(m0[0] + (32 + j) * u, m0[1] + k * 3 * u, k ? '#ffb24a' : '#ffffff'); }
   };
-})();
+});

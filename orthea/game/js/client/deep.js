@@ -1,6 +1,6 @@
 // What lives where the light stops: krakens, the octopus with its shells, and three fish nobody should meet. Arms are the
 // serpents' bodies with suckers on. Units: hundredths of the height.
-(function () {
+O.part('', function () {
   var K = O.creature.kit, B0 = K.body, C = B0.cut, A = B0.air, Q4 = B0.four, Q5 = B0.coil, form = K.form, fold = K.fold, groove = K.groove, patch = K.patch, sub = K.sub, ramp = K.ramp, fin = B0.fin, eye = B0.eye, rock = C.rock, shard = C.shard, glow = C.glow, wave = A.wave, soft = A.soft, strip = Q4.strip, curve = Q4.curve, dim = Q4.dim, stand = Q4.stand, along = Q5.along, snake = Q5.snake, lin = Q5.lin, fang = Q5.fang, sin = Math.sin, cos = Math.cos, PI = Math.PI;
   // an arm from (x, y), heading a, m lengths of l; it bends by b0 at the root and by b1 at the tip, and lies on the floor
   // rather than going through it. ph sets which way it is thinking
@@ -143,4 +143,4 @@
     // echoes of where it was a moment ago
     for (k = 0; k < 6; k++) { var ex = -86 + (k * 31) % 110, ey = -34 + (k * 23) % 60, w = 9 + (k % 3) * 6, f = (B.i + k * 2) % 6 < 3; if (f) { var e = T(ex * u, ey * u); for (var z = 0; z < w * u; z++) K.lit(e[0] + z, e[1], k % 2 ? '#5fe4ff' : '#ff5ad0'); } } if (B.over) K.speed(0, T(-60 * u, 0)[0], T(-50 * u, 0)[1], 30 * u, 14 * u);
   };
-})();
+});

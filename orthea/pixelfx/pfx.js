@@ -265,7 +265,7 @@ function hit(f, crit) {
 function kill(f) {
   diedAt = G.t; if (G.t - (fallen.get(f.id) ?? -9) < 1) return true; // already falling apart
   fallen.set(f.id, G.t);
-  const spr = f.spr, flip = f.face < 0, actor = actorOf(spr, spr.width >> 1, spr.height - 3), k = f.kinds || [], x = f.x, y = f.y, c = hueOf(actor), crowd = live.filter((e) => e.body).length >= (few ? 1 : 4);
+  const spr = f.spr, flip = f.face < 0, actor = actorOf(spr, spr.width >> 1, spr.height - 3 - (spr.low || 0)), k = f.kinds || [], x = f.x, y = f.y, c = hueOf(actor), crowd = live.filter((e) => e.body).length >= (few ? 1 : 4);
   const o = { actor, flip }, dir = (f.push || (ST.me.x > x ? -1 : 1)) * (flip ? -1 : 1);
   if (f.boss) { play(smallExplosion, x, y, {}, { end: 2.4, glow: ["#ff9a3c", 200] }); play(wave, x, y, { r: 150 }, {}); }
   const slime = /slime/.test((f.cls || {}).body);

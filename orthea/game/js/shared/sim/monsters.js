@@ -63,12 +63,22 @@ O.monsters = (function () {
     }
     return { hp: hp, R: R, atk: atk, strong: g.strong, wipe: g.wipe || 0, posture: g.posture, groggy: g.groggy, cc: g.cc, ccDur: g.ccDur };
   }
+  // How tall a man of each grade stands on screen (px; the players are 48), and how the kinds compare with him.
+  var TALL = [0, 46, 57, 98, 158, 212];
+  var BULK = [
+    [/랫|갱도 쥐|몰러|머드 록키|워터 크롤러|바위 껍질/, 0.6], [/판테르|타이거|레오파드|켈프 크롤러|머드 모스터|레프리콘|어비스 크롤러|마운틴 샤크|리버 크랩|리치 토드/, 0.65], [/프로스트 파이크|루미너스 스파이더|슬러지 리치|독사 뱀장어/, 0.75],
+    [/울프|늑대|하운드|보레아스|와일드 보어|갱도 박쥐|케이브 배트|코코넛|시저 웜|워터 스카이|트랜블링|엉긴/, 0.8], [/스콜피온|암벽 거미|마그마 벤트|서브마린|리프 샤크|살라만다|스포어|아네모네|가시덩굴|호크|레이븐|스프라이트|페어리|버터플라이|데저트 웜|블러드/, 0.88],
+    [/^슬러지 몬스터|디멘션 왜퍼|플랜트 슬라임/, 1.05], [/슬라임/, 0.8], [/미믹/, 0.78], [/혼드 불|스토커 웜|데스 웜|젤리피시|스퀴드|옥토퍼스/, 0.95],
+    [/티폰/, 1.3], [/딥 포레스트 트롤|오닉스|엔트$/, 1.36], [/드래곤|드레이크|와이번/, 1.3], [/트롤|예티|키클롭스|자이언트$|미노타우로스|마그마 로드/, 1.22], [/그리폰|페가수스|베히모스|골렘|오토마톤|가디언|수호자|록키 가드|레이크 가드|크라켄|천상룡|트리거|히드라|다두사|오크|데스나이트/, 1.13]
+  ];
+  // px = the design height its drawer is asked for; w, h = the body to hit, as big as the picture; pw, ph = what has to fit through the terrain
   function size(grade, cls) {
-    var base = { 1: 1.0, 2: 1.25, 3: 1.8, 4: 3.2, 5: 4.5 }[grade] || 1;
-    var bm = { slime: 0.8, bug: 0.85, bird: 0.85, fish: 0.9, plant: 1.0, beast: 1.0, humanoid: 1.0, undead: 1.0, ghost: 1.0, golem: 1.25,
-      serpent: 1.1, titan: 1.6, boss_dragon: 1.5, kraken: 1.5, core: 1.4 }[cls.body] || 1;
-    var s = base * bm;
-    return { w: Math.max(0.7, 0.8 * s), h: Math.max(0.7, 1.4 * s) };
+    var q = O.DATA.shapes[cls.name] || [1, 0.7], k = 1, i;
+    for (i = 0; i < BULK.length; i++) if (BULK[i][0].test(cls.name)) { k = BULK[i][1]; break; }
+    var H = Math.min((TALL[grade] || TALL[1]) * k, 218) / q[0], // no taller than what fits on screen above the player's ground with its name on top
+      w = Math.round(H * q[1] / 24 * 100) / 100;
+    var s = ({ 1: 1.0, 2: 1.25, 3: 1.8, 4: 3.2, 5: 4.5 }[grade] || 1) * ({ slime: 0.8, bug: 0.85, bird: 0.85, fish: 0.9, golem: 1.25, serpent: 1.1, titan: 1.6, boss_dragon: 1.5, kraken: 1.5, core: 1.4 }[cls.body] || 1);
+    return { px: H, w: w, h: Math.round(H * q[0] / 24 * 100) / 100, pw: Math.max(0.7, 0.8 * s, Math.min(w, 1.6)), ph: Math.max(0.7, 1.4 * s) };
   }
   return { classify: classify, statsFor: statsFor, size: size, byId: byId, PALETTE: PALETTE };
 })();

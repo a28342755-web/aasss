@@ -1,7 +1,7 @@
 // Giants: the minotaur, the trolls, the yeti, the stone giant, the cyclopes and Typhon. Every part is an outline drawn by
 // hand on its own bone (client/creature.js, "drawn forms"): the body is cut, folded and patched like a costume, posed by a
 // small skeleton, and lit as one mass. Units are hundredths of the giant's height; x runs forward, y down.
-(function () {
+O.part('', function () {
   var K = O.creature.kit, form = K.form, fold = K.fold, groove = K.groove, patch = K.patch, bone = K.bone, sub = K.sub, ramp = K.ramp, mix = K.mix, sin = Math.sin, cos = Math.cos, PI = Math.PI;
   function fin(c, f) { return K.finish(ramp(c), f); }
   function dim(c) { return K.shade(c, -0.3); } // the far side of a body
@@ -494,4 +494,4 @@
     var br = N(20 * u, 8 * u); if (!B.hurt && !B.up) for (k = 0; k < 3; k++) K.lit(br[0] + (k * 4 + (B.i * 1.3) % 5) * u, br[1] - (k * 1.6 + B.i * 0.3) * u, k % 2 ? '#dff4ff' : '#a8cbe6'); // breath in the cold
     if (B.over) { var gp = B.at([56, 0]); K.slash([sh1[0], sh1[1]], K.dst(sh1, B.at(h1)) + 8 * u, -1.9, K.ang(sh1, B.at(h1)) - 0.05, 16 * u, ['#ffffff', '#dff4ff', '#a8cbe6', '#6f94c0']); for (k = 0; k < 9; k++) form(K.frame(gp[0] + (k - 4) * 6 * u, B.gy, (k - 4) * 0.16), '-2.4 1, 2.4 1, ' + (0.6) + ' ' + (-7 - (k * 5) % 9) + '!', IC, { own: true }); K.dust(0, gp[0], B.gy - 2, 9, Math.max(1, u * 1.4), '#dff4ff'); }
   };
-})();
+});
