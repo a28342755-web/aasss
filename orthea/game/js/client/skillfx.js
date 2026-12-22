@@ -40,6 +40,7 @@ O.skillfx = (function () {
     gold: ['#ffffff', '#fff6c8', '#ffe070', '#f0b030', '#c07a18', '#7a4a10', '#3a2208'],
     wood: ['#f4e2bc', '#d8b884', '#a8804c', '#6e4e2c'],
     stone: ['#f2e8d8', '#cfc0a6', '#a8977c', '#827260', '#5e5244', '#3c342c', '#211c18'],
+    crystal: ['#ffffff', '#fdeaff', '#f0c0ff', '#d68cff', '#a054d8', '#6a2c9a', '#34124e'],
     // job accents (see SIG)
     sakura: ['#ffffff', '#fff0f6', '#ffcce0', '#ff9cc4', '#ec6aa0', '#aa3c74', '#561c40'],
     amber: ['#ffffff', '#fff4d4', '#ffd88e', '#f8aa48', '#d47a24', '#8c4a14', '#44220a'],
@@ -372,9 +373,9 @@ O.skillfx = (function () {
     }
   }
   function drawParts(ly) { for (var i = 0; i < P.length; i++) { var p = P[i]; if (p.L === ly && !(p.dl > 0)) drawPart(p); } }
-  // one particle of an element's flavour around (x, y) m; v scales its speed
-  function flavour(el, x, y, v, o) {
-    var ru = RU[el] || RU.arcane, an = Math.random() * 6.2832, sp = v * rnd(0.3, 1), vx = Math.cos(an) * sp, vy = Math.sin(an) * sp;
+  // one particle of an element's flavour around (x, y) m; v scales its speed; rp: another ramp than the element's own
+  function flavour(el, x, y, v, rp) {
+    var ru = rp || RU[el] || RU.arcane, an = Math.random() * 6.2832, sp = v * rnd(0.3, 1), vx = Math.cos(an) * sp, vy = Math.sin(an) * sp;
     switch (el) {
       case 'fire': return Math.random() < 0.6 ? part('fl', x, y, vx, vy - 1.5, rnd(0.25, 0.5), rnd(2, 3.5), RU.flame, { g: -5, dg: 3, c0: 1, cs: 7 }) : part('em', x, y, vx, vy - 2, rnd(0.4, 0.8), 1, RU.flame, { g: -3, c0: 1, cs: 5 });
       case 'ice': return Math.random() < 0.5 ? part('sh', x, y, vx, vy, rnd(0.3, 0.55), 2, ru, { g: 9, vr: rnd(-12, 12) }) : part('st', x, y, vx * 0.3, vy * 0.3, rnd(0.25, 0.45), 2, ru, { c0: 0, cs: 2 });
@@ -469,6 +470,23 @@ O.skillfx = (function () {
     I.ac = sg[0]; I.mo = sg[1]; I.fam = FIN[fam] ? fam : 'unique'; I.h = h; I.v = (h >>> 5) % 5; I.n = 3 + (h >>> 9) % 6; I.ult = ix === 2;
     I.fin = (F && F[ix]) || finOf(L, sup, h + ix, {}); I.name = s.name || ''; I.jobName = job.name || '';
     I.fm = sup ? 'rel' : I.fx.projectile ? (I.fx.radius ? 'proj' : 'hand') : 'hit';
+  }
+  // ---------------- monsters: the look each kind fights in ----------------
+  // the element the rules give a species or, where they give none, what it is made of, by its name ('element ramp'); then what it throws, where the element does not say
+  var OFEL = { fire: 'fire', ice: 'ice', poison: 'poison', dark: 'dark', holy: 'holy', water: 'water', wind: 'wind', earth: 'earth stone', crystal: 'ice crystal' }, FOE = {},
+    MADE = [[/공허|아페이론|디멘션|시공|타임|타락한 정령/, 'void'], [/구름 정령/, 'bolt'], [/심장/, 'water teal'], [/파괴신|블러드/, 'blood'], [/레서 드래곤/, 'fire'], [/천상룡|미라지|아귀|페가수스|이리스|신관/, 'holy'], [/티폰|히드라|파이톤|라미아|리치|웜|늪지/, 'poison'],
+      [/오토마톤|자동인형|봇|교관/, 'steel brass'], [/하피|그리폰|레이븐|실피드|아이올로스|와이번|배트|박쥐/, 'wind'], [/폭포|레비아탄|크라켄|옥토퍼스|스퀴드|잠수선|수몰|가라앉은|레이크/, 'water'],
+      [/이단자|블랙 가|망령|팬텀|스펙터|유령|고스트|좀비|미라 |언데드|툼|데스|스켈레톤|미믹/, 'dark'], [/엔트|부시|덩굴|숲|트리거|고목|모스|플랜트|스케어크로우|우드|플로라|레프리콘|수호수|딥 포레스트/, 'nature'], [/도적|도둑|용병|친위대|파수꾼|도굴꾼|밀수꾼|소매치기|기사/, 'steel']],
+    THROWS = [[/미노타우로스|오크/, 'axe'], [/방어 봇|파이럿|밀수꾼|파괴범/, 'ball'], [/크라켄|옥토퍼스|스퀴드/, 'ink'], [/거미|스파이더/, 'web'], [/망령|팬텀|환영|영혼|레이스|레비아탄|유령|고스트|스펙터/, 'wisp'], [/사제|컬티스트|이단자|교관|신관|정령 가디언|세이렌|네레이드|미라 /, 'rune'],
+      [/하피|그리폰|레이븐|호크|페가수스/, 'feather'], [/기사|나이트|용병|도적|도둑|친위대|스켈레톤|파수꾼|스토커|도굴꾼|소매치기|정찰병|언데드|툼 가드/, 'knife'], [/뱀|다두사|스콜피온|토드|리치/, 'glob']],
+    SHOT = { fire: 'fire', ice: 'shard', poison: 'glob', dark: 'orb', blood: 'orb', void: 'hole', holy: 'star', water: 'drop', wind: 'gust', bolt: 'bolt', earth: 'rock', nature: 'thorn', steel: 'ray' };
+  function foe(sp) {
+    var I = FOE[sp], n, c, l, i; if (I) return I;
+    n = (O.monsters.byId[sp] || {}).name || ''; c = O.monsters.classify(n); l = OFEL[c.element];
+    for (i = 0; !l && i < MADE.length; i++) if (MADE[i][0].test(n)) l = MADE[i][1];
+    l = (l || 'earth stone').split(' '); I = FOE[sp] = { el: l[0], ru: RU[l[1] || l[0]], rh: RH[l[1] || l[0]], tint: !!l[1], tame: c.element === 'none', shot: SHOT[l[0]], arch: 'slam', base: 'smash', p: 2, sc: 1, fx: {} }; // tame: its plain blows show no element
+    for (i = 0; i < THROWS.length; i++) if (THROWS[i][0].test(n)) { I.shot = THROWS[i][1]; break; }
+    return I;
   }
   function plain(el) { var k = ELK[el] || 'steel'; return { el: k, ru: RU[k], rh: RH[k], arch: 'power', base: 'slash', p: 1, sc: 1, fx: {}, ps: 'orb' }; }
 
@@ -789,6 +807,10 @@ O.skillfx = (function () {
     burst('sp', x, gy - 0.3, 6 + 2 * I.p, 4, 10, 0.25, 1, RU.hot, { g: 14, dg: 2, c0: 0, cs: 4, up: 3 });
   }
 
+  function fxRun(e, a, ly) { // a boss's slam or its great blow (to): its element breaks out of the ground, further and further to both sides, as far as it can hurt
+    if (ly) return;
+    while (e.n < (e.to || 3) && a > 0.05 + e.n * 0.07) { e.n++; for (var i = -1; i <= 1; i += 2) { var x = e.x + i * e.r * e.n / 3.4; blast(x, gnd(x, e.y) - 0.6, 1.6, e.I, e.al, !!e.to); } }
+  }
   // element blasts: a shared flash / air ring / ground ring, then the element's own show
   function fxBlast(e, a, ly) {
     var k = a / e.d, x = X(e.x), y = Y(e.y), gy = Y(e.gy), c = e.c, ru = e.ru, i, j;
@@ -808,7 +830,7 @@ O.skillfx = (function () {
     switch (e.el) {
       case 'fire': puffs(e, a, x, y, c, RU.flame, 0.62, 4, 0.6); break;
       case 'poison': puffs(e, a, x, y + c * 0.3, c * 1.1, RU.poison, 0.9, 2, 0.15); break;
-      case 'ice': iceSpikes(e, a, x, gy, ru, RU.ice); if (k < 0.3) star(x, y, c * (1 - k / 0.3), ru[0], 1); break;
+      case 'ice': iceSpikes(e, a, x, gy, ru, ru); if (k < 0.3) star(x, y, c * (1 - k / 0.3), ru[0], 1); break;
       case 'earth': iceSpikes(e, a, x, gy, ru, RU.stone); break;
       case 'nature': iceSpikes(e, a, x, gy, ru, RU.nature); break;
       case 'bolt': {
@@ -1181,15 +1203,100 @@ O.skillfx = (function () {
     if (Math.random() < ST.dt * (8 + z.r * 4)) { var px = z.x + rnd(-z.r, z.r) * 0.9; flavour(I.el, px, gw - rnd(0, 0.4), 1.2); }
     if (I.el === 'bolt' && Math.random() < 0.3) { var bx = x + rnd(-rx, rx) * 0.8; boltDraw(boltPts(bx, gy - 1, bx + rnd(-20, 20), gy - rnd(4, 14), 3, 0.8, rng(Math.random() * 1e9)), ru, 0.8, 1); }
   }
+  // what a monster throws, twenty kinds. (x, y): px, (ux, uy): the way it flies. The small helpers work in its own frame: u along the flight, v across it; UP is the side of the light
+  function foeShot(I, p, x, y, ux, uy) {
+    var ru = I.ru, s = p.big ? 6.5 : 4.5, T = now * 20 + p.vy % 3, UP = ux >= 0 ? -1 : 1, i, j, a, w, q0, q1, cs, sn, dull = /rock|axe|ball|ink|knife|web|feather|thorn/.test(I.shot);
+    function at(u, v) { return [x + ux * u - uy * v, y + uy * u + ux * v]; }
+    function sp(u, v) { return [x + cs * u - sn * v, y + sn * u + cs * v]; } // the frame of what spins
+    function d(u, v, r, c) { var h = at(u, v); disc(h[0], h[1], r > 1.1 && r < 1.75 ? (r < 1.4 ? 1 : 1.8) : r, c, 1); } // a disc of 3 px would be a square
+    function t3(h, k, m, c) { tri(h[0], h[1], k[0], k[1], m[0], m[1], c, 1); }
+    function l2(h, k, th, c, al) { tline(h[0], h[1], k[0], k[1], th, c, al == null ? 1 : al); }
+    function tail(n, r, c, al) { var h = at(-n, 0); streak(h[0], h[1], x, y, 0.4, r, c || ru, 1.2, 2.2, al || 1); }
+    function spin(v) { a = T * v * -UP; cs = Math.cos(a); sn = Math.sin(a); }
+    switch (I.shot) {
+      case 'fire': // a ball of fire, its flames torn back
+        for (i = 5; i > 0; i--) d(-i * s * 0.72, Math.sin(T * 0.9 - i * 1.3) * s * (0.12 + i * 0.07), s * (1.05 - i * 0.16), RU.flame[2 + i]);
+        d(0, 0, s + 1, RU.flame[5]); d(0, 0, s, RU.flame[4]); d(s * 0.2, 0, s * 0.72, RU.flame[2]); d(s * 0.35, 0, s * 0.38, RU.flame[0]); break;
+      case 'shard': // ice or crystal: a lit face, a dark one, two splinters behind
+        for (i = 0; i < 2; i++) { j = i ? 1 : -1; t3(at(-s * 1.9 - 1, 0), at(0, j * (s * 0.85 + 1)), at(s * 2.1 + 2, 0), ru[5]); t3(at(-s * 2.7, j * s * 1.2), at(-s * 1.7, j * s * 0.75), at(-s * 0.7, j * s * 1.1), ru[2]); }
+        t3(at(-s * 1.9, 0), at(0, UP * s * 0.85), at(s * 2.1, 0), ru[1]); t3(at(-s * 1.9, 0), at(0, -UP * s * 0.85), at(s * 2.1, 0), ru[3]); t3(at(-s * 1.9, 0), at(0, UP * s * 0.85), at(0, 0), ru[2]); l2(at(-s * 0.6, 0), at(s * 1.9, 0), 1, ru[0]); break;
+      case 'drop':
+        tail(s * 3.8, s); for (i = 1; i < 4; i++) d(-s * (1.7 + i * 1.1), Math.sin(T * 0.5 + i * 2) * s * 0.8, 1.6 - i * 0.35, ru[1 + i]);
+        d(0, 0, s + 1, ru[5]); d(0, 0, s, ru[3]); d(s * 0.1, UP * s * 0.15, s * 0.74, ru[2]); d(s * 0.2, UP * s * 0.42, s * 0.28, ru[0]); l2(at(-s * 0.5, -UP * s * 0.6), at(s * 0.45, -UP * s * 0.7), 1, ru[1]); break;
+      case 'glob': // it wobbles and drips
+        for (i = 4; i > 0; i--) d(-i * s * 0.9, Math.sin(T * 0.4 + i * 1.7) * s * 0.35, s * (0.62 - 0.11 * i), ru[i > 2 ? 4 : 3]);
+        w = s * (0.14 + 0.12 * Math.sin(T * 0.6)); for (i = 0; i < 2; i++) { d(-w, 0, s * 0.92 + 1 - i, ru[5 - 2 * i]); d(w, 0, s * 0.92 + 1 - i, ru[5 - 2 * i]); } disc(x - s * 0.2, y - s * 0.25, s * 0.55, ru[2], 1);
+        ring(x + s * 0.4, y + s * 0.25, 1.7, 1.7, 1, ru[1], 1); disc(x - s * 0.4, y - s * 0.45, 1, ru[0], 1); break;
+      case 'orb': // darkness with three wisps after it
+        for (j = 0; j < 3; j++) for (i = 7; i > 0; i--) d(-i * s * 0.55, Math.sin(T * 0.5 - i * 0.75 + j * 2.1) * s * (0.2 + i * 0.09), Math.max(0.7, s * 0.34 * (1 - i / 8)), ru[Math.min(5, 2 + (i >> 1))]);
+        d(0, 0, s + 1.4, ru[2]); d(0, 0, s, INK); ring(x, y, s * 0.74, s * 0.74, 1, ru[4], 1); d(s * 0.25, UP * s * 0.2, s * 0.32, ru[1]); d(s * 0.3, UP * s * 0.25, 0.8, ru[0]); break;
+      case 'hole': // nothing at all, and light bending round it
+        tail(s * 3.4, s * 0.8); for (i = 0; i < 4; i++) { a = T * 0.35 + i * 1.5708; blk(x + Math.cos(a) * (s + 4), y + Math.sin(a) * (s + 4) * 0.8, 2, ru[1 + i % 2], 1); }
+        disc(x, y, s + 1.3, ru[1], 1); disc(x, y, s, INK, 1); ring(x, y, s * 2, s * 0.6, 1, ru[2], 1); ring(x, y, s * 1.6, s * 0.4, 1, ru[0], 1); break;
+      case 'star':
+        tail(s * 3.6, s * 0.7); spin(0.22); for (i = 0; i < 8; i++) { w = i % 2 ? 1.15 : 2.1; a = i * 0.7854; t3(sp(Math.cos(a + 1.3) * s * 0.45, Math.sin(a + 1.3) * s * 0.45), sp(Math.cos(a - 1.3) * s * 0.45, Math.sin(a - 1.3) * s * 0.45), sp(Math.cos(a) * s * w, Math.sin(a) * s * w), ru[i % 2 ? 3 : 2]); }
+        disc(x, y, s * 0.6, ru[1], 1); disc(x, y, s * 0.3, ru[0], 1); break;
+      case 'gust': // blades of wind, one behind another
+        for (j = 2; j >= 0; j--) { w = s * (2.1 - j * 0.4); q0 = null; for (a = -1.15; a < 1.2; a += 0.23) { q1 = at(-j * s * 1.4 + Math.cos(a) * w - w * 0.55, Math.sin(a) * w * 1.1); if (q0) { if (Math.abs(a) < 0.8) l2(q0, q1, 3, ru[3 + j]); l2(q0, q1, 1, ru[j]); } q0 = q1; } } break;
+      case 'bolt':
+        q0 = at(-s * 4.2, 0); q1 = at(s * 1.2, 0); boltDraw(boltPts(q0[0], q0[1], q1[0], q1[1], 3, 0.55, rng(Math.random() * 1e9)), ru, 1, p.big ? 2 : 1);
+        q0 = at(rnd(-3, 0) * s, rnd(-2.4, 2.4) * s); boltDraw(boltPts(x, y, q0[0], q0[1], 2, 0.8, rng(Math.random() * 1e9)), ru, 0.8, 1); d(s * 0.6, 0, s * 0.6, ru[1]); star(q1[0], q1[1], s * 1.5, ru[0], 1); break;
+      case 'rock': // tumbling, each face lit by the way it looks
+        for (i = 1; i < 4; i++) { q0 = at(-s * (1.2 + i * 0.9), Math.sin(T * 0.3 + i * 2) * s * 0.7); blk(q0[0], q0[1], i > 1 ? 1 : 2, ru[3], 1); }
+        spin(0.24); w = [1.2, 0.92, 1.14, 0.88, 1.18, 0.98, 1.08]; for (j = 0; j < 2; j++) for (i = 0; i < 7; i++) { var a0 = i * 0.8976, a1 = a0 + 0.8976, r0 = s * w[i] + (j ? 0 : 1.4), r1 = s * w[(i + 1) % 7] + (j ? 0 : 1.4), lx = a0 + 0.45 + a, li = -Math.cos(lx) * 0.5 - Math.sin(lx) * 0.85;
+          t3([x, y], sp(Math.cos(a0) * r0, Math.sin(a0) * r0), sp(Math.cos(a1) * r1, Math.sin(a1) * r1), j ? ru[li > 0.35 ? 1 : li > -0.3 ? 3 : 4] : ru[6]); }
+        l2(sp(-s * 0.3, -s * 0.5), sp(s * 0.2, s * 0.2), 1, ru[5]); l2(sp(s * 0.2, s * 0.2), sp(0, s * 0.7), 1, ru[5]); break;
+      case 'thorn': // a splinter of living wood, two leaves on it
+        w = 1 + 0.4 * Math.sin(T * 0.7); t3(at(-s * 1.3, 0), at(-s * 2.5, s * w), at(-s * 2.8, s * 0.2), ru[4]); t3(at(-s * 1.3, 0), at(-s * 2.5, -s * w), at(-s * 2.8, -s * 0.2), ru[2]);
+        t3(at(-s * 1.8, -s * 0.55), at(-s * 1.8, s * 0.55), at(s * 2.6, 0), RU.wood[3]); t3(at(-s * 1.6, UP * s * 0.35), at(-s * 1.6, 0), at(s * 2.2, 0), RU.wood[1]); t3(at(-s * 1.6, -UP * s * 0.35), at(-s * 1.6, 0), at(s * 2.2, 0), RU.wood[2]); l2(at(s * 0.8, 0), at(s * 2.4, 0), 1, ru[1]); break;
+      case 'ray': // a slug of light from a machine
+        q0 = at(-s * 4, 0); q1 = at(s * 1.6, 0); streak(q0[0], q0[1], q1[0], q1[1], 0.6, s * 0.6, ru, 0, 2, 1); for (i = 0; i < 3; i++) { w = s * (0.95 - i * 0.2); l2(at(-i * s * 1.2, -w), at(-i * s * 1.2, w), 1, ru[1 + i]); } star(q1[0], q1[1], s * 1.4, ru[0], 1); break;
+      case 'axe':
+        tail(s * 3.6, s * 0.8, RU.steel, 0.5); spin(0.5); l2(sp(-s * 1.7, 0), sp(s * 1.5, 0), 3, INK); l2(sp(-s * 1.7, 0), sp(s * 1.5, 0), 1, RU.wood[2]);
+        for (i = 0; i < 2; i++) { j = i ? 1 : -1; t3(sp(s * 0.1, 0), sp(s * 0.1 - 1, j * (s * 1.5 + 1)), sp(s * 2 + 1, j * (s * 1.35 + 1)), INK); t3(sp(s * 0.1, 0), sp(s * 2 + 1, j * (s * 1.35 + 1)), sp(s * 1.3, 0), INK); t3(sp(s * 0.4, 0), sp(s * 0.3, j * s * 1.35), sp(s * 1.8, j * s * 1.2), RU.steel[i ? 1 : 2]); t3(sp(s * 0.4, 0), sp(s * 1.8, j * s * 1.2), sp(s * 1.1, 0), RU.steel[i ? 2 : 3]); l2(sp(s * 0.3, j * s * 1.4), sp(s * 1.8, j * s * 1.25), 1, RU.steel[0]); } break;
+      case 'ball': // iron, with a burning fuse
+        if (Math.random() < ST.dt * 30) part('pu', p.x - ux * 0.25, p.y - uy * 0.25, rnd(-0.4, 0.4), -rnd(0.3, 0.9), rnd(0.4, 0.7), rnd(2, 3.5), RU.smoke, { L: 0, c0: 1, cs: 3, dg: 1 });
+        d(0, 0, s + 1, INK); d(0, 0, s, RU.ink[5]); disc(x - s * 0.2, y - s * 0.25, s * 0.66, RU.steel[6], 1); disc(x - s * 0.3, y - s * 0.35, s * 0.36, RU.steel[5], 1); disc(x - s * 0.4, y - s * 0.45, 0.9, RU.steel[1], 1); q0 = at(-s * 1.1, UP * s * 0.8); l2([x, y - s * 0.8], q0, 1, RU.wood[1]); star(q0[0], q0[1], 2 + Math.random() * 3, RU.flame[Math.random() < 0.5 ? 1 : 3], 1); break;
+      case 'ink':
+        for (i = 5; i > 0; i--) d(-i * s * 0.8, Math.sin(T * 0.4 + i * 1.4) * s * 0.5, s * (0.72 - 0.11 * i), i % 2 ? INK : ru[6]);
+        d(0, 0, s + 1, ru[5]); d(0, 0, s, INK); d(s * 0.1, UP * s * 0.3, s * 0.45, ru[6]); d(s * 0.2, UP * s * 0.45, s * 0.14 + 0.5, ru[1]); break;
+      case 'web':
+        for (i = 0; i < 3; i++) { q0 = at(0, (i - 1) * s * 0.6); for (j = 1; j < 6; j++) { q1 = at(-j * s * 0.8, (i - 1) * s * 0.6 * (1 - j * 0.12) + Math.sin(T * 0.5 + j + i * 2) * s * 0.2); l2(q0, q1, 1, RU.bone[1 + (j >> 1)]); q0 = q1; } }
+        spin(0.2); disc(x, y, s + 1, RU.bone[4], 1); disc(x, y, s, RU.bone[1], 1); for (i = 0; i < 4; i++) { a = i * 0.7854; l2(sp(-Math.cos(a) * s, -Math.sin(a) * s), sp(Math.cos(a) * s, Math.sin(a) * s), 1, RU.bone[3]); } ring(x, y, s * 0.55, s * 0.55, 1, RU.bone[3], 1); break;
+      case 'wisp': // a small lost face
+        for (i = 5; i > 0; i--) d(-i * s * 0.72, Math.sin(T * 0.45 - i * 0.9) * s * 0.11 * i, s * (1 - i * 0.15), ru[Math.min(5, 1 + i)]);
+        d(0, 0, s + 1.3, ru[3]); d(0, 0, s, ru[1]); w = -UP * s * 0.22; blk(x + w - s * 0.36, y - s * 0.12, 2, INK, 1); blk(x + w + s * 0.36, y - s * 0.12, 2, INK, 1); ell(x + w, y + s * 0.5, 1, 1 + (Math.sin(T * 0.5) > 0 ? 1 : 0), INK, 1); break;
+      case 'feather':
+        a = Math.sin(T * 0.35) * 0.18 + Math.atan2(uy, ux); cs = Math.cos(a); sn = Math.sin(a); t3(sp(-s * 1.9 - 1, 0), sp(-s * 0.7, -s * 0.8 - 1), sp(s * 2.2 + 1, 0), ru[5]); t3(sp(-s * 1.9 - 1, 0), sp(-s * 0.7, s * 0.8 + 1), sp(s * 2.2 + 1, 0), ru[5]);
+        t3(sp(-s * 1.9, 0), sp(-s * 0.7, UP * s * 0.75), sp(s * 2.1, 0), ru[0]); t3(sp(-s * 1.9, 0), sp(-s * 0.7, -UP * s * 0.75), sp(s * 2.1, 0), ru[2]); l2(sp(-s * 2.9, 0), sp(s * 1.6, 0), 1, ru[4]); for (i = 0; i < 2; i++) l2(sp(-s * (0.9 - i), 0), sp(-s * (1.4 - i), UP * s * 0.6), 1, ru[3]); break;
+      case 'knife': // it spins, and its edge leaves two arcs
+        spin(0.75); for (j = 0; j < 2; j++) { q0 = null; for (i = 0; i < 8; i++) { a = j * 3.1416 - i * 0.2 * -UP; q1 = sp(Math.cos(a) * s * 1.9, Math.sin(a) * s * 1.9); if (q0) l2(q0, q1, i < 4 ? 2 : 1, ru[1 + (i >> 1)]); q0 = q1; } }
+        t3(sp(-s * 0.3, -s * 0.5 - 1), sp(-s * 0.3, s * 0.5 + 1), sp(s * 2.1 + 1, 0), INK); t3(sp(-s * 0.2, -s * 0.45), sp(-s * 0.2, 0), sp(s * 2, 0), ru[0]); t3(sp(-s * 0.2, s * 0.45), sp(-s * 0.2, 0), sp(s * 2, 0), ru[3]); l2(sp(-s * 0.4, -s * 0.8), sp(-s * 0.4, s * 0.8), 2, RU.gold[3]); l2(sp(-s * 0.5, 0), sp(-s * 1.5, 0), 2, RU.wood[3]); break;
+      default: // 'rune': a word of power in its circle
+        tail(s * 3.8, s * 0.8); disc(x, y, s + 1, ru[5], 1); ring(x, y, s + 2.5, s + 2.5, 1, ru[1], 1); rune(Math.floor(now * 5), x, y, ru[0], 1); for (i = 0; i < 4; i++) { a = T * 0.18 + i * 1.5708; blk(x + Math.cos(a) * (s + 5), y + Math.sin(a) * (s + 5), 2, ru[2], 1); }
+    }
+    glow(RH.mon[2], 16, x, y, 0.5); if (!dull) glow(I.rh[2], s * 5, x, y, 0.8); // a breath of red marks it for a foe's
+    if (Math.random() < ST.dt * (dull ? 5 : 22)) flavour(I.el, p.x - ux * 0.3, p.y - uy * 0.3, 0.8, ru);
+  }
+  // its shot breaks: what it was made of flies about
+  function shotPop(I, x, y, al) { SA = al; add({ f: fxFlash, x: x, y: y, d: 0.2, r: 9, I: I, al: al }); for (var i = 0; i < 8; i++) flavour(I.el, x, y, 4.5, I.ru); if (I.shot === 'rock' || I.shot === 'ball') burst('ro', x, y, 5, 2, 5, 0.6, 2, RU.stone, { g: 22, b: 0.35, L: 0, up: 2 }); }
+  // its own blow lands: what it is made of flies off it, and one that strikes the ground breaks it
+  function blow(m, f, hard) {
+    if (!init()) return;
+    var I = foe(m.species || m.sp), big = m.boss || m.b, x = m.x + f.face * (m.w / 2 + 0.2), i, n = (I.tame ? 0 : 3) + (hard ? 3 : 0) + (big ? 2 : 0);
+    SA = 1; for (i = 0; i < n; i++) flavour(I.el, x + rnd(-0.4, 0.3), m.y - m.h * rnd(0.1, 0.75), hard ? 5 : 3, I.ru);
+    if (f.spr && f.spr.quake && (hard || big)) impactLite(x, gnd(x, m.y), I, 1);
+  }
   function projDraw(p) {
     var sk = p.sk || (p.hit && p.hit.skill), pk;
     if (sk) for (pk in PEND) { var pd = PEND[pk]; if (pd.m === 'proj' && pd.I.id === sk && (!p.owner || pd.id === p.owner)) { pd.lx = p.x; pd.ly = p.y; pd.ls = now; pd.dir = p.vx < 0 ? -1 : 1; } } // where it was last: a wall hit closes there (online snapshots carry no owner)
     var x = X(p.x), y = Y(p.y); if (x < -40 || x > W + 40 || y < -40 || y > H + 40) return;
     var mon = p.team === 'm' || p.tm === 'm', sp = Math.sqrt(p.vx * p.vx + p.vy * p.vy) || 1, ux = p.vx / sp, uy = p.vy / sp, i;
     AL = 1; SA = 1;
-    if (mon) { // a monster's bolt: a dark-rimmed red orb with a short tail
-      streak(x - ux * 14, y - uy * 14, x, y, 0.5, 3, RU.mon, 1, 1.5, 1); orb(x, y, 3, RU.mon, 1); ring(x, y, 4.5, 4.5, 1, RU.mon[5], 0.8);
-      glow(RH.mon[2], 16, x, y, 0.8); return;
+    if (mon) { // out of the mouth or the hand in its picture, and from there onto its way
+      var far = p.traveled == null ? p.tr : p.traveled, mz = far < 2.4 && R.muzzle(p.owner || p.ow);
+      if (mz) { var on = smooth(far / 2.4); x = X(mz[0] + (p.x - mz[0]) * on); y = Y(mz[1] + (p.y - mz[1]) * on); }
+      return foeShot(foe(p.sp), p, x, y, ux, uy);
     }
     var I = sk ? info(sk) : null, mg = p.mg || (p.hit && p.hit.text === '마력탄'), style = I ? I.ps : mg ? 'orb' : 'arrow', ru = I ? I.ru : mg ? RU.arcane : RU.jade, rh = I ? I.rh : mg ? RH.arcane : RH.jade, pw = I ? I.p : 0;
     if (I && Math.random() < ST.dt * 12) motif(I, p.x - ux * 0.4, p.y - uy * 0.4, 1, 0.8);
@@ -1243,7 +1350,13 @@ O.skillfx = (function () {
       delete PEND[pk];
       if (e.k === 'aoe') finish(I, e.x, Math.min(gnd(e.x, y) - 1, y - 0.6), dir, al, pd.mine, 1); else finish(I, e.x + dir * Math.min(2.2, (e.r || 2) * 0.6), y - 1, dir, al, pd.mine, 1);
     }
-    if (e.k === 'slam') { impact(e.x, gnd(e.x, y), plain('대지'), (e.r || 2) * PX, al); return true; }
+    if (e.k === 'pop') { shotPop(foe(e.sp), e.x, y, al); return true; }
+    if (e.k === 'slam') { // falling rock, or a boss striking all round it: the ground breaks and its element comes up
+      var sg = gnd(e.x, y), F = e.sp ? foe(e.sp) : null; impact(e.x, sg, F || plain('대지'), Math.min((e.r || 2) * PX, 200), al);
+      if (F) { if (!(O.pfx && O.pfx.blast(F, e.x, sg, e.r, al))) blast(e.x, sg - 0.6, e.r, F, al, true); add({ f: fxRun, x: e.x, y: sg, r: e.r, I: F, al: al, d: 0.4, n: 0 }); }
+      return true;
+    }
+    if (e.k === 'wipe') { var wg = gnd(e.x, y), WI = foe(e.sp); impact(e.x, wg, WI, 200, al); blast(e.x, wg - 0.6, 5, WI, al, true); add({ f: fxRun, x: e.x, y: wg, r: 8, to: 8, I: WI, al: al, d: 0.8, n: 0 }); return true; } // to both edges of the view
     if (e.k === 'zone') { add({ f: fxStamp, x: e.x, y: gnd(e.x, y), d: 0.6, I: I, al: al }); add({ f: fxGRing, x: e.x, y: gnd(e.x, y), d: 0.6, r: (e.r || 4) * PX, I: I, al: al }); return true; }
     if (e.k === 'aoe') {
       var gy = gnd(e.x, y), ar = I.arch;
@@ -1305,6 +1418,6 @@ O.skillfx = (function () {
   function clear() { E = []; P = []; GL.length = 0; LI.length = 0; REP = {}; PEND = {}; DIM.a = DIM.n = 0; }
   // cosmetic code must never break the game: on an error it logs once and switches itself off (render falls back)
   function guard(f) { return function (a, b, c) { if (off) return false; try { return f(a, b, c); } catch (err) { off = true; CH = 0; AL = 1; HD = 0; if (window.console) console.error('skillfx off:', err); return false; } }; }
-  return { cast: guard(cast), event: guard(event), back: guard(back), front: guard(front), lights: guard(lights), clear: clear, info: info, ramps: function () { return RH; }, on: function () { return !off; },
+  return { cast: guard(cast), event: guard(event), back: guard(back), front: guard(front), lights: guard(lights), blow: guard(blow), foe: foe, clear: clear, info: info, ramps: function () { return RH; }, on: function () { return !off; },
     stats: function () { var f = [], i; for (i = 0; i < E.length; i++) if (E[i].fin) f.push(E[i].fin); else if (E[i].f === fxEmblem) f.push('@'); return { fx: E.length, parts: P.length, fin: f }; } };
 })();

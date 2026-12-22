@@ -4,7 +4,7 @@
 // simulation (joint anchors are exported). Facing right; the caller mirrors.
 var O = globalThis.O || (globalThis.O = {});
 
-O.rig = O.part('O.rig=', function () {
+O.rig = (function () {
   var K = 1.5, CW = 96, CH = 80, FX = 40, FY = 74; // scale vs. the 16 px rig, canvas, foot anchor (feet bottom row = FY - 1)
   var D = Math.PI / 180, cache = {}, jcache = {}, cacheN = 0;
   function dir(a) { return [Math.sin(a * D), Math.cos(a * D)]; } // 0 = down, 90 = forward, 180 = up
@@ -404,19 +404,19 @@ O.rig = O.part('O.rig=', function () {
     nature: ['#86bf68', '#bfe08e'], void: ['#ff6fc8', '#b067d4'], poison: ['#86bf68', '#5c9e56'], wind: ['#d6dee7', '#bff8ff'], arcane: ['#3f80e0', '#7ab8ff'],
     blood: ['#c4323a', '#8a1f2e'], spirit: ['#6fe4dc', '#bff8ff'], gold: ['#ffb24a', '#fff0a8'], time: ['#b0bccb', '#6fe4dc'], shadow: ['#263042', '#552a80'] };
 
-  function draw(look, p, fi, n, z) { // z: times life size (giants among the humanoid monsters)
-    var c = document.createElement('canvas'); c.width = Math.ceil(CW * z); c.height = Math.ceil(CH * z);
+  function draw(look, p, fi, n) {
+    var c = document.createElement('canvas'); c.width = CW; c.height = CH;
     var wp = look.weapon && look.weapon !== 'shield' ? look.weapon : null, long = UPRIGHT[wp] || (LONGT[look.tool] && wp !== 'book' && O.figure.tooled(wp)), k, q;
     if (p.rest && !p.bow && (long ? Math.cos(p.w * Math.PI / 180) > 0.3 && !(look.ws === 'cane' && wp === 'staff') : wp === 'bow' && !GUN[look.ws] && p.aF < 20)) { // at rest a long weapon stands beside the body, a bow is held clear of it
       q = {}; for (k in p) q[k] = p[k]; q.aF = 38; q.eF = 42; q.w = 178; p = q;
     }
-    var x = c.getContext('2d'), j = solve(look, p), wAng = p.w, fr = x.fillRect;
-    if (z !== 1) x.fillRect = function (X, Y, w, h) { var a = Math.round(X * z), b = Math.round(Y * z); fr.call(x, a, b, Math.max(1, Math.round((X + w) * z) - a), Math.max(1, Math.round((Y + h) * z) - b)); }; GLOWC = p.gc || look.orb || '#7ab8ff';
+    var x = c.getContext('2d'), j = solve(look, p), wAng = p.w;
+    GLOWC = p.gc || look.orb || '#7ab8ff';
     if (wAng == null) wAng = long ? 160 : j.fa + 35;
     if (wp === 'bow') wAng = p.aim || 90;
-    O.figure.paint(c, look, p, j, fi / n * Math.PI * 2, wAng, z);
+    O.figure.paint(c, look, p, j, fi / n * Math.PI * 2, wAng);
     if (look.spirit) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(160,255,220,0.35)'; x.fillRect(0, 0, CW, CH); x.globalCompositeOperation = 'source-over'; }
-    O.creature.clay.rim(c, look.aura && AURA[look.aura] ? AURA[look.aura][1] : '#d6dee7');
+    O.clay.rim(c, look.aura && AURA[look.aura] ? AURA[look.aura][1] : '#d6dee7');
     S().outline(c);
     O.figure.over(x, look, p, j);
     // ---- after the outline: element aura, smears, casting sparks
@@ -464,11 +464,10 @@ O.rig = O.part('O.rig=', function () {
   }
 
   // ---------------- public ----------------
-  function frame(look, anim, idx, z) {
+  function frame(look, anim, idx) {
     var A = ANIM[anim] || ANIM.idle, n = A.frames.length, i = ((idx % n) + n) % n;
-    if (z || O.worker) return S().snap(draw(look, A.frames[i], i, n, z || 1).c); // monsters' frames are kept by those who asked
     var key = anim + i + '|' + JSON.stringify(look);
-    if (!cache[key]) { if (++cacheN > 1200) { cache = {}; jcache = {}; cacheN = 1; } var r = draw(look, A.frames[i], i, n, 1); cache[key] = S().snap(r.c); jcache[key] = r.j; } // ~37 MB of 96x80 frames
+    if (!cache[key]) { if (++cacheN > 1200) { cache = {}; jcache = {}; cacheN = 1; } var r = draw(look, A.frames[i], i, n); cache[key] = S().snap(r.c); jcache[key] = r.j; } // ~37 MB of 96x80 frames
     return cache[key];
   }
   // joint anchors of a cached frame (canvas coords) for capes / hair / scarves simulated by the renderer
@@ -485,4 +484,4 @@ O.rig = O.part('O.rig=', function () {
   }
   return { frame: frame, joints: joints, index: index, attackAnim: attackAnim, idleAnim: idleAnim, dodgeAnim: dodgeAnim, guardAnim: guardAnim, P: P, keys: keys,
     base: function (w) { return ATK[w] || 'punch'; }, CHAIN: CHAIN, KIND: KIND, STANCE: { slash: SW, stab: DG, smash: AX, thrust: SP, shoot: BW, bolt: ST, tome: BK, shove: SH, punch: FI }, build: build, ANIM: ANIM, CW: CW, CH: CH, FX: FX, FY: FY, K: K, ramp: ramp };
-});
+})();

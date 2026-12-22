@@ -180,18 +180,19 @@ O.sim = (function () {
       hitList.forEach(function (a) { C.hitPlayer(inst, m, a, { mult: w.mult, kind: w.kind, kb: w.kind === 'strong' ? 3 : m.grade >= 2 ? 1.5 : 0.8, status: monsterStatus(m) }); });
     } else if (w.kind === 'aoe') {
       for (var id2 in inst.avatars) { var a2 = inst.avatars[id2]; if (!a2.dead && Math.abs(a2.x - m.x) <= w.r && Math.abs(a2.y - m.y) <= 3) C.hitPlayer(inst, m, a2, { mult: w.mult, kind: 'aoe', kb: 3 }); }
-      inst.emit({ t: 'fx', k: 'slam', x: m.x, y: m.y, r: w.r });
+      inst.emit({ t: 'fx', k: 'slam', x: m.x, y: m.y, r: w.r, sp: m.species });
     } else if (w.kind === 'wipe') {
       for (var id3 in inst.avatars) { var a3 = inst.avatars[id3]; if (!a3.dead) C.hitPlayer(inst, m, a3, { mult: w.mult, kind: 'wipe', kb: 4 }); }
-      inst.emit({ t: 'fx', k: 'wipe', x: m.x, y: m.y });
+      inst.emit({ t: 'fx', k: 'wipe', x: m.x, y: m.y, sp: m.species });
     } else if (w.kind === 'proj' || w.kind === 'volley') {
       var tgt = inst.avatars[m.target];
       var n = w.kind === 'volley' ? 3 + Math.min(2, m.grade - 2) : 1;
+      var x0 = m.x + m.facing * Math.min(m.w * 0.4, tgt ? Math.abs(tgt.x - m.x) / 2 : 9), y0 = m.y - m.h * 0.6; // out of its mouth or hands, never past its prey
       for (var i = 0; i < n; i++) {
-        var ang = tgt ? Math.atan2((tgt.y - 0.9) - (m.y - m.h / 2), tgt.x - m.x) : (m.facing > 0 ? 0 : Math.PI);
+        var ang = tgt ? Math.atan2((tgt.y - 0.9) - y0, tgt.x - x0) : (m.facing > 0 ? 0 : Math.PI);
         ang += (i - (n - 1) / 2) * 0.18;
-        inst.projectiles.push({ id: 'p' + (inst.seq++), team: 'm', owner: m.id, x: m.x, y: m.y - m.h / 2, vx: Math.cos(ang) * 9, vy: Math.sin(ang) * 9,
-          range: 14, traveled: 0, mult: w.mult, elem: m.cls.element, r: 0.35 });
+        inst.projectiles.push({ id: 'p' + (inst.seq++), team: 'm', owner: m.id, x: x0, y: y0, vx: Math.cos(ang) * 9, vy: Math.sin(ang) * 9,
+          range: 14, traveled: 0, mult: w.mult, elem: m.cls.element, r: 0.35, sp: m.species, big: m.boss ? 1 : 0 }); // sp, big: how the client draws it
       }
     } else if (w.kind === 'summon') {
       var pool = inst.sub.monsters.length ? inst.sub.monsters : [m.species];
@@ -199,7 +200,7 @@ O.sim = (function () {
         var mm = spawnMonster(inst, { x: m.x + (j ? 2 : -2), y: m.y, species: pool[Math.floor(Math.random() * pool.length)], grade: Math.max(1, m.grade - 2) }, { minion: true });
         if (mm) { mm.aggressive = true; mm.boss = false; }
       }
-      inst.emit({ t: 'fx', k: 'summon', x: m.x, y: m.y });
+      inst.emit({ t: 'fx', k: 'summon', x: m.x, y: m.y, sp: m.species });
     }
   }
   function monsterStatus(m) {
@@ -510,7 +511,9 @@ O.sim = (function () {
     var step = Math.sqrt(p.vx * p.vx + p.vy * p.vy) * dt;
     p.x += p.vx * dt; p.y += p.vy * dt; p.traveled += step;
     var ghost = p.ghost || (p.team === 'p' && O.onlyone && O.onlyone.on(inst.avatars[p.owner]) === 'pixel_cutter'); // 픽셀 커터: 지형 충돌 무시
-    if (p.traveled > p.range || O.mapgen && inst.map.get(Math.floor(p.x), Math.floor(p.y)) === O.mapgen.SOLID && !ghost) return true;
+    function burst() { if (p.sp) inst.emit({ t: 'fx', k: 'pop', x: p.x, y: p.y, sp: p.sp }); return true; } // a monster's shot breaks where it strikes
+    if (p.traveled > p.range) return true;
+    if (O.mapgen && inst.map.get(Math.floor(p.x), Math.floor(p.y)) === O.mapgen.SOLID && !ghost) return burst();
     if (p.team === 'p') {
       var av = inst.avatars[p.owner]; if (!av) return true;
       p.hitSet = p.hitSet || {};
@@ -535,14 +538,14 @@ O.sim = (function () {
         if (a.dead) continue;
         if (Math.abs(a.x - p.x) <= a.w / 2 + p.r && p.y <= a.y && p.y >= a.y - a.h) {
           if (O.onlyone && O.onlyone.on(a) === 'aeolus_vane') { // 풍향계 창: 투사체를 바람으로 반사
-            p.team = 'p'; p.owner = a.id; p.vx = -p.vx; p.vy = -p.vy; p.traveled = 0; p.range = 14; p.r = 0.4; p.pierce = 0;
+            p.team = 'p'; p.sp = 0; p.owner = a.id; p.vx = -p.vx; p.vy = -p.vy; p.traveled = 0; p.range = 14; p.r = 0.4; p.pierce = 0;
             p.hit = { S: 1.0 * (p.mult || 1), text: '바람 반사 풍압', attrs: { wind: 1 }, skill: null };
             inst.emit({ t: 'fx', k: 'mark', x: a.x, y: a.y - 2, txt: '반사!' });
             return false;
           }
           var mon = inst.monsters.find(function (mm) { return mm.id === p.owner; }) || { atk: 50, atkNow: 50, x: p.x, grade: 1, cls: {} };
           C.hitPlayer(inst, mon, a, { mult: p.mult || 1, kind: 'proj', kb: 1 });
-          return true;
+          return burst();
         }
       }
     }

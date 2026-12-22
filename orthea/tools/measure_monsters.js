@@ -1,53 +1,40 @@
 #!/usr/bin/env node
-// Measures every monster drawing in a real browser and writes game/js/shared/data/shapes.js, from which size() in
-// shared/sim/monsters.js gives each species its height on screen and a body to hit that matches the picture, and from which
-// client/render.js knows how far a walker comes in one cycle of steps, so that its feet do not slide.
-// Run it again whenever a monster's drawing changes.
+// Measures every monster's picture as the game draws it and writes game/js/shared/data/shapes.js, from which size() in
+// shared/sim/monsters.js gives each species a body to hit that matches the picture, and from which client/render.js knows
+// how far a walker comes in one cycle of steps, so that its feet do not slide.
+// Run it again whenever a monster's picture, its joints or its walk changes.
 //
-// Usage: node orthea/tools/measure_monsters.js [--check]   (needs Playwright with Chromium; --check only reports drift)
-const http = require('http'), fs = require('fs'), path = require('path');
-const { chromium } = require('playwright');
-const GAME = path.join(__dirname, '..', 'game'), OUT = path.join(GAME, 'js/shared/data/shapes.js'), HP = 64;
-const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+// Usage: node orthea/tools/measure_monsters.js [--check]   (--check only reports drift)
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const JS = path.join(__dirname, '..', 'game', 'js'), OUT = path.join(JS, 'shared/data/shapes.js'), HP = 64;
+const O = require('../server/load.js'), old = O.DATA.shapes;
+['bestiary', 'puppet', 'antics'].forEach(f => vm.runInThisContext(fs.readFileSync(path.join(JS, 'client', f + '.js'), 'utf8'), { filename: f + '.js' }));
 
-// the page gets step(), where every drawer asks for its feet, with a note of the gait phase and the stride it was asked for
-function spy(code) {
-  const head = 'function step(f, base, stride, lift, gy, duty, over) {', src = String(code); if (src.split(head).length !== 2) throw new Error('step() in creature.js has changed: mend spy()');
-  return src.replace(head, head + ' (globalThis.GAIT = globalThis.GAIT || []).push([f, stride, duty || 0.58]);');
+const shapes = {}, FR = [0, 4, 8];
+Object.values(O.monsters.byId).forEach(m => {
+  const cls = O.monsters.classify(m.name), R = O.bestiary.rig(m.name); let top = 0, wide = 0;
+  if (!O.bestiary.has(m.name)) throw new Error('no picture of ' + m.name);
+  FR.forEach(f => {
+    const p = O.antics.sprite(cls, HP, 'idle', f), cx = new Array(p.w).fill(0), cy = new Array(p.h).fill(0); let n = 0;
+    for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) if (p.px[(y * p.w + x) * 4 + 3] > 200) { cx[x]++; cy[y]++; n++; }
+    const at = (a, q) => { let s = 0, i = 0; while (i < a.length && (s += a[i]) < n * q) i++; return i; };
+    top += (p.h - p.low - at(cy, 0.02)) / HP / FR.length; // a feather or the tip of a spear does not count as height,
+    wide += (at(cx, 0.94) - at(cx, 0.06)) / HP / FR.length; // nor a thin tail as body
+  });
+  const pace = anim => (O.antics.at(R, cls, anim, 0).pace || 0) / R.H, walk = pace('walk'), run = pace('run');
+  shapes[m.name] = [top, wide, walk, run > walk * 1.05 ? run : 0].map(v => +v.toFixed(3));
+});
+if (process.argv.includes('--check')) {
+  const off = Object.keys(shapes).filter(k => !old || !old[k] || shapes[k].some((v, i) => Math.abs(v - old[k][i]) > 0.02));
+  console.log(off.length ? 'out of date: ' + off.join(', ') : 'shapes.js matches the pictures'); process.exit(off.length ? 1 : 0);
 }
-
-(async () => {
-  const srv = http.createServer((q, r) => fs.readFile(path.join(GAME, decodeURIComponent(q.url.split('?')[0])), (e, d) => { if (/creature\.js$/.test(q.url)) d = spy(d); r.writeHead(e ? 404 : 200, { 'Content-Type': TYPE[path.extname(q.url)] || 'application/octet-stream' }); r.end(d); }));
-  await new Promise(r => srv.listen(0, '127.0.0.1', r));
-  const browser = await chromium.launch(), page = await browser.newPage(), errors = [];
-  page.on('pageerror', e => errors.push(e.message));
-  await page.goto(`http://127.0.0.1:${srv.address().port}/index.html`);
-  const shapes = await page.evaluate(HP => {
-    const out = {}, FR = [0, 3, 6];
-    Object.values(O.monsters.byId).forEach(m => {
-      let top = 0, wide = 0;
-      FR.forEach(f => {
-        const c = O.creature.sprite(O.monsters.classify(m.name), HP, 'idle', f, 1, false), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
-        const cx = new Array(c.width).fill(0), cy = new Array(c.height).fill(0); let n = 0;
-        for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 200) { cx[x]++; cy[y]++; n++; }
-        const at = (a, q) => { let s = 0, i = 0; while (i < a.length && (s += a[i]) < n * q) i++; return i; };
-        top += (c.height - (c.low || 0) - at(cy, 0.01)) / HP / FR.length; // a feather or a spark does not count as height,
-        wide += (at(cx, 0.94) - at(cx, 0.06)) / HP / FR.length; // nor a thin tail as body
-      });
-      const pace = anim => { // at 100 px a hundredth of the height is 1 px; a foot goes back one stride while it stands, which is `duty` of a cycle
-        const gait = f => { globalThis.GAIT = []; O.creature.sprite(O.monsters.classify(m.name), 100, anim, f, 1, false); return globalThis.GAIT; }, a = gait(0), b = gait(1);
-        return +(Math.max(0, ...a.map((s, i) => Math.abs(s[1]) * (b[i][0] - s[0]) * O.creature.NF[anim] / s[2])) / 100).toFixed(2);
-      };
-      out[m.name] = [+top.toFixed(2), +wide.toFixed(2), pace('walk'), pace('run')];
-    });
-    return out;
-  }, HP);
-  await browser.close(); srv.close();
-  if (errors.length) throw new Error(errors[0]);
-  if (process.argv.includes('--check')) {
-    const old = require(OUT) && globalThis.O.DATA.shapes, off = Object.keys(shapes).filter(k => !old[k] || Math.abs(old[k][0] - shapes[k][0]) > 0.05 || Math.abs(old[k][1] - shapes[k][1]) > 0.08 || Math.abs(old[k][2] - shapes[k][2]) > 0.02 || Math.abs(old[k][3] - shapes[k][3]) > 0.02);
-    console.log(off.length ? 'out of date: ' + off.join(', ') : 'shapes.js matches the drawings'); process.exit(off.length ? 1 : 0);
-  }
-  fs.writeFileSync(OUT, `// GENERATED by orthea/tools/measure_monsters.js: for each species, how high its outline reaches, how wide its body is and how far\n// it comes in one cycle of a walk and of a run (0: it does not step, does not run), in parts of the design height its\n// drawer is asked for.\nvar O = globalThis.O || (globalThis.O = {});\nO.DATA = O.DATA || {};\nO.DATA.shapes = {\n${Object.keys(shapes).map(k => `  ${JSON.stringify(k)}: [${shapes[k]}]`).join(',\n')}\n};\n`);
-  console.log(Object.keys(shapes).length, 'species measured');
-})().catch(e => { console.error(e.message); process.exit(1); });
+fs.writeFileSync(OUT, `// GENERATED by orthea/tools/measure_monsters.js: for each species, how high its outline reaches, how wide its body is, and how
+// far it comes in one cycle of a walk (0: it has no feet on the ground) and of a run (0: it has none), in parts of the height
+// its picture is asked for.
+var O = globalThis.O || (globalThis.O = {});
+O.DATA = O.DATA || {};
+O.DATA.shapes = {
+${Object.keys(shapes).map(k => `  ${JSON.stringify(k)}: [${shapes[k]}]`).join(',\n')}
+};
+`);
+console.log(Object.keys(shapes).length, 'species measured');

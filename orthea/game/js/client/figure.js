@@ -1,26 +1,25 @@
-// People — players, NPCs and humanoid monsters — shaped from the same clay as the monsters (client/creature.js) over the
+// People — players and NPCs — shaped from clay (client/clay.js) over the
 // rig's skeleton (client/rig.js). Every costume has its own cut and every job its own token of the trade, so a job reads
 // from its outline first and its colours second. Looks come from sprites.js as flat option lists (torso, cut, hat, carry,
 // float ...). Shapes go in back to front. Facing right with the body turned a little to the viewer, so the near shoulder
 // sits behind the chest line and the far one ahead of it; the caller mirrors.
 var O = globalThis.O || (globalThis.O = {});
 
-O.figure = O.part('O.figure=', function () {
-  var K, L, p, j, B, T, hc, ph, style, SK, HR, CL, PA, BT, MT, LE, TR, SL, D = Math.PI / 180, RM = {}, Z = 1; // Z: how many times life size this one is drawn
+O.figure = (function () {
+  var K, L, p, j, B, T, hc, ph, style, SK, HR, CL, PA, BT, MT, LE, TR, SL, D = Math.PI / 180, RM = {};
   var GOLD = '#ffd36b', INK = '#160f12', WHITE = '#f4f7fa', BONE = '#f2cfa8', STEEL = '#8d9bb0', WOOD = '#7d5442';
   function sh(c, a) { return O.sprites.shade(c, a); }
   function ramp(c) { return RM[c] || (RM[c] = O.rig.ramp(c)); }
   function back(M) { return ramp(sh(M.b, -0.26)); } // the far side of the body sits a step into the shade
   function mid(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
   function off(a, x, y) { return [a[0] + x, a[1] + y]; }
-  function big(a) { return Z === 1 ? a : [a[0] * Z, a[1] * Z]; }
-  function tube(a, b, w0, w1, M) { K.tube(null, big(a), big(b), w0 * Z, w1 * Z, M); }
-  function strip(a, b, w0, w1, M) { K.tube(null, big(a), big(b), w0 * Z, w1 * Z, M, null, 0, 0, true); } // a tube cut square at both ends
+  function tube(a, b, w0, w1, M) { K.tube(null, a, b, w0, w1, M); }
+  function strip(a, b, w0, w1, M) { K.tube(null, a, b, w0, w1, M, true); } // a tube cut square at both ends
   function chain(q, w0, w1, M) { var n = q.length - 1; for (var i = 0; i < n; i++) tube(q[i], q[i + 1], w0 + (w1 - w0) * i / n, w0 + (w1 - w0) * (i + 1) / n, M); }
-  function ball(q, rx, ry, M, cut) { K.blob(null, q[0] * Z, q[1] * Z, rx * Z, ry * Z, M, cut); }
-  function slab(q, rx, ry, M, ang) { K.box(null, big(q), rx * Z, ry * Z, ang || 0, M); }
-  function panel(q, col) { var f = []; q.forEach(function (a) { f.push(a[0] * Z, a[1] * Z); }); K.poly(null, f, col); }
-  function dot(q, col, w, h) { if (Z === 1) return K.rc(null, q[0], q[1], w || 1, h || 1, col); var x = Math.round(q[0]), y = Math.round(q[1]), X = Math.round(x * Z), Y = Math.round(y * Z); K.rc(null, X, Y, Math.round((x + (w || 1)) * Z) - X, Math.round((y + (h || 1)) * Z) - Y, col); } // edges on one grid, so dots that touched still touch
+  function ball(q, rx, ry, M, cut) { K.blob(null, q[0], q[1], rx, ry, M, cut); }
+  function slab(q, rx, ry, M, ang) { K.box(null, q, rx, ry, ang || 0, M); }
+  function panel(q, col) { var f = []; q.forEach(function (a) { f.push(a[0], a[1]); }); K.poly(null, f, col); }
+  function dot(q, col, w, h) { K.rc(null, q[0], q[1], w || 1, h || 1, col); }
   function line(a, b, col) { var n = Math.max(1, Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])))); for (var i = 0; i <= n; i++) dot(mid(a, b, i / n), col); }
   function disc(q, rx, ry, col) { var o = [], k; for (k = 0; k < 18; k++) o.push(off(q, Math.cos(k * 20 * D) * rx, Math.sin(k * 20 * D) * ry)); panel(o, col); }
   function axis(a, b) { // points t along a -> b, s across it
@@ -720,14 +719,14 @@ O.figure = O.part('O.figure=', function () {
   }
 
   // ---------------- the whole figure ----------------
-  var PAT = { plaid: 10, stripe: 11, argyle: 12, dots: 13, mail: 14 }; // cloth patterns (texture codes in creature.js)
+  var PAT = { plaid: 10, stripe: 11, argyle: 12, dots: 13, mail: 14 }; // cloth patterns (texture codes in clay.js)
   var PANTS = { leather: '#4a302a', coat: '#263042', vest: '#323e53', plate: '#323e53', bare: '#4a302a' }, BOOTS = { leather: '#624034', coat: '#352322', robe: '#352322', gi: '#24181a' };
   function tail() { // a fish tail in place of legs: scaled, banded with light, a forked fin
     var sw = p.tail * 1.5, M = ramp(L.tail || '#2aa8a8'), F = ramp(L.fin || '#6fe4dc'), h = at(0.96, 0), a = off(h, -3, 8.6), b = off(h, 1.6 + sw, 15.6);
     K.tex(M, 2); tube(b, off(b, 8, 1.4), 4.2, 1, F); tube(b, off(b, -4.4, 2), 3.8, 1, F); tube(h, a, B.hp * 2, 7, M); tube(a, b, 7, 3, M); tube(off(a, -2, -2), off(a, -7, 1), 3, 1, F);
   }
-  function paint(cv, look, pose, joints, phase, wAng, z) { // phase: 0..2 pi through the loop, so everything that sways loops cleanly
-    K = O.creature.clay; Z = z || 1; L = look; p = pose; j = joints; ph = phase; hc = j.head;
+  function paint(cv, look, pose, joints, phase, wAng) { // phase: 0..2 pi through the loop, so everything that sways loops cleanly
+    K = O.clay; L = look; p = pose; j = joints; ph = phase; hc = j.head;
     B = O.rig.build(look); style = L.bare ? 'bare' : L.torso || (L.armor ? 'plate' : L.robe ? 'robe' : L.coat ? 'coat' : 'cloth');
     var dx = j.hip[0] - j.neck[0], dy = j.hip[1] - j.neck[1], l = Math.sqrt(dx * dx + dy * dy) || 1, r = p.rot * D;
     T = { x: dx, y: dy, fx: dy / l, fy: -dx / l, c: Math.cos(r), s: Math.sin(r) };
@@ -735,7 +734,7 @@ O.figure = O.part('O.figure=', function () {
     PA = ramp(L.cloth2 || PANTS[style] || sh(L.cloth, -0.42)); BT = ramp(L.boot || BOOTS[style] || '#4a302a'); if (style === 'gi' && !L.cloth2) PA = CL;
     SL = style === 'plate' ? MT : style === 'vest' ? ramp(L.shirt || '#d6dee7') : style === 'bare' ? SK : CL;
     var w = L.weapon && L.weapon !== 'shield' ? L.weapon : null, sd = L.shield || L.weapon === 'shield';
-    K.begin(cv.width, cv.height, 48 * Z); K.tex(MT, 20); if (L.helm) K.tex(ramp(L.helm), 20); if (L.pants === 'stripe') { K.tex(PA, 11); K.tex(back(PA), 11); } if (PAT[L.pat]) { K.tex(CL, PAT[L.pat]); K.tex(back(CL), PAT[L.pat]); }
+    K.begin(cv.width, cv.height); K.tex(MT, 20); if (L.helm) K.tex(ramp(L.helm), 20); if (L.pants === 'stripe') { K.tex(PA, 11); K.tex(back(PA), 11); } if (PAT[L.pat]) { K.tex(CL, PAT[L.pat]); K.tex(back(CL), PAT[L.pat]); }
     backGear(); floats(false); if (L.arms) spirits(); pauldron(false);
     if (L.dual && w && !sd) weapon(w, p.aB + p.lean + p.eB + 40, j.haB, true);
     arm(false); if (!sd) { if (L.prop && !L.dual && !p.bow && !p.lie && PROP[L.prop]) PROP[L.prop](j.haB); hand(false); } else if (!p.shieldUp) shield(); // a lowered shield hangs on the far side
@@ -752,4 +751,4 @@ O.figure = O.part('O.figure=', function () {
   }
   function tooled(w) { return /^(sword|axe|dagger|spear|staff|book)$/.test(w); }
   return { paint: paint, over: over, tooled: tooled };
-});
+})();

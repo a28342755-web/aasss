@@ -67,7 +67,6 @@ import * as spinSlash from "pixelfx/fx/melee/spin-slash.js";
 import * as doubleSlash from "pixelfx/fx/melee/double-slash.js";
 import * as daggerFlurry from "pixelfx/fx/melee/dagger-flurry.js";
 import * as thrust from "pixelfx/fx/melee/thrust.js";
-import * as clawSwipe from "pixelfx/fx/melee/claw-swipe.js";
 import * as smallExplosion from "pixelfx/fx/explosions/small-explosion.js";
 import * as implosion from "pixelfx/fx/explosions/implosion.js";
 import * as darkExplosion from "pixelfx/fx/shadow/dark-explosion.js";
@@ -79,8 +78,8 @@ import { puff, guard, ring, wave, pop, remains, coin } from "./own.js";
 const O = globalThis.O || (globalThis.O = {}), FPS = 30;
 const calm = globalThis.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
 let R = null, S = null, G = null, ST = null, now = 0, low = false, few = false, mapAt = 0, last = {}, seed = 1;
-let live = [], glows = [], shine = 1, diedAt = 0;
-const people = new Map(), auras = new Map(), trails = new Map(), healed = new Map(), warned = new Map(), known = new Map(), fallen = new Map();
+let live = [], glows = [], shine = 1;
+const people = new Map(), auras = new Map(), trails = new Map(), healed = new Map(), warned = new Map(), known = new Set();
 const has = (list, ...names) => names.some((n) => list.includes(n));
 const mine = (id) => G.char && id === G.char.id;
 /** How strongly someone's effects show: other players' follow the party effect setting. */
@@ -226,28 +225,28 @@ function outline(spr, col) {
 }
 
 // ---------------- monsters ----------------
-/** One that was not there a frame ago: a boss steps out of a portal, the rest out of a puff of smoke. One that just died falls apart at once: the news of it comes a frame later, and until then nothing would be drawn. */
+/** The look a species fights in (O.skillfx.foe), as a palette for an effect. */
+const look = (sp) => { const I = sp && O.skillfx.foe(sp); return I && { I, palette: tint(I.rh[3], 8), glow: I.rh[3] }; };
+/** One that was not there a frame ago: a boss steps out of a portal, the rest out of a puff of smoke. One that just died begins to fall at once: the news of it comes a frame later, and until then nothing would be drawn. */
 function appear(list) {
   for (const m of list || []) {
-    if (m.dead || m.d) { const f = known.get(m.id); known.delete(m.id); if (f && f.spr && now - f.seen < 0.1) kill(f); continue; }
+    if (m.dead || m.d) { if (known.delete(m.id)) R.kill(m.id); continue; }
     if (known.has(m.id)) continue;
-    known.set(m.id, null); if (now - mapAt < 2) continue; // the ones a map opens with
-    if (m.boss || m.b) play(spawnPortal, m.x, m.y, {}, { rate: 1.4, glow: ["#9a48ec", 90] }); else play(poof, m.x, m.y, { light: 0.3 }, { lit: true, skip: 0.06, rate: 1.7 });
+    known.add(m.id); if (now - mapAt < 2) continue; // the ones a map opens with
+    if (m.boss || m.b) { const L = look(m.species || m.sp); play(spawnPortal, m.x, m.y, { palette: L.palette }, { rate: 1.4, glow: [L.glow, 90] }); } else play(poof, m.x, m.y, { light: 0.3 }, { lit: true, skip: 0.06, rate: 1.7 });
   }
 }
 /** Called for each monster before it is drawn: notices its blow landing; returns px of recoil from the last hit. */
 function monster(m, f, wind) {
-  f.id = m.id; f.seen = now; known.set(m.id, f); f.boss = !!(m.boss || m.b); f.half = m.w / 2; f.tall = m.h;
+  f.id = m.id; f.half = m.w / 2;
   if (wind) { f.kind = wind; f.wind0 = f.wind0 || now; } else if (f.kind) { strike(m, f); f.kind = null; f.wind0 = 0; }
   if (!f.jolt || !R.shk.on || calm.matches) return 0;
   const u = now - f.jolt; if (u > 0.16) return 0;
   return Math.round(f.push * 4 * (1 - u / 0.16) + (G.hitstop > 0 ? (Math.floor(now * 40) % 2 ? 1 : -1) : 0));
 }
+/** Claws, teeth and blades are in the pictures themselves (client/antics.js); a blow that strikes the ground raises its dust. */
 function strike(m, f) {
-  if (!/^(basic|strong|melee|atk)/.test(f.kind) && f.kind !== true) return;
-  const body = (f.cls || {}).body, face = f.face, x = m.x + face * Math.max(0, f.half - 0.55), lift = Math.max(0, (f.tall - 1.5) * 0.45);
-  if (/slime|core|plant|golem|ghost/.test(body)) return play(puff, m.x + face * (f.half + 0.3), m.y, { palette: soil(m.x, m.y), n: 6, push: face, size: 4 }, { lit: true });
-  play(clawSwipe, x, m.y - lift, { flip: face < 0 }, { glow: ["#ff8a2a", 60] });
+  if (/^(basic|strong)$/.test(f.kind) && f.spr && f.spr.quake) play(puff, m.x + f.face * (f.half + 0.3), m.y, { palette: soil(m.x, m.y), n: 6, push: f.face, size: 4 }, { lit: true });
 }
 /** The blow that just landed: thrown the way it was struck, by the kind of weapon that struck it. */
 function hit(f, crit) {
@@ -261,11 +260,9 @@ function hit(f, crit) {
   else play(hitSpark, f.x, f.y, magic ? { ...o, palette: PAL.arcane } : o, { al, glow: [magic ? "#9a48ec" : "#ffb35c", 60] });
   return true;
 }
-/** Death: the monster, thrown back by the last blow, comes apart pixel by pixel, burns or shatters by what it was suffering from. */
+/** Death: what has fallen (f.spr, the last picture of its fall) comes apart pixel by pixel, burns or shatters by what it was suffering from. */
 function kill(f) {
-  diedAt = G.t; if (G.t - (fallen.get(f.id) ?? -9) < 1) return true; // already falling apart
-  fallen.set(f.id, G.t);
-  const spr = (f.cls && O.bake.get(f.cls, f.H, "hurt", 0, f.g, f.night)) || f.spr, flip = f.face < 0, actor = actorOf(spr, spr.width >> 1, spr.height - 3 - (spr.low || 0)), k = f.kinds || [], x = f.x, y = f.y, c = hueOf(actor), crowd = live.filter((e) => e.body).length >= (few ? 1 : 4);
+  const spr = f.spr, flip = f.face < 0, actor = actorOf(spr, spr.ox, spr.height - 3 - (spr.low || 0)), k = f.kinds || [], x = f.x, y = f.y, c = hueOf(actor), crowd = live.filter((e) => e.body).length >= (few ? 1 : 4);
   const o = { actor, flip }, dir = (f.push || (ST.me.x > x ? -1 : 1)) * (flip ? -1 : 1);
   if (f.boss) { play(smallExplosion, x, y, {}, { end: 2.4, glow: ["#ff9a3c", 200] }); play(wave, x, y, { r: 150 }, {}); }
   const slime = /slime/.test((f.cls || {}).body);
@@ -283,9 +280,9 @@ function suffer(cx, m, f, x, y, w, h) {
   if (marks.length) {
     const c = outline(spr, R.PRIMER_COL[marks[0]] || "#ffffff");
     cx.save(); cx.translate(x, y); if (flip) cx.scale(-1, 1); cx.globalAlpha = 0.75 + 0.25 * Math.sin(now * 7);
-    cx.drawImage(c, -Math.round(w / 2) - 1, -h - 1, Math.round((c.width * w) / spr.width), Math.round((c.height * h) / spr.height)); cx.restore();
+    cx.drawImage(c, -Math.round((spr.ox * w) / spr.width) - 1, -h - 1, Math.round((c.width * w) / spr.width), Math.round((c.height * h) / spr.height)); cx.restore();
   }
-  if (f.kinds.length) wear(cx, m.id, f.kinds, spr, spr.width >> 1, spr.height, x, y, flip, false);
+  if (f.kinds.length) wear(cx, m.id, f.kinds, spr, spr.ox, spr.height, x, y, flip, false);
   return true;
 }
 /** The floor a coming blow will hit: chevrons running in, filling from both ends until it lands. */
@@ -414,9 +411,14 @@ function event(e) {
   } else if (e.t === "combo") {
     const d = COMBO[e.k]; if (d) play(d[0], e.x, R.ground(e.x, e.y), d[1], { skip: d[2], end: d[2] + 1.7, rate: 1.3, al: Math.max(0.4, share(e.by)), glow: [e.color, 140] });
   } else if (e.t === "fx") {
-    if (e.k === "wipe") play(darkExplosion, e.x, R.ground(e.x, e.y), { palette: PAL.lava }, { skip: 0.53, end: 2.4, glow: ["#ff5040", 260] });
+    const L = look(e.sp);
+    if (e.k === "wipe") { // it takes the whole field: the great burst where it stands, and its element breaking out all along the ground
+      if (!L || /dark|void|blood/.test(L.I.el)) play(darkExplosion, e.x, R.ground(e.x, e.y), { palette: L ? L.palette : PAL.lava }, { skip: 0.53, end: 2.4, glow: [L ? L.glow : "#ff5040", 260] });
+      else for (const r of [165, 110]) play(wave, e.x, R.ground(e.x, e.y), { palette: tint(L.glow, 5), r }, { rate: r / 165, glow: [L.glow, 260] });
+      if (L) for (const dx of few ? [-6, 0, 6] : [-10, -5, 0, 5, 10]) skillBlast(L.I, e.x + dx, R.ground(e.x + dx, e.y), 5, 1);
+    }
     else if (e.k === "splat") play(bluntHit, e.x, e.y + 1, { height: 22 }, { glow: ["#ffc98a", 60] });
-    else if (e.k === "summon") play(spawnPortal, e.x, R.ground(e.x, e.y - 0.5), {}, { skip: 0.2, rate: 1.5, glow: ["#9a48ec", 90] });
+    else if (e.k === "summon") play(spawnPortal, e.x, R.ground(e.x, e.y - 0.5), L ? { palette: L.palette } : {}, { skip: 0.2, rate: 1.5, glow: [L ? L.glow : "#9a48ec", 90] });
     else if (e.k === "power") play(holyPillar, e.x, R.ground(e.x, e.y - 0.5), {}, { skip: 0.5, rate: 1.4, glow: ["#ffe080", 200] });
   }
 }
@@ -446,7 +448,7 @@ const BLAST = { // element: [effect, options from the reach in metres, seconds t
 };
 function skillBlast(I, x, y, r, al) {
   const d = BLAST[I.el]; if (!d) return false;
-  play(d[0], x, y, d[1](r), { skip: d[2], end: d[2] + 1.7, rate: 1.3, al, glow: [I.rh[3], clamp(r * 30, 90, 220)] });
+  play(d[0], x, y, I.tint ? { ...d[1](r), palette: tint(I.rh[3], 8) } : d[1](r), { skip: d[2], end: d[2] + 1.7, rate: 1.3, al, glow: [I.rh[3], clamp(r * 30, 90, 220)] });
   return !d[3];
 }
 /** A melee skill's swing, by the weapon's motion and the skill's own: e is the 'slash' (or whirl 'aoe') event, n how many came in a row. */
@@ -484,13 +486,13 @@ function glide(list) {
     if (!s || far) track.set(m.id, (s = { src: m, x0: m.x, y0: m.y, x1: m.x, y1: m.y, t: G.t, d: 0.09 }));
     if (s.src !== m) { const k = clamp((G.t - s.t) / s.d); s.x0 += (s.x1 - s.x0) * k; s.y0 += (s.y1 - s.y0) * k; s.x1 = m.x; s.y1 = m.y; s.d = s.d * 0.7 + clamp((G.t - s.t) * 1.1, 0.04, 0.25) * 0.3; s.t = G.t; s.src = m; }
     const k = clamp((G.t - s.t) / s.d);
-    return Object.assign({}, m, { x: s.x0 + (s.x1 - s.x0) * k, y: s.y0 + (s.y1 - s.y0) * k, d: m.d || G.t - (fallen.get(m.id) ?? -9) < 0.3 }); // the snapshot may still show it standing
+    return Object.assign({}, m, { x: s.x0 + (s.x1 - s.x0) * k, y: s.y0 + (s.y1 - s.y0) * k });
   });
 }
 /** Shots have no id to follow: they fly on at their own speed until the next snapshot. */
 function fly(list) {
   if (list !== shots) { shots = list; shotAt = G.t; }
-  const u = Math.min(0.2, G.t - shotAt); return (list || []).map((p) => Object.assign({}, p, { x: p.x + p.vx * u, y: p.y + p.vy * u }));
+  const u = Math.min(0.2, G.t - shotAt); return (list || []).map((p) => Object.assign({}, p, { x: p.x + p.vx * u, y: p.y + p.vy * u, tr: p.tr + Math.hypot(p.vx, p.vy) * u }));
 }
 
 // ---------------- the passes ----------------
@@ -511,7 +513,7 @@ function front(cx) { // after the scene's light: what shines, then all the glow
   cx.globalCompositeOperation = "source-over"; glows.length = 0;
 }
 function lights(L) { for (const e of live) if (e.glow) { const s = R.toScreen(e.x, e.y), k = 1 - clamp(e.fx.t / (e.fx.meta.duration * 0.7)); if (k > 0) L(e.glow[0], e.glow[1] * 1.4, s.x, s.y - 22, 0.9 * k * e.al); } }
-function clear() { live.forEach((e) => free(e.s)); live = []; glows.length = 0; for (const l of [auras, people, trails, track, healed, warned, known, fallen]) l.clear(); mapAt = now; }
+function clear() { live.forEach((e) => free(e.s)); live = []; glows.length = 0; for (const l of [auras, people, trails, track, healed, warned, known]) l.clear(); mapAt = now; }
 
 // cosmetic code must never break the game: on an error it logs once and switches itself off, and every hook falls back
 let off = false;
@@ -523,7 +525,7 @@ O.pfx = {
   back: safe(back), mid: safe(mid), front: safe(front), lights: safe(lights), clear: safe(clear), event: safe(event), news: safe(news), monster: safe(monster, 0), hit: safe(hit), kill: safe(kill), suffer: safe(suffer), warn: safe(warn),
   avatar: safe(avatar), trail: safe(trail), portal: safe(portal), station: safe(station), drop: safe(drop), corpse: safe(corpse), dust: safe(dust), blink: safe(blink), on: () => !off,
   blast: safe(skillBlast), slash: safe(skillSlash), cast: safe(skillCast), blasts: BLAST,
-  burst: safe((x, y, c, n, v) => { if (G.t !== diedAt) play(pop, x, y, { palette: tint(c, 5), n: Math.min(16, n || 8), speed: (v || 4) * 24 }, { al: R.fxAlpha, glow: [c, 40] }); return true; }),
+  burst: safe((x, y, c, n, v) => { play(pop, x, y, { palette: tint(c, 5), n: Math.min(16, n || 8), speed: (v || 4) * 24 }, { al: R.fxAlpha, glow: [c, 40] }); return true; }),
   ring: safe((x, y, r, c) => { play(wave, x, y, { palette: tint(c || "#ffd080", 5), r: Math.min(165, r * R.PX) }, { al: R.fxAlpha, glow: [c || "#ffd080", 90] }); return true; }),
   glide: (list) => safe(glide, list)(list), fly: (list) => safe(fly, list)(list),
   /** Seconds the scene moves on this frame: nearly held while a blow connects. */

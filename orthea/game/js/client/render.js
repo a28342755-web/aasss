@@ -12,7 +12,7 @@ O.render = (function () {
   var gameCv, cv, cx, tv, tx, glCv, dpr = 1, usePost = false, quality = 'high';
   var tileLayer = null, mapRef = null, light = null, lx = null, nodeCv = {}, emitters = [], moving = [], fogTex = null;
   var bgCv = null, bgx = null, mask = null, mk = null; // backdrop pass + world coverage mask
-  var particles = [], texts = [], weather = [], npcLooks = {}, meTrail = [], mfx = {}, ghosts = [], cloth = {}, puffAt = 0, rt = 0, rimC = '#ffe6b8';
+  var particles = [], texts = [], weather = [], npcLooks = {}, meTrail = [], mfx = {}, corpses = [], cloth = {}, puffAt = 0, rt = 0, rimC = '#ffe6b8';
   var shk = { tr: 0, on: true }, fxs = { flash: 0, ca: 0, zoom: 0, ink: 0 }, inkAt = 0, perf = { n: 0, acc: 0, done: false };
   var PRIMER_COL = { '빙결': '#7fe9ff', '혹한': '#7fe9ff', '화상': '#ff9a3c', '침수': '#4aa8ff', '습기': '#4aa8ff', '감전': '#ffe95a', '부식': '#b6ff4a', '산성': '#b6ff4a',
     '출혈': '#8a2be2', '맹독': '#8a2be2', '에어본': '#d0a070', '속박': '#ff5a5a', '골절': '#ff5a5a', '기절': '#ffd0d0', '수면': '#8080ff', '공포': '#5a3d8a',
@@ -73,7 +73,7 @@ O.render = (function () {
       moving = moving.filter(function (a) { return a.t !== 'glow'; });
     });
     fogTex = fogTexture(theme);
-    particles = []; texts = []; weather = []; mfx = {}; ghosts = []; meTrail = []; cloth = {}; puffAt = 0;
+    particles = []; texts = []; weather = []; mfx = {}; corpses = []; meTrail = []; cloth = {}; puffAt = 0;
     if (O.skillfx) O.skillfx.clear(); if (O.pfx) O.pfx.clear();
   }
   function shade(m) { var K = O.scenery; return '#' + K.shade(K.MAT[m], 3.4, K.DAY).map(function (v) { return (256 + Math.min(255, Math.round(v))).toString(16).slice(1); }).join(''); } // the middle tone of a painter's material
@@ -129,6 +129,7 @@ O.render = (function () {
       if (n.type === 'corpse') { if (O.pfx && O.pfx.corpse(cx, x, y)) return; cx.fillStyle = 'rgba(120,60,40,0.85)'; cx.fillRect(x - 9, y - 6, 18, 6); return; }
       a = nodeArt(n); cx.globalAlpha = n.ready === false ? 0.35 : 1; cx.drawImage(a.cv, x - 66, y - 112); cx.globalAlpha = 1;
       if (n.ready !== false) O.backdrop.live(cx, a.act, 66 - x, -y, st.time, quality === 'low');
+      a = LIVE[n.gd || n.type]; if (a) drawMonster({ id: n.id, x: n.x, y: n.y, w: a[1] / 60, h: a[1] / PX, H: a[1], g: 1, f: st.me && st.me.x < n.x ? -1 : 1, cls: O.monsters.classify(a[0]) }, st);
     });
     if (st.reveal) st.reveal.forEach(function (rv) { cx.fillStyle = 'rgba(255,255,120,0.9)'; [-1, 1].forEach(function (a) { [-1, 1].forEach(function (b) { var x = sx(rv.x) + a * 26, y = sy(rv.y) - 20 + b * 23; cx.fillRect(a < 0 ? x : x - 7, y - 1, 8, 2); cx.fillRect(x - 1, b < 0 ? y : y - 7, 2, 8); }); }); });
     vinesStep(st, dt); drawVines(false);
@@ -142,14 +143,7 @@ O.render = (function () {
       else { var def = O.content.items[d.item]; if (def) cx.drawImage(S.itemIcon(d.item), x - 12, y - 25 + bob); }
     });
     (st.monsters || []).forEach(function (m) { drawMonster(m, st); });
-    ghosts = ghosts.filter(function (gh) { return st.time - gh.t0 < 0.55; });
-    ghosts.forEach(function (gh) {
-      var a = (st.time - gh.t0) / 0.55, gx = sx(gh.x), gy = sy(gh.y) + 3 + (gh.spr.low || 0), slump = Math.min(1, a * 1.6);
-      cx.save(); cx.translate(gx + Math.round((gh.face < 0 ? 1 : -1) * slump * 3), gy); if (gh.face < 0) cx.scale(-1, 1);
-      cx.globalAlpha = a < 0.6 ? 1 : 1 - (a - 0.6) / 0.4; var w = gh.spr.width * (1 + slump * 0.22), h = gh.spr.height * (1 - slump * 0.78);
-      cx.drawImage(a < 0.15 ? S.silhouette(gh.spr, '#ffffff') : gh.spr, -Math.round(w / 2), -Math.round(h), Math.round(w), Math.round(h));
-      cx.restore(); cx.globalAlpha = 1;
-    });
+    corpses = corpses.filter(drawCorpse);
     (st.summons || []).forEach(function (s) {
       var kind = s.kind || s.k, f = mfx[s.id], x = sx(s.x), y = sy(s.y); // the server sends k and n
       if (kind === 'trap') { cx.fillStyle = '#6a5030'; cx.fillRect(x - 9, y - 3, 18, 3); cx.fillStyle = '#c0a060'; cx.fillRect(x - 8, y - 4, 16, 1); return; }
@@ -243,7 +237,9 @@ O.render = (function () {
       if (n.ready === false || n.type === 'corpse' || u > 0.3) return; k = u < 0.08 || u > 0.22 ? 1 : 3; cx.fillRect(x - k, y, k * 2 + 1, 1); cx.fillRect(x, y - k, 1, k * 2 + 1);
     });
   }
-  // gathering points, chests and guardians: painted once per kind, place and look (client/scenery.js)
+  // the guardians and the wild goat live and breathe: their pictures (client/bestiary.js) and how tall they stand, px
+  var LIVE = { deer: ['드리아스의 방랑 사슴', 88], mole: ['크리스탈 몰러', 54], fox: ['클라우드 스프라이트 구름여우', 60], turtle: ['펄 쉘 거북', 54], livestock_wild: ['마운틴 고트', 50] };
+  // gathering points and chests: painted once per kind, place and look (client/scenery.js)
   function nodeArt(n) {
     var K = O.scenery, th = mapRef.sub.theme, t = n.type === 'guardian' ? 'guardian_' + n.gd : n.type, v = (O.util.hash(n.id || '') >>> 0) % 3, key = t + v, a = nodeCv[key], Y, c, d;
     if (a) return a; Y = K.node(t, th, v); c = document.createElement('canvas'); c.width = Y.w; c.height = Y.h; d = new ImageData(Y.w, Y.h); K.colour(Y, K.DAY, new Uint32Array(d.data.buffer)); c.getContext('2d').putImageData(d, 0, 0);
@@ -351,25 +347,29 @@ O.render = (function () {
     var f = mfx[e.id], i; if (!f) return; f.st = rt; f.way = e.tx > e.x ? 1 : -1;
     if (Math.abs(e.tx - e.x) > 2.5) for (i = 0; i < 8; i++) spawn({ t: 'spark', x: e.x + f.way * 0.5, y: e.y - 0.8, vx: (e.tx - e.x) * (5 + i * 0.35), vy: (e.ty - e.y + 0.8) * (5 + i * 0.35), life: 0.17, c: EL_COL[e.el] || '#ffe9a0', s: 2, add: 1 });
   }
-  // monsters: frame cycles that speed up while moving, a held wind-up and the strike, hit flash + squash, red telegraph pulse
+  // the motion each kind of blow is struck with, and how long its telegraph lasts where nobody has said
+  var ACT = { basic: 'atk', strong: 'hard', aoe: 'slam', proj: 'cast', volley: 'cast', summon: 'roar', wipe: 'roar' }, WARN = { basic: 0.55, strong: 0.9, proj: 0.6, wipe: 3 };
+  function tele(id, dur) { var f = mfx[id]; if (f) f.dur = dur; }
+  // monsters: frame cycles that go with the ground covered, a wind-up drawn out over the telegraph, the blow, the way back, hit flash + squash
   function drawMonster(m, st) {
-    if (m.dead || m.d) return;
+    if (m.dead || m.d || corpses.some(function (c) { return c.id === m.id; })) return;
     var f = mfx[m.id] || (mfx[m.id] = { px: m.x, py: m.y, mv: 0, ph: (O.util.hash(m.id) >>> 0) % 100 / 25, ph0: (O.util.hash(m.id) >>> 0) % 7 });
     var x = sx(m.x), y = sy(m.y), cls = m.cls || O.monsters.classify(m.name || m.n);
-    if (!f.H) { f.g = m.grade || m.g; f.night = m.night || m.ng; f.H = O.monsters.size(f.g, cls).px; O.bake.get(cls, f.H, 'idle', 0, f.g, f.night); } // its pictures are ready before it comes into view
-    if (x < -180 || x > VW + 180) { f.px = m.x; f.py = m.y; return; }
+    if (!f.H) { f.g = m.grade || m.g; f.night = m.night || m.ng; f.H = m.H || O.monsters.size(f.g, cls).px; O.bake.get(cls, f.H, 'idle', 0, f.g, f.night); } // its pictures are ready before it comes into view
+    if (x < -180 || x > VW + 180) { f.px = m.x; f.py = m.y; f.spr = null; return; } // one that dies out of sight leaves no body
     var gone = Math.abs(m.x - f.px) * PX, moving = gone > 0.07, air = !cls.flying && !mapRef.water && Math.abs(m.y - f.py) * PX > Math.max(0.4, gone * 1.2); f.px = m.x; f.py = m.y; f.v = (f.v || 0) + (gone / Math.max(0.001, st.dt) - (f.v || 0)) * Math.min(1, st.dt * 9);
     f.mv = moving ? Math.min(1, f.mv + 0.2) : Math.max(0, f.mv - 0.08);
     var face = m.facing || m.f || -1, wind = m.windup ? m.windup.kind : m.wu;
-    var hurtT = f.sq ? st.time - f.sq : 9, NF = O.creature.NF;
-    if (wind) f.at = (f.at || 0) + st.dt * 12; else if (f.at) { f.st = st.time; f.at = 0; } // telegraph over: the blow lands now
-    // attack frames 0-3 gather and hold at the coil until the telegraph ends; then the smear, the blow held, and a slower way back that a hit or a step cuts short
-    var big = m.boss || m.b ? 1.3 : 1, strT = f.st ? (st.time - f.st) / big : 9, anim = wind || strT < 0.17 || strT < 0.48 && hurtT > 0.3 && f.mv < 0.7 ? 'atk' : hurtT < 0.3 ? 'hurt' : f.mv > 0.3 ? 'walk' : 'idle';
+    var hurtT = f.sq ? st.time - f.sq : 9, NF = O.antics.NF;
+    if (wind) { if (!f.at) f.act = ACT[wind] || 'atk'; f.at = (f.at || 0) + st.dt; } else if (f.at) { f.st = st.time; f.at = 0; f.dur = 0; if (O.skillfx && (f.act === 'atk' || f.act === 'hard')) O.skillfx.blow(m, f, f.act === 'hard'); } // telegraph over: the blow lands now
+    // twelve pictures to a blow: 0-3 gather and hold, 4 the last moment before it lands, 5 the smear, 6-7 the blow held, 8-11 the way back, which a hit or a step cuts short
+    var big = m.boss || m.b ? 1.3 : 1, strT = f.st ? (st.time - f.st) / big : 9, anim = wind || strT < 0.25 || strT < 0.53 && hurtT > 0.3 && f.mv < 0.7 ? f.act || 'atk' : hurtT < 0.3 ? 'hurt' : f.mv > 0.3 ? 'walk' : 'idle';
     // one phase counts the steps (4 to a cycle, by the ground covered, so that a planted foot stays where it is; no faster than legs can go) and the idle (5).
     // It breaks into a run where walking would take more than some two cycles a second
     var Z = O.DATA.shapes[cls.name] || [], pace; if (anim === 'walk') { f.run = Z[3] && f.v > Z[2] * f.H * (f.run ? 1.2 : 1.8); pace = f.run ? Z[3] : Z[2]; if (f.run) anim = 'run'; if (f.anim !== 'walk' && f.anim !== 'run') f.ph = 1; } f.anim = anim; // sets off from standing, one foot already in the air
     f.ph += anim === 'walk' || anim === 'run' ? (air ? 0 : pace ? Math.min(gone / (pace * f.H) * 4, st.dt * 13) : Math.max(st.dt * (cls.flying ? 7 : 3), Math.min(gone / f.H * 4.4, st.dt * 11)) / big) : st.dt * 5 / big;
-    var fi = anim === 'atk' ? (wind ? Math.min(3, Math.floor(f.at)) : strT < 0.05 ? 4 : strT < 0.17 ? 5 : strT < 0.26 ? 6 : strT < 0.36 ? 7 : 8) : anim === 'hurt' ? Math.min(NF.hurt - 1, Math.floor(hurtT / 0.075)) : Math.floor(f.ph * (anim === 'walk' ? 3 : 2));
+    var fi = wind ? (f.at < 0.07 ? 0 : f.at < 0.16 ? 1 : (f.dur || WARN[wind] || 1.2) - f.at < 0.12 ? 4 : f.at < 0.28 || Math.floor(f.at * 5) % 3 === 0 ? 2 : 3) : NF[anim] === 12 && anim !== 'walk' && anim !== 'idle' ? (strT < 0.05 ? 5 : strT < 0.15 ? 6 : strT < 0.25 ? 7 : Math.min(11, 8 + Math.floor((strT - 0.25) / 0.07)))
+      : anim === 'hurt' ? Math.min(NF.hurt - 1, Math.floor(hurtT / 0.075)) : Math.floor(f.ph * (anim === 'walk' ? 3 : anim === 'run' ? 2 : 1.5));
     var spr = O.bake.get(cls, f.H, anim, fi, f.g, f.night); if (!spr) return;
     var beat = Math.floor(f.ph / 2); if (beat !== f.beat) { if ((f.run || f.H > 90) && (anim === 'walk' || anim === 'run') && !air && !cls.flying && !mapRef.water && st.time - puffAt > 0.1) { puffAt = st.time; dust(m.x - face * m.w * 0.25, m.y, f.H > 90 ? 4 : 2); } f.beat = beat; } // a runner's or a heavy one's step raises dust
     if (f.look && face !== f.look) f.turn = st.time; f.look = face;
@@ -377,18 +377,18 @@ O.render = (function () {
     var k = st.time - f.sq < 0.05 ? Math.min(0.18, 9 / f.H) : 0, tw = st.time - f.turn, dir = tw < 0.035 ? -face : face, scx = (1 + k) * (tw < 0.07 ? 0.6 : 1), scy = 1 - k;
     var fl = cls.flying ? Math.round(Math.sin(st.time * 2.2 + f.ph0) * 3) : 0; // animated frames: only the float and hit squash here
     shadow(m.x, m.y, Math.max(0.45, m.w * 0.5));
-    var w = Math.round(spr.width * scx), h = Math.round(spr.height * scy);
+    var w = Math.round(spr.width * scx), h = Math.round(spr.height * scy), ox = -Math.round(spr.ox * scx);
     var jolt = O.pfx ? O.pfx.monster(m, f, wind) : 0, foot = y + 3 - fl + Math.round((spr.low || 0) * scy); // pixelfx: recoil from a hit
-    cx.save(); cx.translate(x + jolt + (wind && f.at > 4 ? Math.floor(st.time * 30) % 2 : 0), foot); if (dir < 0) cx.scale(-1, 1);
+    cx.save(); cx.translate(x + jolt + (wind && f.at > 0.33 ? Math.floor(st.time * 30) % 2 : 0), foot); if (dir < 0) cx.scale(-1, 1);
     if (wind || m.pet) { // the telegraph: a red edge that pulses round the drawing and only a breath of red over it. A summon's edge is blue
       var red = S.silhouette(spr, wind ? '#ff3030' : '#7ab8ff'), eo = m.boss || m.b ? 2 : 1, pul = 0.5 + 0.5 * Math.sin(st.time * (wind ? 24 : 3)); cx.globalAlpha = 0.55 + 0.45 * pul;
-      for (var e = 0; e < 4; e++) cx.drawImage(red, -Math.round(w / 2) + (e < 2 ? (e ? eo : -eo) : 0), -h + (e < 2 ? 0 : e === 2 ? -eo : eo), w, h); cx.globalAlpha = 1;
+      for (var e = 0; e < 4; e++) cx.drawImage(red, ox + (e < 2 ? (e ? eo : -eo) : 0), -h + (e < 2 ? 0 : e === 2 ? -eo : eo), w, h); cx.globalAlpha = 1;
     }
-    if (f.flash > st.time) cx.drawImage(S.silhouette(spr, '#ffffff'), -Math.round(w / 2), -h, w, h);
-    else { cx.drawImage(spr, -Math.round(w / 2), -h, w, h); cx.globalAlpha = 0.75; cx.drawImage(S.sceneRim(spr, rimC, dir), -Math.round(w / 2), -h, w, h); cx.globalAlpha = 1; }
-    if (wind) { cx.globalAlpha = 0.08 + 0.18 * pul; cx.drawImage(red, -Math.round(w / 2), -h, w, h); cx.globalAlpha = 1; }
+    if (f.flash > st.time) cx.drawImage(S.silhouette(spr, '#ffffff'), ox, -h, w, h);
+    else { cx.drawImage(spr, ox, -h, w, h); cx.globalAlpha = 0.75; cx.drawImage(S.sceneRim(spr, rimC, dir), ox, -h, w, h); cx.globalAlpha = 1; }
+    if (wind) { cx.globalAlpha = 0.04 + 0.1 * pul; cx.drawImage(red, ox, -h, w, h); cx.globalAlpha = 1; }
     cx.restore();
-    f.spr = spr; f.x = m.x; f.y = m.y; f.face = face; f.cls = cls;
+    f.spr = spr; f.x = m.x; f.y = m.y; f.face = face; f.cls = cls; f.boss = m.boss || m.b;
     if (O.pfx) O.pfx.suffer(cx, m, f, x + jolt, foot, w, h); // pixelfx: statuses and marks on the body
     var top = y - m.h * PX;
     var prim = m.primer ? Object.keys(m.primer) : (m.pr || []);
@@ -407,6 +407,17 @@ O.render = (function () {
       cx.fillStyle = '#140810'; cx.fillRect(x - bw / 2 - 1, by - 1, bw + 2, 6); cx.fillStyle = '#401018'; cx.fillRect(x - bw / 2, by, bw, 4);
       var fw = Math.round(bw * Math.max(0, hp / mh)); cx.fillStyle = (m.grade || m.g) >= 3 ? '#ff4060' : '#e83a3a'; cx.fillRect(x - bw / 2, by, fw, 4); cx.fillStyle = 'rgba(255,255,255,0.35)'; cx.fillRect(x - bw / 2, by, fw, 1);
     }
+  }
+  // one that has died: it goes down where it stood, out of the air first, and then comes apart
+  function drawCorpse(c) {
+    var f = c.f, T = rt - c.t0, len = f.boss ? 0.9 : 0.56, k = O.antics.NF.die, spr, low = mapRef.water ? f.y : mapRef.surfBelow(f.x, f.y - 0.1), y = Math.min(low, f.y + 11 * T * T), a;
+    if (!c.end) {
+      spr = O.bake.get(f.cls, f.H, 'die', Math.min(k - 1, Math.floor(T / len * k)), f.g, f.night) || f.spr; f.spr = spr;
+      if (T >= len && y >= low) { f.y = y; c.end = rt; if (O.pfx && O.pfx.kill(f)) return false; crumble(f); }
+    } else spr = f.spr;
+    a = c.end ? 1 - (rt - c.end) / 0.35 : 1; if (a <= 0) return false;
+    cx.save(); cx.translate(sx(f.x), sy(c.end ? f.y : y) + 3 + (spr.low || 0)); if (f.face < 0) cx.scale(-1, 1); cx.globalAlpha = a; cx.drawImage(T < 0.05 ? S.silhouette(spr, '#ffffff') : spr, -spr.ox, -spr.height); cx.restore();
+    return true;
   }
   function drawAvatar(a, st, me) {
     if (!a) return;
@@ -526,15 +537,12 @@ O.render = (function () {
   function text(x, y, str, color, size, life) { texts.push({ x: x, y: y, s: str, c: color || '#fff', z: size || 11, life: life || 0.9, vy: -2.4, vx: (Math.random() - 0.5) * 0.8, t0: life || 0.9 }); }
   // juice API
   function hit(id, crit) { var f = mfx[id]; if (f) { f.flash = rt + 0.09; f.sq = rt; if (O.pfx && O.pfx.hit(f, crit)) return; impact(f.x + (Math.random() - 0.5) * 0.3, f.y - (f.spr ? f.spr.height / PX * 0.55 : 0.8), crit ? '#ffd040' : null, crit ? 2 : 1); } }
-  function kill(id) {
-    var f = mfx[id]; if (!f || !f.spr) return;
-    if (O.pfx && O.pfx.kill(f)) { delete mfx[id]; return; }
-    ghosts.push({ spr: f.spr, x: f.x, y: f.y, face: f.face, t0: rt });
-    var pal = f.cls && f.cls.palette || ['#ffe0a0', '#ffffff', '#a08060'];
+  function kill(id) { var f = mfx[id]; if (f && f.spr) { corpses.push({ id: id, f: f, t0: rt }); delete mfx[id]; } }
+  function muzzle(id) { var f = mfx[id], m = f && f.spr && f.spr.muz; return m ? [f.x + f.face * m[0] / PX, f.y + (m[1] + 3) / PX] : null; } // where the shot leaves it, m
+  function crumble(f) { // where pixelfx is off: a puff and some bits of it
+    var pal = f.cls.palette || ['#ffe0a0', '#ffffff', '#a08060'];
     for (var i = 0; i < 14; i++) spawn({ t: 'debris', x: f.x, y: f.y - 0.6, vx: (Math.random() - 0.5) * 9, vy: -3 - Math.random() * 6, g: 22, life: 0.7 + Math.random() * 0.5, c: pal[i % 3], s: 2 + (i % 2) });
     for (var k = 0; k < 6; k++) spawn({ t: 'smoke', x: f.x + (Math.random() - 0.5) * 0.8, y: f.y - 0.4 - Math.random() * 0.6, vx: (Math.random() - 0.5) * 1.2, vy: -0.8, life: 0.7, c: '200,190,200', r: 4, grow: 10 });
-    impact(f.x, f.y - 0.6, pal[1], 2);
-    delete mfx[id];
   }
   function shake(mag, dur) { if (!shk.on) return; shk.tr = Math.min(1, (shk.tr || 0) + mag * 0.12 + dur * 0.4); }
   // comic impact frame: ~70 ms of stark two-tone (WebGL only). Off with the shake setting and at most ~2 a second, for photosensitive players
@@ -606,7 +614,8 @@ O.render = (function () {
     var io = T < 0.14 ? 1 - Math.pow(1 - T / 0.14, 3) : T > 1.4 ? 1 - (T - 1.4) / 0.3 : 1, y0 = 78, h = 132, sl = 24, g = m.grade || m.g || 3, acc = g >= 4 ? '#e8283c' : '#f0a020';
     var bx = VW * 0.72, by = y0 + h * 0.5, ink0 = '#0c0a10', paper = '#f4efe6', font = function (z) { return z + 'px "DungGeunMo","Galmuri11",monospace,sans-serif'; };
     if (!cut.spr) {
-      var cl = m.cls || O.monsters.classify(m.name || m.n), z = O.monsters.size(g, cl), s = O.bake.get(cl, z.px * 165 / (z.h * PX), 'atk', 3, g, m.night || m.ng, true); if (!s) { cut.t0 = st.time; return; } // it waits for the picture
+      var cl = m.cls || O.monsters.classify(m.name || m.n), s = O.bake.get(cl, cut.H || 60, 'roar', 6, g, m.night || m.ng, true); if (!s) { cut.t0 = st.time; return; } // it waits for the picture:
+      if (!cut.H) { cut.H = 60 * Math.min(156 / s.height, 270 / s.width); cut.t0 = st.time; return; } // a small one first, to see how large the roar may be drawn with its head on the panel
       var w = document.createElement('canvas'), wx = w.getContext('2d');
       w.width = s.width; w.height = s.height; wx.drawImage(s, 0, 0); wx.globalCompositeOperation = 'source-in'; wx.fillStyle = '#fff'; wx.fillRect(0, 0, w.width, w.height);
       cut.spr = s; cut.sil = w; cut.band = cutBand(k, y0, h, sl, acc, bx, by);
@@ -615,7 +624,7 @@ O.render = (function () {
     if (cut.still) io = 1; // reduced motion: fade only, no slides
     tx.drawImage(cut.band, (io - 1) * VW, y0 - 4, VW, h + sl + 8);
     var dw = cut.spr.width, dh = cut.spr.height; // the boss slides in from the right, its feet breaking the panel edge
-    tx.save(); tx.translate(bx + dw / 2 + (1 - io) * 200, y0 + h + sl * 0.5 - dh); tx.scale(-1, 1); // faces the caption
+    tx.save(); tx.translate(bx + cut.spr.ox + (1 - io) * 200, y0 + h + sl * 0.5 - dh); tx.scale(-1, 1); // faces the caption
     [[-2, 0], [2, 0], [0, -2], [0, 2]].forEach(function (o) { tx.drawImage(cut.sil, o[0], o[1], dw, dh); });
     tx.drawImage(cut.spr, 0, 0, dw, dh); tx.restore();
     var ti = m.title || (O.monsters.byId[m.species || m.sp] || {}).title, title = (ti ? ti + '  ' : '') + 'G' + g, name = m.name || m.n || '', bh = 52, cx0 = 40 + (io - 1) * 260, cy0 = y0 + h * 0.36; // caption box (online snapshots carry no title, so it comes from the species table)
@@ -683,7 +692,7 @@ O.render = (function () {
   function toScreen(x, y) { return { x: sx(x), y: sy(y) }; }
   function toWorld(px, py) { return { x: (px + cam.x) / PX, y: (py + cam.y) / PX }; }
   var api = { init: init, resize: resize, setMap: setMap, draw: draw, title: title, burst: burst, slash: slash, ring: ring, text: text, impact: impact, toScreen: toScreen, toWorld: toWorld,
-    hit: hit, kill: kill, petHit: petHit, shake: shake, punch: punch, ink: ink, cutin: cutin, skillcut: skillcut, dust: dust, shk: shk, cam: cam, setQuality: setQuality, quality: function () { return quality; },
+    hit: hit, kill: kill, tele: tele, muzzle: muzzle, petHit: petHit, shake: shake, punch: punch, ink: ink, cutin: cutin, skillcut: skillcut, dust: dust, shk: shk, cam: cam, setQuality: setQuality, quality: function () { return quality; },
     PRIMER_COL: PRIMER_COL, EL_COL: EL_COL, VW: VW, VH: VH, PX: PX, fxAlpha: 1, ground: function (x, y) { return mapRef ? mapRef.surfBelow(x, y) : y; } };
   return api;
 })();

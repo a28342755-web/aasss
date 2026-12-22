@@ -55,25 +55,26 @@ const KIND = {
   '촉수': { pool: ['curled-tentacle', 'suckered-tentacle', 'spiral-tentacle', 'ringed-tentacle', 'spiked-tentacle', 'kraken-tentacle'] },
   '핵': { pool: ['fire-gem', 'cut-diamond', 'emerald', 'saphir', 'stone-sphere', 'crystal-ball'], rules: [[/오토마톤|자동인형|봇/, ['cog', 'big-gear']], [/나이트|기사|언데드/, ['fire-gem', 'saphir']], [/그리폰/, 'dragon-orb'], [/아이스|글레이셜/, ['frozen-orb', 'crystal-ball']], [/파이어|포지|스미스/, ['planet-core', 'fire-gem', 'burning-embers']], [/크리스탈|프리즘|레인보우|결정/, ['cut-diamond', 'emerald', 'gems']], [/록키|툼|브로큰/, 'stone-sphere'], [/스톰|윈드|스카이|템페스트/, ['crystal-shine', 'whirlwind']]] },
 };
-// colours for monsters the creature rules leave on the plain default (people, trolls, ghosts of no element ...)
-const NAMECOL = [[/트롤/, '#3f804c'], [/미스트/, '#8d9bb0'], [/키클롭스/, '#9a6c52'], [/미노타우로스/, '#4a302a'], [/티폰/, '#552a80'], [/하피 엘리트/, '#c4323a'], [/소닉/, '#3f80e0'],
-  [/바다/, '#2aa8a8'], [/클리프/, '#7d5442'], [/하피/, '#9a6c52'], [/레이븐/, '#1c2433'], [/페어리/, '#ff6fc8'], [/고블린/, '#5c9e56'], [/오크/, '#3f804c'], [/친위대/, '#c4323a'], [/용병/, '#56657e'],
-  [/밀수꾼|블랙 마켓/, '#352322'], [/파수꾼/, '#425068'], [/도굴꾼/, '#9a6c52'], [/파괴범/, '#2c6440'], [/도둑|도적|소매치기/, '#4a302a'], [/미라 왕족/, '#ffb24a'], [/좀비/, '#6b7a48'], [/교관/, '#8a1f2e'],
-  [/이단자/, '#7c41a8'], [/고목/, '#7d5442'], [/스켈레톤/, '#d8ae88'], [/실피드/, '#bff8ff'], [/이리스/, '#ff6fc8'], [/아이올로스/, '#6fe4dc'], [/유령 시민/, '#5f8a86'], [/크라켄/, '#8a1f2e'],
-  [/옥토퍼스/, '#c2662f'], [/스퀴드/, '#e0a982'], [/왕실 기사/, '#6fe4dc'], [/언데드/, '#8d9bb0'], [/파괴신/, '#ef5a45'], [/심장/, '#2aa8a8'], [/부시/, '#5c9e56'], [/스케어크로우/, '#ffb24a'],
-  [/덩굴/, '#3f804c'], [/트리거/, '#86bf68'], [/엔트/, '#c2662f'], [/파이럿/, '#6fe4dc'], [/미믹/, '#7d5442'], [/고트/, '#d6dee7'], [/아귀/, '#263042'], [/심해 괴물/, '#7c41a8']];
-const DEFCOL = '#b07a50';
+// a monster's own colours, out of its picture (client/bestiary.js): its commonest body colour, the commonest that stands off from it, and the strongest bright one (eyes, glow), or null
+function coat(D) {
+  const n = D.pal.map(() => 0); for (const v of D.M) if (v) n[v - 1]++;
+  const all = n.reduce((a, b) => a + b, 0), lum = D.pal.map(c => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11), sat = D.pal.map(c => (Math.max(...c) - Math.min(...c)) / (Math.max(...c) + 1)), far = (i, j) => Math.hypot(...D.pal[i].map((v, k) => v - D.pal[j][k]));
+  const w = D.pal.map((_, i) => D.pal.reduce((a, _2, j) => a + n[j] * Math.exp(-((far(i, j) / 38) ** 2)), 0) * (0.25 + sat[i]) * (lum[i] < 34 ? 0.12 : lum[i] < 62 ? 0.5 : lum[i] > 225 ? 0.6 : 1));
+  const best = (score) => D.pal.reduce((b, _, i) => score(i) > (b < 0 ? 0 : score(b)) ? i : b, -1), a = best(i => w[i]), b = best(i => far(i, a) > 78 ? w[i] : 0);
+  const e = best(i => sat[i] > 0.5 && lum[i] > 95 && far(i, a) > 90 && n[i] > all * 0.0012 ? sat[i] * lum[i] * Math.min(1, n[i] / all * 60) : 0);
+  const vivid = i => { const c = D.pal[i], m = Math.max(...c), k = sat[i] < 0.09 ? 1 : 1.3, up = Math.min(1.12, 250 / m); return '#' + c.map(v => Math.round(Math.max(0, m - (m - v) * k - (k > 1 && v < m ? 8 : 0)) * up).toString(16).padStart(2, '0')).join(''); }; // on an icon of 24 px a little stronger than on the body
+  return { col: vivid(a), acc: b < 0 ? null : vivid(b), eye: e < 0 ? null : vivid(e) };
+}
 function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
-function monCol(m) { if (m.col !== DEFCOL) return m.col; const r = NAMECOL.find(q => q[0].test(m.name)); return r ? r[1] : m.col; }
 function mix(a, b, k) { const p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16); return '#' + [16, 8, 0].map(s => Math.round(((p >> s) & 255) * (1 - k) + ((q >> s) & 255) * k).toString(16).padStart(2, '0')).join(''); }
 
 function dropRecipe(def, m) {
-  const kind = def.name.replace(/^희귀 /, '').split(' ').pop(), K = KIND[kind] || KIND['전리품'], col = monCol(m);
+  const kind = def.name.replace(/^희귀 /, '').split(' ').pop(), K = KIND[kind] || KIND['전리품'], col = m.col;
   const rule = (K.rules || []).find(q => q[0].test(m.name)), pick = rule ? [].concat(rule[1]) : K.pool, icon = pick[hash(m.id) % pick.length];
-  const glow = m.eye && m.eye !== '#ef5a45' ? m.eye : col, r = { icon, slots: { A: C(col), B: C(m.acc && m.acc !== '#e0b48a' ? m.acc : mix(col, '#f4f7fa', 0.35)), C: M.gold } };
+  const glow = m.eye || col, r = { icon, slots: { A: C(col), B: C(m.acc || mix(col, '#f4f7fa', 0.35)), C: M.gold } };
   switch (kind) {
     case '가죽': if (icon === 'mimic-chest') r.slots = { A: M.wood, B: M.gold, C: M.red }; else if (/타이거/.test(m.name)) r.pattern = 'stripes'; else if (/판테르|레오파드/.test(m.name)) r.pattern = 'spots'; break;
-    case '뼈': case '유골': r.slots = { A: C(mix('#d8ae88', col, col === DEFCOL ? 0 : 0.3)), B: m.el === 'none' ? M.dark : C(glow), C: M.gold }; break;
+    case '뼈': case '유골': r.slots = { A: C(mix('#d8ae88', col, 0.3)), B: m.el === 'none' ? M.dark : C(glow), C: M.gold }; break;
     case '수액': case '점액': r.slots.A = C(col); r.slots.B = M.glass; r.shiny = 'AB'; break;
     case '정수': r.slots = { A: C(glow), B: M.glass, C: M.wood }; r.shiny = 'AB'; if (/ghost|flame|spirit/.test(icon)) r.slots.B = C(mix(glow, '#f4f7fa', 0.5)); break;
     case '핵': case '마력핵': r.slots = { A: C(glow === col ? mix(col, '#f4f7fa', 0.2) : glow), B: C(col), C: M.gold }; r.shiny = 'A'; if (icon === 'cog') r.slots = { A: C(col), B: M.bronze, C: M.gold }; break;
@@ -195,10 +196,10 @@ if (require.main === module) (async () => {
   const icons = JSON.parse(fs.readFileSync(SRC, 'utf8')).icons;
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const b = await chromium.launch(), p = await b.newPage();
-  await p.goto('http://127.0.0.1:' + srv.address().port + '/index.html'); await p.waitForFunction(() => window.O && O.creature && O.monsters && O.content);
-  await p.addScriptTag({ path: path.join(__dirname, 'item_icons_shade.js') });
+  await p.goto('http://127.0.0.1:' + srv.address().port + '/index.html'); await p.waitForFunction(() => window.O && O.bestiary && O.monsters && O.content);
+  await p.addScriptTag({ path: path.join(__dirname, 'item_icons_shade.js') }); await p.addScriptTag({ content: String(coat) });
   const { items, mons } = await p.evaluate(() => {
-    const mons = {}; O.DATA.world.monsters.forEach(m => { const sp = O.creature.spec(O.monsters.classify(m.name)); mons[m.id] = { id: m.id, name: m.name, el: sp.el, col: sp.col, acc: sp.acc, eye: sp.eye }; });
+    const mons = {}; O.DATA.world.monsters.forEach(m => { mons[m.id] = Object.assign({ id: m.id, name: m.name, el: O.monsters.classify(m.name).element }, coat(O.bestiary.data(m.name))); });
     const items = {}; Object.keys(O.content.items).forEach(id => { const d = O.content.items[id]; items[id] = { name: d.name, cat: d.cat, grade: d.grade, node: d.node, wtype: d.wtype, mob: d.mob, rare: d.rare }; });
     return { items, mons };
   });

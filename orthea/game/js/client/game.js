@@ -226,11 +226,12 @@ O.game = (function () {
       case 'rhythm': if (e.ids.indexOf(meId) >= 0) { G.rhythm = { t0: G.t, period: e.period, until: G.t + e.dur }; UI.toast('고리가 닫히는 순간 콤보를 터뜨리면 공명한다!', 'good'); } break;
       case 'fx':
         R.fxAlpha = e.id && e.id !== meId && /^(aoe|zone|slash|power)$/.test(e.k) ? G.settings.partyFx / 100 : 1;
-        if (/^(aoe|zone|slash|slam)$/.test(e.k) && O.skillfx.event(e, R.fxAlpha, weaponOf(e.id))) { if (e.k === 'slam') R.shake(3, 0.25); } // pixel-art skill effects
+        if (e.k === 'wipe') { R.shake(5, 0.45); document.body.classList.add('flash'); setTimeout(function () { document.body.classList.remove('flash'); }, 200); }
+        if (/^(aoe|zone|slash|slam|pop|wipe)$/.test(e.k) && O.skillfx.event(e, R.fxAlpha, weaponOf(e.id))) { if (e.k === 'slam') R.shake(3, 0.25); } // pixel-art skill effects
         else if (e.k === 'aoe' || e.k === 'zone') R.ring(e.x, e.y, e.r, R.EL_COL[e.el] || '#ffe0a0');
         else if (e.k === 'slash') R.slash(e.x, e.y, e.dir, Math.min(6, e.r || 2), R.EL_COL[e.el] || '#ffffff');
         else if (e.k === 'slam') { R.ring(e.x, e.y, e.r, '#ff6040'); R.dust(e.x, e.y, 10); R.shake(3, 0.25); }
-        else if (e.k === 'wipe') { R.shake(5, 0.45); R.ring(e.x, e.y, 12, '#ff2020'); document.body.classList.add('flash'); setTimeout(function () { document.body.classList.remove('flash'); }, 200); }
+        else if (e.k === 'wipe') R.ring(e.x, e.y, 12, '#ff2020');
         else if (e.k === 'pet') R.petHit(e);
         else if (e.k === 'resist') R.text(e.x, e.y, 'RESIST', '#c0c0c0', 9);
         else if (e.k === 'miss') R.text(e.x, e.y, 'MISS', '#e0e0e0', 9);
@@ -242,7 +243,7 @@ O.game = (function () {
         else R.burst(e.x, e.y - 0.5, '#ffffff', 8, 3);
         R.fxAlpha = 1;
         break;
-      case 'tele': if (e.k === 'wipe') UI.toast('치명적인 공격이 온다! 구르거나 막아라!', 'bad'); break;
+      case 'tele': R.tele(e.id, e.dur); if (e.k === 'wipe') UI.toast('치명적인 공격이 온다! 구르거나 막아라!', 'bad'); break;
       case 'cast': { // the skill's own motion: cast phases over the sim's cast time, release + recovery after it
         var sc = { skill: e.skill, t0: G.t, cast: e.dur || 0, rec: recOf(e.skill) }; sc.until = G.t + sc.cast + sc.rec;
         if (e.id === meId) { G.poses.cast = G.t + Math.max(0.25, e.dur || 0.25); G.poses.skill = sc; } else G.avAnim[e.id] = sc;
