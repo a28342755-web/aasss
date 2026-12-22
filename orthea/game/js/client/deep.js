@@ -141,7 +141,7 @@ O.part('', function () {
     var ep = F1(24 * u, -7 * u); A.orb(ep[0], ep[1], 7, AD); A.orb(ep[0], ep[1], 5, VO); if (!K.blink()) { A.orb(ep[0], ep[1], 3.6, RA); K.rc(0, ep[0], ep[1] - 0.6 * u, Math.max(1, 1.6 * u), Math.max(1, 1.6 * u), '#ffffff'); }
     var pf = sub(F1, 6 * u, 18 * u, 0.7 + wave(B, 0.5, 0.34)); rock(pf, '-6 -5!, 5 -5!, 6 8!, 0 24!, -7 14!', AD, { bev: 1.8 });
     // echoes of where it was a moment ago
-    for (k = 0; k < 6; k++) { var ex = -86 + (k * 31) % 110, ey = -34 + (k * 23) % 60, w = 9 + (k % 3) * 6, f = (B.i + k * 2) % 6 < 3; if (f) { var e = T(ex * u, ey * u); for (var z = 0; z < w * u; z++) K.lit(e[0] + z, e[1], k % 2 ? '#5fe4ff' : '#ff5ad0'); } } if (B.over) K.speed(0, T(-60 * u, 0)[0], T(-50 * u, 0)[1], 30 * u, 14 * u);
+    [[-94, 0, 22], [-70, 10, 16], [-42, -24, 18], [-26, 18, 24], [-4, -18, 14], [22, 16, 20]].forEach(function (g, z) { if ((B.i + z * 2) % 6 > 2) return; var e = T(g[0] * u, g[1] * u); for (k = 0; k < g[2] * u; k++) { K.lit(e[0] + k, e[1], z % 2 ? '#5fe4ff' : '#ff5ad0'); if (k > g[2] * u * 0.4) K.haze(e[0] + k - 3 * u, e[1] + 1, z % 2 ? '#ff5ad0' : '#5fe4ff'); } }); // where time tears across it if (B.over) K.speed(0, T(-60 * u, 0)[0], T(-50 * u, 0)[1], 30 * u, 14 * u);
   };
 
   // ---------------- fish with a body of their own ----------------

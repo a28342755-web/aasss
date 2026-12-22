@@ -339,6 +339,8 @@ O.part('', function () {
     var A1 = fin('#c8b4ff', K.GLOSS), A2 = fin('#8fd8ff', K.GLOSS), A3 = fin('#ff9ed4', K.GLOSS), A4 = fin('#ffe48a', K.GLOSS), A5 = fin('#8ff0c0', K.GLOSS), AW = fin('#f0ecff', K.GLOSS), AD = fin('#7a68c4', K.GLOSS), HRT = glow('#ffffff'), op = B.hurt * 5 + B.up * 2;
     function cr(F, d, M, fs) { gem(F, d, M, fs, { bev: 1.2 }); }
     var h1 = B.at(B.hurt ? [28, -52] : B.key([33 + (B.walk ? -sin(B.t) * 5 : 0), -34], [-10, -88], [54, -30])), h0 = B.at(B.hurt ? [48, -58] : B.key([45 + (B.walk ? sin(B.t) * 5 : 0), -42], [36, -92], [46, -44]));
+    // light goes in at the front and leaves by the back in its six colours
+    var RB = ['#ff8a9a', '#ffc87a', '#fff08a', '#9af0b0', '#8fd0ff', '#c8a0ff'], c0 = T(-14 * u, -27 * u), j, y; if (!B.hurt) for (j = 0; j < 46 * u; j++) { var hw = 5 * u + j * 0.32; for (y = Math.ceil(-hw); y < hw; y++) { var bd = Math.floor((y / hw + 1) * 3), fl = (45 - Math.abs(bd - 2.5) * 3 - (bd * 5 + (i >> 1)) % 4 * 1.6) * u; if (j < fl) K.haze(c0[0] - j, c0[1] + y + j * 0.24, RB[bd]); if (j < fl * 0.62) K.haze(c0[0] - j, c0[1] + y + j * 0.24, RB[bd]); } }
     function hand(p, far, a) {
       var F = K.frame(p[0], p[1] + bob(far ? 3 : 1), a), M = far ? AD : A1; if (!far) K.Z(1); cr(F, '0 -14!, 9 -5!, 9 6!, 0 13!, -9 6!, -9 -5!', M, [['0 -14!, 9 -5!, 0 -2!, -9 -5!', -1], ['0 -2!, 9 -5!, 9 6!, 0 13!', far ? A2 : A3], ['0 -2, 0 13, -4 11, -4 -3', 1]]); [[8, -9, 0.7], [12, 0, 1.4], [9, 9, 2.1]].forEach(function (q, j) { var S = sub(F, (q[0] + op * 0.3) * u, q[1] * u, q[2]); cr(S, '-2.4 0!, 0 -11!, 2.4 0!, 0 3!', [A2, A4, A3][j], [['0 -11, 0 3, 3 1', 1]]); }); if (!far) K.Z(0);
     }
@@ -355,8 +357,6 @@ O.part('', function () {
     // head: one cut diamond with a visor of light
     var N = sub(T, 8 * u, (-61 - op * 0.6) * u + bob(2), B.val(0, -0.2, 0.2) - B.hurt * 0.4); cr(N, '0 -14!, 11 -6!, 14 1!, 6 11!, -5 10!, -12 0!, -9 -8!', A1, [['0 -14!, 11 -6!, 1 -4!, -9 -8!', AW], ['1 -4!, 11 -6!, 14 1!, 6 11!', A2], ['-9 -8!, 1 -4!, -1 10!, -5 10!, -12 0!', A3]]); if (!K.blink()) { rock(N, '1 -3!, 13 -4!, 13 0!, 3 1!', HRT, { bev: 1 }); }
     if (B.up <= 0.4) { chain(sh1, h1, false); hand(h1, false, B.val(0.1, 0, 0.9)); }
-    // a thread of rainbow thrown on the air
-    var RB = ['#ff8a9a', '#ffc87a', '#fff08a', '#9af0b0', '#8fd0ff', '#c8a0ff']; if (!B.hurt) for (k = 0; k < 6; k++) for (var j = 0; j < 20; j++) { var a = 2.5 + j * 0.045, r = (54 + k * 1.5) * u; if ((j + k + i) % 5) K.lit(c[0] + cos(a) * r, c[1] + sin(a) * r * 0.9, RB[k]); }
     if (B.over) for (k = 0; k < 6; k++) { var y0 = h1[1] + (k * 2.6 - 7) * u; for (j = 0; j < 44 - Math.abs(k - 2.5) * 5; j++) { K.lit(h1[0] + (12 + j) * u, y0 + j * (k - 2.5) * 0.14 * u, RB[k]); K.lit(h1[0] + (12 + j) * u, y0 + j * (k - 2.5) * 0.14 * u + 1, j % 7 === 0 ? '#ffffff' : RB[k]); } } // the beam
   };
   // ---- the guardians: each keeps its post in a body of its own ----

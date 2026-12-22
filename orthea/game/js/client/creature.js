@@ -53,6 +53,14 @@ O.creature = O.part('O.creature=', function () {
   function rc(x, X, Y, w, h, col) { X = Math.round(X); Y = Math.round(Y); w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h)); for (var yy = Y; yy < Y + h; yy++) for (var xx = X; xx < X + w; xx++) decal(xx, yy, col); }
   function px(x, X, Y, col) { decal(Math.round(X), Math.round(Y), col); }
   function lit(X, Y, col) { X = Math.round(X); Y = Math.round(Y); decal(X, Y, col); X += G.ox; Y += G.oy; if (X >= 0 && Y >= 0 && X < G.w && Y < G.h) G.d[Y * G.w + X] |= 1 << 24; } // light, not matter: no contour round it
+  // smoke, mist and light that can be seen through: what lies behind shows through it by half, and layers add up
+  var SEE = [255, 140, 196, 226];
+  function blend(a, b, q) { return Math.round((a >> 16 & 255) * (1 - q) + (b >> 16 & 255) * q) << 16 | Math.round((a >> 8 & 255) * (1 - q) + (b >> 8 & 255) * q) << 8 | Math.round((a & 255) * (1 - q) + (b & 255) * q); }
+  function haze(X, Y, col) {
+    X = Math.round(X); Y = Math.round(Y); var x = X + G.ox, y = Y + G.oy; if (x < 0 || y < 0 || x >= G.w || y >= G.h) return;
+    var o = G.d[y * G.w + x], n = o < 0 ? 0 : o >> 26 & 3, c = o < 0 ? hexI(col) : blend(o, hexI(col), n ? 0.7 : 0.55);
+    decal(X, Y, col); G.d[y * G.w + x] = o < 0 || n ? c | 1 << 24 | Math.min(3, n + 1) << 26 : c | o & 1 << 24; // over a solid mark it only tints that mark
+  }
   // the crescent a heavy blow leaves in the air: from angle a0 to a1 round C, sharp at its tail, widest near the head
   // what a thrust leaves behind its point p: a sliver L px long, thickest (w) a quarter of the way back, white at the core
   function streak(p, a, L, w, cols) {
@@ -304,7 +312,6 @@ O.creature = O.part('O.creature=', function () {
   var LX = 0.3, LY = -0.745, LZ = 0.596, SX = 0.37, SY = -0.93; // key light from the upper front; the shadow march heads toward it
   var COAT = [-0.8, 0.6, 0]; // a coat lies back and down
   function resolve(cv) {
-    if (CUR.body !== 'person') { paint(cv); return; }
     var w = G.w, h = G.h, n = w * h, Zb = G.z, K = G.k, Q = G.q, C = new Int32Array(n).fill(-1), reach = G.H > 40 ? 3 : 2, x, y, i, j, e;
     function ok(i, j, k, z) { return K[j] === k && Math.abs(Zb[j] - z) < 2.5; }
     for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
@@ -408,10 +415,11 @@ O.creature = O.part('O.creature=', function () {
   }
   var WK = null; // scratch maps, reused
   function work(n) { if (!WK || WK.n < n) WK = { n: n, a: new Float32Array(n), b: new Float32Array(n), d: new Float32Array(n), t: new Int8Array(n), e: new Int8Array(n), f: new Int32Array(n) }; return WK; }
-  function paint(cv) {
+  // lights what was drawn and gives it back on a canvas of its own size, still standing at the bottom centre: the ground is `foot` rows
+  // down the buffer, .low px above the lower edge of the picture
+  function paint(foot) {
     var w = G.w, h = G.h, n = w * h, K = G.k, Q = G.q, Zb = G.z, H = G.H, ts = Math.max(1, Math.min(2.4, Math.sqrt(H / 44))), W = work(n), x, y, i, j, e, r;
     var x0 = Math.max(0, G.x0 - 5), x1 = Math.min(w - 1, G.x1 + 5), y0 = Math.max(0, G.y0 - 5), y1 = Math.min(h - 1, G.y1 + 5);
-    if (x1 < x0) return;
     // fur stands off the silhouette in locks wherever it flows outward
     var add = [];
     for (y = y0 + 1; y < y1; y++) for (x = x0 + 1; x < x1; x++) {
@@ -425,7 +433,9 @@ O.creature = O.part('O.creature=', function () {
       x = add[j + 1]; y = add[j + 2]; if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1) continue;
       i = y * w + x; e = add[j]; if (K[i] >= 0) continue;
       K[i] = K[e]; G.m[i] = G.m[e]; G.t[i] = 1; G.u[i] = G.u[e]; G.v[i] = G.v[e]; Q[i] = Q[e]; Zb[i] = Math.max(0.1, Zb[e] - add[j + 3] * 0.8);
+      if (x < G.x0) G.x0 = x; if (x > G.x1) G.x1 = x; if (y < G.y0) G.y0 = y; if (y > G.y1) G.y1 = y;
     }
+    x0 = Math.max(0, G.x0 - 2); x1 = Math.min(w - 1, G.x1 + 2); y0 = Math.max(0, G.y0 - 2); y1 = Math.min(h - 1, G.y1 + 2);
     // the broad form: heights averaged along runs of one mass, so muscles read as one body instead of a string of balls
     var rB = Math.max(1, Math.round(H * 0.055)), A = W.a, B = W.b, x2, xe, sum, cnt, lo, hi;
     for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x = xe + 1) {
@@ -490,25 +500,31 @@ O.creature = O.part('O.creature=', function () {
       for (s = 0; s < isl.length; s++) for (r = 0; r < 8; r++) { j = isl[s] + [-1, 1, -w, w, -w - 1, -w + 1, w - 1, w + 1][r]; if (j < 0 || j >= n) continue; if (K[j] >= 0) own = true; else if (G.d[j] >= 0 && !(G.d[j] >> 24)) { G.d[j] |= 1 << 25; isl.push(j); } }
       if (!own && isl.length <= 9 * ts) for (s = 0; s < isl.length; s++) G.d[isl[s]] |= 1 << 24;
     }
-    var img = cv.getContext('2d').createImageData(w, h), o = img.data;
-    function put(i, c) { o[i * 4] = c >> 16 & 255; o[i * 4 + 1] = c >> 8 & 255; o[i * 4 + 2] = c & 255; o[i * 4 + 3] = 255; }
+    var hw = Math.max(1, Math.min(w >> 1, Math.max(w / 2 - G.x0, G.x1 + 1 - w / 2) + 2 | 0)), lx = (w >> 1) - hw, top = Math.max(0, Math.min(foot - 1, G.y0 - 2)), low = Math.max(0, Math.min(h, G.y1 + 3) - foot), cw = hw * 2;
+    var cv = S().canvas(cw, foot + low - top), cx = cv.getContext('2d'), img = cx.createImageData(cw, foot + low - top), o = img.data, D = G.d; cv.low = low;
+    x0 = Math.max(x0, lx); x1 = Math.min(x1, lx + cw - 1); y0 = Math.max(y0, top); y1 = Math.min(y1, foot + low - 1);
+    function put(c, a) { var i = ((y - top) * cw + x - lx) * 4; o[i] = c >> 16 & 255; o[i + 1] = c >> 8 & 255; o[i + 2] = c & 255; o[i + 3] = a || 255; }
+    function ink(j) { return j >= 0 && (K[j] >= 0 || D[j] >= 0 && !(D[j] & 1 << 24)); }
     for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) {
-      i = y * w + x;
-      if (G.d[i] >= 0) { put(i, G.d[i]); continue; }
+      i = y * w + x; var mark = D[i], see = mark < 0 ? 0 : mark >> 26 & 3; // see: how thick the haze over this pixel is
+      if (mark >= 0 && !see) { put(mark); continue; }
       if (K[i] < 0) { // the contour outside: a tinted near-black, softer where the light grazes it
         var up = y > 0 ? i - w : -1, dn = y < h - 1 ? i + w : -1, lf = x > 0 ? i - 1 : -1, rt = x < w - 1 ? i + 1 : -1;
-        j = dn >= 0 && (K[dn] >= 0 || G.d[dn] >= 0) ? dn : lf >= 0 && (K[lf] >= 0 || G.d[lf] >= 0) ? lf : rt >= 0 && (K[rt] >= 0 || G.d[rt] >= 0) ? rt : up >= 0 && (K[up] >= 0 || G.d[up] >= 0) ? up : -1;
-        if (j < 0 || K[j] < 0 && G.d[j] & 1 << 24) continue;
-        if (K[j] < 0) { c = G.d[j]; put(i, (c >> 16 & 255) * 0.3 + 8 << 16 | (c >> 8 & 255) * 0.26 + 6 << 8 | (c & 255) * 0.32 + 16); } else put(i, MATS[G.m[j]].out);
-        continue;
+        j = ink(dn) ? dn : ink(lf) ? lf : ink(rt) ? rt : ink(up) ? up : -1;
+        if (j < 0) c = -1; else if (K[j] < 0) { c = D[j]; c = (c >> 16 & 255) * 0.3 + 8 << 16 | (c >> 8 & 255) * 0.26 + 6 << 8 | (c & 255) * 0.32 + 16; } else c = MATS[G.m[j]].out;
+        if (c >= 0 && Q[j] > Q[i]) see = 0; // the haze was there first: the body stands in front of it
+      } else {
+        Mt = MATS[G.m[i]]; tn = T[i]; fn = Mt.fin;
+        if (W.e[i]) c = Mt.seam ? Mt[5] : tn <= 1 ? Mt[3] : tn === 2 ? Mt[4] : Mt[5]; // inside lines stay in the body's own colour
+        else {
+          if (y > 0 && K[i - w] < 0 && D[i - w] < 0) { if (tn > 0 && tn < 4 && fn !== GOO) tn--; } // the lit upper edge
+          else if (y < h - 1 && K[i + w] < 0 && tn >= 3 && tn < 5) tn = 6; // light off the ground
+          c = Mt[tn];
+        }
       }
-      Mt = MATS[G.m[i]]; tn = T[i]; fn = Mt.fin;
-      if (W.e[i]) { put(i, Mt.seam ? Mt[5] : tn <= 1 ? Mt[3] : tn === 2 ? Mt[4] : Mt[5]); continue; } // inside lines stay in the body's own colour
-      if (y > 0 && K[i - w] < 0 && G.d[i - w] < 0) { if (tn > 0 && tn < 4 && fn !== GOO) tn--; } // the lit upper edge
-      else if (y < h - 1 && K[i + w] < 0 && tn >= 3 && tn < 5) tn = 6; // light off the ground
-      put(i, Mt[tn]);
+      if (see) { if (c < 0) put(mark, SEE[see]); else put(blend(c, mark, SEE[see] / 255)); } else if (c >= 0) put(c);
     }
-    cv.getContext('2d').putImageData(img, 0, 0);
+    cx.putImageData(img, 0, 0); return cv;
   }
   // surface grain, laid over a tone in whole clusters and only where the light turns, so broad planes stay quiet
   function grain(c, u, v, t, ts, i, facet, w) {
@@ -604,7 +620,15 @@ O.creature = O.part('O.creature=', function () {
     var n2 = Math.max(2, Math.round(dst(p, q) / 3)), pr = p, nx = -(q[1] - p[1]) / (dst(p, q) || 1), ny = (q[0] - p[0]) / (dst(p, q) || 1);
     for (var k = 1; k <= n2; k++) { var b = mix(p, q, k / n2), j = k < n2 ? ((qhash(seed + i * 31, k) % 5) - 2) * 1.1 : 0, nb = [b[0] + nx * j, b[1] + ny * j]; gline(x, pr, nb, k % 3 ? '#fff0a8' : '#f4f7fa'); pr = nb; }
   }
-  function puff(x, X, Y, r, col, thin) { for (var yy = -Math.ceil(r); yy <= r; yy++) for (var xx = -Math.ceil(r); xx <= r; xx++) { var d = (xx * xx + yy * yy) / (r * r); if (d <= 1 && ((!thin && d < 0.4) || (Math.round(X + xx) + Math.round(Y + yy)) % 2 === 0)) px(x, X + xx, Y + yy, col); } } // a round puff of smoke or cloud, dithered at its edge (all through when thin)
+  // a lump of smoke or foam: scalloped, lit from the upper front, see-through at the rim (all through when thin)
+  function puff(x, X, Y, r, col, thin) {
+    var hi = S().shade(col, 0.26), lo = S().shade(col, -0.2), m = Math.ceil(r), rim = r < 2.5 ? 0 : Math.max(1, r * 0.16); X = Math.round(X); Y = Math.round(Y);
+    for (var yy = -m; yy <= m; yy++) for (var xx = -m; xx <= m; xx++) {
+      var d = Math.sqrt(xx * xx + yy * yy), R = r < 3 ? r : r * (0.82 + 0.2 * Math.abs(Math.sin(Math.atan2(yy, xx) * 2.5 + 0.9))); if (d > R) continue;
+      var a = xx / r - 0.22, b = yy / r + 0.34, e = xx / r - 0.1, f = yy / r + 0.2, c = r < 2 ? col : a * a + b * b < 0.17 ? hi : e * e + f * f > 0.72 ? lo : col;
+      if (thin || d > R - rim) haze(X + xx, Y + yy, c); else px(x, X + xx, Y + yy, c);
+    }
+  }
   function bez(p0, c1, c2, p3, m) { var o = []; for (var j = 0; j <= m; j++) { var q = j / m, w = 1 - q; o.push([w * w * w * p0[0] + 3 * w * w * q * c1[0] + 3 * w * q * q * c2[0] + q * q * q * p3[0], w * w * w * p0[1] + 3 * w * w * q * c1[1] + 3 * w * q * q * c2[1] + q * q * q * p3[1]]); } return o; }
   function speed(x, X, Y, len, gap) { for (var k = -1; k <= 1; k++) rc(x, X - len * (1 + Math.abs(k) * 0.3), Y + k * gap, len * (1 - Math.abs(k) * 0.35), 1, k ? '#d6dee7' : '#f4f7fa'); }
   function qcrs(a, b, c, d, t) { var t2 = t * t; return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t2 * t); }
@@ -619,17 +643,17 @@ O.creature = O.part('O.creature=', function () {
 
   // ---------------- public ----------------
   var BODYFIN = { golem: STONE, slime: GOO, kraken: GLOSS, fish: GLOSS, bug: GLOSS, core: STONE, brute: SKIN, dragon: SKIN, serpent: SKIN, folk: SKIN };
-  var SIZE = { folk: [2.8, 1.75], chest: [2.8, 1.7], beast: [3, 1.75], dragon: [3.6, 1.9], serpent: [3.4, 1.7], bird: [3, 1.7], bug: [2.6, 1.2], fish: [3.4, 1.7], plant: [3, 1.7], kraken: [3.8, 1.8], core: [3, 1.6], ghost: [2.8, 1.75], golem: [2.8, 1.75], brute: [2.8, 1.7], slime: [2.8, 1.7] };
+  // room to draw in, in heights: enough for the longest reach of an attack (what is not used is trimmed off again)
+  var SIZE = { folk: [2.8, 1.8], chest: [2.8, 1.7], beast: [3, 1.95], dragon: [3.6, 2], serpent: [3.6, 1.8], bird: [3, 1.7], bug: [2.6, 1.7], fish: [3.4, 1.7], plant: [3, 1.7], kraken: [4, 1.8], core: [3, 1.6], ghost: [2.8, 1.75], golem: [2.8, 1.75], brute: [2.8, 1.7], slime: [3.2, 1.7] };
   function sprite(cls, hpx, anim, idx, grade, night) {
     var P = spec(cls); P.name = cls.name;
     var nf = NF[anim] || 6, i = ((idx % nf) + nf) % nf, H = Math.max(10, Math.round(hpx)), key = cls.name + '|' + H + anim + i + (grade >= 4 ? 'g' : '') + (night ? 'n' : '');
     if (cache[key]) return cache[key];
-    var dim = SIZE[P.body], W = Math.round(H * dim[0]) + 8, CH = Math.round(H * dim[1]) + 6, low = cls.flying ? Math.round(H * 0.5) : 0, c = S().canvas(W, CH + low), x = c.getContext('2d'); // low: a flier's tail and legs may hang below where it would stand
+    var dim = SIZE[P.body], W = Math.round(H * dim[0]) + 8, CH = Math.round(H * dim[1]) + 6, low = Math.round(H * (cls.flying ? 0.5 : P.body === 'fish' || /새끼/.test(cls.name) ? 0.25 : 0)), c, x; // low: a flier's tail and a swimmer's jaw may hang below where it would stand
     BLINK = (anim === 'idle' && i === 6) || anim === 'hurt'; CUR = P; FIN = BODYFIN[P.body] || 0; if (P.metal) FIN = METAL; G = gbuf(W, CH + low, 4, CH - H - 3, H); G.sm = Math.max(2, H * 0.055); ZB = 0; SEP = false;
-    DRAW[P.body](x, P, W - 8, H, anim, i, nf);
-    resolve(c); var hw = Math.min(W >> 1, Math.max(W / 2 - G.x0, G.x1 + 1 - W / 2) + 2 | 0), top = Math.max(0, G.y0 - 2), cut; low = Math.max(0, Math.min(low, G.y1 + 3 - CH)); cut = S().canvas(hw * 2, CH + low - top); cut.low = low; // only what was drawn, still standing at the bottom centre, .low px above its lower edge
-    G = null; ZB = 0; SEP = false; BLINK = false; FIN = 0; x = cut.getContext('2d'); x.drawImage(c, hw - (W >> 1), -top); c = cut; W = hw * 2;
-    if (night || grade >= 4) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = night ? 'rgba(40,16,80,0.34)' : 'rgba(255,220,120,0.14)'; x.fillRect(0, 0, W, CH + low); x.globalCompositeOperation = 'source-over'; }
+    DRAW[P.body](0, P, W - 8, H, anim, i, nf);
+    c = paint(CH); G = null; ZB = 0; SEP = false; BLINK = false; FIN = 0;
+    if (night || grade >= 4) { x = c.getContext('2d'); x.globalCompositeOperation = 'source-atop'; x.fillStyle = night ? 'rgba(40,16,80,0.34)' : 'rgba(255,220,120,0.14)'; x.fillRect(0, 0, c.width, c.height); x.globalCompositeOperation = 'source-over'; }
     return keep(key, c);
   }
   // the same clay for people (client/figure.js): begin() opens one reused buffer, the shapes go in back to front, end() lights them onto a canvas
@@ -648,7 +672,7 @@ O.creature = O.part('O.creature=', function () {
     folk: [], draw: DRAW, ramp: ramp, finish: finish, lined: lined, shade: function (c, a) { return S().shade(c, a); }, FUR: FUR, SKIN: SKIN, GLOSS: GLOSS, METAL: METAL, GOO: GOO, GLOW: GLOW, STONE: STONE,
     form: form, fold: fold, groove: groove, patch: patch, bone: bone, sub: sub, frame: qframe, coat: function (M, t) { G.tex[matId(M)] = t; return M; },
     tube: tube, rc: rc, px: px, Z: Z, blink: function () { return BLINK; }, ik: ik, step: step, atkK: atkK, mix: mix, dst: dst, ang: ang2, line: gline, bolt: gbolt, slash: slash, streak: streak, lit: lit, dust: dust,
-    speed: speed, puff: puff, bez: bez, front: function (d) { ZB = G.zmax + (d || 3); }, level: function (z) { ZB = z || 0; }
+    speed: speed, puff: puff, haze: haze, bez: bez, front: function (d) { ZB = G.zmax + (d || 3); }, level: function (z) { ZB = z || 0; }
   };
   return { sprite: sprite, spec: spec, count: count, NF: NF, clay: clay, kit: kit };
 });

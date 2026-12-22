@@ -29,7 +29,7 @@ function spy(code) {
       FR.forEach(f => {
         const c = O.creature.sprite(O.monsters.classify(m.name), HP, 'idle', f, 1, false), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
         const cx = new Array(c.width).fill(0), cy = new Array(c.height).fill(0); let n = 0;
-        for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 90) { cx[x]++; cy[y]++; n++; }
+        for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 200) { cx[x]++; cy[y]++; n++; }
         const at = (a, q) => { let s = 0, i = 0; while (i < a.length && (s += a[i]) < n * q) i++; return i; };
         top += (c.height - (c.low || 0) - at(cy, 0.01)) / HP / FR.length; // a feather or a spark does not count as height,
         wide += (at(cx, 0.94) - at(cx, 0.06)) / HP / FR.length; // nor a thin tail as body
