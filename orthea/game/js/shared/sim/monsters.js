@@ -76,7 +76,7 @@ O.monsters = (function () {
   function size(grade, cls) {
     var q = O.DATA.shapes[cls.name] || [1, 0.7], k = 1, i;
     for (i = 0; i < BULK.length; i++) if (BULK[i][0].test(cls.name)) { k = BULK[i][1]; break; }
-    var H = Math.min((TALL[grade] || TALL[1]) * k, 218) / q[0], // no taller than what fits on screen above the player's ground with its name on top
+    var H = Math.min((TALL[grade] || TALL[1]) * k, cls.flying ? 200 : 218) / q[0], // no taller than what fits on screen above the player's ground with its name on top, and with some air under those that fly
       w = Math.round(H * q[1] / 24 * 100) / 100;
     var s = ({ 1: 1.0, 2: 1.25, 3: 1.8, 4: 3.2, 5: 4.5 }[grade] || 1) * ({ slime: 0.8, bug: 0.85, bird: 0.85, fish: 0.9, golem: 1.25, serpent: 1.1, titan: 1.6, boss_dragon: 1.5, kraken: 1.5, core: 1.4 }[cls.body] || 1);
     return { px: H, w: w, h: Math.round(H * q[0] / 24 * 100) / 100, pw: Math.max(0.7, 0.8 * s, Math.min(w, 1.6)), ph: Math.max(0.7, 1.4 * s) };

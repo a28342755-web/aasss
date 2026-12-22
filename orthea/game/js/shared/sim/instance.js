@@ -141,7 +141,7 @@ O.sim = (function () {
         if (m.x > home + 6) m.patrolDir = -1; if (m.x < home - 6) m.patrolDir = 1;
         if (Math.random() < 0.6) { input.right = m.patrolDir > 0; input.left = m.patrolDir < 0; input.move *= 0.5; }
       }
-      if (fly) { input.fly = true; var bob = Math.sin(now * 1.5 + m.spawnX) * 0.6; input.up = m.y > m.spawnY - 2 + bob; input.down = m.y < m.spawnY - 3 + bob; }
+      if (fly) { input.fly = true; var bob = Math.sin(now * 1.5 + m.spawnX) * 0.6 - U.clamp(8.5 - m.h, 0, 2); input.up = m.y > m.spawnY + bob; input.down = m.y < m.spawnY - 1 + bob; } // two to three metres up, the tallest close to the ground so that their heads stay in view
     }
     var ev = P.step(m, inst.map, dt, input, now);
     if (ev.splat && m.kbBy) { // wall splat: extra S 0.4 + 500 ms stun (skill wall-stun value overrides)
