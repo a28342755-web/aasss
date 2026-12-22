@@ -324,7 +324,7 @@ O.part('', function () {
   GIANT.smith = function (W, H, anim, i, n) {
     var B = pose(W, H, anim, i, n, { leg: 30, lean: 0.12, dive: 0.42, rear: -0.24, x: 0.42 }), T = B.T, u = B.u, k;
     var SK = fin('#c08260', K.SKIN), SB = fin('#8e5a46', K.SKIN), AP = fin('#6a4632', K.SKIN), AD = fin('#4a3028', K.SKIN), BT = fin('#3a2c30', K.SKIN), IR = fin('#7f8aa0', K.METAL), ID = fin('#4c5468', K.METAL), HOT = K.finish(ramp('#ff9a2e'), K.GLOW), BR = K.coat(ramp('#b8421e'), 1), WD = K.coat(fin('#7a5a3c', K.SKIN), 6), GD = fin('#d8a23c', K.METAL), GV = fin('#5a3a2e', K.SKIN);
-    var g = B.key([22, -36], [-10, -94], [50, -36]), hd = B.at([g[0] + (B.walk ? sin(B.t) * 3 : 0), g[1] + B.late * 0.5]), wa = B.val(0.62, -2.45, 0.5) + (B.walk ? sin(B.t) * 0.06 : 0) - B.hurt * 0.2;
+    var g = B.key(B.walk ? [20, -42] : [22, -36], [-10, -94], [50, -36]), hd = B.at([g[0] + (B.walk ? sin(B.t) * 3 : 0), g[1] + B.late * (B.walk ? 1.4 : 0.5)]), wa = B.val(B.walk ? 0.3 : 0.62, -2.45, 0.5) + (B.walk ? sin(2 * B.t - 2) * 0.12 : 0) - B.hurt * 0.2; // the hammer rests on its head only while he stands
     function at(d, e) { return [hd[0] + (cos(wa) * d - sin(wa) * (e || 0)) * u, hd[1] + (sin(wa) * d + cos(wa) * (e || 0)) * u]; }
     function sledge() {
       var F = K.frame(hd[0], hd[1], wa + 1.57); form(F, '-1.9 14, 1.9 14, 1.9 -34, -1.9 -34', WD, { bev: 1.3 }); form(F, '-2.8 14, 2.8 14, 2.8 8, -2.8 8', GV, { own: true });
@@ -368,7 +368,7 @@ O.part('', function () {
   GIANT.stone = function (W, H, anim, i, n) {
     var B = pose(W, H, anim, i, n, { leg: 32, lean: 0.3, dive: 0.4, rear: -0.36, x: 0.42, dip: 2 }), T = B.T, u = B.u, k;
     var RK = K.coat(fin('#8b8a86', K.STONE), 3), RD = K.coat(fin('#5f606c', K.STONE), 3), RL = K.coat(fin('#a9a598', K.STONE), 3), MB = K.coat(fin('#d8d0bc', K.STONE), 0), MS = K.coat(ramp('#5b8f3c'), 1), HD = K.coat(ramp('#7a5236'), 1), LT = ramp('#5a3a2a'), PN = K.coat(ramp('#2f7048'), 1), TR = K.coat(fin('#6a4c38', K.SKIN), 6);
-    var g = B.key([24, -34], [-10, -98], [52, -34]), hd = B.at([g[0] + (B.walk ? sin(B.t) * 3 : 0), g[1] + B.late * 0.4]), wa = B.val(0.72, -2.5, 0.5) + (B.walk ? sin(B.t) * 0.05 : 0) - B.hurt * 0.2;
+    var g = B.key(B.walk ? [22, -43] : [24, -34], [-10, -98], [52, -34]), hd = B.at([g[0] + (B.walk ? sin(B.t) * 3 : 0), g[1] + B.late * (B.walk ? 1.6 : 0.4)]), wa = B.val(B.walk ? 0.24 : 0.72, -2.5, 0.5) + (B.walk ? sin(2 * B.t - 2) * 0.07 : 0) - B.hurt * 0.2; // walking, it carries the column clear of the ground
     function at(d) { return [hd[0] + cos(wa) * d * u, hd[1] + sin(wa) * d * u]; }
     function rock(F, d, M, o) { o = o || {}; o.own = true; o.bev = o.bev || Math.max(1.4, 3.2 * u); return form(F, d, M, o); }
     function column() {
@@ -383,7 +383,7 @@ O.part('', function () {
       F = K.frame(an[0], an[1], ft[2] * 0.4); rock(F, '-9 -4!, 4 -6!, 12 -2!, 17 2!, 17 6!, -10 6!', M); groove(F, '8 -1, 9 6', 2.4, 1.6); groove(F, '13 1, 13.4 6', 2.2, 1.5);
     }
     function arm(far) {
-      var h = far ? B.hurt ? B.at([36, -40]) : B.at(B.key([44 - (B.walk ? sin(B.t) * 5 : 0), -26 + B.late * 0.5], [28, -60], [34, -16])) : hd, M = far ? RD : RK, sh = T(far ? 0 : 1 * u, far ? -43 * u : -42 * u), el = K.ik(sh, h, 26 * u, 25 * u, 1), F; if (!far) K.Z(1);
+      var h = far ? B.hurt ? B.at([36, -40]) : B.walk ? at(17) : B.at(B.key([44, -26 + B.late * 0.5], [28, -60], [34, -16])) : hd, M = far ? RD : RK, sh = T(far ? 0 : 1 * u, far ? -43 * u : -42 * u), el = K.ik(sh, h, 26 * u, 25 * u, 1), F; if (!far) K.Z(1);
       F = bone(sh, el, 26); rock(F, '-9 -4!, 0 -10!, 9 -5!, 9 10!, 7 24!, -7 25!, -10 10!', M); groove(F, '-4 2, 1 9, -1 15, 4 21', 2.4, 1.4);
       F = bone(el, h, 25); rock(F, '-8 -5!, 1 -8!, 9 -4!, 13 8!, 11 18!, 6 23!, -7 23!, -12 14!, -11 3!', far ? RD : RL); fold(F, '-11 6, 0 10, 12 7', 3, 3); groove(F, '5 -6, 2 0, 6 5', 2.6, 1.4); groove(F, '-6 12, -1 16, -3 22', 2.6, 1.4);
       F = K.frame(h[0], h[1], far ? 0.1 : wa + 1.57); rock(F, '-9 -6!, 2 -9!, 9 -6!, 11 1!, 8 8!, -3 9!, -10 5!', M); groove(F, '10 -2.6, 2 -2.4', 2.6, 1.6); groove(F, '11 1.6, 2 1.8', 2.6, 1.6); groove(F, '9 5.4, 2 5.4', 2.4, 1.5);
@@ -413,7 +413,7 @@ O.part('', function () {
     var B = pose(W, H, anim, i, n, { leg: 36, lean: 0.1, dive: 0.4, rear: -0.24, x: 0.45 }), T = B.T, u = B.u, k, t = B.t;
     var SK = fin('#6f80a8', K.SKIN), SB = fin('#4a5680', K.SKIN), SC = K.coat(fin('#2f8a6e', K.GLOSS), 2), SD = K.coat(fin('#1f5f5a', K.GLOSS), 2), SE = K.coat(fin('#2a7a68', K.GLOSS), 2), BL = '#d9b878', MM = fin('#7a3f66', K.SKIN), MD = fin('#502c50', K.SKIN), BN = fin('#3a3450', K.SKIN), HR = K.coat(ramp('#cfd8ea'), 1), HN = fin('#5a4a52', K.GLOSS), HC = fin('#e6d6b4', K.GLOSS), GD = fin('#d8a23c', K.METAL), HOT = K.finish(ramp('#ffb02e'), K.GLOW), BO = K.finish(ramp('#ffe66e'), K.GLOW);
     function body(pts, w0, w1, M, wig) { // a serpent's length along drawn points, belly to the ground side
-      var P = pts.map(function (p, j) { return B.at([p[0] + (B.walk ? sin(t * 2 - j * 0.9) * wig : sin(t - j * 0.8) * wig * 0.4), p[1]]); }), m = P.length, V = [], j, q; for (j = 0; j < m - 1; j++) for (q = 0; q < 6; q++) { var a = P[Math.max(0, j - 1)], b = P[j], c = P[j + 1], d = P[Math.min(m - 1, j + 2)], f = q / 6; V.push([0, 1].map(function (e) { return 0.5 * (2 * b[e] + (c[e] - a[e]) * f + (2 * a[e] - 5 * b[e] + 4 * c[e] - d[e]) * f * f + (3 * b[e] - a[e] - 3 * c[e] + d[e]) * f * f * f); })); }
+      var P = pts.map(function (p, j) { return B.at([p[0] + (B.walk ? sin(t * 2 - j * 0.9) * wig * 2.6 : sin(t - j * 0.8) * wig * 0.4), p[1] - (B.walk && j > 1 ? Math.max(0, cos(t * 2 - j * 0.9)) * 3 : 0)]); }), m = P.length, V = [], j, q; for (j = 0; j < m - 1; j++) for (q = 0; q < 6; q++) { var a = P[Math.max(0, j - 1)], b = P[j], c = P[j + 1], d = P[Math.min(m - 1, j + 2)], f = q / 6; V.push([0, 1].map(function (e) { return 0.5 * (2 * b[e] + (c[e] - a[e]) * f + (2 * a[e] - 5 * b[e] + 4 * c[e] - d[e]) * f * f + (3 * b[e] - a[e] - 3 * c[e] + d[e]) * f * f * f); })); }
       V.push(P[m - 1]); function rad(j) { return (w0 + (w1 - w0) * Math.pow(j / (V.length - 1), 1.3)) * u; }
       var ms; for (j = V.length - 2; j >= 0; j--) ms = K.tube(0, V[j + 1], V[j], rad(j + 1), rad(j), M, BL);
       for (j = 3; j < V.length - 6; j += 5) { var Q = K.frame(V[j][0], V[j][1], K.ang(V[j + 1], V[j])), r = rad(j) / u / 2; patch(Q, -r * 0.55 + ' ' + -r * 1.1 + ', ' + r * 0.55 + ' ' + -r * 1.1 + ', ' + r * 0.8 + ' ' + -r * 0.5 + ', 0 ' + -r * 0.02 + ', ' + -r * 0.8 + ' ' + -r * 0.5, { tone: 1, mass: ms }); } // saddle marks down its back

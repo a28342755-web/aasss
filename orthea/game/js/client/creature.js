@@ -441,7 +441,7 @@ O.creature = O.part('O.creature=', function () {
       for (x2 = y; x2 <= xe; x2++) { while (hi < x2 + r && hi < xe) { sum += A[++hi * w + x]; cnt++; } while (lo < x2 - r) { sum -= A[lo++ * w + x]; cnt--; } B[x2 * w + x] = sum / cnt; }
     }
     // one key light from the upper front; the head and back sit a little lighter than the feet
-    var D = W.d, T = W.t, facet = W.f, FS = {}, fade = 0.2 / Math.max(1, G.y1 - G.y0);
+    var D = W.d, T = W.t, facet = W.f, FS = {}, fade = 0.2 / Math.max(1, G.y1 - G.y0); facet.fill(0, 0, n); // grain() looks past the edge of the body
     for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) {
       i = y * w + x; var k = K[i]; if (k < 0) continue;
       var z = Zb[i], zb = B[i], l = x > 0 && K[i - 1] === k, rr = x < w - 1 && K[i + 1] === k, u = y > 0 && K[i - w] === k, d = y < h - 1 && K[i + w] === k, dv = rr && l ? 2 : 1, dh = d && u ? 2 : 1;
@@ -449,7 +449,6 @@ O.creature = O.part('O.creature=', function () {
       if (gx > 3) gx = 3; if (gx < -3) gx = -3; if (gy > 3) gy = 3; if (gy < -3) gy = -3;
       gx = gx * 0.45 + ((rr ? B[i + 1] : zb) - (l ? B[i - 1] : zb)) / dv * 0.85; gy = gy * 0.45 + ((d ? B[i + w] : zb) - (u ? B[i - w] : zb)) / dh * 0.85;
       D[i] = (-gx * LX - gy * LY + LZ) / Math.sqrt(gx * gx + gy * gy + 1) + 0.08 - fade * (y - G.y0);
-      facet[i] = 0;
       if (G.t[i] === 3) { // rock breaks into flat faces, each lit whole
         var cs = 5.5 * ts, gu = Math.floor(G.u[i] / cs), gv = Math.floor(G.v[i] / cs), d1 = 1e9, id = 0;
         for (var a = -1; a <= 1; a++) for (e = -1; e <= 1; e++) { var hs = qhash(gu + a + Q[i] * 3, gv + e), du = G.u[i] - (gu + a + (hs % 10) / 10) * cs, dw = G.v[i] - (gv + e + (hs >>> 5) % 10 / 10) * cs, dd = du * du + dw * dw * 1.3; if (dd < d1) { d1 = dd; id = hs % 1000003 + 1; } }

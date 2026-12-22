@@ -13,6 +13,8 @@ O.part('', function () {
     if (o.BE) { for (k = 0; k <= n; k++) { c = along(p, k / n); h = wf(k / n) / 2 * s; L.push((c.x + c.nx * h * 0.42).toFixed(1) + ' ' + (c.y + c.ny * h * 0.42).toFixed(1)); R.unshift((c.x + c.nx * h * 1.4).toFixed(1) + ' ' + (c.y + c.ny * h * 1.4).toFixed(1)); } patch(F, L.concat(R).join(', '), { M: o.BE }); var m = o.plates || Math.round(n * 1.4); for (k = 1; k < m; k++) { c = along(p, k / m); h = wf(k / m) / 2 * s; groove(F, (c.x + c.nx * h * 0.46) + ' ' + (c.y + c.ny * h * 0.46) + ', ' + (c.x + c.nx * h * 1.02) + ' ' + (c.y + c.ny * h * 1.02), 2, 1.4, { end: 1 }); } }
   }
   function half(cx, cy, rx, ry, back) { var p = [], k; for (k = 0; k <= 10; k++) { var a = PI + 0.5 - k * (PI + 1) / 10; p.push([cx + rx * cos(a), cy + (back ? -1 : 1) * ry * sin(a)]); } return p; } // a loop on the ground: its near or far side, left to right
+  // a heap crawls loop by loop: how far loop l has slid (a beat after the one under it), and half(...) of it, lifted as it goes
+  function crawl(B, amp) { var a = B.go ? amp : 0, sl = function (l) { return a * sin(B.t - l * 0.95); }; sl.loop = function (l, cx, cy, rx, ry, back) { return half(cx + sl(l), cy - Math.max(0, a * 0.5 * cos(B.t - l * 0.95)), rx + sl(l + 1.6) * 0.5, ry, back); }; return sl; }
   function bez(a, b, c, d, n) { var p = []; for (var k = 0; k <= n; k++) { var t = k / n, s = 1 - t; p.push([s * s * s * a[0] + 3 * s * s * t * b[0] + 3 * s * t * t * c[0] + t * t * t * d[0], s * s * s * a[1] + 3 * s * s * t * b[1] + 3 * s * t * t * c[1] + t * t * t * d[1]]); } return p; }
   function lin(a, b) { return function (q) { return a + (b - a) * q; }; }
   function flick(B, N, u, x, y, col) { if ((B.i % 5) < 2 && !B.hurt) { var a = N(x * u, y * u), b = N((x + 9) * u, (y + 1) * u), c = N((x + 13) * u, (y - 2) * u), d = N((x + 13) * u, (y + 4) * u); K.line(0, a, b, col); K.line(0, b, c, col); K.line(0, b, d, col); } }
@@ -26,13 +28,13 @@ O.part('', function () {
     var B = stand(W, H, anim, i, n, { h: 40, x: 0.38, lunge: 5, back: 4, crouch: 0, rear: 0, dive: 0, bob: 0.4 }), T = B.T, u = B.u, k, run = B.go ? B.f : 0, br = B.idle ? B.br * 0.7 : 0;
     var M = scaly('#7d8a4a'), MD = scaly(dim('#7d8a4a')), BE = fin('#e4d8a4', K.SKIN), BD = fin('#a89a70', K.SKIN), DK = scaly('#43352c'), SP = scaly('#b89a52'), GR = K.coat(ramp('#6fae48'), 1), MO = ramp('#7a1c38'), TK = fin('#f6efd8', K.GLOSS);
     function o(far, c, r) { return { M: far ? MD : M, BE: far ? BD : BE, dark: DK, spot: far ? null : SP, count: c, run: (r + run) % 1, plates: 16 }; }
-    var tl = curve(-34, 30, 2.7, 9, 6, 0.1, function (q) { return wave(B, q * 0.7, 0.12); }); snake(T, tl.slice().reverse(), lin(1.5, 17), o(false, 4, 0));
-    snake(T, half(-4, 21, 48, 9, true), lin(23, 23), o(true, 5, 0.3)); snake(T, half(0, 3, 37, 8, true), lin(21, 21), o(true, 4, 0.6)); snake(T, half(3, -13, 25, 6, true), lin(19, 19), o(true, 3, 0.2));
-    snake(T, half(-4, 20, 48, 8, false), lin(23 + br, 23 + br), o(false, 5, 0)); snake(T, half(0, 2, 37, 8, false), lin(21 + br, 21 + br), o(false, 4, 0.4)); 
-    form(T, '-44 14, -34 9, -24 13, -14 8, -8 14, -13 20, -18 16, -24 22!, -30 17, -38 20!', GR, { own: true, tex: 1 }); form(T, '14 -2, 24 -5, 34 0, 30 8, 24 4, 19 9!', GR, { own: true, tex: 1 }); // weed it lay down in
+    var sl = crawl(B, 6), tl = curve(-34 + sl(-0.6), 30, 2.7, 9, 6, 0.1, function (q) { return B.go ? Math.abs(wave(B, q * 0.7, 0.22)) : wave(B, q * 0.7, 0.12); }); snake(T, tl.slice().reverse(), lin(1.5, 17), o(false, 4, 0));
+    snake(T, sl.loop(0, -4, 21, 48, 9, true), lin(23, 23), o(true, 5, 0.3)); snake(T, sl.loop(1, 0, 3, 37, 8, true), lin(21, 21), o(true, 4, 0.6)); snake(T, sl.loop(2, 3, -13, 25, 6, true), lin(19, 19), o(true, 3, 0.2));
+    snake(T, sl.loop(0, -4, 20, 48, 8, false), lin(23 + br, 23 + br), o(false, 5, 0)); snake(T, sl.loop(1, 0, 2, 37, 8, false), lin(21 + br, 21 + br), o(false, 4, 0.4));
+    form(sub(T, sl(0) * u, 0, 0), '-44 14, -34 9, -24 13, -14 8, -8 14, -13 20, -18 16, -24 22!, -30 17, -38 20!', GR, { own: true, tex: 1 }); form(sub(T, sl(1) * u, 0, 0), '14 -2, 24 -5, 34 0, 30 8, 24 4, 19 9!', GR, { own: true, tex: 1 }); // weed it lay down in
     // the neck: drawn back into an S, and then it is simply there
-    var hd = B.key([36, -56], [6, -66], [82, -12]); hd[1] += B.late * 1.4; hd[0] -= B.hurt * 10; var nk = bez([22, -13], [B.val(46, 50, 44), B.val(-18, -14, -26)], [B.val(2, -30, 56), B.val(-44, -34, -26)], hd, 12);
-    snake(T, half(3, -14, 25, 6, false), lin(19 + br, 19 + br), o(false, 3, 0.1)); K.Z(1); snake(T, nk, function (q) { return 19 - q * 5 + sin(q * PI) * 1.5; }, { M: M, BE: BE, dark: DK, spot: SP, count: 5, run: 0.5, n: 14, plates: 15 });
+    var hd = B.key([36, -56], [6, -66], [82, -12]); hd[0] += sl(3) - B.hurt * 10; hd[1] += B.late * 1.4 + sl(4.2) * 0.4; var nk = bez([22 + sl(2), -13], [B.val(46, 50, 44) + sl(2.4), B.val(-18, -14, -26)], [B.val(2, -30, 56) + sl(3.4) * 1.4, B.val(-44, -34, -26)], hd, 12);
+    snake(T, sl.loop(2, 3, -14, 25, 6, false), lin(19 + br, 19 + br), o(false, 3, 0.1)); K.Z(1); snake(T, nk, function (q) { return 19 - q * 5 + sin(q * PI) * 1.5; }, { M: M, BE: BE, dark: DK, spot: SP, count: 5, run: 0.5, n: 14, plates: 15 });
     tongue(T, along(nk, 0.36).x, along(nk, 0.36).y + 6, wave(B, 1, 0.1), 15, 5, -2, GR);
     var N = sub(T, hd[0] * u, hd[1] * u, B.val(0.12, -0.16, 0.12) - B.hurt * 0.4), op = Math.max(B.mouth, B.up * 0.55);
     if (op) { form(N, '-2 3, 20 2, 26 ' + (6 + op * 8) + ', 8 ' + (10 + op * 6), MO, { own: true, k: 0.2 }); form(N, '-10 5, 6 ' + (8 + op * 7) + ', 24 ' + (5 + op * 14) + ', 28 ' + (8 + op * 14) + ', 10 ' + (14 + op * 9) + ', -10 12', BE, { own: true }); [[12, 7], [18, 6], [23, 5]].forEach(function (q) { fang(N, q[0], q[1] + op * 11 + 2, -4, TK, 1.2); }); }
@@ -46,10 +48,10 @@ O.part('', function () {
     var B = stand(W, H, anim, i, n, { h: 40, x: 0.4, lunge: 7, back: 5, crouch: 0, rear: 0, dive: 0, bob: 0.4 }), T = B.T, u = B.u, k, run = B.go ? B.f : 0;
     var M = scaly('#5d3f7c'), MD = scaly(dim('#5d3f7c')), BE = fin('#b4e066', K.SKIN), BD = fin('#5f8f4a', K.SKIN), DK = scaly('#2c2048'), HI = fin('#8a5cae', K.SKIN), MO = ramp('#7a1c48'), TK = fin('#f6efd8', K.GLOSS), VN = '#c8ff5a';
     function o(far, c, r) { return { M: far ? MD : M, BE: far ? BD : BE, dark: DK, count: c, run: (r + run) % 1, plates: 15, long: 0.6 }; }
-    var tl = curve(-30, 28, 2.9, 8, 6, 0.24, function (q) { return wave(B, q * 0.7, 0.12); }); snake(T, tl.slice().reverse(), lin(1.5, 15), o(false, 5, 0));
-    snake(T, half(0, 22, 42, 8, true), lin(20, 20), o(true, 5, 0.3)); snake(T, half(2, 6, 31, 7, true), lin(19, 19), o(true, 4, 0.6));
+    var sl = crawl(B, 6), tl = curve(-30 + sl(-0.6), 28, 2.9, 8, 6, 0.24, function (q) { return wave(B, q * 0.7, B.go ? 0.26 : 0.12); }); snake(T, tl.slice().reverse(), lin(1.5, 15), o(false, 5, 0));
+    snake(T, sl.loop(0, 0, 22, 42, 8, true), lin(20, 20), o(true, 5, 0.3)); snake(T, sl.loop(1, 2, 6, 31, 7, true), lin(19, 19), o(true, 4, 0.6));
     function head(p0, c1, rest, wound, struck, sz, far, lag) {
-      var hu = Math.max(0, B.up - lag * 0.25), hh = B.hit * (1 - lag * 0.3), g = [rest[0] + (wound[0] - rest[0]) * hu + (struck[0] - rest[0]) * hh - B.hurt * 8, rest[1] + (wound[1] - rest[1]) * hu + (struck[1] - rest[1]) * hh + wave(B, lag + 1, 1.8)], nk = bez(p0, c1, [g[0] - 20 * sz, g[1] + 24 * sz * (1 - hh * 0.6)], [g[0] - 3 * sz, g[1] + 4 * sz], 10), op = Math.max(B.mouth * (hh > 0 ? 1 : 0.5), hu * 0.5), MM = far ? MD : M; if (!far) K.Z(1);
+      var hu = Math.max(0, B.up - lag * 0.25), hh = B.hit * (1 - lag * 0.3), g = [rest[0] + (wound[0] - rest[0]) * hu + (struck[0] - rest[0]) * hh - B.hurt * 8 + sl(2 + lag * 1.5) * 1.3, rest[1] + (wound[1] - rest[1]) * hu + (struck[1] - rest[1]) * hh + wave(B, lag + 1, 1.8)], nk = bez(p0, c1, [g[0] - 20 * sz, g[1] + 24 * sz * (1 - hh * 0.6)], [g[0] - 3 * sz, g[1] + 4 * sz], 10), op = Math.max(B.mouth * (hh > 0 ? 1 : 0.5), hu * 0.5), MM = far ? MD : M; if (!far) K.Z(1);
       snake(T, nk, lin(14 * sz, 11 * sz), { M: MM, BE: far ? BD : BE, n: 12, plates: 14 });
       var N = sub(T, g[0] * u, g[1] * u, 0.06 + hh * 0.2 - hu * 0.2 - B.hurt * 0.3), z = sz, sp = 1 + hu * 0.25 - hh * 0.3; function v(d) { return Q4.sc(d, z, z); }
       // hood: a spread shield behind the head, ribs and the false eyes
@@ -59,9 +61,9 @@ O.part('', function () {
       form(N, v('-12 -3, -7 -10, 3 -11, 13 -7, 23 -1, 24 4, 14 6, 2 7, -9 7, -13 2'), MM, { own: true, k: 0.9 }); patch(N, v('-10 -12, 4 -14, 14 -8, 4 -6, -8 -6'), { M: far ? DK : HI }); if (op) { fang(N, 19 * z, 4 * z, 9 * z, TK, 1.4); fang(N, 13 * z, 5 * z, 7 * z, TK, 1.2); } else groove(N, v('24 3, 12 5, -2 5'), 2, 1.5);
       eye(N, u, 7 * z, -4 * z, 4.4 * z, 3 * z, VN, '#fbffe0'); if (!op && !far) flick(B, N, u, 24 * z, 3 * z, '#ff5a8a'); if (op > 0.4) for (k = 0; k < 3; k++) { var d = N((18 - k * 2) * z * u, (14 + op * 9 + ((B.i * 3 + k * 5) % 9)) * z * u); K.rc(0, d[0], d[1], Math.max(1, 1.5 * u), Math.max(1, 2.4 * u), VN); } if (!far) K.Z(0); return N;
     }
-    head([-6, 0], [-24, -16], [-16, -58], [-32, -66], [44, -52], 0.86, true, 2); head([6, -4], [14, -24], [14, -76], [-6, -86], [66, -38], 0.98, true, 1);
-    snake(T, half(0, 21, 42, 8, false), lin(20, 20), o(false, 5, 0)); snake(T, half(2, 5, 31, 7, false), lin(19, 19), o(false, 4, 0.4));
-    var N1 = head([18, 0], [42, -10], [42, -47], [20, -60], [86, -12], 1.1, false, 0);
+    head([-6 + sl(1), 0], [-24, -16], [-16, -58], [-32, -66], [44, -52], 0.86, true, 2); head([6 + sl(1), -4], [14, -24], [14, -76], [-6, -86], [66, -38], 0.98, true, 1);
+    snake(T, sl.loop(0, 0, 21, 42, 8, false), lin(20, 20), o(false, 5, 0)); snake(T, sl.loop(1, 2, 5, 31, 7, false), lin(19, 19), o(false, 4, 0.4));
+    var N1 = head([18 + sl(1), 0], [42, -10], [42, -47], [20, -60], [86, -12], 1.1, false, 0);
     for (k = 0; k < 4; k++) { var f = (B.f + k / 4) % 1, bp = T((-34 + k * 22) * u, (30 - f * 26) * u); K.lit(bp[0], bp[1], VN); }
     if (B.over) { var sp0 = N1(26 * u, 8 * u); for (k = 0; k < 9; k++) K.lit(sp0[0] + (4 + k * 3) * u, sp0[1] + (sin(k * 2.3) * (2 + k * 0.9)) * u, k % 2 ? VN : '#f4ffd0'); K.speed(0, T(48 * u, -20 * u)[0], T(0, -20 * u)[1], 34 * u, 10 * u); }
   };
@@ -190,10 +192,10 @@ O.part('', function () {
     var B = stand(W, H, anim, i, n, { h: 40, x: 0.42, lunge: 10, back: 6, crouch: 0, rear: 0, dive: 0, bob: 0.8 }), T = B.T, u = B.u, k, run = B.go ? B.f : 0;
     var M = scaly('#8a4a9c'), MD = scaly(dim('#8a4a9c')), BE = fin('#f0d8a4', K.SKIN), BD = fin('#b08a68', K.SKIN), DK = scaly('#4a2468'), SP = scaly('#e0a83c'), SK = fin('#b87a58', K.SKIN), SS = fin('#8a5444', K.SKIN), GD = fin('#e2ae42', K.METAL), HR = K.coat(ramp('#2a2038'), 1), VL = ramp('#d84a6a'), LP = fin('#2f6ab8', K.GLOSS), BL = fin('#dfe6ee', K.METAL);
     function o(far, c, r) { return { M: far ? MD : M, BE: far ? BD : BE, dark: DK, spot: far ? null : SP, count: c, run: (r + run) % 1, plates: 14, long: 0.7 }; }
-    var tl = curve(-28, 26, 2.7, 8, 8, 0.26, function (q) { return wave(B, q * 0.6, 0.12); }); snake(T, tl.slice().reverse(), lin(2, 14), o(false, 6, 0)); form(sub(T, tl[8][0] * u, tl[8][1] * u, K.ang(tl[7], tl[8]) - 1.57), '-3 -4!, 3 -4!, 4 2!, 2.4 5!, 3 9!, 0 14!, -3 9!, -2.4 5!, -4 2!', GD, { own: true, bev: 1.2 });
-    snake(T, half(-2, 24, 36, 7, true), lin(17, 17), o(true, 5, 0.3)); snake(T, half(0, 24, 36, 7, false), lin(17, 17), o(false, 5, 0));
+    var sl = crawl(B, 5), tl = curve(-28 + sl(0), 26, 2.7, 8, 8, 0.26, function (q) { return wave(B, q * 0.6, B.go ? 0.2 : 0.12); }); snake(T, tl.slice().reverse(), lin(2, 14), o(false, 6, 0)); form(sub(T, tl[8][0] * u, tl[8][1] * u, K.ang(tl[7], tl[8]) - 1.57), '-3 -4!, 3 -4!, 4 2!, 2.4 5!, 3 9!, 0 14!, -3 9!, -2.4 5!, -4 2!', GD, { own: true, bev: 1.2 });
+    snake(T, sl.loop(0, -2, 24, 36, 7, true), lin(17, 17), o(true, 5, 0.3)); snake(T, sl.loop(0, 0, 24, 36, 7, false), lin(17, 17), o(false, 5, 0));
     var sw = B.go ? sin(B.t * 2) * 1.6 : B.br * 0.6, hip = B.key([8 + sw, -10], [-2, -12], [22, -6]), an = B.val(-0.04, -0.3, 0.42) - B.hurt * 0.4, BF = sub(T, hip[0] * u, hip[1] * u, an);
-    snake(T, bez([24, 24], [44, 14], [hip[0] - 12, hip[1] + 26], [hip[0], hip[1] - 2], 10), function (q) { return 17 - q * 3; }, { M: M, BE: BE, dark: DK, spot: SP, count: 3, run: 0.4, plates: 10 });
+    snake(T, bez([24 + sl(0.4), 24], [44 + sl(0.8), 14], [hip[0] - 12, hip[1] + 26], [hip[0], hip[1] - 2], 10), function (q) { return 17 - q * 3; }, { M: M, BE: BE, dark: DK, spot: SP, count: 3, run: 0.4, plates: 10 });
     var h1 = BF.apply(null, B.key([17, -20 + B.late], [-12, -48], [34, -22]).map(function (v) { return v * u; })), h0 = BF.apply(null, B.key([21, -30 + B.late], [16, -34], [16, -16]).map(function (v) { return v * u; }));
     function arm(far) { var s = BF((far ? 6 : -4) * u, -27 * u), h = far ? h0 : h1, e = K.ik(s, h, 11 * u, 11 * u, far ? 1 : 1), F = bone(s, e, 11), MM = far ? SS : SK; if (!far) K.Z(1); form(F, '-3 -2, 3 -2, 2.6 6, 2.4 12, -2.4 12, -2.6 6', MM, { own: true }); F = bone(e, h, 11); form(F, '-2.6 -1, 2.6 -1, 2 8, 2 12, -2 12, -2.2 7', MM, { own: true }); form(F, '-3 5!, 3 5!, 2.6 10!, -2.6 10!', GD, { own: true, bev: 1 }); if (!far) K.Z(0); }
     // hair and hood behind
