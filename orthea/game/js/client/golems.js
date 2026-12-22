@@ -27,7 +27,7 @@ O.part('', function () {
   }
   function blockFist(h, a, M, s) { var F = K.frame(h[0], h[1], a); s = s || 1; function P(d) { return d.replace(/-?[\d.]+/g, function (v) { return v * s; }); } rock(F, P('-9 -7!, 3 -9!, 10 -6!, 11 2!, 8 9!, -4 10!, -10 5!'), M); groove(F, P('11 -2.6, 3 -2.6'), 2.8, 1.6); groove(F, P('11.4 2, 3 2'), 2.8, 1.6); groove(F, P('9 6, 3 6'), 2.4, 1.5); return F; }
   function slam(B, c, e, cols, dustc, w) { var a = K.ang(c, e); K.slash(c, K.dst(c, e) + 9 * U, -2.1, a, (w || 14) * U, cols); K.dust(0, e[0], B.gy - 1, 11, Math.max(1, U * 1.6), dustc); }
-  B0.cut = { unit: function (H) { U = H / 100; }, glow: glow, rough: rough, smooth: smooth, rock: rock, gem: gem, shard: shard, rivet: rivet, smoke: smoke, leg: leg, arm: arm, slam: slam }; // for the drawers in the next files
+  B0.cut = { unit: function (H) { U = H / 100; }, G: G, glow: glow, rough: rough, smooth: smooth, rock: rock, gem: gem, shard: shard, rivet: rivet, smoke: smoke, leg: leg, arm: arm, slam: slam }; // for the drawers in the next files
   var GOLEM = {};
   var KIND = [[/브로큰/, 'broken'], [/글레이셜/, 'glacial'], [/썬 파이어/, 'sun'], [/오닉스/, 'onyx'], [/디펙트/, 'defect'], [/스미스/, 'forge'], [/록키 가드/, 'cairn'], [/프리즘/, 'prism'], [/레이크/, 'lake'], [/결정의/, 'geode'], [/고대 오토마톤/, 'antique'], [/^가드 골렘/, 'gate'],
     [/타락한 정령/, 'fallen'], [/아이스 가디언/, 'centaur'], [/툼 가드/, 'coffin'], [/포지 가드/, 'blades'], [/라이트 가드/, 'seraph'], [/크리스탈 가드/, 'knight'], [/템페스트/, 'totem'], [/로열 가드 골렘/, 'royal'], [/로열 가드 오토/, 'wheel'], [/자동인형/, 'doll'], [/방어 봇/, 'bot']];
