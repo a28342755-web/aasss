@@ -134,7 +134,7 @@ O.puppet = O.part('O.puppet=', function () {
       // the hidden ground takes its colours from what is next to it, as in a mirror, but not its outline
       for (q = 0; q < S.length; q++) if (src[q] >= 0) { x = q % tw; if ((x && room[q - 1]) || (x < tw - 1 && room[q + 1]) || (q >= tw && room[q - tw]) || (q < S.length - tw && room[q + tw])) qu.push(q); }
       while (hd < qu.length) { p = qu[hd++]; x = p % tw; for (i = 0; i < 8; i++) { var dx = [1, -1, 0, 0, 1, 1, -1, -1][i], dy = [0, 0, 1, -1, 1, -1, 1, -1][i]; q = p + dx + dy * tw; if (x + dx < 0 || x + dx >= tw || q < 0 || q >= S.length || !room[q] || src[q] !== -1) continue; src[q] = src[p]; qu.push(q); } }
-      var slim = a !== T && !/[hwvBqkjz]/.test(a.k) && extend(a, S, src, room, tw, X0, Y0, W); // limbs, tails, things held: the piece that shows goes on along the bone
+      var slim = a !== T && !/[hwvBqkjzG]/.test(a.k) && extend(a, S, src, room, tw, X0, Y0, W); // limbs, tails, things held: the piece that shows goes on along the bone
       function mine(X, Y) { if (X < 0 || Y < 0 || X >= W || Y >= H) return 0; var g = Y * W + X; return Q[g] === id && !steal[g] ? M[g] : 0; }
       for (q = 0; q < S.length; q++) if (room[q] && src[q] >= 0 && !(slim && slim[q])) {
         x = q % tw + X0 * 4; y = Math.floor(q / tw) + Y0 * 4; var sx = src[q] % W, sy = Math.floor(src[q] / W), ddx = sx - x, ddy = sy - y, dl = Math.sqrt(ddx * ddx + ddy * ddy) || 1, col = 0; ddx /= dl; ddy /= dl;
