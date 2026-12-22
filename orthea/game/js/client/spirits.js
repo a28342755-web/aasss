@@ -2,9 +2,10 @@
 // tongues of cloth, mist, water or flame that follow the body late. Units: hundredths of the height (client/giants.js).
 (function () {
   var K = O.creature.kit, B0 = K.body, C = B0.cut, form = K.form, fold = K.fold, groove = K.groove, patch = K.patch, bone = K.bone, sub = K.sub, ramp = K.ramp, fin = B0.fin, eye = B0.eye, mouth = B0.mouth, rock = C.rock, shard = C.shard, glow = C.glow, sin = Math.sin, cos = Math.cos, PI = Math.PI, U = 1;
+  var unit = C.unit; C.unit = function (H) { U = H / 100; unit(H); }; // every pose sets the scale here, for the golems' stones and for these tongues alike
   function soft(c, f) { return K.lined(K.finish(ramp(c), f === undefined ? K.GLOW : f), c); } // light and water: no dark line between its own layers
   function drift(W, H, anim, i, n, o) { // the giants' pose, but hovering: it bobs, and leans into its glide
-    U = H / 100; C.unit(H); var B = B0.pose(W, H, anim, i, n, o); B.hip[1] += (B.walk ? sin(B.t * 2) * 1.3 : B.br * 2) * U; B.go = B.walk ? 1 : 0;
+    C.unit(H); var B = B0.pose(W, H, anim, i, n, o); B.hip[1] += (B.walk ? sin(B.t * 2) * 1.3 : B.br * 2) * U; B.go = B.walk ? 1 : 0;
     B.T = K.frame(B.hip[0], B.hip[1], B.lean + B.go * (o.glide === undefined ? 0.1 : o.glide)); return B;
   }
   // a tongue of cloth, mist, water or flame rooted at (x, y) of F: l long toward a (0 hangs down the frame), w wide, its tip c to the side

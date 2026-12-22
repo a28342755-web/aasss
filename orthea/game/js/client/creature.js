@@ -4310,7 +4310,7 @@ O.creature = (function () {
 
   // ---------------- public ----------------
   var BODYFIN = { golem: STONE, slime: GOO, kraken: GLOSS, fish: GLOSS, bug: GLOSS, core: STONE, brute: SKIN, dragon: SKIN, serpent: SKIN };
-  var SIZE = { chest: [2, 1.6], beast: [3, 1.75], dragon: [3.6, 1.9], serpent: [3.4, 1.7], bird: [2.4, 1.2], bug: [2.6, 1.2], fish: [2.4, 1.1], plant: [1.8, 1.2], kraken: [1.9, 1.3], core: [2, 1.2], ghost: [2.8, 1.75], golem: [2.8, 1.75], brute: [2.8, 1.7], slime: [2, 1.45] };
+  var SIZE = { chest: [2, 1.6], beast: [3, 1.75], dragon: [3.6, 1.9], serpent: [3.4, 1.7], bird: [3, 1.7], bug: [2.6, 1.2], fish: [3.4, 1.7], plant: [1.8, 1.2], kraken: [3.8, 1.8], core: [2, 1.2], ghost: [2.8, 1.75], golem: [2.8, 1.75], brute: [2.8, 1.7], slime: [2.8, 1.7] };
   function sprite(cls, hpx, anim, idx, grade, night) {
     var P = spec(cls); P.name = cls.name;
     if (P.body === 'rig') return rigSprite(P, hpx, anim, idx, grade, night);
