@@ -231,6 +231,7 @@ O.game = (function () {
         else if (e.k === 'slash') R.slash(e.x, e.y, e.dir, Math.min(6, e.r || 2), R.EL_COL[e.el] || '#ffffff');
         else if (e.k === 'slam') { R.ring(e.x, e.y, e.r, '#ff6040'); R.dust(e.x, e.y, 10); R.shake(3, 0.25); }
         else if (e.k === 'wipe') { R.shake(5, 0.45); R.ring(e.x, e.y, 12, '#ff2020'); document.body.classList.add('flash'); setTimeout(function () { document.body.classList.remove('flash'); }, 200); }
+        else if (e.k === 'pet') R.petHit(e);
         else if (e.k === 'resist') R.text(e.x, e.y, 'RESIST', '#c0c0c0', 9);
         else if (e.k === 'miss') R.text(e.x, e.y, 'MISS', '#e0e0e0', 9);
         else if (e.k === 'dodge') { if (e.id === meId) { R.text(e.x, e.y, '회피!', '#ffffff', 10); O.audio.play('dodge'); } }
@@ -446,7 +447,7 @@ O.game = (function () {
       fs.avatars = Object.keys(G.inst.avatars).filter(function (k) { return k !== G.char.id; }).map(function (k) { var a = G.inst.avatars[k]; return animate({ id: k, x: a.x, y: a.y, facing: a.facing, name: a.name, look: a.look, job: a.job, fashion: a.fashion, companion: a.companion, dead: a.dead, weaponId: a.weaponId || (a.st && a.st.wtype), wg: a.weaponGrade, title: a.title }, dt); });
     } else if (G.mirror) {
       var mm = G.mirror;
-      fs.monsters = O.pfx ? O.pfx.glide(mm.mons) : mm.mons; fs.drops = mm.drops; fs.projectiles = O.pfx ? O.pfx.fly(mm.proj) : mm.proj; fs.summons = mm.sums; fs.zones = mm.zones;
+      fs.monsters = O.pfx ? O.pfx.glide(mm.mons) : mm.mons; fs.drops = mm.drops; fs.projectiles = O.pfx ? O.pfx.fly(mm.proj) : mm.proj; fs.summons = O.pfx ? O.pfx.glide(mm.sums) : mm.sums; fs.zones = mm.zones;
       fs.avatars = (O.pfx ? O.pfx.glide(mm.avs) : mm.avs || []).filter(function (a) { return a.id !== G.char.id; }).map(function (a) { return animate(Object.assign({}, a, { facing: a.f, dead: a.d, weaponId: a.w }), dt); });
     }
     if (G.map.water) fs.lights.push({ x: me.x, y: me.y - 1, r: 4 });

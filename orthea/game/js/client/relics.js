@@ -3,9 +3,9 @@
 // Units: hundredths of the height (client/giants.js, client/beasts.js).
 O.part('', function () {
   var K = O.creature.kit, B0 = K.body, C = B0.cut, A = B0.air, Q4 = B0.four, Q5 = B0.coil, form = K.form, fold = K.fold, groove = K.groove, patch = K.patch, sub = K.sub, ramp = K.ramp, fin = B0.fin, eye = B0.eye, rock = C.rock, gem = C.gem, shard = C.shard, rough = C.rough, glow = C.glow, stand = Q4.stand, leg = Q4.leg, strip = Q4.strip, curve = Q4.curve, sc = Q4.sc, at = Q4.at, tongue = A.tongue, wave = A.wave, orb = A.orb, arc = A.arc, soft = A.soft, puffy = A.puffy, out = Q5.out, bez = Q5.bez, lin = Q5.lin, along = Q5.along, sin = Math.sin, cos = Math.cos, PI = Math.PI;
-  var X = {}, CORE = [[/심장/, 'heart'], [/아페이론/, 'boundless'], [/파괴신/, 'destroyer']], old = K.draw.core, chest = K.draw.chest;
+  var X = {}, CORE = [[/심장/, 'heart'], [/아페이론/, 'boundless'], [/파괴신/, 'destroyer']], old = K.draw.core;
   K.draw.core = function (x, P, W, H, anim, i, n) { for (var k = 0; k < CORE.length; k++) if (CORE[k][0].test(P.name || '')) return X[CORE[k][1]](W, H, anim, i, n, P); return old(x, P, W, H, anim, i, n); };
-  K.draw.chest = function (x, P, W, H, anim, i, n) { return /미믹/.test(P.name || '') ? X.mimic(W, H, anim, i, n, P) : chest(x, P, W, H, anim, i, n); };
+  K.draw.chest = function (x, P, W, H, anim, i, n) { X.mimic(W, H, anim, i, n, P); };
   function px(p, w, c, u) { K.rc(0, p[0] - w * u / 2, p[1] - w * u / 2, Math.max(1, w * u), Math.max(1, w * u), c); }
   function fang(N, x, y, l, M, w) { form(N, (x - (w || 1.8)) + ' ' + y + '!, ' + (x + (w || 1.8)) + ' ' + y + '!, ' + (x - 0.3) + ' ' + (y + l) + '!', M, { own: true }); }
   // part of a ring seen at a slant: a flat disk (inner edge pulled in by w both ways) or a hoop (a band w tall)

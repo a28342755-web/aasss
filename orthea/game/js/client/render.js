@@ -12,7 +12,7 @@ O.render = (function () {
   var gameCv, cv, cx, tv, tx, glCv, dpr = 1, usePost = false, quality = 'high';
   var tileLayer = null, mapRef = null, light = null, lx = null, nodeCv = {}, emitters = [], moving = [], fogTex = null;
   var bgCv = null, bgx = null, mask = null, mk = null; // backdrop pass + world coverage mask
-  var particles = [], texts = [], weather = [], npcLooks = {}, meTrail = [], mfx = {}, ghosts = [], cloth = {}, rt = 0, rimC = '#ffe6b8';
+  var particles = [], texts = [], weather = [], npcLooks = {}, meTrail = [], mfx = {}, ghosts = [], cloth = {}, puffAt = 0, rt = 0, rimC = '#ffe6b8';
   var shk = { tr: 0, on: true }, fxs = { flash: 0, ca: 0, zoom: 0, ink: 0 }, inkAt = 0, perf = { n: 0, acc: 0, done: false };
   var PRIMER_COL = { '빙결': '#7fe9ff', '혹한': '#7fe9ff', '화상': '#ff9a3c', '침수': '#4aa8ff', '습기': '#4aa8ff', '감전': '#ffe95a', '부식': '#b6ff4a', '산성': '#b6ff4a',
     '출혈': '#8a2be2', '맹독': '#8a2be2', '에어본': '#d0a070', '속박': '#ff5a5a', '골절': '#ff5a5a', '기절': '#ffd0d0', '수면': '#8080ff', '공포': '#5a3d8a',
@@ -73,7 +73,7 @@ O.render = (function () {
       moving = moving.filter(function (a) { return a.t !== 'glow'; });
     });
     fogTex = fogTexture(theme);
-    particles = []; texts = []; weather = []; mfx = {}; ghosts = []; meTrail = []; cloth = {};
+    particles = []; texts = []; weather = []; mfx = {}; ghosts = []; meTrail = []; cloth = {}; puffAt = 0;
     if (O.skillfx) O.skillfx.clear(); if (O.pfx) O.pfx.clear();
   }
   function shade(m) { var K = O.scenery; return '#' + K.shade(K.MAT[m], 3.4, K.DAY).map(function (v) { return (256 + Math.min(255, Math.round(v))).toString(16).slice(1); }).join(''); } // the middle tone of a painter's material
@@ -151,11 +151,11 @@ O.render = (function () {
       cx.restore(); cx.globalAlpha = 1;
     });
     (st.summons || []).forEach(function (s) {
-      var x = sx(s.x), y = sy(s.y);
-      if (s.kind === 'trap') { cx.fillStyle = '#6a5030'; cx.fillRect(x - 9, y - 3, 18, 3); cx.fillStyle = '#c0a060'; cx.fillRect(x - 8, y - 4, 16, 1); return; }
-      if (s.kind === 'turret') { cx.fillStyle = '#5a5a6a'; cx.fillRect(x - 8, y - 15, 16, 15); cx.fillStyle = '#8a8a9a'; cx.fillRect(x - 7, y - 15, 14, 3); cx.fillStyle = '#ffd060'; cx.fillRect(x - 2, y - 19, 4, 5); return; }
-      var ps = S.monster({ body: 'ghost', seed: O.util.hash(s.n || s.name || 'pet'), palette: ['#a0e0ff', '#ffffff', '#4080c0'] }, 0.8, 0.9, 1, Math.floor(st.time * 6) % 4);
-      cx.globalAlpha = 0.88; cx.drawImage(ps, x - ps.width / 2, y - ps.height); cx.globalAlpha = 1;
+      var kind = s.kind || s.k, f = mfx[s.id], x = sx(s.x), y = sy(s.y); // the server sends k and n
+      if (kind === 'trap') { cx.fillStyle = '#6a5030'; cx.fillRect(x - 9, y - 3, 18, 3); cx.fillStyle = '#c0a060'; cx.fillRect(x - 8, y - 4, 16, 1); return; }
+      if (f && Math.abs(s.x - f.px) > 0.005) f.way = s.x > f.px ? 1 : -1;
+      var cls = O.monsters.classify(kind === 'turret' ? '은신처 방어 봇' : petOf(s.name || s.n || ''));
+      drawMonster({ id: s.id, x: s.x, y: s.y - (cls.flying ? 0.5 : 0), w: 0.8, h: 1, g: 1, f: f && f.way || 1, pet: 1, cls: cls }, st);
     });
     (st.avatars || []).forEach(function (a) { drawAvatar(a, st, false); });
     drawAvatar(st.me, st, true);
@@ -343,14 +343,22 @@ O.render = (function () {
       cx.fillStyle = v.c[1]; for (k = 1; k < p.length; k += 2) cx.fillRect(Math.round(p[k][0] - cam.x) + (k % 4 === 1 ? 0 : -2), Math.round(p[k][1] - cam.y), 2, 1); // leaves
     });
   }
+  // what a summoning skill brings, by its name: a creature of this world, drawn small and edged in a friendly blue
+  var PETS = [[/맹수|야수|야성|협공|양치기/, '포레스트 울프'], [/포식자/, '와이번'], [/군집/, '프로스트 울프'], [/용병/, '망명자 용병'], [/해골|시체/, '스켈레톤'], [/데스나이트|행진/, '데스나이트'], [/골렘/, '브로큰 골렘'],
+    [/자동인형|오버클럭|탑승/, '고대 오토마톤'], [/발리스타|방어 시설/, '은신처 방어 봇'], [/분신|그림자/, '섀도우 우드 스토커'], [/원소|정령왕/, '파이어 엘리멘탈'], [/파동|블리자드|빙결/, '폭포 정령'], [/숲/, '물에 잠긴 숲의 정령'], [/회오리/, '토네이도 엘리멘탈'], [/표본|룬/, '수정 정령']];
+  function petOf(n) { for (var i = 0; i < PETS.length; i++) if (PETS[i][0].test(n)) return PETS[i][1]; return '클라우드 스프라이트'; }
+  function petHit(e) { // its blow lands: it turns to its prey and strikes, from afar with a streak of sparks
+    var f = mfx[e.id], i; if (!f) return; f.st = rt; f.way = e.tx > e.x ? 1 : -1;
+    if (Math.abs(e.tx - e.x) > 2.5) for (i = 0; i < 8; i++) spawn({ t: 'spark', x: e.x + f.way * 0.5, y: e.y - 0.8, vx: (e.tx - e.x) * (5 + i * 0.35), vy: (e.ty - e.y + 0.8) * (5 + i * 0.35), life: 0.17, c: EL_COL[e.el] || '#ffe9a0', s: 2, add: 1 });
+  }
   // monsters: frame cycles that speed up while moving, a held wind-up and the strike, hit flash + squash, red telegraph pulse
   function drawMonster(m, st) {
     if (m.dead || m.d) return;
-    var f = mfx[m.id] || (mfx[m.id] = { px: m.x, mv: 0, ph: (O.util.hash(m.id) >>> 0) % 100 / 25, ph0: (O.util.hash(m.id) >>> 0) % 7 });
+    var f = mfx[m.id] || (mfx[m.id] = { px: m.x, py: m.y, mv: 0, ph: (O.util.hash(m.id) >>> 0) % 100 / 25, ph0: (O.util.hash(m.id) >>> 0) % 7 });
     var x = sx(m.x), y = sy(m.y), cls = m.cls || O.monsters.classify(m.name || m.n);
-    if (!f.H) { f.H = O.monsters.size(m.grade || m.g, cls).px; O.bake.get(cls, f.H, 'idle', 0, m.grade || m.g, m.night || m.ng); } // its pictures are ready before it comes into view
-    if (x < -180 || x > VW + 180) { f.px = m.x; return; }
-    var gone = Math.abs(m.x - f.px) * PX, moving = gone > 0.07; f.px = m.x; f.v = (f.v || 0) + (gone / Math.max(0.001, st.dt) - (f.v || 0)) * Math.min(1, st.dt * 9);
+    if (!f.H) { f.g = m.grade || m.g; f.night = m.night || m.ng; f.H = O.monsters.size(f.g, cls).px; O.bake.get(cls, f.H, 'idle', 0, f.g, f.night); } // its pictures are ready before it comes into view
+    if (x < -180 || x > VW + 180) { f.px = m.x; f.py = m.y; return; }
+    var gone = Math.abs(m.x - f.px) * PX, moving = gone > 0.07, air = !cls.flying && !mapRef.water && Math.abs(m.y - f.py) * PX > Math.max(0.4, gone * 1.2); f.px = m.x; f.py = m.y; f.v = (f.v || 0) + (gone / Math.max(0.001, st.dt) - (f.v || 0)) * Math.min(1, st.dt * 9);
     f.mv = moving ? Math.min(1, f.mv + 0.2) : Math.max(0, f.mv - 0.08);
     var face = m.facing || m.f || -1, wind = m.windup ? m.windup.kind : m.wu;
     var hurtT = f.sq ? st.time - f.sq : 9, NF = O.creature.NF;
@@ -360,21 +368,24 @@ O.render = (function () {
     // one phase counts the steps (4 to a cycle, by the ground covered, so that a planted foot stays where it is; no faster than legs can go) and the idle (5).
     // It breaks into a run where walking would take more than some two cycles a second
     var Z = O.DATA.shapes[cls.name] || [], pace; if (anim === 'walk') { f.run = Z[3] && f.v > Z[2] * f.H * (f.run ? 1.2 : 1.8); pace = f.run ? Z[3] : Z[2]; if (f.run) anim = 'run'; if (f.anim !== 'walk' && f.anim !== 'run') f.ph = 1; } f.anim = anim; // sets off from standing, one foot already in the air
-    f.ph += anim === 'walk' || anim === 'run' ? (pace ? Math.min(gone / (pace * f.H) * 4, st.dt * 13) : Math.max(st.dt * (cls.flying ? 7 : 3), Math.min(gone / f.H * 4.4, st.dt * 11)) / big) : st.dt * 5 / big;
+    f.ph += anim === 'walk' || anim === 'run' ? (air ? 0 : pace ? Math.min(gone / (pace * f.H) * 4, st.dt * 13) : Math.max(st.dt * (cls.flying ? 7 : 3), Math.min(gone / f.H * 4.4, st.dt * 11)) / big) : st.dt * 5 / big;
     var fi = anim === 'atk' ? (wind ? Math.min(3, Math.floor(f.at)) : strT < 0.05 ? 4 : strT < 0.17 ? 5 : strT < 0.26 ? 6 : strT < 0.36 ? 7 : 8) : anim === 'hurt' ? Math.min(NF.hurt - 1, Math.floor(hurtT / 0.075)) : Math.floor(f.ph * (anim === 'walk' ? 3 : 2));
-    var spr = O.bake.get(cls, f.H, anim, fi, m.grade || m.g, m.night || m.ng); if (!spr) return;
-    var k = f.sq ? Math.max(0, 1 - (st.time - f.sq) / 0.16) : 0, scx = 1 + 0.2 * k, scy = 1 - 0.18 * k;
+    var spr = O.bake.get(cls, f.H, anim, fi, f.g, f.night); if (!spr) return;
+    var beat = Math.floor(f.ph / 2); if (beat !== f.beat) { if ((f.run || f.H > 90) && (anim === 'walk' || anim === 'run') && !air && !cls.flying && !mapRef.water && st.time - puffAt > 0.1) { puffAt = st.time; dust(m.x - face * m.w * 0.25, m.y, f.H > 90 ? 4 : 2); } f.beat = beat; } // a runner's or a heavy one's step raises dust
+    if (f.look && face !== f.look) f.turn = st.time; f.look = face;
+    // one squashed drawing as a blow lands, two narrow ones on turning round: still the old way, then the new
+    var k = st.time - f.sq < 0.05 ? Math.min(0.18, 9 / f.H) : 0, tw = st.time - f.turn, dir = tw < 0.035 ? -face : face, scx = (1 + k) * (tw < 0.07 ? 0.6 : 1), scy = 1 - k;
     var fl = cls.flying ? Math.round(Math.sin(st.time * 2.2 + f.ph0) * 3) : 0; // animated frames: only the float and hit squash here
     shadow(m.x, m.y, Math.max(0.45, m.w * 0.5));
     var w = Math.round(spr.width * scx), h = Math.round(spr.height * scy);
     var jolt = O.pfx ? O.pfx.monster(m, f, wind) : 0, foot = y + 3 - fl + Math.round((spr.low || 0) * scy); // pixelfx: recoil from a hit
-    cx.save(); cx.translate(x + jolt + (wind && f.at > 4 ? Math.floor(st.time * 30) % 2 : 0), foot); if (face < 0) cx.scale(-1, 1);
-    if (wind) { // the telegraph: a red edge that pulses round the drawing and only a breath of red over it
-      var red = S.silhouette(spr, '#ff3030'), eo = m.boss || m.b ? 2 : 1, pul = 0.5 + 0.5 * Math.sin(st.time * 24); cx.globalAlpha = 0.55 + 0.45 * pul;
+    cx.save(); cx.translate(x + jolt + (wind && f.at > 4 ? Math.floor(st.time * 30) % 2 : 0), foot); if (dir < 0) cx.scale(-1, 1);
+    if (wind || m.pet) { // the telegraph: a red edge that pulses round the drawing and only a breath of red over it. A summon's edge is blue
+      var red = S.silhouette(spr, wind ? '#ff3030' : '#7ab8ff'), eo = m.boss || m.b ? 2 : 1, pul = 0.5 + 0.5 * Math.sin(st.time * (wind ? 24 : 3)); cx.globalAlpha = 0.55 + 0.45 * pul;
       for (var e = 0; e < 4; e++) cx.drawImage(red, -Math.round(w / 2) + (e < 2 ? (e ? eo : -eo) : 0), -h + (e < 2 ? 0 : e === 2 ? -eo : eo), w, h); cx.globalAlpha = 1;
     }
     if (f.flash > st.time) cx.drawImage(S.silhouette(spr, '#ffffff'), -Math.round(w / 2), -h, w, h);
-    else { cx.drawImage(spr, -Math.round(w / 2), -h, w, h); cx.globalAlpha = 0.75; cx.drawImage(S.sceneRim(spr, rimC, face < 0 ? -1 : 1), -Math.round(w / 2), -h, w, h); cx.globalAlpha = 1; }
+    else { cx.drawImage(spr, -Math.round(w / 2), -h, w, h); cx.globalAlpha = 0.75; cx.drawImage(S.sceneRim(spr, rimC, dir), -Math.round(w / 2), -h, w, h); cx.globalAlpha = 1; }
     if (wind) { cx.globalAlpha = 0.08 + 0.18 * pul; cx.drawImage(red, -Math.round(w / 2), -h, w, h); cx.globalAlpha = 1; }
     cx.restore();
     f.spr = spr; f.x = m.x; f.y = m.y; f.face = face; f.cls = cls;
@@ -672,7 +683,7 @@ O.render = (function () {
   function toScreen(x, y) { return { x: sx(x), y: sy(y) }; }
   function toWorld(px, py) { return { x: (px + cam.x) / PX, y: (py + cam.y) / PX }; }
   var api = { init: init, resize: resize, setMap: setMap, draw: draw, title: title, burst: burst, slash: slash, ring: ring, text: text, impact: impact, toScreen: toScreen, toWorld: toWorld,
-    hit: hit, kill: kill, shake: shake, punch: punch, ink: ink, cutin: cutin, skillcut: skillcut, dust: dust, shk: shk, cam: cam, setQuality: setQuality, quality: function () { return quality; },
+    hit: hit, kill: kill, petHit: petHit, shake: shake, punch: punch, ink: ink, cutin: cutin, skillcut: skillcut, dust: dust, shk: shk, cam: cam, setQuality: setQuality, quality: function () { return quality; },
     PRIMER_COL: PRIMER_COL, EL_COL: EL_COL, VW: VW, VH: VH, PX: PX, fxAlpha: 1, ground: function (x, y) { return mapRef ? mapRef.surfBelow(x, y) : y; } };
   return api;
 })();

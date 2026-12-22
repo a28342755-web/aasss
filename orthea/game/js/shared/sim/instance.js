@@ -575,7 +575,7 @@ O.sim = (function () {
       s.atkCd = now + 1.4;
       C.hitMonster(inst, av, tgt, { S: s.S, text: s.text, attrs: C.detAttrs(s.text), statuses: s.statuses.slice(0, 1), summon: true });
       C.addThreat(tgt, av.id, -Math.min(tgt.threat[av.id] || 0, (tgt.threat[av.id] || 0) * T.aggro.summonShare * 0.1));
-      inst.emit({ t: 'fx', k: 'pet', x: s.x, y: s.y, tx: tgt.x, ty: tgt.y - tgt.h / 2, el: s.element });
+      inst.emit({ t: 'fx', k: 'pet', id: s.id, x: s.x, y: s.y, tx: tgt.x, ty: tgt.y - tgt.h / 2, el: s.element });
     }
     return false;
   }

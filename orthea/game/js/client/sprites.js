@@ -1,5 +1,5 @@
-// Procedural 2D dot (pixel) art: characters, 15 monster body types × element palettes, NPC races, tiles, backgrounds,
-// item & node icons. Everything is drawn at native resolution into cached offscreen canvases with an outline pass.
+// Pixel art odds and ends: the looks of people by job, family, region and race, item icons, portals, the people's palette, colour maths.
+// Monsters are drawn in creature.js and its drawer files.
 var O = globalThis.O || (globalThis.O = {});
 
 O.sprites = O.part('O.sprites=', function () {
@@ -26,19 +26,6 @@ O.sprites = O.part('O.sprites=', function () {
     X.createLinearGradient = function (a, b, c2, d) { return real.createLinearGradient(a * s, b * s, c2 * s, d * s); };
     X.createRadialGradient = function (a, b, r0, c2, d, r1) { return real.createRadialGradient(a * s, b * s, r0 * s, c2 * s, d * s, r1 * s); };
     return X;
-  }
-  // light from the upper left: lit top edges, shaded bottom edges — gives sprites volume before the outline pass
-  function rimLight(c) {
-    var x = c.getContext('2d'), w = c.width, h = c.height, d = x.getImageData(0, 0, w, h), s = d.data, o = new Uint8ClampedArray(s);
-    function a(xx, yy) { return xx < 0 || yy < 0 || xx >= w || yy >= h ? 0 : s[(yy * w + xx) * 4 + 3]; }
-    for (var y = 0; y < h; y++) for (var xx = 0; xx < w; xx++) {
-      var i = (y * w + xx) * 4; if (!s[i + 3]) continue;
-      var lit = !a(xx, y - 1) || !a(xx - 1, y - 1), shd = !a(xx, y + 1) || !a(xx + 1, y + 1);
-      if (lit && !shd) { o[i] = s[i] + (255 - s[i]) * 0.2; o[i + 1] = s[i + 1] + (255 - s[i + 1]) * 0.2; o[i + 2] = s[i + 2] + (255 - s[i + 2]) * 0.22; }
-      else if (shd && !lit) { o[i] = s[i] * 0.78; o[i + 1] = s[i + 1] * 0.78; o[i + 2] = s[i + 2] * 0.84; }
-    }
-    d.data.set(o); x.putImageData(d, 0, 0);
-    return c;
   }
   function E(ctx, cx, cy, rx, ry, c) { // filled ellipse, pixel stepped
     if (ctx.__sc) { var s = ctx.__sc, re = ctx.__real, RX = rx * s, RY = Math.max(0.5, ry * s), CX = cx * s, CY = cy * s; re.fillStyle = c; for (var yy = -Math.round(RY); yy <= Math.round(RY); yy++) { var ww = Math.round(RX * Math.sqrt(Math.max(0, 1 - (yy * yy) / (RY * RY + 0.01)))); re.fillRect(Math.round(CX - ww), Math.round(CY + yy), ww * 2 + 1, 1); } return; }
@@ -393,120 +380,6 @@ O.sprites = O.part('O.sprites=', function () {
     return flipCache[k];
   }
 
-  // ---------------- monsters ----------------
-  function monster(cls, w, h, grade, frame, night) {
-    var key = 'mon:' + cls.body + cls.seed + ':' + w + 'x' + h + ':' + frame + (night ? 'n' : '');
-    if (cache[key]) return cache[key];
-    var pal = cls.palette, base = night ? shade(pal[0], -0.35) : pal[0], light = pal[1], dark = pal[2];
-    var hi = shade(base, 0.3), lo = shade(base, -0.3);
-    var W = Math.max(8, Math.round(w * 16)), Hh = Math.max(8, Math.round(h * 16));
-    var c = canvas((W + 4) * SC, (Hh + 4) * SC), x = sctx(c.getContext('2d'), SC);
-    var r = O.util.rng(cls.seed), cx = (W + 4) / 2, by = Hh + 2;
-    var ph = (frame % 4) / 4 * Math.PI * 2, sn = Math.sin(ph), cs = Math.cos(ph), bob = Math.round(sn);
-    function eye(ex, ey, big) { R(x, ex, ey, big ? 2 : 1, big ? 2 : 2, '#101010'); R(x, ex, ey, 1, 1, '#ffffff'); }
-    switch (cls.body) {
-      case 'slime': { // squash & stretch
-        var sy = 1 + 0.13 * sn, sx = 1 - 0.1 * sn, ry = Hh * 0.36 * sy, rx = W * 0.45 * sx, cy0 = by - ry;
-        E(x, cx, cy0, rx, ry, lo); E(x, cx, cy0 - 1, rx - 1, ry - 1, base);
-        E(x, cx - rx * 0.35, cy0 - ry * 0.45, rx * 0.25, ry * 0.18, hi); R(x, cx - rx * 0.45, cy0 - ry * 0.6, 2, 1, '#ffffff');
-        eye(cx - rx * 0.25, cy0 - ry * 0.1, true); eye(cx + rx * 0.2, cy0 - ry * 0.1, true);
-        if (sn < -0.3) R(x, cx - 1, cy0 + ry * 0.3, 3, 1, lo); break;
-      }
-      case 'beast': { // quadruped gait: diagonal leg pairs alternate, head bobs, tail wags
-        var bodyY = by - Hh * 0.48 + bob * 0.5, bl = W * 0.36, bh = Hh * 0.2;
-        var legX = [cx - bl * 0.75, cx + bl * 0.65], legTop = bodyY + bh * 0.5;
-        [[legX[0] + 2, sn, lo], [legX[1] + 2, -sn, lo]].forEach(function (L) { R(x, L[0] - L[1] * 2, legTop, 2, by - legTop - Math.max(0, L[1]) * 2, L[2]); }); // far legs
-        R(x, cx - bl - W * 0.12, bodyY - bh * 0.3 + Math.round(sn * 1.5), W * 0.14, 2, dark); // tail
-        E(x, cx, bodyY, bl, bh, base); E(x, cx, bodyY - bh * 0.45, bl * 0.8, bh * 0.35, hi); E(x, cx, bodyY + bh * 0.55, bl * 0.75, bh * 0.25, lo);
-        [[legX[0], -sn], [legX[1], sn]].forEach(function (L) { var lift = Math.max(0, L[1]) * 2; R(x, L[0] + L[1] * 2, legTop, 3, by - legTop - lift, dark); R(x, L[0] + L[1] * 2, by - 1 - lift, 4, 1, shade(dark, -0.3)); });
-        var hx = cx + bl * 0.95, hy = bodyY - bh * 0.6 + Math.round(cs);
-        E(x, hx, hy, W * 0.15, Hh * 0.15, base); E(x, hx + W * 0.1, hy + 2, W * 0.08, Hh * 0.07, light);
-        R(x, hx - 2, hy - Hh * 0.16 - 2, 2, 3, dark); if (r() < 0.6) { R(x, hx - 4, hy - Hh * 0.18, 2, 4, light); R(x, hx + 1, hy - Hh * 0.2, 2, 4, light); }
-        eye(hx + 2, hy - 1, false); break;
-      }
-      case 'bug': { // tripod gait, antennae twitch
-        var by2 = by - Hh * 0.38 + bob * 0.5;
-        for (var i = 0; i < 6; i++) { var lx = cx - W * 0.28 + (i % 3) * W * 0.28, ph2 = (i % 2 ? sn : -sn) * 2, far = i >= 3; R(x, lx + ph2, by2, 2, by - by2 - (ph2 > 0 ? 1 : 0), far ? lo : dark); }
-        E(x, cx - W * 0.22, by2, W * 0.2, Hh * 0.17, lo); E(x, cx + W * 0.05, by2 - 1, W * 0.22, Hh * 0.2, base); E(x, cx + W * 0.05, by2 - Hh * 0.12, W * 0.16, Hh * 0.07, hi);
-        E(x, cx + W * 0.3, by2 - 1, W * 0.1, Hh * 0.12, base); eye(cx + W * 0.33, by2 - 2, false);
-        R(x, cx + W * 0.32, by2 - Hh * 0.3 + bob, 1, Hh * 0.16, dark); R(x, cx + W * 0.36 + cs, by2 - Hh * 0.34, 1, Hh * 0.16, dark); break;
-      }
-      case 'bird': { // 4-phase wing flap, body bobs against it
-        var byb = by - Hh * 0.5 - sn * 2, wy = -sn * Hh * 0.32;
-        x.fillStyle = lo; x.beginPath(); x.moveTo(cx - W * 0.02, byb - 1); x.lineTo(cx - W * 0.36, byb + wy * 0.8 - 2); x.lineTo(cx + W * 0.04, byb + 2); x.fill(); // far wing
-        R(x, cx - W * 0.34, byb, W * 0.14, 2, dark); // tail
-        E(x, cx, byb, W * 0.22, Hh * 0.18, base); E(x, cx + W * 0.02, byb - Hh * 0.08, W * 0.15, Hh * 0.07, hi); E(x, cx + W * 0.02, byb + Hh * 0.1, W * 0.14, Hh * 0.06, light);
-        E(x, cx + W * 0.2, byb - Hh * 0.12, W * 0.1, Hh * 0.1, base); R(x, cx + W * 0.29, byb - Hh * 0.12, 3, 1, '#f0c040'); eye(cx + W * 0.22, byb - Hh * 0.16, false);
-        x.fillStyle = light; x.beginPath(); x.moveTo(cx - W * 0.05, byb - 2); x.lineTo(cx - W * 0.46, byb + wy - 3); x.lineTo(cx - W * 0.3, byb + wy + 1); x.lineTo(cx + W * 0.06, byb + 2); x.fill(); // near wing
-        break;
-      }
-      case 'fish': { // body undulation + tail sweep
-        var byf = by - Hh * 0.45 + bob * 0.5;
-        x.fillStyle = dark; x.beginPath(); x.moveTo(cx - W * 0.3, byf); x.lineTo(cx - W * 0.48, byf - Hh * 0.18 + sn * 3); x.lineTo(cx - W * 0.48, byf + Hh * 0.18 + sn * 3); x.fill();
-        E(x, cx, byf, W * 0.36, Hh * 0.22, base); E(x, cx, byf - Hh * 0.1, W * 0.28, Hh * 0.07, hi); E(x, cx, byf + Hh * 0.12, W * 0.26, Hh * 0.06, light);
-        R(x, cx - W * 0.05, byf - Hh * 0.3 + Math.round(cs), W * 0.18, 2, dark); for (var st2 = 0; st2 < 3; st2++) R(x, cx - W * 0.15 + st2 * W * 0.1, byf - 2, 1, 4, lo);
-        eye(cx + W * 0.22, byf - 2, true); break;
-      }
-      case 'plant': { // stem sways, head snaps
-        var top = cx + sn * 2;
-        x.fillStyle = '#2f6a2a'; for (var t2 = 0; t2 <= 10; t2++) { var tt = t2 / 10; x.fillRect(Math.round(cx + (top - cx) * tt * tt - 1), Math.round(by - Hh * 0.62 * tt), 3, 2); }
-        for (var k = 0; k < 3; k++) E(x, cx + (k - 1) * W * 0.25 + sn * k * 0.6, by - Hh * (0.3 + k * 0.12), W * 0.16, Hh * 0.07, k % 2 ? '#6ab04a' : '#4a8a3a');
-        E(x, top, by - Hh * 0.75 - Math.max(0, cs), W * 0.26, Hh * 0.2, base); E(x, top - 2, by - Hh * 0.82, W * 0.12, Hh * 0.07, hi);
-        R(x, top - W * 0.14, by - Hh * 0.68, W * 0.28, 1 + (cs > 0 ? 1 : 0), '#2a0a0a'); eye(top - 3, by - Hh * 0.8, false); eye(top + 2, by - Hh * 0.8, false); break;
-      }
-      case 'ghost': { // floats, wisps ripple
-        var gy = by - Hh * 0.55 - Math.round(sn * 2);
-        x.globalAlpha = 0.85; E(x, cx, gy, W * 0.32, Hh * 0.36, base); E(x, cx - W * 0.1, gy - Hh * 0.18, W * 0.14, Hh * 0.1, hi);
-        for (var t3 = 0; t3 < 4; t3++) E(x, cx - W * 0.24 + t3 * W * 0.16, gy + Hh * 0.34 + Math.round(Math.sin(ph + t3 * 1.4) * 1.5), W * 0.08, Hh * 0.08, base);
-        x.globalAlpha = 1; R(x, cx - W * 0.12, gy - 2, 2, 3, '#ffffff'); R(x, cx + W * 0.06, gy - 2, 2, 3, '#ffffff'); R(x, cx - W * 0.04, gy + 3, 3, 1 + (sn > 0 ? 1 : 0), '#202040'); break;
-      }
-      case 'golem': case 'titan': { // heavy stomp: weight shifts, arms swing, legs lift in turn
-        var gw = W * 0.7, sh2 = Math.round(sn);
-        R(x, cx - gw * 0.35, by - Hh * 0.3 - Math.max(0, sn) * 2, gw * 0.25, Hh * 0.3, lo); R(x, cx + gw * 0.1, by - Hh * 0.3 - Math.max(0, -sn) * 2, gw * 0.25, Hh * 0.3, dark);
-        R(x, cx - gw / 2 + sh2, by - Hh * 0.75, gw, Hh * 0.47, base); R(x, cx - gw / 2 + sh2, by - Hh * 0.75, gw, 3, hi); R(x, cx - gw / 2 + sh2, by - Hh * 0.32, gw, 2, lo);
-        R(x, cx - gw * 0.1 + sh2, by - Hh * 0.6, 1, Hh * 0.2, lo); R(x, cx + gw * 0.15 + sh2, by - Hh * 0.55, Hh * 0.12, 1, lo); // cracks
-        R(x, cx - gw * 0.3 + sh2, by - Hh * 0.95, gw * 0.6, Hh * 0.22, cls.body === 'titan' ? '#c89a70' : base); R(x, cx - gw * 0.3 + sh2, by - Hh * 0.95, gw * 0.6, 2, hi);
-        R(x, cx - gw * 0.15 + sh2, by - Hh * 0.88, 2, 2, '#ffd040'); R(x, cx + gw * 0.08 + sh2, by - Hh * 0.88, 2, 2, '#ffd040');
-        R(x, cx - gw / 2 - W * 0.12 + sh2, by - Hh * 0.72 + Math.round(sn * 2), W * 0.12, Hh * 0.4, dark); R(x, cx + gw / 2 + sh2, by - Hh * 0.72 - Math.round(sn * 2), W * 0.12, Hh * 0.4, lo); break;
-      }
-      case 'serpent': { // travelling sine wave
-        for (var s2 = 0; s2 < 7; s2++) { var sxp = cx - W * 0.42 + s2 * W * 0.13, syp = by - Hh * 0.25 - Math.sin(s2 * 1.1 - ph) * Hh * 0.12; E(x, sxp, syp, W * 0.1, Hh * 0.12, s2 % 2 ? base : light); R(x, sxp - 1, syp - Hh * 0.08, 2, 1, hi); }
-        var hy2 = by - Hh * 0.45 - Math.sin(7 * 1.1 - ph) * Hh * 0.06;
-        E(x, cx + W * 0.42, hy2, W * 0.12, Hh * 0.14, base); R(x, cx + W * 0.46, hy2 - 2, 2, 2, '#ff3030'); if (sn > 0) R(x, cx + W * 0.53, hy2 + 1, 3, 1, '#ff6080');
-        if (/히드라|다두사/.test(cls.name || '')) { E(x, cx + W * 0.3, by - Hh * 0.7 + bob, W * 0.1, Hh * 0.12, base); E(x, cx + W * 0.15, by - Hh * 0.62 - bob, W * 0.1, Hh * 0.12, base); } break;
-      }
-      case 'boss_dragon': { // big wing beat, tail sway, breathing
-        var wy2 = -sn * Hh * 0.25;
-        x.fillStyle = lo; x.beginPath(); x.moveTo(cx - W * 0.02, by - Hh * 0.52); x.lineTo(cx - W * 0.22, by - Hh * 0.92 + wy2); x.lineTo(cx + W * 0.12, by - Hh * 0.56); x.fill();
-        R(x, cx - W * 0.48, by - Hh * 0.38 + Math.round(sn * 2), W * 0.18, 3, base); // tail
-        R(x, cx - W * 0.2, by - Hh * 0.22, 4, Hh * 0.22, lo); R(x, cx + W * 0.15, by - Hh * 0.22, 4, Hh * 0.22, dark);
-        E(x, cx, by - Hh * 0.4 - bob * 0.5, W * 0.32, Hh * 0.2, base); E(x, cx, by - Hh * 0.47, W * 0.25, Hh * 0.07, hi); E(x, cx, by - Hh * 0.33, W * 0.24, Hh * 0.06, light);
-        E(x, cx + W * 0.32, by - Hh * 0.65 - bob, W * 0.13, Hh * 0.12, base); R(x, cx + W * 0.4, by - Hh * 0.68 - bob, 3, 2, '#ffd040');
-        x.fillStyle = dark; x.beginPath(); x.moveTo(cx - W * 0.05, by - Hh * 0.5); x.lineTo(cx - W * 0.32, by - Hh * 0.98 + wy2); x.lineTo(cx - W * 0.1, by - Hh * 0.85 + wy2); x.lineTo(cx + W * 0.15, by - Hh * 0.55); x.fill(); break;
-      }
-      case 'kraken': { // tentacles wave out of phase
-        for (var q = 0; q < 6; q++) { var txp = cx - W * 0.35 + q * W * 0.14, wav = Math.sin(ph + q * 1.1); x.fillStyle = q % 2 ? base : dark; for (var tq = 0; tq < 8; tq++) x.fillRect(Math.round(txp + Math.sin(ph + q + tq * 0.5) * 2 * (tq / 8)), Math.round(by - Hh * 0.38 + tq * Hh * 0.045 + wav), 3, 2); }
-        E(x, cx, by - Hh * 0.6 - bob, W * 0.3, Hh * 0.3, base); E(x, cx - W * 0.08, by - Hh * 0.72 - bob, W * 0.14, Hh * 0.1, hi);
-        R(x, cx - W * 0.1, by - Hh * 0.62 - bob, 3, 3, '#ffff60'); R(x, cx + W * 0.06, by - Hh * 0.62 - bob, 3, 3, '#ffff60'); break;
-      }
-      case 'core': { // pulsing orb, orbiting ring
-        var pr = W * 0.28 + sn;
-        E(x, cx, by - Hh * 0.5, pr, pr * Hh / W, base); E(x, cx - W * 0.06, by - Hh * 0.56, W * 0.1, Hh * 0.1, light); R(x, cx - W * 0.08, by - Hh * 0.6, 2, 1, '#ffffff');
-        x.strokeStyle = light; x.lineWidth = 1; x.beginPath(); x.ellipse(cx, by - Hh * 0.5, W * 0.45, Hh * 0.12, ph * 0.5, 0, Math.PI * 2); x.stroke(); break;
-      }
-      default: { // humanoid / undead: rig walk cycle scaled to the monster's size
-        var hl = { skin: cls.body === 'undead' ? '#d8d0c0' : '#c89a70', hair: dark, cloth: base, cloth2: dark, weapon: r() < 0.5 ? 'sword' : 'axe' };
-        if (cls.body !== 'undead' && r() < 0.4) hl.hood = dark; if (cls.body === 'undead') hl.boot = '#5a5050';
-        var hs = O.rig.frame(hl, 'walk', frame * 3), RG = O.rig, sc = Hh * SC / 44, re = x.__real;
-        re.imageSmoothingEnabled = false;
-        re.drawImage(hs, 0, 0, RG.CW, RG.CH, Math.round(cx * SC - RG.FX * sc), Math.round(by * SC - RG.FY * sc), Math.round(RG.CW * sc), Math.round(RG.CH * sc));
-        return (cache[key] = snap(c));
-      }
-    }
-    if (grade >= 4) { var re2 = x.__real; re2.globalCompositeOperation = 'source-atop'; re2.fillStyle = 'rgba(255,220,120,0.18)'; re2.fillRect(0, 0, c.width, c.height); re2.globalCompositeOperation = 'source-over'; } // tint the body only
-    return (cache[key] = snap(outline(rimLight(c))));
-  }
-
   // the colour of the ground of each theme: footstep dust is mixed from it (pixelfx/pfx.js)
   var THEME = {}; 'plains#3f804c forest#2c6440 snow#d6dee7 desert#b98a68 swamp#2c6440 volcano#5a3a30 coast#b98a68 mountain#56657e cave#6a6058 crystal#8a6ab0 dwarf#8a7a6a necro#5a5a5a abyss#2a4a6a inferno#6a2a1a void#3a1a4a sky#b0bccb cloud#b0bccb wind#8d9bb0 city#d6dee7 storm#7a7a8a coral#e8a8a0 seacity#c8d8e0 seaforest#3a8a6a seamount#4a5a6a deep#1a2a3a'.split(' ').forEach(function (s) { s = s.split('#'); THEME[s[0]] = { top: '#' + s[1] }; });
   function mix(a, b, t) { var A = rgb(a), B = rgb(b); return hex(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t); }
@@ -565,7 +438,7 @@ O.sprites = O.part('O.sprites=', function () {
     return c;
   }
 
-  return { iconV: function () { return art.v; }, PEOPLE: { skin: SKIN, hair: HAIR }, PX: PX, SC: SC, rimLight: rimLight, sctx: sctx, lookFor: lookFor, jobLook: jobLook, npcLook: npcLook, avatarSprite: avatarSprite, silhouette: silhouette, sceneRim: sceneRim, realmOf: realmOf, monster: monster, snap: snap, itemIcon: itemIcon,
+  return { iconV: function () { return art.v; }, PEOPLE: { skin: SKIN, hair: HAIR }, PX: PX, SC: SC, sctx: sctx, lookFor: lookFor, jobLook: jobLook, npcLook: npcLook, avatarSprite: avatarSprite, silhouette: silhouette, sceneRim: sceneRim, realmOf: realmOf, snap: snap, itemIcon: itemIcon,
     glow: glow, vignette: vignette, portal: portal, rgba: rgba,
     THEME: THEME, shade: shade, FAM_COLOR: FAM_COLOR, canvas: canvas, outline: outline, rgb: rgb, hex: hex, near: near };
 });

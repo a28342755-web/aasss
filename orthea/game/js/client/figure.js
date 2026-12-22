@@ -17,7 +17,7 @@ O.figure = O.part('O.figure=', function () {
   function tube(a, b, w0, w1, M) { K.tube(null, big(a), big(b), w0 * Z, w1 * Z, M); }
   function strip(a, b, w0, w1, M) { K.tube(null, big(a), big(b), w0 * Z, w1 * Z, M, null, 0, 0, true); } // a tube cut square at both ends
   function chain(q, w0, w1, M) { var n = q.length - 1; for (var i = 0; i < n; i++) tube(q[i], q[i + 1], w0 + (w1 - w0) * i / n, w0 + (w1 - w0) * (i + 1) / n, M); }
-  function ball(q, rx, ry, M, cut) { K.blob(null, q[0] * Z, q[1] * Z, rx * Z, ry * Z, M, null, 0, cut); }
+  function ball(q, rx, ry, M, cut) { K.blob(null, q[0] * Z, q[1] * Z, rx * Z, ry * Z, M, cut); }
   function slab(q, rx, ry, M, ang) { K.box(null, big(q), rx * Z, ry * Z, ang || 0, M); }
   function panel(q, col) { var f = []; q.forEach(function (a) { f.push(a[0] * Z, a[1] * Z); }); K.poly(null, f, col); }
   function dot(q, col, w, h) { if (Z === 1) return K.rc(null, q[0], q[1], w || 1, h || 1, col); var x = Math.round(q[0]), y = Math.round(q[1]), X = Math.round(x * Z), Y = Math.round(y * Z); K.rc(null, X, Y, Math.round((x + (w || 1)) * Z) - X, Math.round((y + (h || 1)) * Z) - Y, col); } // edges on one grid, so dots that touched still touch

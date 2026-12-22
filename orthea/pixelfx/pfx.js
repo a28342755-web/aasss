@@ -261,11 +261,11 @@ function hit(f, crit) {
   else play(hitSpark, f.x, f.y, magic ? { ...o, palette: PAL.arcane } : o, { al, glow: [magic ? "#9a48ec" : "#ffb35c", 60] });
   return true;
 }
-/** Death: the monster's own pixels come apart, burn or shatter by what it was suffering from. */
+/** Death: the monster, thrown back by the last blow, comes apart pixel by pixel, burns or shatters by what it was suffering from. */
 function kill(f) {
   diedAt = G.t; if (G.t - (fallen.get(f.id) ?? -9) < 1) return true; // already falling apart
   fallen.set(f.id, G.t);
-  const spr = f.spr, flip = f.face < 0, actor = actorOf(spr, spr.width >> 1, spr.height - 3 - (spr.low || 0)), k = f.kinds || [], x = f.x, y = f.y, c = hueOf(actor), crowd = live.filter((e) => e.body).length >= (few ? 1 : 4);
+  const spr = (f.cls && O.bake.get(f.cls, f.H, "hurt", 0, f.g, f.night)) || f.spr, flip = f.face < 0, actor = actorOf(spr, spr.width >> 1, spr.height - 3 - (spr.low || 0)), k = f.kinds || [], x = f.x, y = f.y, c = hueOf(actor), crowd = live.filter((e) => e.body).length >= (few ? 1 : 4);
   const o = { actor, flip }, dir = (f.push || (ST.me.x > x ? -1 : 1)) * (flip ? -1 : 1);
   if (f.boss) { play(smallExplosion, x, y, {}, { end: 2.4, glow: ["#ff9a3c", 200] }); play(wave, x, y, { r: 150 }, {}); }
   const slime = /slime/.test((f.cls || {}).body);
@@ -389,7 +389,7 @@ function soil(x, y, col) {
 function dust(x, y, n, col) {
   const palette = soil(x, y, col), me = G.me || {}, v = me.vx || 0, dir = me.dashTime > 0 ? -me.facing : 0;
   if (n >= 10) play(heavyLanding, x, y, { actor: NOBODY, stone: palette[1] }, { lit: true, rate: 1.4 });
-  play(puff, x, y, { palette, n: n >= 10 ? 9 : n === 1 ? 2 : n + 1, push: dir || (n === 1 ? -Math.sign(v) || 0 : n === 5 ? -me.facing || 0 : 0), spread: n >= 10 ? 90 : n === 1 ? 30 : n >= 5 ? 80 : 52, size: n >= 10 ? 5 : n === 1 ? 2.2 : 3.6, grit: Math.min(6, n) }, { lit: true });
+  play(puff, x, y, { palette, n: n >= 10 ? 9 : n < 3 ? 2 : n + 1, push: dir || (n === 1 ? -Math.sign(v) || 0 : n === 5 ? -me.facing || 0 : 0), spread: n >= 10 ? 90 : n < 3 ? 30 : n >= 5 ? 80 : 52, size: n >= 10 ? 5 : n < 3 ? 2.2 : 3.6, grit: Math.min(6, n) }, { lit: true });
   return true;
 }
 function blink(x0, x1, y, id) { const b = person(id || G.char.id); if (!b) return false; play(blinkOut, x0, y, b, { skip: 0.28, rate: 2.2, glow: ["#9a48ec", 70] }); play(blinkIn, x1, y, b, { skip: 0.3, rate: 2.2, glow: ["#9a48ec", 70] }); return true; }
