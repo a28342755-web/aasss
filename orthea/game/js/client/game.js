@@ -32,21 +32,19 @@ O.game = (function () {
   }
   function title() {
     G.running = false;
-    var url = '', code = '', q = /[?&]room=([A-Za-z2-9]{5})/.exec(location.search); // an invite link joins straight away
-    var site = O.siteServer, saved = session(); // site: this page's own server (Cloudflare build), where an account follows the player to any browser
+    var site = O.siteServer, saved = session(); // site: this page's own server (Cloudflare build), where everyone meets and an account follows the player to any browser
+    var url = '', code = '', q = !site && /[?&]room=([A-Za-z2-9]{5})/.exec(location.search); // an invite link joins straight away; rooms are only for builds without a server of their own
     try { url = localStorage.getItem('orthea.server') || ''; code = localStorage.getItem('orthea.lastRoom') || ''; } catch (e) { /* no storage */ }
     document.getElementById('title').className = 'open';
     document.getElementById('title').innerHTML = '<div class="tbox"><img class="logo" alt="오르테아" src="' + O.UIART.art.logo + '">' +
       (site ? '<div class="login"><div class="line"><input id="aid" maxlength="16" placeholder="아이디" autocomplete="username" value="' + (saved.id || '') + '"></div>' +
         '<div class="line"><input id="apw" type="password" maxlength="64" placeholder="' + (saved.token ? '비밀번호 (이어서 하려면 비워 두세요)' : '비밀번호') + '" autocomplete="current-password"><button class="btn" id="b-pw" aria-label="비밀번호 보기">보기</button></div>' +
         '<div class="line"><button class="btn big" id="b-login">로그인</button><button class="btn" id="b-signup">새 계정 만들기</button></div></div>' : '') +
-      '<div class="menu"><button id="b-off">혼자 하기</button><button id="b-host">방 만들기</button></div>' +
-      (site ? '' : '<div class="login"><div class="line"><input id="code" maxlength="5" placeholder="친구의 방 코드" value="' + code + '"><button class="btn" id="b-join">방 참가</button></div>' + // the site is https, so friends join a room by its invite link; builds without a link (APK) still need the code box
+      '<div class="menu"><button id="b-off">혼자 하기</button>' + (site ? '' : '<button id="b-host">방 만들기</button>') + '</div>' +
+      (site ? '' : '<div class="login"><div class="line"><input id="code" maxlength="5" placeholder="친구의 방 코드" value="' + code + '"><button class="btn" id="b-join">방 참가</button></div>' +
         '<div class="line"><input id="srv" placeholder="ws://서버주소:8080" value="' + url + '"><button class="btn" id="b-on">서버 접속</button></div></div>') +
-      '<p id="tmsg"></p><p class="hint">' + (site ? '로그인하면 어느 기기에서든 이어서 할 수 있어요.<br>방을 만들면 초대 링크로 친구를 부를 수 있어요.' : '방을 만들면 다섯 글자 코드로 친구를 부를 수 있어요.') + '</p></div>';
+      '<p id="tmsg"></p><p class="hint">' + (site ? '로그인하면 모두 같은 세상에서 만나요.<br>어느 기기에서든 이어서 할 수 있어요.<br>혼자 하기는 이 기기에만 저장돼요.' : '방을 만들면 다섯 글자 코드로 친구를 부를 수 있어요.') + '</p></div>';
     document.getElementById('b-off').onclick = function () { connect(new O.net.Local()); };
-    document.getElementById('b-host').onclick = function () { var net = new O.net.Local(); connect(net); net.host(roomState); };
-    if (!site) document.getElementById('b-join').onclick = function () { join(document.getElementById('code').value); };
     if (site) {
       document.getElementById('b-login').onclick = function () { login(false); };
       document.getElementById('b-signup').onclick = function () { login(true); };
@@ -55,12 +53,16 @@ O.game = (function () {
         var i = document.getElementById('apw'), show = i.type === 'password';
         i.type = show ? 'text' : 'password'; this.textContent = show ? '숨기기' : '보기'; this.setAttribute('aria-label', show ? '비밀번호 숨기기' : '비밀번호 보기');
       };
-    } else document.getElementById('b-on').onclick = function () {
-      var u = document.getElementById('srv').value.trim(), net; if (!u) return;
-      try { localStorage.setItem('orthea.server', u); } catch (e) { /* no storage */ }
-      try { net = new O.net.Remote(u, function (s) { if (G.net === net && (s === 'close' || s === 'error')) note('서버 연결 ' + (s === 'close' ? '종료' : '오류'), 'bad'); }); } catch (e) { return note('주소 형식: ws://서버주소:8080', 'bad'); }
-      connect(net);
-    };
+    } else {
+      document.getElementById('b-host').onclick = function () { var net = new O.net.Local(); connect(net); net.host(roomState); };
+      document.getElementById('b-join').onclick = function () { join(document.getElementById('code').value); };
+      document.getElementById('b-on').onclick = function () {
+        var u = document.getElementById('srv').value.trim(), net; if (!u) return;
+        try { localStorage.setItem('orthea.server', u); } catch (e) { /* no storage */ }
+        try { net = new O.net.Remote(u, function (s) { if (G.net === net && (s === 'close' || s === 'error')) note('서버 연결 ' + (s === 'close' ? '종료' : '오류'), 'bad'); }); } catch (e) { return note('주소 형식: ws://서버주소:8080', 'bad'); }
+        connect(net);
+      };
+    }
     if (q && !title.invited) { title.invited = true; join(q[1]); }
     else if (site && saved.token && !title.resumed) { title.resumed = true; account({ op: 'resume', token: saved.token }); } // remembered login, once per page load so 뒤로 still reaches this screen
   }
