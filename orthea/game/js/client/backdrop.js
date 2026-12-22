@@ -8,7 +8,7 @@ var O = globalThis.O || (globalThis.O = {});
 O.backdrop = (function () {
   var K = O.scenery, S = O.sprites, VW = 720, VH = 405, GL = 285, PI2 = Math.PI * 2;
   var sin = Math.sin, cos = Math.cos, abs = Math.abs, min = Math.min, max = Math.max, fl = Math.floor, rd = Math.round, sqrt = Math.sqrt;
-  var cur = null, next = null, E = null, want = null, asked = '', job = 0, worker = null, steps = [], prop = {}, skyCv = null, skyKey = '', cx = null, bolt = { at: 6, t0: -9 }, motes = [], embers = [], put = null;
+  var cur = null, next = null, E = null, want = null, asked = '', job = 0, worker = null, steps = [], prop = {}, skyCv = null, skyKey = '', cx = null, bolt = { at: 6, t0: -9 }, motes = [], put = null;
 
   // ---------------- painting: this function runs in the worker (as source text), or here when there is none ----------------
   function studio(K, U, send) {
@@ -24,7 +24,7 @@ O.backdrop = (function () {
     }
     function paint(q, s, i) { // part i of a scene in the light q.E; the near strips stand in the shade
       var Y = s.parts[i], e = q.E, j, d;
-      if (i >= s.parts.length - 2) { d = {}; for (j in e) d[j] = e[j]; d.amb = e.amb.map(function (v) { return v * 0.34; }); d.sun = e.sun.map(function (v) { return v * 0.36; }); d.lamp = 0; e = d; }
+      if (i >= s.parts.length - 2) { d = {}; for (j in e) d[j] = e[j]; j = /cloud|sky|city/.test(s.climate) ? 0.6 : 0.35; d.amb = e.amb.map(function (v) { return v * j; }); d.sun = e.sun.map(function (v) { return v * j; }); d.lamp = 0; e = d; }
       send({ job: q.job, i: i, meta: i ? 0 : s.meta, w: Y.w, h: Y.h, px: K.colour(Y, e, new Uint32Array(Y.w * Y.h)).buffer });
     }
     function earth(q, k) { // the ground of a map, or what stands on it ('dress'), in plain daylight: the light map of the world tints both
@@ -60,12 +60,12 @@ O.backdrop = (function () {
     var s = next || cur; if (!s) return;
     var Y = s.parts[m.i], c = Y.cv; if (!c) { c = Y.cv = document.createElement('canvas'); c.width = m.w; c.height = m.h; }
     c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(m.px), m.w, m.h), 0, 0);
-    if (next && m.i === s.parts.length - 1) { cur = next; next = null; motes = []; embers = []; }
+    if (next && m.i === s.parts.length - 1) { cur = next; next = null; motes = []; }
   }
   var CLIM = { plains: 'open', forest: 'wood', mountain: 'alp', seaforest: 'seawood' };
   function open(sub, near, stage) { // enter a place; stage(part, picture) takes the ground and the props of its map. The places next to it are painted ahead
     if (worker === null) start();
-    if (want !== sub.id || stage) { if (want !== sub.id) { cur = null; next = null; prop = {}; } asked = ''; job++; want = sub.id; put = stage || null; } // job++: a late picture of the last place must not land on this one
+    if (want !== sub.id || stage) { if (want !== sub.id) { cur = null; prop = {}; } next = null; asked = ''; job++; want = sub.id; put = stage || null; } // job++: a late picture of the last visit must not land on this one, so a half painted one starts again
     steps.near = near || [];
   }
 
@@ -98,7 +98,6 @@ O.backdrop = (function () {
     var a = Math.pow(max(0, 1 - (d - R0) / (R0 * 2)), 2.4) * 0.55; return S.rgb(body).concat(a); }); }
   function heavens(st, camx, under) {
     var c = st.clock || {}, ph = c.phase || 'day', p = c.phaseProgress === undefined ? 0.5 : c.phaseProgress, t = st.time, i, x, y, dk = E.dark, b;
-    if (c.eclipse && c.eclipse.active && !cur.dug) { b = ball(24, '#c01a14', '#300808'); halo('#ff3020', 96, 250, 74, 0.8); cx.drawImage(b, 250 - 72, 74 - 72); return; }
     if (under) return;
     if (dk > 0.15) {
       b = dots('milky', VW, 250, function (x, y) { var u = (x * 0.42 + y) / 250 - 1.0, n = hash(x >> 3, y >> 2) * 0.4 + hash(x >> 5, y >> 4) * 0.6, a = max(0, 1 - abs(u + (n - 0.5) * 0.5) * 3.4) * 0.17 * (0.4 + n); return [150 + n * 60, 160 + n * 30, 230, a]; });
@@ -107,6 +106,11 @@ O.backdrop = (function () {
     }
     if (cur && cur.aurora && dk > 0.4) aurora(t, dk);
     if (/volcano|storm/.test(cur.climate)) return; // nothing shines through ash or thunderheads
+    if (c.meteor && c.meteor.active) for (i = 0; i < 7; i++) { // a shower of falling stars
+      var per = 1.2 + hash(i, 21) * 1.8, n = t / per + hash(i, 22), k = i + fl(n) * 11, u = (n - fl(n)) / 0.36, len = 24 + hash(k, 25) * 34, d; if (u >= 1) continue;
+      for (var q = 0; q < len; q += 2) { d = u * 150 - q; if (d < 0) break; cx.globalAlpha = (1 - q / len) * sin(u * 3.14); cx.fillStyle = q < 6 ? '#ffffff' : '#bcd8ff'; cx.fillRect(rd(60 + hash(k, 23) * VW - d * 0.87), rd(4 + hash(k, 24) * 100 + d * 0.5), 2, q ? 1 : 2); } cx.globalAlpha = 1;
+    }
+    if (c.eclipse && c.eclipse.active) { b = ball(24, '#c01a14', '#300808'); halo('#ff3020', 96, 250, 74, 0.8); cx.drawImage(b, 250 - 72, 74 - 72); return; }
     if (ph !== 'night') { y = ph === 'day' ? 66 : ph === 'dawn' ? 250 - 184 * sqrt(p) : 66 + 190 * p * p; b = ph === 'day' ? ball(13, '#fff8dc', '#ffeeb0') : ball(17, '#ffe2a0', '#ff9a5a'); halo(ph === 'day' ? '#fff0c0' : '#ff9a50', ph === 'day' ? 84 : 130, 250, y, (1 - dk) * (ph === 'day' ? 0.5 : 0.8)); if (dk < 0.96) { cx.globalAlpha = min(1, 2.2 - dk * 2.2); cx.drawImage(b, rd(250 - b.width / 2), rd(y - b.height / 2)); cx.globalAlpha = 1; } }
     if (dk > 0.5) { y = ph === 'night' ? 70 : 70 + 90 * (1 - dk) * 2; b = ball(20, '#eef3f8', '#9fb0cc', [[-0.3, -0.2, 0.26], [0.34, 0.28, 0.2], [0.12, -0.5, 0.13], [-0.2, 0.46, 0.14], [0.5, -0.22, 0.1]]); halo('#9fc0ff', 120, 262, y, 0.55 * (dk - 0.5) * 2); cx.globalAlpha = min(1, (dk - 0.5) * 3); cx.drawImage(b, rd(262 - b.width / 2), rd(y - b.height / 2)); cx.globalAlpha = 1; }
   }
@@ -225,14 +229,14 @@ O.backdrop = (function () {
     if (!E || E.key !== e.key) E = e; if (want && !next && asked !== want + E.key) ask(want);
     if (worker && cur && !next && !put && cur.id === want && steps.near.length) { e = steps.near.shift(); worker.postMessage({ id: e, map: lay(e) }); } if (!worker && steps.list && steps.list.length) steps.list.shift()();
     sky(); cx.drawImage(skyCv, 0, 0); if (!cur) return;
-    cur.dug = sub.realm === 'katabra'; cur.storm = clim === 'storm'; heavens(st, camx, under); if (!under) { drift(st, camx); if (!lite) flock(st, camx); }
+    cur.storm = clim === 'storm'; heavens(st, camx, under); if (!under) { drift(st, camx); if (!lite) flock(st, camx); }
     for (i = 0; i < cur.layers.length; i++) { Y = cur.layers[i]; var x0 = -rd(camx * Y.par) % Y.w, y0 = rd((hor - GL) * Y.v) - Y.oy; layer(Y, x0, y0, cur.heat && i && i < 3 && !lite, t); acts(Y, x0, y0, t, lite); if (!i && cur.bolt) thunder(st, o.calm); if (i === 1 && cur.rain && !lite) rain(st); if (i === 2 && cur.fog && o.mist) o.mist(y0 + Y.oy + 240); }
     if (cur.shafts) shafts(st, camx); if (cur.surface && !lite) ripples(st); if (cur.motes && !lite) dust(st, camx); if (cur.embers && !lite) sparks(st, camx);
     if (cur.t0 === -1) cur.t0 = t; var fade = 1 - (t - cur.t0) / 0.5; if (fade > 0 && fade <= 1) { cx.globalAlpha = fade; cx.drawImage(skyCv, 0, 0); cx.globalAlpha = 1; }
   }
   function front(c, camx, hor) { // the near strips, drawn over the world
     if (!cur) return; cx = c; var a = cur.edges[0], b = cur.edges[1]; if (!a.cv || !b.cv) return;
-    layer(a, -rd(camx * a.par) % a.w, 0); layer(b, -rd(camx * b.par) % b.w, rd(VH - b.h + 4 + (hor - GL) * 1.2));
+    layer(a, -rd(camx * a.par) % a.w, 0); layer(b, -rd(camx * b.par) % b.w, rd(VH - b.h + max(0, 4 + (hor - GL) * 1.2)));
   }
   function live(c, act, camx, camy, t, lite) { // what moves among the props of the world: drawn in daylight, for the light map comes after it
     if (!E) return; var c0 = cx, e0 = E; cx = c; E = K.DAY; acts({ w: 1e9, act: act, haze: 0, oy: 0 }, -camx, -camy, t, lite); cx = c0; E = e0;

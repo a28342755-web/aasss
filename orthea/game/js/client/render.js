@@ -68,7 +68,8 @@ O.render = (function () {
     O.backdrop.open(map.sub, map.portals.map(function (p) { return p.to; }), function (m, img) {
       if (m.k === 'ground') t.putImageData(img, 0, 0); else { var c = document.createElement('canvas'); c.width = m.w; c.height = m.h; c.getContext('2d').putImageData(img, 0, 0); t.globalCompositeOperation = 'destination-over'; t.drawImage(c, 0, -m.oy); }
       stage[m.k] = m.act; moving = (stage.ground || []).concat(stage.dress || []);
-      emitters = moving.filter(function (a) { return a.t === 'glow' || a.t === 'fire'; }).map(function (a) { var D = K.MAT[a.m || 'fire']; return { x: a.x / PX, y: a.y / PX, c: D.e || D.n || D.c, n: D.n, r: (a.r || 34 * (a.s || 1)) / PX }; });
+      emitters = moving.filter(function (a) { return a.t === 'glow' || a.t === 'fire'; }).map(function (a) { return { x: a.x / PX, y: a.y / PX, c: hueOf(a.m || 'fire'), n: K.MAT[a.m || 'fire'].n, f: a.t === 'fire', r: (a.r || 34 * (a.s || 1)) / PX }; });
+      emitters = emitters.reduce(function (A, e) { if (!A.some(function (o) { return o.c === e.c && Math.abs(o.x - e.x) < 1 && Math.abs(o.y - e.y) < 1; })) A.push(e); return A; }, []); // one light for a cluster of candles
       moving = moving.filter(function (a) { return a.t !== 'glow'; });
     });
     fogTex = fogTexture(theme);
@@ -208,8 +209,8 @@ O.render = (function () {
     var a = ambient(st); if (!a) return 0;
     lx.globalCompositeOperation = 'source-over'; lx.globalAlpha = 1; lx.fillStyle = 'rgb(' + a.join(',') + ')'; lx.fillRect(0, 0, VW, VH);
     lx.globalCompositeOperation = 'lighter';
-    var dark = 1 - (a[0] + a[1] + a[2]) / 765, pr = (st.vision && st.vision > 0 ? st.vision : 7.5) * PX;
-    L('#ffe2c0', pr, sx(st.me.x), sy(st.me.y) - 20, 0.9); L('#ffffff', pr * 0.45, sx(st.me.x), sy(st.me.y) - 20, 0.5);
+    var dark = 1 - (a[0] + a[1] + a[2]) / 765, pr = (st.vision && st.vision > 0 ? st.vision : 7.5) * PX, pale = /snow|cloud|city/.test(mapRef.sub.theme) ? 0.55 : 1; // white ground throws the lamp back: a weaker one keeps its shading
+    L('#ffe2c0', pr, sx(st.me.x), sy(st.me.y) - 20, 0.9 * pale); L('#ffffff', pr * 0.45, sx(st.me.x), sy(st.me.y) - 20, 0.5 * pale);
     (st.avatars || []).forEach(function (o) { L('#ffe2c0', 4 * PX, sx(o.x), sy(o.y) - 20, 0.6); });
     camps(function (s, x, y) { L('#ff9a40', 150 * (1 + Math.sin(st.time * 11 + s.x) * 0.06), x, y - 12); });
     mapRef.portals.forEach(function (p, i) { if (p.secret && !(st.secretOk || [])[i]) return; L(PORTAL_COL[portalKind(p)], 100, sx(p.x), sy(p.y) - 24, 0.7); });
@@ -235,7 +236,7 @@ O.render = (function () {
     mapRef.portals.forEach(function (p, i) { if (p.secret && !(st.secretOk || [])[i]) return; G(PORTAL_COL[portalKind(p)], 30 + Math.round(Math.sin(st.time * 3) * 3), sx(p.x), sy(p.y) - 24); });
     (st.zones || []).forEach(function (z) { G(EL_COL[z.el] || '#a0c0ff', Math.min(70, z.r * PX * 0.7), sx(z.x), sy(z.y) - 6); });
     cx.globalAlpha *= 0.5; nodeGlow(st, function (a, x, y) { G(hueOf(a.m), a.r * 0.6 + Math.sin(st.time * 3 + x) * 2, x, y); });
-    emitters.forEach(function (e) { if (!e.n || O.backdrop.light.lamp > 0.3) G(e.c, e.r * PX * 0.6 + Math.sin(st.time * 3 + e.x) * 2, sx(e.x), sy(e.y)); });
+    emitters.forEach(function (e) { if (!e.f && (!e.n || O.backdrop.light.lamp > 0.3)) G(e.c, e.r * PX * 0.6 + Math.sin(st.time * 3 + e.x) * 2, sx(e.x), sy(e.y)); });
     cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over'; cx.fillStyle = '#fffbe0';
     (st.nodes || []).forEach(function (n) { // a glint now and then: this can be gathered
       var u = st.time * 0.6 + n.x * 0.37, k = Math.floor(u), x = sx(n.x) + Math.round(Math.sin(k * 7 + n.x) * 14), y = sy(n.y) - 9 - Math.round(Math.abs(Math.sin(k * 5 + n.x * 3)) * 18); u -= k;
@@ -256,8 +257,8 @@ O.render = (function () {
     // a light finish only: the scenes and the light map already carry the colours of the place and the hour
     var G = { lift: [0.0, 0.005, 0.015], gain: [1.03, 1.0, 0.97], gam: [1.05, 1.04, 1.0], sat: 1.02, con: 1.1, bloom: 0.75, th: 0.64, vig: 0.42, grain: 0.012, tint: [1, 1, 1] };
     function set(o) { for (var k in o) G[k] = o[k]; }
-    if (sub.realm === 'katabra') set({ lift: [0.012, 0.0, 0.025], gain: [1.0, 0.98, 1.03], sat: 1.05, bloom: 0.9 });
-    else if (sub.realm === 'thalassia') set({ lift: [0.0, 0.01, 0.025], gain: [0.95, 1.01, 1.05], con: 1.06, bloom: 0.9 });
+    if (sub.realm === 'katabra') set({ lift: [0.012, 0.0, 0.025], gain: [1.0, 0.98, 1.03], sat: 1.05, th: 0.7 });
+    else if (sub.realm === 'thalassia') set({ lift: [0.0, 0.01, 0.025], gain: [0.95, 1.01, 1.05], con: 1.06, th: 0.72 });
     else if (sub.realm === 'aerion') set({ gain: [1.01, 1.01, 1.03], sat: 1.05 });
     if (/volcano|inferno/.test(th)) set({ lift: [0.02, 0.0, 0.0], gain: [1.05, 0.98, 0.93], bloom: 0.9 });
     if (st.daylight > 0.5 && sub.realm !== 'katabra' && sub.realm !== 'thalassia') set({ th: 0.82, bloom: 0.45 });
