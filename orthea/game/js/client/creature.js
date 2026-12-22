@@ -9,7 +9,7 @@ var O = globalThis.O || (globalThis.O = {});
 O.creature = O.part('O.creature=', function () {
   var cache = {}, cachePx = 0, specs = {}, BLINK = false, EYEH = 0;
   function keep(key, c) { if (O.worker) return c; cachePx += c.width * c.height; if (cachePx > 1.2e7) { cache = {}; cachePx = c.width * c.height; } return (cache[key] = c); } // ~48 MB, frames re-bake on demand
-  var NF = { idle: 10, walk: 12, atk: 9, hurt: 4 };
+  var NF = { idle: 10, walk: 12, atk: 9, hurt: 4, run: 8 };
   function S() { return O.sprites; }
   function R() { return O.rig; }
   function ramp(c) { return CUR && CUR.body === 'person' ? R().ramp(c) : mix8(c); } // people keep the character rig's ramp
@@ -305,11 +305,12 @@ O.creature = O.part('O.creature=', function () {
   }
   // a pointed lock of fur growing out of a mass: same material, so it merges into the clay and breaks the silhouette
   function tuft(x, X, Y, len, ang, w, M) { tube(x, [X, Y], [X + Math.cos(ang) * len, Y + Math.sin(ang) * len], w, 0.6, M); }
-  // where a foot is at gait phase f: planted and sliding back through the stance, lifted and swung forward after it
-  function step(f, base, stride, lift, gy) {
-    f = ((f % 1) + 1) % 1; var duty = 0.58;
+  // where a foot is at gait phase f: planted and sliding back through the stance, lifted and swung forward after it. At a run
+  // it stands for less of the cycle (duty) and reaches out past its stance at both ends of the swing (over)
+  function step(f, base, stride, lift, gy, duty, over) {
+    f = ((f % 1) + 1) % 1; duty = duty || 0.58;
     if (f < duty) return [base + stride * (0.5 - f / duty), gy, 0];
-    var p = (f - duty) / (1 - duty); return [base + stride * (p - 0.5), gy - lift * Math.sin(p * Math.PI), Math.sin(p * Math.PI)];
+    var p = (f - duty) / (1 - duty); return [base + stride * (p - 0.5) - (over || 0) * Math.sin(p * 2 * Math.PI), gy - lift * Math.sin(p * Math.PI), Math.sin(p * Math.PI)];
   }
   // topmost pixel of a mass in a column (local coordinates), for markings that follow the back line
   function topAt(X, mass) { var bx = Math.round(X) + G.ox; if (bx < 0 || bx >= G.w) return null; for (var y = 0; y < G.h; y++) if (G.k[y * G.w + bx] === mass) return y - G.oy; return null; }
@@ -793,8 +794,9 @@ O.creature = O.part('O.creature=', function () {
     if (specs[cls.name]) return specs[cls.name];
     var n = cls.name, el = cls.element, sp = { body: cls.body, el: el, col: cls.palette[0], acc: cls.palette[1], dark: cls.palette[2], eye: EYE[el] || '#ef5a45', seed: cls.seed >>> 0 };
     for (var h = 0; h < HUMAN.length; h++) if (HUMAN[h][0].test(n)) { sp.body = 'rig'; sp.look = HUMAN[h][1]; break; }
+    for (h = 0; h < kit.folk.length; h++) if (kit.folk[h][0].test(n)) { sp.body = 'folk'; sp.make = kit.folk[h][1]; break; }
     var rcol = null, reye = null;
-    if (sp.body !== 'rig') for (var i = 0; i < RULES.length; i++) if (RULES[i][0].test(n)) { sp.body = RULES[i][1]; for (var k in RULES[i][2]) sp[k] = RULES[i][2][k]; rcol = RULES[i][2].col; reye = RULES[i][2].eye; break; }
+    if (sp.body !== 'rig' && sp.body !== 'folk') for (var i = 0; i < RULES.length; i++) if (RULES[i][0].test(n)) { sp.body = RULES[i][1]; for (var k in RULES[i][2]) sp[k] = RULES[i][2][k]; rcol = RULES[i][2].col; reye = RULES[i][2].eye; break; }
     if (sp.body === 'humanoid' || sp.body === 'undead') { sp.body = 'rig'; sp.look = { skin: cls.palette[1], cloth: cls.palette[2], hood: cls.palette[2], weapon: 'dagger', glowEye: sp.eye }; }
     if (sp.body === 'titan') sp.body = 'brute';
     if (el === 'none' && sp.body === 'ghost') { if (!rcol) sp.col = '#8d9bb0'; if (!reye) sp.eye = '#6fe4dc'; }
@@ -1648,7 +1650,7 @@ O.creature = O.part('O.creature=', function () {
     var u = H / 20, gy = H + 1, f = i / n, t = f * 6.283, walk = anim === 'walk', a = atkK(anim, i), M = ramp(P.col), MB = ramp(S().shade(P.col, -0.3)), k;
     var up = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, recoil = anim === 'hurt' ? -a : 0;
     var hop = walk ? Math.max(0, Math.sin(t)) : 0, crouch = walk ? Math.max(0, -Math.sin(t)) * 0.6 : up * 0.5;
-    var tx = W * 0.44 + (walk ? Math.cos(t) * H * 0.04 : 0) - recoil * 2 * u, ty = gy - H * 0.25 - hop * H * 0.22 + crouch * H * 0.04 + recoil * u;
+    var tx = W * 0.44 + (walk ? step(f + 0.5, 0, H * 0.36, 0, 0, 0.5)[0] : 0) - recoil * 2 * u, ty = gy - H * 0.25 - hop * H * 0.22 + crouch * H * 0.04 + recoil * u;
     var tilt = walk ? -hop * 0.25 : -up * 0.12 + hit * 0.08, tc = Math.cos(tilt), ts = Math.sin(tilt);
     function B(dx, dy) { return [tx + dx * tc - dy * ts, ty + dx * ts + dy * tc]; }
     function bb(dx, dy, rx, ry, MM) { var p = B(dx, dy); blob(x, p[0], p[1], rx, ry, MM, null, 1); }
@@ -3346,7 +3348,7 @@ O.creature = O.part('O.creature=', function () {
     if (ty === 'rope' && P.stripe && H > 40) for (k = 3; k < pts.length - 2; k += 2) tube(x, mix(pts[k], pts[k + 1], 0.3), mix(pts[k], pts[k + 1], 0.55), wf(k / 10) * 2.05, wf(k / 10) * 2.05, ramp(P.mark || '#141a26')); // thin dark rings
   }
   function quad(x, P, W, H, anim, i, n) {
-    var K = QK[P.kind] || QK.canid, u = H / 24, gy = H + 1, f = i / n, t = f * 6.283, walk = anim === 'walk', a = atkK(anim, i), nm = P.name || '', k;
+    var K = QK[P.kind] || QK.canid, u = H / 24, gy = H + 1, f = i / n, t = f * 6.283, run = anim === 'run', walk = anim === 'walk' || run, a = atkK(anim, i), nm = P.name || '', k;
     var wind = anim === 'atk' && a < 0 ? -a : 0, hit = a > 0 ? Math.min(1, a) : 0, peak = a > 1, rec = anim === 'hurt' ? -a : 0, sty = K.atk;
     var BL = H * K.bl * (P.blm || 1), BD = H * K.bd * (P.bdm || 1), WH = H * K.wh * (P.whm || 1), hs = H * K.hs * (P.hsm || 1);
     // coats: base, far side in shade, deep (inner ears, lips), pale belly; mane and feathers when the species has them
@@ -3361,7 +3363,8 @@ O.creature = O.part('O.creature=', function () {
     else if (sty === 'rear') { rearUp = wind > 0; pit = -wind * 0.62 + (hit ? 0.08 * hit : 0); dx = -wind * 0.05 * BL + hit * 0.14 * BL; hA = -wind * 0.25 + hit * 0.2; op = wind > 0.6 ? 0.6 : peak ? 0.8 : 0; up = wind; }
     else { dx = -wind * 0.1 * BL + hit * 0.18 * BL; dy = wind * 0.04 * WH; hX = -wind * 0.06 * H + hit * 0.1 * H; hY = wind * 0.03 * H; hA = -wind * 0.15 + hit * 0.1; op = peak || hit > 0.6 ? 1 : wind > 0.6 ? 0.4 : 0; }
     if (rec) { dx -= rec * 0.06 * BL; pit -= rec * 0.06; hA -= rec * 0.35; op = Math.max(op, rec > 0.5 ? 0.45 : 0); }
-    var bob = walk ? Math.abs(Math.cos(t)) * u * 0.7 : anim === 'idle' ? Math.sin(t) * u * 0.3 : 0;
+    if (run) { pit -= 0.1 * Math.cos(t - 1.885); hA += 0.06 * Math.cos(t - 1.885); } // the hind legs throw its front up, the forelegs its rump
+    var bob = run ? -Math.cos(2 * t - 1.257) * H * 0.045 : walk ? Math.abs(Math.cos(t)) * u * 0.7 : anim === 'idle' ? Math.sin(t) * u * 0.3 : 0;
     var bx = W * (K.cx || 0.47) + dx, by = gy - WH + dy - bob, piv = sty === 'rear' && pit < 0 ? [K.hj[0] * BL, K.hj[1] * BD] : [0, BD * 0.5];
     var F = qframe(bx, by, pit, piv[0], piv[1]);
     function B(lx, ly) { return F(lx * BL, ly * BD); }
@@ -3371,6 +3374,7 @@ O.creature = O.part('O.creature=', function () {
     var stride = walk ? BL * (K.stride || 0.34) : 0, lift = sH * 0.3, ps = BD * K.ps, hoofs = K.foot === 'hoof';
     function footF(ph, far, root) {
       var base = root[0] + BL * (far ? -0.05 : 0.07);
+      if (run) return step(f + (far ? 0.6 : 0.5), base, stride, lift * 1.7, gy, 0.3, stride * 0.5); // a gallop: both hind feet, stretched out in the air, both fore, gathered in the air
       if (walk) return step(f + ph, base, stride, lift, gy);
       if (sty === 'pounce' && peak) return [root[0] + f1 * 0.6 + f2 * 0.9 - (far ? 2 * u : 0), root[1] + f2 * 0.55, 1];
       if (sty === 'rear' && wind > 0.2) { var pw = Math.sin(i * 2.1 + (far ? 1.4 : 0)); return [root[0] + f1 * (0.55 + pw * 0.2), root[1] + f2 * (0.55 + pw * 0.15), 1]; }
@@ -3380,6 +3384,7 @@ O.creature = O.part('O.creature=', function () {
     }
     function footH(ph, far, root) {
       var base = root[0] - BL * (far ? -0.02 : 0.08);
+      if (run) return step(f + (far ? 0.1 : 0), base, stride, lift * 1.5, gy, 0.3, stride * 0.5);
       if (walk) return step(f + ph, base, stride, lift * 0.9, gy);
       if (sty === 'pounce' && peak) return [root[0] - h1 * 0.5 - h2 * 0.8, root[1] + h2 * 0.9, 0];
       if (sty === 'pounce' && wind) return [base + BL * 0.04 * wind, gy, 0];
@@ -4309,8 +4314,8 @@ O.creature = O.part('O.creature=', function () {
   };
 
   // ---------------- public ----------------
-  var BODYFIN = { golem: STONE, slime: GOO, kraken: GLOSS, fish: GLOSS, bug: GLOSS, core: STONE, brute: SKIN, dragon: SKIN, serpent: SKIN };
-  var SIZE = { chest: [2, 1.6], beast: [3, 1.75], dragon: [3.6, 1.9], serpent: [3.4, 1.7], bird: [3, 1.7], bug: [2.6, 1.2], fish: [3.4, 1.7], plant: [1.8, 1.2], kraken: [3.8, 1.8], core: [2, 1.2], ghost: [2.8, 1.75], golem: [2.8, 1.75], brute: [2.8, 1.7], slime: [2.8, 1.7] };
+  var BODYFIN = { golem: STONE, slime: GOO, kraken: GLOSS, fish: GLOSS, bug: GLOSS, core: STONE, brute: SKIN, dragon: SKIN, serpent: SKIN, folk: SKIN };
+  var SIZE = { folk: [2.8, 1.75], chest: [2, 1.6], beast: [3, 1.75], dragon: [3.6, 1.9], serpent: [3.4, 1.7], bird: [3, 1.7], bug: [2.6, 1.2], fish: [3.4, 1.7], plant: [1.8, 1.2], kraken: [3.8, 1.8], core: [2, 1.2], ghost: [2.8, 1.75], golem: [2.8, 1.75], brute: [2.8, 1.7], slime: [2.8, 1.7] };
   function sprite(cls, hpx, anim, idx, grade, night) {
     var P = spec(cls); P.name = cls.name;
     if (P.body === 'rig') return rigSprite(P, hpx, anim, idx, grade, night);
@@ -4349,11 +4354,12 @@ O.creature = O.part('O.creature=', function () {
     blob: blob, tube: tube, box: box, poly: poly, rc: rc, px: px, front: Z, sep: function (on) { SEP = !!on; }, tex: function (M, t) { G.tex[matId(M)] = t; }, rim: rimTint
   };
   function count(cls, anim) { // frames of a cycle: people keep the rig's own
-    var P = spec(cls); return P.body === 'rig' && anim !== 'atk' ? (O.rig.ANIM[anim] || O.rig.ANIM.idle).frames.length : NF[anim];
+    var P = spec(cls); if (anim === 'run' && !(O.DATA.shapes[cls.name] || [])[3]) return 0; // its drawer knows no run
+    return P.body === 'rig' && anim !== 'atk' ? (O.rig.ANIM[anim] || O.rig.ANIM.idle).frames.length : NF[anim];
   }
   // what the drawers in other files (client/giants.js ...) build with
   var kit = {
-    draw: DRAW, ramp: ramp, finish: finish, lined: lined, shade: function (c, a) { return S().shade(c, a); }, FUR: FUR, SKIN: SKIN, GLOSS: GLOSS, METAL: METAL, GOO: GOO, GLOW: GLOW, STONE: STONE,
+    folk: [], draw: DRAW, ramp: ramp, finish: finish, lined: lined, shade: function (c, a) { return S().shade(c, a); }, FUR: FUR, SKIN: SKIN, GLOSS: GLOSS, METAL: METAL, GOO: GOO, GLOW: GLOW, STONE: STONE,
     form: form, fold: fold, groove: groove, patch: patch, bone: bone, sub: sub, frame: qframe, mass: function () { return LAST; }, coat: function (M, t) { G.tex[matId(M)] = t; return M; },
     blob: blob, tube: tube, box: box, poly: poly, hewn: hewn, CUT: CUT, rc: rc, px: px, Z: Z, sep: function (on) { SEP = !!on; }, blink: function () { return BLINK; }, topAt: topAt, onMass: onMass, tuft: tuft, shard: shard,
     ik: ik, step: step, atkK: atkK, mix: mix, dst: dst, ang: ang2, line: gline, bolt: gbolt, smear: smear, slash: slash, lit: lit, dust: dust, speed: speed, puff: puff, hash: qhash, bez: bez, flame: flame, spec: spec, front: function (d) { ZB = G.zmax + (d || 3); }, level: function (z) { ZB = z || 0; }, top: function () { return G.zmax; }

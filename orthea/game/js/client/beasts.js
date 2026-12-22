@@ -7,12 +7,12 @@ O.part('', function () {
   // the stance. o: h height of the trunk's centre, x, lunge / back how far it is thrown forward and gathers back, crouch,
   // rear and dive the pitch of the spine wound up and struck
   function stand(W, H, anim, i, n, o) {
-    U = H / 100; C.unit(H); var a = K.atkK(anim, i), f = i / n, B = { H: H, u: U, gy: H + 1, f: f, t: f * 2 * PI, i: i, walk: anim === 'walk', idle: anim === 'idle' };
+    U = H / 100; C.unit(H); var a = K.atkK(anim, i), f = i / n, B = { H: H, u: U, gy: H + 1, f: f, t: f * 2 * PI, i: i, run: anim === 'run', walk: anim === 'walk' || anim === 'run', idle: anim === 'idle' };
     function d(v, w) { return v === undefined ? w : v; }
     B.up = anim === 'atk' && a < 0 ? -a : 0; B.hit = a > 0 ? Math.min(1, a) : 0; B.over = a > 1 ? 1 : 0; B.hurt = anim === 'hurt' ? -a : 0;
     B.br = B.idle ? sin(B.t) : 0; B.late = B.idle ? sin(B.t - 0.9) : B.walk ? sin(2 * B.t - 1.2) : 0; B.go = B.walk ? 1 : 0;
-    B.x = W * d(o.x, 0.46) + (B.hit * d(o.lunge, 14) - B.up * d(o.back, 7) - B.hurt * 5) * U; B.y = B.gy - (o.h + (B.walk ? -cos(f * 4 * PI) * d(o.bob, 1.1) : B.br * 0.5) - B.up * d(o.crouch, 4) - B.hit * d(o.drop, 0)) * U;
-    B.pitch = d(o.pitch, 0) + B.up * d(o.rear, -0.1) + B.hit * d(o.dive, 0.08) - B.hurt * 0.12 + (B.walk ? sin(2 * B.t + 0.6) * 0.02 : 0); B.T = K.frame(B.x, B.y, B.pitch);
+    B.x = W * d(o.x, 0.46) + (B.hit * d(o.lunge, 14) - B.up * d(o.back, 7) - B.hurt * 5) * U; B.y = B.gy - (o.h + (B.run ? -cos((f - 0.1) * 4 * PI) * 3 : B.walk ? -cos(f * 4 * PI) * d(o.bob, 1.1) : B.br * 0.5) - B.up * d(o.crouch, 4) - B.hit * d(o.drop, 0)) * U;
+    B.pitch = d(o.pitch, 0) + B.up * d(o.rear, -0.1) + B.hit * d(o.dive, 0.08) - B.hurt * 0.12 + (B.run ? -0.09 * cos(B.t - 1.885) : B.walk ? sin(2 * B.t + 0.6) * 0.02 : 0); B.T = K.frame(B.x, B.y, B.pitch);
     B.val = function (r, w, h) { return r + (w - r) * B.up + (h - r) * B.hit; }; B.key = function (r, w, h) { return [B.val(r[0], w[0], h[0]), B.val(r[1], w[1], h[1])]; };
     B.mouth = B0.mouth(B); return B;
   }
@@ -23,7 +23,7 @@ O.part('', function () {
   // lift [wound up, struck] = [forward, up] of the foot when the beast rears or swipes
   function leg(B, q, far) {
     var rx = q.x + (far ? q.gap || 5 : 0), r = B.T(rx * U, (q.y + (far ? -1 : 0)) * U), M = far ? q.D : q.M, bx = B.x + (rx + (q.base || 0)) * U + (q.hind ? -1 : 1) * (B.hit * 5 + B.up * 2) * U, L = q.lift, F, s = q.s || 1;
-    var ft = B.walk ? K.step(B.f + q.ph + (far ? 0.5 : 0), bx, (q.stride || 26) * U, (q.step || 7) * U, B.gy) : [bx, B.gy, 0]; if (L) ft = [ft[0] + (L[0][0] * B.up + L[1][0] * B.hit) * U, ft[1] - (L[0][1] * B.up + L[1][1] * B.hit) * U, Math.max(ft[2], Math.min(1, (L[0][1] * B.up + L[1][1] * B.hit) / 14))];
+    var ft = B.run ? K.step(B.f + (q.hind ? 0 : 0.5) + (far ? 0.1 : 0), bx, (q.stride || 26) * U, ((q.step || 7) * 1.5 + 2) * U, B.gy, 0.3, (q.stride || 26) * 0.4 * U) : B.walk ? K.step(B.f + q.ph + (far ? 0.5 : 0), bx, (q.stride || 26) * U, (q.step || 7) * U, B.gy) : [bx, B.gy, 0]; if (L) ft = [ft[0] + (L[0][0] * B.up + L[1][0] * B.hit) * U, ft[1] - (L[0][1] * B.up + L[1][1] * B.hit) * U, Math.max(ft[2], Math.min(1, (L[0][1] * B.up + L[1][1] * B.hit) / 14))];
     var hk = [ft[0] + ((q.hind ? -(q.back || 3) : -(q.back || 1)) - ft[2] * q.l[2] * 0.5) * U, ft[1] - q.l[2] * (1 - ft[2] * 0.25) * U], kn = K.ik(r, hk, q.l[0] * U, q.l[1] * U, q.hind ? -1 : 1);
     F = K.frame(ft[0], ft[1], ft[2] * 0.6); form(F, sc(q.foot || PAW, s, s), far ? q.FD || q.FM || M : q.FM || M, { own: !!q.FM });
     if (!q.hoof) { groove(F, sc('6 -4, 7.4 0', s, s), 1.6, 1.3); groove(F, sc('2.4 -5, 3.4 0', s, s), 1.6, 1.3); if (q.claw) [10, 6.4, 3].forEach(function (c) { form(F, sc((c - 1.4) + ' -2.6!, ' + (c + 1.4) + ' -2.4!, ' + (c + 3.6) + ' 0.6!, ' + (c - 0.6) + ' 0.4!', s, s), q.claw, { own: true, k: 0.6 }); }); } else groove(F, sc('1.6 -6, 2.2 0', s, s), 1.6, 1.3);

@@ -350,15 +350,18 @@ O.render = (function () {
     var x = sx(m.x), y = sy(m.y), cls = m.cls || O.monsters.classify(m.name || m.n);
     if (!f.H) { f.H = O.monsters.size(m.grade || m.g, cls).px; O.bake.get(cls, f.H, 'idle', 0, m.grade || m.g, m.night || m.ng); } // its pictures are ready before it comes into view
     if (x < -180 || x > VW + 180) { f.px = m.x; return; }
-    var moving = Math.abs(m.x - f.px) > 0.003; f.px = m.x;
+    var gone = Math.abs(m.x - f.px) * PX, moving = gone > 0.07; f.px = m.x; f.v = (f.v || 0) + (gone / Math.max(0.001, st.dt) - (f.v || 0)) * Math.min(1, st.dt * 9);
     f.mv = moving ? Math.min(1, f.mv + 0.2) : Math.max(0, f.mv - 0.08);
-    f.ph += st.dt * (m.boss || m.b ? 4 : 6) * (1 + f.mv * 0.8);
     var face = m.facing || m.f || -1, wind = m.windup ? m.windup.kind : m.wu;
     var hurtT = f.sq ? st.time - f.sq : 9, NF = O.creature.NF;
     if (wind) f.at = (f.at || 0) + st.dt * 12; else if (f.at) { f.st = st.time; f.at = 0; } // telegraph over: the blow lands now
-    var strT = f.st ? st.time - f.st : 9, anim = wind || strT < 0.33 ? 'atk' : hurtT < 0.3 ? 'hurt' : f.mv > 0.3 ? 'walk' : 'idle';
-    // attack frames 0-3 gather and hold at the coil until the telegraph ends, 4+ strike (overshoot) and settle
-    var fi = anim === 'atk' ? (wind ? Math.min(3, Math.floor(f.at)) : Math.min(NF.atk - 1, 4 + Math.floor(strT / 0.066))) : anim === 'hurt' ? Math.min(NF.hurt - 1, Math.floor(hurtT / 0.075)) : Math.floor(f.ph * (anim === 'walk' ? 3 : 2));
+    // attack frames 0-3 gather and hold at the coil until the telegraph ends; then the smear, the blow held, and a slower way back that a hit or a step cuts short
+    var big = m.boss || m.b ? 1.3 : 1, strT = f.st ? (st.time - f.st) / big : 9, anim = wind || strT < 0.17 || strT < 0.48 && hurtT > 0.3 && f.mv < 0.7 ? 'atk' : hurtT < 0.3 ? 'hurt' : f.mv > 0.3 ? 'walk' : 'idle';
+    // one phase counts the steps (4 to a cycle, by the ground covered, so that a planted foot stays where it is; no faster than legs can go) and the idle (5).
+    // It breaks into a run where walking would take more than some two cycles a second
+    var Z = O.DATA.shapes[cls.name] || [], pace; if (anim === 'walk') { f.run = Z[3] && f.v > Z[2] * f.H * (f.run ? 1.2 : 1.8); pace = f.run ? Z[3] : Z[2]; if (f.run) anim = 'run'; if (f.anim !== 'walk' && f.anim !== 'run') f.ph = 1; } f.anim = anim; // sets off from standing, one foot already in the air
+    f.ph += anim === 'walk' || anim === 'run' ? (pace ? Math.min(gone / (pace * f.H) * 4, st.dt * 13) : Math.max(st.dt * (cls.flying ? 7 : 3), Math.min(gone / f.H * 4.4, st.dt * 11)) / big) : st.dt * 5 / big;
+    var fi = anim === 'atk' ? (wind ? Math.min(3, Math.floor(f.at)) : strT < 0.05 ? 4 : strT < 0.17 ? 5 : strT < 0.26 ? 6 : strT < 0.36 ? 7 : 8) : anim === 'hurt' ? Math.min(NF.hurt - 1, Math.floor(hurtT / 0.075)) : Math.floor(f.ph * (anim === 'walk' ? 3 : 2));
     var spr = O.bake.get(cls, f.H, anim, fi, m.grade || m.g, m.night || m.ng); if (!spr) return;
     var k = f.sq ? Math.max(0, 1 - (st.time - f.sq) / 0.16) : 0, scx = 1 + 0.2 * k, scy = 1 - 0.18 * k;
     var fl = cls.flying ? Math.round(Math.sin(st.time * 2.2 + f.ph0) * 3) : 0; // animated frames: only the float and hit squash here

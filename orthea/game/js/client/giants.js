@@ -7,12 +7,12 @@ O.part('', function () {
   function dim(c) { return K.shade(c, -0.3); } // the far side of a body
   // how the body stands in this frame: hips, a torso frame leaning on them, and how far each action has come
   function pose(W, H, anim, i, n, o) {
-    var a = K.atkK(anim, i), f = i / n, B = { H: H, u: H / 100, gy: H + 1, f: f, t: f * 2 * PI, i: i, walk: anim === 'walk', idle: anim === 'idle' };
+    var a = K.atkK(anim, i), f = i / n, B = { H: H, u: H / 100, gy: H + 1, f: f, t: f * 2 * PI, i: i, run: anim === 'run', walk: anim === 'walk' || anim === 'run', idle: anim === 'idle' };
     B.up = anim === 'atk' && a < 0 ? -a : 0; B.hit = a > 0 ? Math.min(1, a) : 0; B.over = a > 1 ? 1 : 0; B.hurt = anim === 'hurt' ? -a : 0;
     B.br = B.idle ? sin(B.t) : 0; B.late = B.idle ? sin(B.t - 0.9) : B.walk ? sin(2 * B.t - 1.2) : 0; // breath, and what follows it late
-    var bob = B.walk ? -cos((f - 0.04) * 4 * PI) * 1.3 : B.br * 0.5;
+    var bob = B.run ? -cos((f - 0.18) * 4 * PI) * 2.4 : B.walk ? -cos((f - 0.04) * 4 * PI) * 1.3 : B.br * 0.5;
     B.hip = [W * (o.x || 0.45) + (B.hit * 7 - B.up * 4 - B.hurt * 5) * B.u, B.gy - (o.leg + bob - B.up * (o.dip === undefined ? 1 : o.dip) - B.hit * 4 - B.over * 4) * B.u];
-    B.lean = o.lean + B.hit * (o.dive === undefined ? 0.3 : o.dive) + B.up * (o.rear === undefined ? -0.2 : o.rear) - B.hurt * 0.28 + (B.walk ? sin(2 * B.t) * 0.02 : B.br * 0.008);
+    B.lean = o.lean + B.hit * (o.dive === undefined ? 0.3 : o.dive) + B.up * (o.rear === undefined ? -0.2 : o.rear) - B.hurt * 0.28 + (B.run ? 0.13 : 0) + (B.walk ? sin(2 * B.t) * 0.02 : B.br * 0.008);
     B.T = K.frame(B.hip[0], B.hip[1], B.lean);
     B.key = function (r, w, h) { return [r[0] + (w[0] - r[0]) * B.up + (h[0] - r[0]) * B.hit, r[1] + (w[1] - r[1]) * B.up + (h[1] - r[1]) * B.hit]; }; // a point keyed at rest, wound up and struck
     B.val = function (r, w, h) { return r + (w - r) * B.up + (h - r) * B.hit; };
@@ -21,8 +21,15 @@ O.part('', function () {
   }
   // where a foot stands: stepping in the walk, braced wide in the blow
   function foot(B, far, base, stride, lift, wide) {
+    if (B.run) return K.step(B.f + (far ? 0.5 : 0), B.hip[0] + (base - 2) * B.u, stride * 1.05 * B.u, (lift * 1.3 + 5) * B.u, B.gy, 0.36, stride * 0.3 * B.u); // both feet off the ground between the steps
     if (B.walk) return K.step(B.f + (far ? 0.5 : 0), B.hip[0] + base * B.u, stride * B.u, lift * B.u, B.gy);
     wide = wide || 10; return [B.hip[0] + (base + (far ? -wide - 1 : wide) + (far ? -7 : 5) * B.hit + (far ? -2 : 3) * B.up - B.hurt * 2) * B.u, B.gy, 0];
+  }
+  // a staff or a spear to walk with: its foot stands while the body goes past and is set down ahead again, in step with the far
+  // foot; at a run it is carried clear of the ground. h the hand, a where the staff points -> both as they are now
+  function pole(B, h, a, stride) {
+    if (B.run) return [[h[0] + 2 * B.u, h[1] - 9 * B.u], a + 0.55]; if (!B.walk) return [h, a];
+    var s = K.step(B.f + 0.5, h[0] - 3 * B.u, stride * B.u, 8 * B.u, B.gy), q = [h[0], h[1] - (B.gy - s[1]) * 0.9]; return [q, K.ang(s, q)];
   }
   // ---- limbs shared by those with human bones; each giant may bring outlines of its own ----
   function legOf(B, far, o) {
@@ -66,7 +73,7 @@ O.part('', function () {
   }
   function mouth(B) { return B.hit > 0.4 ? 1 : B.hurt > 0.3 ? 0.8 : B.up > 0.7 ? 0.45 : 0; }
   function teeth(N, u, x0, y0, x1, y1, m, h, col) { for (var k = 0; k < m; k++) { var p = N((x0 + (x1 - x0) * k / (m - 1 || 1)) * u, (y0 + (y1 - y0) * k / (m - 1 || 1)) * u); K.rc(0, p[0], p[1] - (h < 0 ? Math.max(1, -h * u) - 1 : 0), 1, Math.max(1, Math.abs(h) * u), col || '#f4ead0'); } }
-  K.body = { pose: pose, foot: foot, legOf: legOf, armOf: armOf, fist: fist, hand: hand, eye: eye, mouth: mouth, teeth: teeth, leaf: leaf, fin: fin }; // client/golems.js stands and swings on the same skeleton
+  K.body = { pose: pose, foot: foot, pole: pole, legOf: legOf, armOf: armOf, fist: fist, hand: hand, eye: eye, mouth: mouth, teeth: teeth, leaf: leaf, fin: fin }; // client/golems.js stands and swings on the same skeleton
   var GIANT = {};
   K.draw.brute = function (x, P, W, H, anim, i, n) {
     var nm = P.name || '';
@@ -269,7 +276,7 @@ O.part('', function () {
   GIANT.guard = function (W, H, anim, i, n) {
     var B = pose(W, H, anim, i, n, { leg: 43, lean: 0.06, dive: 0.34, rear: -0.2, x: 0.4 }), T = B.T, u = B.u, k;
     var SK = fin('#b27a5a', K.SKIN), SB = fin('#855640', K.SKIN), BZ = fin('#c08a3e', K.METAL), BD = fin('#8a5a30', K.METAL), IR = fin('#a8b4c8', K.METAL), CR = K.coat(ramp('#c02c34'), 1), CL = ramp('#a02834'), CB = ramp('#6e1c2c'), LT = ramp('#7a4a30'), WD = K.coat(fin('#7a5a3c', K.SKIN), 6);
-    var g = B.key([18, -44], [-14, -84], [46, -62]), hd = B.at([g[0], g[1] + B.late * 0.5]), wa = B.val(-1.42, -0.12, 0.1) + (B.walk ? sin(B.t) * 0.04 : 0) - B.hurt * 0.25;
+    var g = B.key([18, -44], [-14, -84], [46, -62]), hd = B.at([g[0], g[1] + B.late * 0.5]), wa = B.val(-1.42, -0.12, 0.1) - B.hurt * 0.25, po = pole(B, hd, wa, 26); hd = po[0]; wa = po[1];
     function at(d, e) { return [hd[0] + (cos(wa) * d - sin(wa) * (e || 0)) * u, hd[1] + (sin(wa) * d + cos(wa) * (e || 0)) * u]; }
     function spear() { var F = K.frame(hd[0], hd[1], wa + 1.57); form(F, '-1.5 42, 1.5 42, 1.5 -52, -1.5 -52', WD, { bev: 1.2 }); form(F, '-2 40, 2 40, 1 48, 0 52!, -1 48', IR, { own: true }); form(F, '-2.4 -48, 2.4 -48, 2.8 -53, 6 -59, 4 -70, 0 -80!, -4 -70, -6 -59, -2.8 -53', IR, { own: true, bev: 1.6 }); groove(F, '0 -52, 0 -76', 1.8, 1.4); form(F, '-3 -47, 3 -47, 5 -40, 3 -33, 1 -38, -1 -31, -3 -37, -5 -40', CR, { own: true, tex: 1 }); }
     function greave(L) { form(L.F, '-1 0, 1 0, 1 1, -1 1', SK, {}); }
