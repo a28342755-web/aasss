@@ -102,7 +102,7 @@ O.serverHooks = function (world) {
       if (g === 1 && r() < 0.015) loot.push({ item: 'wpn_' + U.pick(r, Object.keys(T.weapons)) + '_1', n: 1 });
       if (g === 2 && r() < 0.02) loot.push({ item: 'wpn_' + U.pick(r, Object.keys(T.weapons)) + '_2', n: 1 });
       if (g >= 4) { loot.push({ item: 'rare_' + m.species, n: 1 + Math.floor(r() * 2), inst: { grade: g } }); }
-      if (killer && killer.st && O.derive && chOf(killer) && chOf(killer).equip.weapon && chOf(killer).equip.weapon.onlyOne === 'ceres_scythe' && r() < 0.3) loot.push({ item: 'mat_herb_' + Math.min(5, sub.depth + 1), n: 1 });
+      if (O.onlyone.on(killer) === 'ceres_scythe' && r() < 0.3) loot.push({ item: 'mat_herb_' + Math.min(5, sub.depth + 1), n: 1 });
       var out = [];
       loot.forEach(function (l) {
         if (l.item === '_corpse') { O.worldEvents.addCorpse(world, inst, m); return; }

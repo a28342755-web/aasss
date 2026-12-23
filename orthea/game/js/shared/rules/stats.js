@@ -62,19 +62,19 @@ O.stats = (function () {
   // weapon base attack W_base for an item instance
   function weaponBase(item, ctx) {
     if (!item) return unarmedAtk(ctx.profUnarmed || 0, ctx.level || 1);
-    if (item.onlyOne) {
-      var oo = O.DATA.T.onlyOne.find(function (x) { return x.id === item.onlyOne; });
-      var w = oo.atk;
-      if (oo.unarmed) return unarmedAtk(ctx.profUnarmed || 0, ctx.level || 1);
-      if (oo.id === 'golden_abacus') w = 400 + Math.min(800, (ctx.or || 0) / 10);
-      if (item.sealed) w *= T.onlyOneSealed;
-      if (ctx.resonance && oo.id !== 'seraphim_baton') w = Math.max(w, T.onlyOneResonance);
-      return w;
-    }
     var wt = T.weapons[item.wtype];
     var base = wt.atk[item.grade - 1];
     if (item.wtype === 'shield' && ctx.shieldMaster) base = base / 0.60 * T.shieldMasterMult;
     return base;
+  }
+
+  // an only-one artifact's own attack (it is worn beside the weapon; the abyss gauge has none, it lifts bare hands: derive.js)
+  function onlyOneBase(item, ctx) {
+    var oo = O.DATA.T.onlyOne.find(function (x) { return x.id === item.onlyOne; }), w = oo.atk;
+    if (oo.id === 'golden_abacus') w += Math.min(800, (ctx.or || 0) / 10);
+    if (item.sealed) w *= T.onlyOneSealed;
+    if (ctx.resonance && !oo.unarmed && oo.id !== 'seraphim_baton') w = Math.max(w, T.onlyOneResonance);
+    return w;
   }
 
   // E_stat weighted by weapon main/sub ratio
@@ -87,7 +87,7 @@ O.stats = (function () {
 
   // durability band multiplier (v2.64 §2)
   function durMult(item) {
-    if (!item || item.onlyOne || !item.maxDur) return 1;
+    if (!item || !item.maxDur) return 1;
     var p = item.dur / item.maxDur;
     if (p > 1.0) return 1.08;
     if (p > 0.20) return 1;
@@ -96,15 +96,16 @@ O.stats = (function () {
   }
 
   // XVII §4: A = (W_base*M_craft + B_flat) * (1 + E/100*1.5 + P/100*0.8) * M_buff
+  // with an only-one on, W_base is the higher of the weapon's and the artifact's: never both
   function attack(ctx) {
     var item = ctx.weapon;
-    var W = weaponBase(item, ctx);
     var mc = 1 + (item && item.great ? T.craftMult.great : 0) + (ctx.sharpened ? T.craftMult.sharpen : 0) + (item && item.soul ? T.craftMult.soul : 0);
     var Bf = T.bFlatBase + (ctx.flat || 0);
     var Es = weaponStat(ctx.E, item);
     var P = ctx.profWeapon || 0;
-    var A = (W * mc + Bf) * (1 + Es / 100 * 1.5 + P / 100 * 0.8) * (ctx.buff || 1);
-    return A * durMult(item);
+    var k = (1 + Es / 100 * 1.5 + P / 100 * 0.8) * (ctx.buff || 1);
+    var A = (weaponBase(item, ctx) * mc + Bf) * k * durMult(item);
+    return ctx.oo ? Math.max(A, (onlyOneBase(ctx.oo, ctx) + Bf) * k) : A;
   }
 
   // VI: D = A * S * 1000/(1000 + 10R)

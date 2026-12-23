@@ -53,7 +53,7 @@ O.ui = (function () {
     var R = O.rig; return '<div class="stand"><img alt="" src="' + fig(look, anim || 'idle') + '" style="width:' + R.CW * z + 'px;margin-left:-' + R.FX * z + 'px;bottom:' + (22 - (R.CH - R.FY) * z) + 'px"></div>';
   }
   function lookOf(who, job, eq) { // eq: what is worn, when it is known
-    var j = jobById[job], w = eq && eq.weapon; return O.sprites.lookFor(who || {}, j && j.family, eq && eq.fashion && eq.fashion.id, w ? w.onlyOne || w.wtype : null, eq && (eq.offhand ? eq.offhand.wtype : false), job, w && w.grade);
+    var j = jobById[job], w = eq && eq.weapon; return O.sprites.lookFor(who || {}, j && j.family, eq && eq.fashion && eq.fashion.id, w ? w.wtype : null, eq && (eq.offhand ? eq.offhand.wtype : false), job, w && w.grade);
   }
   function idleOf(job) { return O.rig.idleAnim(job && jobById[job].family, job); }
 
@@ -128,7 +128,7 @@ O.ui = (function () {
       for (i = 0; i < 6; i++) { el = document.querySelector('#touch [data-a="s' + (i + 1) + '"]'); el.style.display = skills[i] ? '' : 'none'; put(el, skills[i] ? sk(skills[i], 1) + CD : ''); if (skills[i]) cool(el, skills[i]); }
       document.querySelector('#touch [data-a="potion"] em').textContent = countPot(ch);
       document.querySelector('#touch [data-a="power"]').style.display = ch.guardianPower ? '' : 'none';
-      document.querySelector('#touch [data-a="oo"]').style.display = ['weapon', 'offhand', 'art1', 'art2', 'art3'].some(function (s) { return ch.equip[s] && (C.items[ch.equip[s].id] || {}).cat === 'oo'; }) ? '' : 'none';
+      document.querySelector('#touch [data-a="oo"]').style.display = ch.equip.oo ? '' : 'none';
     }
     if ((curTab === 'char' || curTab === 'bag') && Math.random() < 0.1) refresh();
     plate();
@@ -248,11 +248,11 @@ O.ui = (function () {
     return h;
   }
   function tabBag(ch) {
-    function eslot(s, label, right) {
+    function eslot(s, label, cls) {
       var it = ch.equip[s];
-      return '<div class="eslot' + (right ? ' r' : '') + '">' + (it ? cell(it.id) : '<div class="cell">' + ic(s, 1) + '</div>') + '<div>' + (it ? esc(itemName(it)) + (it.maxDur ? ' <span class="dim">' + Math.round(it.dur / it.maxDur * 100) + '%</span>' : '') + '<br>' + B('unequip', '해제', { slot: s }, 'tiny') : '<span class="dim">' + label + '</span>') + '</div></div>';
+      return '<div class="eslot' + (cls || '') + '">' + (it ? cell(it.id) : '<div class="cell">' + ic(s, 1) + '</div>') + '<div>' + (it ? esc(itemName(it)) + (it.maxDur ? ' <span class="dim">' + Math.round(it.dur / it.maxDur * 100) + '%</span>' : '') + '<br>' + B('unequip', '해제', { slot: s }, 'tiny') : '<span class="dim">' + label + '</span>') + '</div></div>';
     }
-    var h = '<div class="cols"><div><div class="doll">' + eslot('weapon', '무기') + stand(lookOf(ch.look, ch.job, ch.equip), 3, idleOf(ch.job)) + eslot('art1', '장신구', 1) + eslot('offhand', '방패') + eslot('art2', '장신구', 1) + eslot('fashion', '옷') + eslot('art3', '장신구', 1) + '</div>', i;
+    var h = '<div class="cols"><div><div class="doll">' + eslot('weapon', '무기') + stand(lookOf(ch.look, ch.job, ch.equip), 3, idleOf(ch.job)) + eslot('art1', '장신구', ' r') + eslot('offhand', '방패') + eslot('art2', '장신구', ' r') + eslot('fashion', '옷') + eslot('art3', '장신구', ' r') + eslot('oo', '온리원. 무기와 함께 낀다.', ' wide') + '</div>', i;
     h += selInv != null && ch.inv[selInv] ? itemDetail(ch, selInv) : '<p class="dim">옷은 겉모습만 바꾼다. 몸을 지키는 것은 방패, 체력, 정신력, 방어 숙련도다.</p>';
     h += '</div><div>';
     // user-to-user post (우체부: 아이템·오르·서신 원격 배송); anyone can receive
@@ -269,9 +269,10 @@ O.ui = (function () {
     return h + '</div></div>';
   }
   function itemDetail(ch, i) {
-    var it = ch.inv[i], d = C.items[it.id] || {}, wt = d.wtype && T.weapons[d.wtype];
+    var it = ch.inv[i], d = C.items[it.id] || {}, wt = d.wtype && T.weapons[d.wtype], oo = d.onlyOne && T.onlyOne.find(function (o) { return o.id === d.onlyOne; });
     var h = '<div class="item">' + cell(it.id, it.n) + '<div><div class="ttl">' + esc(itemName(it)) + '</div><div class="dim">' + (T.gradeShort[d.grade] || (d.cat === 'oo' ? '세상에 하나뿐인 물건' : '')) + '</div>' + (d.desc ? '<p' + (d.onlyOne ? ' class="gold"' : '') + '>' + esc(d.desc) + '</p>' : '') +
-      (wt ? '<p>공격력 ' + (it.great ? wt.great : wt.atk)[d.grade - 1] + ', 내구도 ' + it.dur + '/' + it.maxDur + '<br>' + esc(wt.trait) + (d.grade >= 4 ? '<br>' + esc(wt.g4) : '') + '</p>' : '') + coin(C.priceOf(it.id, it)) + '</div><div class="row">';
+      (wt ? '<p>공격력 ' + (it.great ? wt.great : wt.atk)[d.grade - 1] + ', 내구도 ' + it.dur + '/' + it.maxDur + '<br>' + esc(wt.trait) + (d.grade >= 4 ? '<br>' + esc(wt.g4) : '') + '</p>' : '') +
+      (oo ? '<p>' + (oo.atk ? '공격력 ' + oo.atk * (it.sealed ? T.onlyOneSealed : 1) + (it.sealed ? ', 봉인을 풀면 ' + oo.atk : '') + '<br>' : '') + '무기와 함께 낀다. 둘 가운데 높은 공격력으로 싸운다.</p>' : coin(C.priceOf(it.id, it))) + '</div><div class="row">';
     if (/wpn|shd|art|fas|oo/.test(d.cat)) { h += B('equip', '장착', { idx: i }); if (d.cat === 'wpn' && d.wtype === 'shield') h += B('equip', '주 무기로', { idx: i, main: true }); }
     if (d.use) h += B('use', '사용', { idx: i });
     if (d.cat === 'fas') h += B('modify', '염색', { idx: i });

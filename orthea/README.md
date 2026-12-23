@@ -71,6 +71,7 @@ GitHub Actions(`build-apk.yml`)가 브랜치에 푸시할 때마다 `Orthea-Andr
 | 상호작용 | F · E | 상호 |
 | 포션 | Q | 포션 |
 | 수호신 권능 / 온리원 기믹 | G / H | 권능 / 온리원 |
+| 파티 초대 수락 | Y | 초대 창의 수락 |
 | 메뉴 · 가방 · 지도 | Esc · Tab · M | 메뉴 · 가방 · 지도 |
 
 ## 테스트
@@ -168,7 +169,7 @@ UI와 게임 안 글자는 도트 폰트 [갈무리 Galmuri11·Galmuri14](https:
 | `game/js/shared/data/` | 기획서에서 추출한 월드·직업·스킬 데이터와 규칙 표 |
 | `game/js/shared/rules/` | 공식: 스탯, 스킬 문장 파서, 시간·계절, 평판·환경, 성장, 경제, 지역 시간 기믹 |
 | `game/js/shared/sim/` | 맵 생성, 물리, 몬스터, 전투·상태이상 연계, 온리원 기믹, 인스턴스 시뮬레이션 |
-| `game/js/server/` | 권위 월드 서버: 상태, 핸들러, 이벤트, 동료, 해금 행동(검거·호위·중재·선거) |
+| `game/js/server/` | 권위 월드 서버: 상태, 핸들러, 이벤트, 파티와 기여도 분배, 동료, 해금 행동(검거·호위·중재·선거) |
 | `game/js/client/` | 픽셀 렌더러, 캐릭터 리그와 그림(`rig.js`·`figure.js`·`clay.js`), 몬스터 그림과 동작(`bestiary.js`·`puppet.js`·`antics.js`), 입력, HUD와 메뉴, 오디오 |
 | `game/js/lib/` | 묶음 라이브러리: PeerJS, pixelfx(`pfx.js`, `tools/build_pfx.js`로 만듦) |
 | `pixelfx/` | pixelfx를 게임에 잇는 코드(`pfx.js`), 자체 이펙트(`own.js`), 라이선스 |

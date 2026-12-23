@@ -5,13 +5,8 @@ var O = globalThis.O || (globalThis.O = {});
 O.derive = (function () {
   var T = O.DATA.T, SP = O.skillparse;
   var skillById = O.util.byId(O.DATA.skills), jobById = O.util.byId(O.DATA.jobs.jobs);
-  // only-one forms behave like a base weapon type
-  var OO_TYPE = { ceres_scythe: 'axe', goliath_hammer: 'axe', solarium_sundial: 'staff', wreck_anchor: 'axe', golden_abacus: 'book', red_hwatu: 'dagger',
-    prism_fork: 'staff', pixel_cutter: 'sword', aeolus_vane: 'spear', iris_brush: 'staff', metatron_quill: 'book', seraphim_baton: 'book',
-    siren_conch: 'book', morpheus_net: 'spear', abyss_gauge: 'unarmed', atlantis_key: 'axe' };
   var RANGED = { bow: 1, staff: 1, book: 1 };
 
-  function wtypeOf(item) { if (!item) return 'unarmed'; if (item.onlyOne) return OO_TYPE[item.onlyOne]; return item.wtype; }
   // passives currently active for the character (current job's p1/p2 are kept even after death)
   function passiveSkills(ch) {
     if (!ch.job) return [];
@@ -29,10 +24,11 @@ O.derive = (function () {
   function sheet(ch, extra) {
     extra = extra || {};
     var job = ch.job ? jobById[ch.job] : null;
-    var E = O.stats.effStats(ch.stats, { rawLUK: ch.equip && ch.equip.weapon && ch.equip.weapon.onlyOne === 'red_hwatu' && ch.job === 'gambler' });
     var weapon = ch.equip && ch.equip.weapon || null;
+    var relic = ch.equip && ch.equip.oo || null; // an only-one: worn beside the weapon, whose type, range, speed and skills stay
+    var E = O.stats.effStats(ch.stats, { rawLUK: relic && relic.onlyOne === 'red_hwatu' && ch.job === 'gambler' });
     var off = ch.equip && ch.equip.offhand || null;
-    var wtype = wtypeOf(weapon);
+    var wtype = weapon ? weapon.wtype : 'unarmed';
     var shieldItem = off && off.wtype === 'shield' ? off : (weapon && weapon.wtype === 'shield' ? weapon : null);
     var mods = {}, specials = {};
     function add(k, v) { mods[k] = (mods[k] || 0) + v; }
@@ -49,7 +45,7 @@ O.derive = (function () {
     var L = ch.level;
     var group = O.stats.mpGroup(job);
     var Pdef = O.prog.profLevel(ch, 'defense');
-    var Pw = O.prog.profLevel(ch, wtype === 'unarmed' ? 'unarmed' : wtype);
+    var Pw = O.prog.profLevel(ch, wtype);
     var shieldR = 0, guardBonus = 0;
     if (shieldItem) {
       shieldR = T.shieldR[shieldItem.grade || 1] * O.stats.durMult(shieldItem);
@@ -62,9 +58,9 @@ O.derive = (function () {
     if (fashion && fashion.social) add('rep', fashion.social);
     var sharpened = weapon && weapon.dur > weapon.maxDur;
     var mBuff = 1 + (mods.dmgDealt || 0) / 100;
-    var A = O.stats.attack({ weapon: weapon && weapon.onlyOne === 'abyss_gauge' ? null : weapon, E: E, profWeapon: Pw, flat: flat, buff: mBuff, or: ch.or,
+    var A = O.stats.attack({ weapon: weapon, oo: relic, E: E, profWeapon: Pw, flat: flat, buff: mBuff, or: ch.or,
       profUnarmed: O.prog.profLevel(ch, 'unarmed'), level: L, shieldMaster: ch.job === 'shield_master', sharpened: sharpened, resonance: extra.resonance });
-    if (weapon && weapon.onlyOne === 'abyss_gauge') A *= 1 + Math.min(0.45, (extra.envStrength || 0) * 0.15); // +15% per active pressure/heat/cold level
+    if (!weapon && relic && relic.onlyOne === 'abyss_gauge') A *= 1 + Math.min(0.45, (extra.envStrength || 0) * 0.15); // bare hands: +15% per active pressure/heat/cold level
     var wt = T.weapons[wtype] || { range: 1.4, hitTime: 0.65, type: 'phys' };
     var maxHP = Math.round(O.stats.maxHP(L, E, hpFlat) * (1 + (mods.hpMax || 0) / 100));
     var maxMP = Math.round(O.stats.maxMP(L, E, group) * (1 + (mods.mpMax || 0) / 100));
@@ -80,7 +76,7 @@ O.derive = (function () {
     if (ch.job === O.dragon.JOB && O.dragon.kits(ch).length === 2) { resist.pressure += 0.5; resist.storm += 0.5; } // its wings; the third stage's 70 % against everything takes their place
     if (ch.guardianPower === 'abyss') resist.pressure = 1;
     var st = {
-      level: L, E: E, wtype: wtype, aType: weapon && weapon.onlyOne ? (RANGED[wtype] ? 'magic' : 'phys') : wt.type, range: wt.range, hitTime: wt.hitTime,
+      level: L, E: E, wtype: wtype, aType: wt.type, range: wt.range, hitTime: wt.hitTime,
       ranged: !!RANGED[wtype], cancelAt: wt.cancelAt || 0, A: A, R: R, maxHP: maxHP, maxMP: maxMP, maxEND: maxEND,
       crit: T.baseCrit + d.crit + (wt.critBonus || 0) + (mods.crit || 0) / 100, critDmg: T.baseCritDmg + d.critDmg + (mods.critDmg || 0) / 100,
       evade: d.evade + (mods.evade || 0) / 100, acc: d.accuracy + (mods.acc || 0) / 100, atkSpd: d.atkSpd + (mods.atkSpd || 0) / 100,
@@ -97,9 +93,9 @@ O.derive = (function () {
         exp: mods.exp || 0, prof: mods.prof || 0, rep: mods.rep || 0 }
     };
     st.passives = passives;
-    st.oo = weapon && weapon.onlyOne || null; st.ooSealed = !!(weapon && weapon.sealed);
+    st.oo = relic && relic.onlyOne; st.ooSealed = !!(relic && relic.sealed);
     st.attackText = { sword: '베기', axe: '도끼 강타', spear: '찌르기', dagger: '베기', shield: '방패 강타', unarmed: '맨손 연타' }[wtype] || '';
     return st;
   }
-  return { sheet: sheet, wtypeOf: wtypeOf, passiveSkills: passiveSkills, activeSkills: activeSkills };
+  return { sheet: sheet, passiveSkills: passiveSkills, activeSkills: activeSkills };
 })();

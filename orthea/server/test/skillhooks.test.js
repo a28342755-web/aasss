@@ -10,6 +10,7 @@ w.changeMap(ch, 'r1_2');
 // appraiser self-appraisal (no fee)
 ch.job = 'appraiser'; w.give(ch, 'oo_prism_fork', 1); const or0 = ch.or; cast('appraiser.a1');
 assert(ch.inv.find(i => i.onlyOne === 'prism_fork').sealed === false && ch.or === or0, 'self appraise free');
+ch.equip.oo = ch.inv.splice(ch.inv.findIndex(i => i.onlyOne === 'prism_fork'), 1)[0]; ch.equip.oo.sealed = true; cast('appraiser.a1'); assert.strictEqual(ch.equip.oo.sealed, false, 'also while worn');
 // broker hidden black market UI
 ch.job = 'broker'; inbox.length = 0; cast('broker.a1');
 assert(inbox.some(m => m.t === 'ui' && m.kind === 'shop'), 'broker stall');

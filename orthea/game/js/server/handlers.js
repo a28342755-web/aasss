@@ -108,7 +108,7 @@ O.handlers = (function () {
 
   // ---------------- stats / items ----------------
   H.alloc = function (ch, m) { if (T.stats.indexOf(m.stat) < 0) return; var n = O.prog.allocStat(ch, m.stat, m.n || 1); if (n) { this.refresh(ch); this.checkDiscovery(ch); } };
-  var SLOT_OF = { wpn: 'weapon', shd: 'offhand', art: 'art', fas: 'fashion', oo: 'weapon' };
+  var SLOT_OF = { wpn: 'weapon', shd: 'offhand', art: 'art', fas: 'fashion', oo: 'oo' };
   H.equip = function (ch, m) {
     var it = inv(ch, m.idx); if (!it) return;
     var d = C.items[it.id]; var slot = SLOT_OF[d.cat]; if (!slot) return;
@@ -122,7 +122,7 @@ O.handlers = (function () {
     this.refresh(ch);
   };
   H.unequip = function (ch, m) {
-    var it = ch.equip[m.slot]; if (!it) return;
+    var it = Object.prototype.hasOwnProperty.call(ch.equip, m.slot) && ch.equip[m.slot]; if (!it) return;
     if (ch.inv.length >= ch.invMax) return this.toast(ch.id, '가방이 가득 찼다.', 'bad');
     ch.inv.push(it); delete ch.equip[m.slot]; this.refresh(ch);
   };
@@ -672,7 +672,7 @@ O.handlers = (function () {
       this.toast(ch.id, '초보자의 가호가 지켜 주어 아무것도 잃지 않았다!', 'good');
       this.log(ch, '쓰러졌지만 가호 덕에 아무것도 잃지 않았다.');
     } else {
-      [ch.equip.weapon, ch.equip.offhand].concat(ch.inv).forEach(function (it) { if (it && it.onlyOne) lostOO.push(it.onlyOne); });
+      [ch.equip.oo].concat(ch.inv).forEach(function (it) { if (it && it.onlyOne) lostOO.push(it.onlyOne); });
       var hotel = (ch.innBuffUntil || 0) > now;
       var keepProf = {};
       if (ch.job === 'sage_of_orthea') keepProf.research = 1;
@@ -728,7 +728,7 @@ O.handlers = (function () {
     });
   };
   H._appraise = function (ch, npc, self) {
-    var it = [ch.equip.weapon].concat(ch.inv).find(function (x) { return x && x.onlyOne && x.sealed; });
+    var it = [ch.equip.oo].concat(ch.inv).find(function (x) { return x && x.onlyOne && x.sealed; });
     if (!it) return this.toast(ch.id, '감정할 물건이 없다.', 'info');
     var fee = self ? 0 : 200; if (ch.or < fee) return this.toast(ch.id, '감정료 200 오르가 모자라다.', 'bad');
     ch.or -= fee; it.sealed = false;

@@ -49,7 +49,7 @@ O.onlyone = (function () {
   }
   // active gimmick ('온리원 기믹' action), 60 s cooldown. returns message
   function power(inst, av, api) {
-    var id = on(av); if (!id) return '봉인 해제된 온리원 아티팩트를 들고 있지 않다.';
+    var id = on(av); if (!id) return '봉인이 풀린 온리원 유물을 끼고 있지 않다.';
     var now = inst.time;
     if ((av.ooCd || 0) > now) return '기믹 재사용 대기 ' + Math.ceil(av.ooCd - now) + '초';
     av.ooCd = now + 60;

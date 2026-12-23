@@ -418,7 +418,7 @@ O.game = (function () {
     if (G.offline || G.sendTimer <= 0) { G.sendTimer = 0.066; G.send({ op: 'pos', x: me.x, y: me.y, vx: me.vx, vy: me.vy, f: me.facing, g: me.onGround, gd: guarding }); }
     G.net.tick(simDt);
     // animation state (skeletal rig): one-shots carry their start time and duration, loops their own clock
-    var weaponId = G.char.equip.weapon && (G.char.equip.weapon.onlyOne || G.char.equip.weapon.wtype);
+    var weaponId = G.char.equip.weapon && G.char.equip.weapon.wtype;
     if (me.onGround || G.map.water) G.airAt = 0; else if (!G.airAt) G.airAt = G.t;
     if (me.onGround && me.facing !== G.lastFace && Math.abs(G.lastVx || 0) > 3) { G.poses.skid = G.t + 0.13; R.dust(me.x + me.facing * 0.3, me.y, 5); } // sharp reversal at speed
     G.lastFace = me.facing; G.lastVx = me.vx;
@@ -445,7 +445,7 @@ O.game = (function () {
       else if ((G.poses.land || 0) > G.t) { anim = 'land'; animT = 0.18 - (G.poses.land - G.t); animDur = 0.18; }
     }
     var meDraw = { x: me.x, y: me.y, vx: me.vx, vy: me.vy, facing: me.facing, name: G.char.name, look: G.char.look, job: G.char.job, fashion: G.char.equip.fashion && G.char.equip.fashion.id,
-      weaponId: weaponId, wg: weaponId && G.char.equip.weapon.grade, off: G.char.equip.offhand ? G.char.equip.offhand.wtype : false, anim: anim, animT: animT, animDur: animDur, guarding: guarding,
+      weaponId: weaponId, wg: weaponId && G.char.equip.weapon.grade, off: G.char.equip.offhand ? G.char.equip.offhand.wtype : false, oo: G.char.equip.oo && G.char.equip.oo.onlyOne, anim: anim, animT: animT, animDur: animDur, guarding: guarding,
       dashing: (me.dodgeUntil || 0) > G.t || me.dashTime > 0, flash: (me.flashUntil || 0) > G.t, shield: av ? av.shield : 0, dead: isDead };
     // frame state
     var clock = O.time.now();
@@ -456,7 +456,7 @@ O.game = (function () {
       npcs: G.map.npcs.map(function (n) { return { x: n.x, y: n.y, def: npcById[n.id], mark: markFor(n.id) }; }), nearLabel: uiOpen ? null : nearLabel(), lights: [] };
     if (G.inst) {
       fs.monsters = G.inst.monsters; fs.drops = G.inst.drops; fs.projectiles = G.inst.projectiles; fs.summons = G.inst.summons; fs.zones = G.inst.zones;
-      fs.avatars = Object.keys(G.inst.avatars).filter(function (k) { return k !== G.char.id; }).map(function (k) { var a = G.inst.avatars[k]; return animate({ id: k, x: a.x, y: a.y, facing: a.facing, name: a.name, look: a.look, job: a.job, fashion: a.fashion, companion: a.companion, dead: a.dead, weaponId: a.weaponId || (a.st && a.st.wtype), wg: a.weaponGrade, title: a.title }, dt); });
+      fs.avatars = Object.keys(G.inst.avatars).filter(function (k) { return k !== G.char.id; }).map(function (k) { var a = G.inst.avatars[k]; return animate({ id: k, x: a.x, y: a.y, facing: a.facing, name: a.name, look: a.look, job: a.job, fashion: a.fashion, companion: a.companion, dead: a.dead, weaponId: a.weaponId || (a.st && a.st.wtype), wg: a.weaponGrade, oo: a.oo, title: a.title }, dt); });
     } else if (G.mirror) {
       var mm = G.mirror;
       fs.monsters = O.pfx ? O.pfx.glide(mm.mons) : mm.mons; fs.drops = mm.drops; fs.projectiles = O.pfx ? O.pfx.fly(mm.proj) : mm.proj; fs.summons = O.pfx ? O.pfx.glide(mm.sums) : mm.sums; fs.zones = mm.zones;
@@ -475,7 +475,7 @@ O.game = (function () {
   function avRaw(id) { return G.inst ? G.inst.avatars[id] : (G.mirror && (G.mirror.avs || []).find(function (v) { return v.id === id; })); } // another avatar, offline sim or online snapshot
   G.avatar = avRaw;
   function weaponOf(id) { // the weapon an avatar's motions are composed for (the same key the frame uses)
-    if (G.char && id === G.char.id) { var w = G.char.equip.weapon; return w ? (w.onlyOne || w.wtype) : null; }
+    if (G.char && id === G.char.id) { var w = G.char.equip.weapon; return w ? w.wtype : null; }
     var a = id && avRaw(id); return a ? (a.weaponId || a.w || (a.st && a.st.wtype) || null) : null;
   }
   function jobOf(id, job) {

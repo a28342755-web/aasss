@@ -220,6 +220,7 @@ O.render = (function () {
     (st.monsters || []).forEach(function (m) { if (m.dead || m.d) return; var cls = kindOf(m); if (/fire|holy|crystal|dark/.test(cls.element) || cls.body === 'ghost' || cls.body === 'core') L(cls.palette[1], Math.max(40, m.w * PX * 1.6), sx(m.x), sy(m.y) - m.h * PX * 0.5, 0.55); });
     particles.forEach(function (p) { if (p.add && p.lit !== false && p.t !== 'mote') L(p.c, (p.t === 'flash' ? 70 : 26) * (p.life / p.max), sx(p.x), sy(p.y), 0.5); });
     (st.lights || []).forEach(function (q) { L('#a0d8ff', q.r * PX, sx(q.x), sy(q.y)); });
+    relicLights(st, function (x, y) { L('#ffd36b', 52, x, y, 0.8); });
     if (O.skillfx) O.skillfx.lights(L); if (O.pfx) O.pfx.lights(L); // spells light up their surroundings
     lx.globalAlpha = 1; lx.globalCompositeOperation = 'source-over';
     mk.clearRect(0, 0, VW, VH); mk.drawImage(cx.canvas, 0, 0); // world coverage before the multiply makes every pixel opaque
@@ -232,6 +233,7 @@ O.render = (function () {
     cx.globalCompositeOperation = 'screen'; cx.globalAlpha = 0.45 + 0.55 * Math.min(1, dark * 1.4); // screen, not lighter: many lamps side by side must not burn out to white
     function G(col, r, x, y) { if (x < -r || x > VW + r) return; cx.drawImage(S.glow(col, Math.round(r)), Math.round(x - r), Math.round(y - r)); }
     camps(function (s, x, y) { G('#ff8a30', 46 + Math.sin(st.time * 13 + s.x) * 3, x, y - 13); });
+    relicLights(st, function (x, y) { G('#ffb24a', 20, x, y); });
     mapRef.portals.forEach(function (p, i) { if (p.secret && !(st.secretOk || [])[i]) return; G(PORTAL_COL[portalKind(p)], 30 + Math.round(Math.sin(st.time * 3) * 3), sx(p.x), sy(p.y) - 24); });
     (st.zones || []).forEach(function (z) { G(EL_COL[z.el] || '#a0c0ff', Math.min(70, z.r * PX * 0.7), sx(z.x), sy(z.y) - 6); });
     cx.globalAlpha *= 0.5; nodeGlow(st, function (a, x, y) { G(hueOf(a.m), a.r * 0.6 + Math.sin(st.time * 3 + x) * 2, x, y); });
@@ -472,7 +474,9 @@ O.render = (function () {
       meTrail.forEach(function (t) { var al = 1 - (st.time - t.t) / 0.24; cx.globalAlpha = 0.45 * al; cx.drawImage(S.silhouette(t.spr, '#9fd8ff'), sx(t.x) - t.ox, sy(t.y) - RG.FY); });
       cx.globalAlpha = 1;
     }
-    var cid = (me ? 'me' : 'av') + (a.id || a.name), q = squash(cid, a, anim, face, st), dw = Math.round(spr.width * q.sx), dh = Math.round(spr.height * q.sy);
+    var cid = (me ? 'me' : 'av') + (a.id || a.name);
+    if (a.oo && anim !== 'dead') relic(cid, a.oo, x - face * 24, y - 42, st.time);
+    var q = squash(cid, a, anim, face, st), dw = Math.round(spr.width * q.sx), dh = Math.round(spr.height * q.sy);
     var dx = Math.round(x - ox * q.sx), dy = Math.round(y - RG.FY * q.sy); // scaled about the feet
     drawCloth(cid, look, anim, idx, face, x, y, q, st);
     cx.globalAlpha = me && a.flash ? 0.55 + 0.45 * Math.sin(st.time * 40) : 1;
@@ -484,6 +488,18 @@ O.render = (function () {
     if (a.shield > 0) { cx.strokeStyle = 'rgba(120,220,255,' + (0.5 + 0.2 * Math.sin(st.time * 6)) + ')'; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(x, y - 22, 18, 26, 0, 0, 6.283); cx.stroke(); cx.lineWidth = 1; }
     return spr;
   }
+  // an only-one floats behind its owner's shoulder and drifts after them; lightMap and glowPass give it a light of its own
+  var relics = {};
+  function relic(id, oo, x, y, t) {
+    var r = relics[id], im = S.itemIcon('oo_' + oo), k; x += cam.x; y += cam.y;
+    if (!r || t - r.t > 0.5 || Math.abs(x - r.x) + Math.abs(y - r.y) > 200) r = relics[id] = { x: x, y: y, t: t }; // new here, or its owner jumped
+    k = 1 - Math.exp((r.t - t) * 9); r.x += (x - r.x) * k; r.y += (y - r.y) * k; r.t = t;
+    x = Math.round(r.x - cam.x) - 12; y = Math.round(r.y - cam.y + Math.sin(t * 2.2) * 2) - 12;
+    cx.globalAlpha = 0.5 + 0.25 * Math.sin(t * 2.9);
+    [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(function (d) { cx.drawImage(S.silhouette(im, '#ffb24a'), x + d[0], y + d[1]); });
+    cx.globalAlpha = 1; cx.drawImage(im, x, y);
+  }
+  function relicLights(st, f) { for (var id in relics) if (relics[id].t === st.time) f(relics[id].x - cam.x, relics[id].y - cam.y); }
   // capes, scarves and long hair: verlet ropes anchored to the rig joints of the frame being shown, painted pixel by pixel into
   // one scratch buffer per character (outline first, then folds that run down the cloth) so they match the sprites
   var CB = null, clothM = {};

@@ -458,7 +458,7 @@ O.worldEvents = (function () {
     for (var id in inst.avatars) {
       var av = inst.avatars[id]; if (av.companion || av.dead) continue;
       var ch = world.state.chars[id];
-      if (ch.equip.weapon && ch.equip.weapon.onlyOne === 'abyss_gauge') { // abyss gauge scales with pressure / heat / cold strength
+      if (ch.equip.oo && ch.equip.oo.onlyOne === 'abyss_gauge') { // abyss gauge scales with pressure / heat / cold strength
         var es = (inst.envList || []).reduce(function (s, e) { return s + (/pressure|heat|cold/.test(e.type) ? e.level * e.mult : 0); }, 0);
         if (es !== (ch.envStrength || 0)) { ch.envStrength = es; world.refresh(ch); }
       }
