@@ -96,7 +96,7 @@ function surface(w, h) {
   const back = createFrame(w, h), front = createFrame(w, h); front.light = back.light; // one light for both layers
   return { w, h, back, front, B: layer(back.color), F: layer(front.color), L: layer(back.light), hasBack: false };
 }
-function free(s) { const k = s.w + "x" + s.h, l = pool.get(k) || []; if (!l.length) pool.set(k, l); if (l.length < 6) l.push(s); }
+function free(s) { if (pool.size > 40) pool.clear(); /* every body has its own size */ const k = s.w + "x" + s.h, l = pool.get(k) || []; if (!l.length) pool.set(k, l); if (l.length < 6) l.push(s); }
 function render(s, fx, ox, oy) {
   s.back.ox = s.front.ox = -ox; s.back.oy = s.front.oy = -oy;
   clearFrame(s.back); clearFrame(s.front);
@@ -109,8 +109,8 @@ function render(s, fx, ox, oy) {
 /** The canvas an effect needs: its own size, grown for a body bigger than the library's stock 24 x 38 one. */
 function box(meta, o) {
   let [w, h] = meta.size, [ox, oy] = meta.origin;
-  const a = o.actor, gx = a ? Math.max(0, a.w - 24) : 0, gy = a ? Math.max(0, a.h - 38) : 0;
-  w += gx; h += gy; ox += gx >> 1; oy += gy;
+  const a = o.actor, left = a ? Math.max(0, -a.x - 12) : 0, right = a ? Math.max(0, a.x + a.w - 12) : 0, gy = a ? Math.max(0, -a.y - 38) : 0; // what has fallen lies to one side of its feet
+  w += left + right; h += gy; ox += left; oy += gy;
   return { w, h, ox: o.flip ? w - ox : ox, oy };
 }
 
@@ -199,12 +199,13 @@ function wear(cx, id, kinds, spr, ax, ay, x, y, flip, mirror) {
   let n = 0;
   for (const k of kinds) {
     const d = WORN[k], key = id + k; if (!d || n >= (few ? 1 : 2)) continue;
+    const [w, h] = d[0].meta.size, [ox, oy] = d[0].meta.origin, half = Math.max(ox, w - ox) + Math.max(0, ax - 12, spr.width - ax - 12), gy = Math.max(0, spr.height - 38);
     let q = auras.get(key);
     if (!q) {
       if (auras.size >= (few ? 4 : 14)) continue;
-      const [w, h] = d[0].meta.size, [ox, oy] = d[0].meta.origin, gx = Math.max(0, spr.width - 24), gy = Math.max(0, spr.height - 38), half = Math.max(ox, w - ox) + (gx >> 1);
-      auras.set(key, (q = { fx: createFx(d[0], { light: 0.7, ...d[1], actor: actorOf(spr, ax, ay, mirror), x: 0, y: 0 }), s: surface(half * 2, h + gy), ox: half, oy: oy + gy, t: now, tick: -1, phase: (auras.size % 3) / 3 }));
+      auras.set(key, (q = { fx: createFx(d[0], { light: 0.7, ...d[1], actor: actorOf(spr, ax, ay, mirror), x: 0, y: 0 }), t: now, tick: -1, phase: (auras.size % 3) / 3 }));
     }
+    if (!q.s || q.ox < half || q.oy < oy + gy) { if (q.s) free(q.s); q.ox = Math.max(q.ox || 0, half); q.oy = Math.max(q.oy || 0, oy + gy); q.s = surface(q.ox * 2, h - oy + q.oy); q.tick = -1; } // an arm stretched out for a blow needs more room than the stance did
     n++; q.seen = now;
     const tick = Math.floor(now * 20 + q.phase), o = q.fx.options; // a third of them redrawn at a time
     if (tick !== q.tick || q.spr !== spr || o.flip !== flip) { o.actor = actorOf(spr, ax, ay, mirror); o.flip = flip; q.fx.update(now - q.t); q.t = now; q.tick = tick; q.spr = spr; render(q.s, q.fx, q.ox, q.oy); }

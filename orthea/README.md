@@ -84,7 +84,7 @@ node orthea/server/selftest.js
 ## 아트 스타일과 생성
 
 화면은 도트를 하나하나 찍은 시네마틱 스타일입니다. 몬스터는 게임 주인이 준 도트 그림을 관절로 움직이고, 나머지는 게임이 직접 그립니다: 142곳이 저마다 다른 배경(깊이별 겹, 재질과 명암, 새벽·낮·노을·밤에 따라 바뀌는 빛, 흔들리는 천·연기·물·불)과 25개 지역의 땅·소품·발판·사다리, 채집물 51종(`game/js/client/scenery.js`, `game/js/client/backdrop.js`),
-몬스터 224종과 수호 짐승(그림 235장은 `game/js/client/bestiary.js`. 그림을 관절에서 부위로 나눠 뼈에 걸고(`puppet.js`), 몸 구조 48가지에 맞춘 걸음·달리기·피격·쓰러짐과 다섯 가지 공격 자세(`antics.js`)로 굽혀 픽셀로 다시 찍음), 점토처럼 빚어 체형·옷 재단·머리장식·등에 멘 도구가 저마다 다른 185개 직업과 NPC 137명(`game/js/client/figure.js`, `clay.js`).
+몬스터 225종과 수호 짐승(그림 235장은 `game/js/client/bestiary.js`. 그림을 관절에서 부위로 나눠 뼈에 걸고(`puppet.js`), 몸 구조 48가지에 맞춘 걸음·달리기·피격·쓰러짐과 다섯 가지 공격 자세(`antics.js`)로 굽혀 픽셀로 다시 찍음), 점토처럼 빚어 체형·옷 재단·머리장식·등에 멘 도구가 저마다 다른 186개 직업과 NPC 137명(`game/js/client/figure.js`, `clay.js`).
 타격은 보간 없이 꽂히는 스미어 프레임, 타이밍으로 얻은 순간의 2톤 만화 임팩트 프레임, 보스를 처음 만날 때의 만화 칸 컷인으로 연출합니다.
 스킬 이펙트(`game/js/client/skillfx.js`)도 픽셀 단위로 직접 그립니다: 시전 중 발밑 마법진(마법 계열)이나 몸을 감싸는 속성 기운(전투 계열), 동작의 타격 순간에 맞춘 초승달 베기,
 속성별 폭발(불꽃 구름, 얼음 결정·바위 기둥, 낙뢰, 빛기둥, 암흑 붕괴, 회오리, 독구름), 투사체, 장판, 치유·보호막·함성·은신 같은 보조 연출.
@@ -106,7 +106,7 @@ node orthea/tools/build_pfx.js /tmp/pixelfx   # esbuild는 orthea-cloudflare/nod
 ```
 
 몬스터 그림을 고치거나 새 그림으로 바꿀 때는 PNG로 꺼내 고친 뒤 다시 넣고(번호를 적으면 그 종만. 부위 지도와 관절 JSON이 함께 나옵니다), 크기·판정·보폭 표를 다시 잽니다
-(224종을 그려 `game/js/shared/data/shapes.js`를 씁니다. `--check`는 어긋났는지만 봅니다).
+(225종을 그려 `game/js/shared/data/shapes.js`를 씁니다. `--check`는 어긋났는지만 봅니다).
 
 ```bash
 node orthea/tools/bestiary.js unpack /tmp/monsters 5 212
