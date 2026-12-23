@@ -126,7 +126,7 @@ O.physics = (function () {
   // fall damage: > 6 m, 5% max HP per extra metre
   function fallDamage(dist, maxHP, mult) {
     if (dist <= F.fallSafe) return 0;
-    return Math.round((dist - F.fallSafe) * F.fallPerM * maxHP * (mult || 1));
+    return Math.round((dist - F.fallSafe) * F.fallPerM * maxHP * (mult == null ? 1 : mult));
   }
   function aabb(a, b) {
     return Math.abs(a.x - b.x) * 2 < (a.w + b.w) && a.y > b.y - b.h && b.y > a.y - a.h;

@@ -193,13 +193,24 @@ O.ui = (function () {
     if (!ch.job) return '<p>아직 직업이 없다. 공격, 회피, 가드, 점프만으로 싸운다.</p><p class="dim">Lv 15가 되면 지금까지 싸운 방식에 어울리는 세 갈래 길이 열린다. 싸우지 않고 생활만으로 특수 직업에 닿을 수도 있다.</p>';
     var h = '<h3>액티브' + (ch.activesLost ? ' <small class="bad">쓰러져서 잃은 기술을 되찾는 중</small>' : '') + '</h3>';
     (ch.skillsActive || []).forEach(function (id) { h += skillCard(id, ch); });
-    h += '<h3>패시브</h3>' + skillCard(ch.job + '.p1', ch) + skillCard(ch.job + '.p2', ch);
+    h += '<h3>패시브</h3>' + O.dragon.kits(ch).map(function (k) { return skillCard(k + '.p1', ch) + skillCard(k + '.p2', ch); }).join('');
     if (ch.inherited && ch.inherited.length) h += '<h3>물려받은 기술</h3><p>' + ch.inherited.map(function (i) { return sk(i) + ' ' + esc(skillById[i].name); }).join(' &nbsp; ') + '</p>';
     return h + '<p class="dim">숙련이 70%를 넘은 기술은 다음 직업으로 물려줄 수 있다.</p>';
+  }
+  function dragonPic(n) { // the partner as it looks now, on the same floor as its tamer
+    var k = 'dragon' + n, p, c; if (!figs[k]) { p = O.antics.sprite(O.monsters.classify(O.dragon.STAGE[n].name), [0, 36, 62, 92][n], 'idle', 0); c = document.createElement('canvas'); c.width = p.w; c.height = p.h; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(p.px), p.w, p.h), 0, 0); figs[k] = [c.toDataURL(), p.w]; }
+    return '<div class="stand" style="width:224px;height:' + (n > 2 ? 232 : 176) + 'px"><img alt="" src="' + figs[k][0] + '" style="width:' + figs[k][1] * 2 + 'px;margin-left:-' + figs[k][1] + 'px;bottom:24px"></div>';
+  }
+  function dragonCard(ch) { // its stage, what the next one asks for, and which of its earlier skills go on being used
+    var D = O.dragon, n = D.stage(ch), t = D.terms(ch, n + 1), kept = ch.inherited || [], list = D.keepable(ch);
+    return '<h3>에테르온</h3><div class="jobtop">' + dragonPic(n) + '<div class="grow"><h2>' + D.STAGE[n].name + '</h2>' + (t ? '<p>둘 다 채우면 다음 모습으로 자란다: ' + D.STAGE[n + 1].name + '</p><div class="meter">' + gauge('레벨', ch.level, t[0]) + gauge('드래곤 테이머 숙련', O.prog.profLevel(ch, 'job:' + ch.job), t[1]) + '</div>' : '<p>다 자랐다. 하늘과 바다에서 이보다 큰 용은 없다.</p>') +
+      '<p class="dim">쓰러지면 Lv 1부터 다시 시작하고 에테르온도 새끼로 돌아간다. 직업과 패시브 기술은 남는다.</p></div></div>' +
+      (list.length ? '<h3>계속 쓰는 예전 기술 <small>' + kept.length + ' / ' + T.inheritMax + '</small></h3><div class="row">' + list.map(function (id) { var on = kept.indexOf(id) >= 0; return B('dragonKeep', sk(id) + ' ' + esc(skillById[id].name), on ? kept.filter(function (k) { return k !== id; }) : kept.slice(1 - T.inheritMax).concat(id), on ? 'on' : ''); }).join('') + '</div>' : '');
   }
   function tabJob(ch) {
     var job = ch.job ? jobById[ch.job] : null, stage = job ? job.tier + 1 : 1, r = T.evolve[stage], any = false, top = 1;
     var h = '<div class="jobtop">' + stand(lookOf(ch.look, ch.job, ch.equip), 2, idleOf(ch.job)) + '<div class="grow"><h2>' + (job ? job.name : '모험가') + '</h2><p class="dim">' + (job ? famById[job.family].name + (job.kind === 'combat' ? ', ' + job.tier + '차 직업' : ', 특수 직업') : '아직 정해진 길이 없다') + '</p>' + (job ? '<p>' + esc(job.desc || job.role) + '</p>' : '') + '</div></div>';
+    if (job && job.id === O.dragon.JOB) h += dragonCard(ch);
     if (ch.offer) h += '<div class="note hl">새로운 길이 열렸다. ' + B('showOffer', '갈 수 있는 길 보기', undefined, 'big') + '</div>';
     else if ((!job || job.kind === 'combat') && r) {
       h += '<h3>' + stage + '차 전직까지</h3><div class="meter">' + gauge('레벨', ch.level, r.lv) + gauge('쌓은 행동', O.prog.rawAsSince(ch, ch.evoLv || 1), r.as) + (r.jobProf ? gauge(job.name + ' 숙련', O.prog.profLevel(ch, 'job:' + ch.job), r.jobProf) : '') + '</div>' +
@@ -650,6 +661,7 @@ O.ui = (function () {
       case 'act': send({ op: 'activity', kind: a }); break;
       case 'chooseJob': var inh = Array.prototype.map.call(document.querySelectorAll('.inh:checked'), function (x) { return x.value; }); send({ op: 'chooseJob', job: a, inherit: inh }); closeModal(); break;
       case 'showOffer': if (G.char.offer) offer(G.char.offer); break;
+      case 'dragonKeep': send({ op: 'dragonKeep', ids: a }); break;
       case 'unlockNow': send({ op: 'unlockChoice', job: a, now: true }); closeModal(); break;
       case 'respawn': send({ op: 'respawn' }); closeModal(); break;
       case 'teleport': send({ op: 'teleport', to: a.to }); closePanel(); break;

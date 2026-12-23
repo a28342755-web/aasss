@@ -160,6 +160,7 @@ O.combat = (function () {
     if (weak === 'heavy' && (st.wtype === 'axe' || /망치|타격|파괴|음파|부식/.test(hit.text || ''))) pen = Math.min(0.95, pen + 0.25);
     var ctx = { pen: 0, mult: 1, attrs: hit.attrs ? Object.assign({}, hit.attrs) : detAttrs(hit.text || ''), trueBonus: 0, ignore: 0 };
     if (O.onlyone) O.onlyone.passive(inst, av, m, hit, ctx);
+    O.dragon.passive(av, m, hit, ctx);
     hit.attrs = ctx.attrs;
     pen = Math.min(0.95, pen + ctx.pen);
     var rtAv = O.regionTime.avatar(inst.sub, inst.clock, av.job); // 섀도우 블레이드·퍼펫티어: 밤·침묵기·발광기
@@ -222,6 +223,7 @@ O.combat = (function () {
     if (av.dead) return 0;
     if (av.dodgeUntil > now || av.invulnUntil > now || av.hitInvulnUntil > now) { inst.emit({ t: 'fx', k: 'dodge', x: av.x, y: av.y - 1.6, id: av.id }); inst.onDodge && inst.onDodge(av, m); return 0; }
     if (av.stealthUntil > now && atk.kind !== 'aoe' && atk.kind !== 'wipe') return 0;
+    if (av.airUntil > now && atk.kind === 'aoe') return 0; // blows that go through the ground pass under a flyer
     // evasion (AGI) unless the attack is an unavoidable area pattern
     if (atk.kind !== 'wipe' && Math.random() < Math.min(0.6, st.evade + modSum(av, 'evade', now) / 100)) { inst.emit({ t: 'fx', k: 'miss', x: av.x, y: av.y - 1.6, id: av.id }); return 0; }
     var Rp = st.R * (1 + modSum(av, 'Rpct', now) / 100);

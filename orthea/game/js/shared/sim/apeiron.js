@@ -48,7 +48,7 @@ O.apeiron = (function () {
   function safe(inst, v, a) { // on one of the three footholds, or in the air
     var top = inst.map.base - TOP;
     if (Math.abs(a.y - top) < 0.3 && v.fault.x.some(function (x) { return Math.abs(a.x - x) < 1.9; })) return true;
-    return !a.onLadder && inst.map.surfBelow(a.x, a.y - 0.3) - a.y > 0.25;
+    return a.airUntil > inst.time || !a.onLadder && inst.map.surfBelow(a.x, a.y - 0.3) - a.y > 0.25;
   }
   function corrupt(inst, v, a) {
     var has = function (id) { return (a.passives || []).some(function (p) { return p.id === id; }); };

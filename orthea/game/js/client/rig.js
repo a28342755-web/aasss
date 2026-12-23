@@ -54,6 +54,7 @@ O.rig = (function () {
     idle_cross: stance({ aF: 34, eF: 104, w: 236, back: 1, aB: 28, eB: 114, hF: 11, hB: -11, lean: -3, tilt: -2 }, function (b) { return { aF: b, aB: b }; }), // arms folded
     idle_vow: stance({ aF: 38, eF: 86, w: 179, aB: 10, eB: 24, hF: 6, hB: -6 }, function (b) { return { aF: b }; }), // blade upright before the face
     idle_post: stance({ aF: 38, eF: 42, w: 179, aB: -12, eB: 16, hF: 8, hB: -8, lean: -1 }, function (b) { return { aF: b }; }), // a long weapon stood beside the body
+    idle_perch: stance({ aF: 26, eF: 34, w: 172, aB: 92, eB: 74, hF: 10, hB: -10, lean: -3, tilt: -9 }, function (b) { return { aB: b * 3, eB: -b * 4, tilt: -b * 2 }; }), // the forearm held up for a dragon to come down on
     idle_kneel: stance({ hF: 80, kF: -84, hB: -10, kB: -98, lean: 4, aF: 82, eF: 4, aB: 58, eB: 70, w: 92 }, function (b) { return { aF: b * 2, tilt: b }; }),
     idle_aim: stance({ aF: 88, eF: 2, aB: 84, eB: 150, bow: 1, w: 90, lean: -3, hF: 16, kF: -7, hB: -18, kB: -6 }, function (b) { return { aF: b, aB: b }; }),
     idle_sky: stance({ aF: 132, eF: 2, aB: 126, eB: 152, bow: 1, aim: 134, w: 134, lean: -10, tilt: -12, hF: 18, kF: -10, hB: -20, kB: -6 }, function (b) { return { aF: b, aB: b }; }),
@@ -260,6 +261,7 @@ O.rig = (function () {
     cower: { fps: 12, loop: true, frames: cyc(6, function (p, i) { return { lean: 18, tilt: 16, aF: 150, eF: 130, aB: 140, eB: 130, hF: 40, kF: -70, hB: -10, kB: -60, dy: 4, slide: i % 2, wince: 1 }; }) },
     dazed: { fps: 8, loop: true, frames: cyc(8, function (p) { var b = Math.sin(p); return { lean: -4 + 6 * b, tilt: 10 * b, aF: 10, eF: 20, aB: -10, eB: 20, hF: 6, kF: -10, hB: -6, kB: -10, blink: 1 }; }) },
     climb: { fps: 11, loop: true, frames: cyc(8, function (p) { var s = Math.sin(p); return { aF: 150 + 25 * s, eF: -10, aB: 150 - 25 * s, eB: -10, hF: 30 + 25 * s, kF: -60, hB: 30 - 25 * s, kB: -60 }; }) },
+    ride: { fps: 8, loop: true, frames: cyc(12, function (p, i) { var b = Math.sin(p); return { air: 1, lean: 14 + b * 2, tilt: -6, aF: 62 + b * 4, eF: 18, w: 60, aB: 56 + b * 4, eB: 24, hF: 66, kF: -62, hB: 58, kB: -58, dy: b > 0.3 ? 1 : 0, blink: i === 6 ? 1 : 0 }; }) }, // astride the dragon, leaning into the wind
     // family stances (idle variants): every job family stands and breathes its own way
     idle_guard: { fps: 8, loop: true, frames: cyc(12, function (p, i) { var b = Math.sin(p); return { lean: 4, aF: 52 + b * 2, eF: 40, w: 72 + b * 3, aB: 62, eB: 50, hF: 14, kF: -18, hB: -14, kB: -14, shieldUp: 1, dy: b > 0.3 ? 1 : 0, blink: i === 6 ? 1 : 0 }; }) },
     idle_heavy: { fps: 8, loop: true, frames: cyc(12, function (p, i) { var b = Math.sin(p); return { lean: 3, aF: 128 + b * 3, eF: -112, w: 234 + b * 3, back: 1, aB: -16 - b * 3, eB: 18, hF: 18, kF: -6, hB: -18, kB: -4, dy: b > 0.3 ? 1 : 0, tilt: b, blink: i === 5 ? 1 : 0 }; }) },

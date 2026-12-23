@@ -98,7 +98,7 @@ O.skillfx = (function () {
     administrator: 'sky pg', constable: 'steel st', nurse: 'heart cr', firefighter: 'water dr', postman: 'amber pg', cleaner: 'sky bu', librarian: 'ink pg',
     guide: 'nature st', counselor: 'heart ht', mayor: 'gold cf',
     mimic: 'gold pr', dreamwalker: 'sakura st', glitch_artist: 'glitch gl', shadow_puppeteer: 'shadow mn', gambler: 'ruby cd', memory_eater: 'void pg',
-    echo_locator: 'teal kr', soul_bounder: 'bone wi', nomad_archive: 'amber pg', chaos_waker: 'void gl'
+    echo_locator: 'teal kr', soul_bounder: 'bone wi', nomad_archive: 'amber pg', chaos_waker: 'void gl', dragon_tamer: 'sky fe'
   };
   // closing shapes per family; a job's three skills take three in a row from a point its id picks, so jobs and lines differ
   var FIN = { knight: 'cross wave halo sigil shards', warrior: 'wave claw comet pulse xcut', lancer: 'comet fan cross spiral wave', archer: 'rain fan target shards spiral',
@@ -431,7 +431,7 @@ O.skillfx = (function () {
     var key = id + '|' + (weapon === undefined ? '?' : weapon == null ? '' : weapon), I = INFO[key]; // '?': weapon unknown, no motion composed
     if (I) return I;
     if (!byId) byId = O.util.byId(O.DATA.skills);
-    var s = byId[id] || { id: id, name: '', desc: '', job: '' }, fx = O.skillparse.get(s), job = O.prog.jobById[s.job] || {}, el = ELK[fx.element] || null, i;
+    var s = byId[id] || { id: id, name: '', desc: '', job: '' }, fx = O.skillparse.get(s), job = O.prog.jobById[s.job] || {}, el = ELK[fx.element] || null, i, dr = O.dragon.ACT[id];
     if (weapon !== undefined) O.motion.anims(id, weapon); // composes the motion and records the skill's archetype
     if (!el) for (i = 0; i < TXT.length; i++) if (TXT[i][0].test(s.name)) { el = TXT[i][1]; break; }
     if (!el) for (i = 0; i < TXT.length; i++) if (TXT[i][0].test(s.desc || '')) { el = TXT[i][1]; break; }
@@ -442,6 +442,7 @@ O.skillfx = (function () {
     I = INFO[key] = { id: id, el: el, ru: RU[el], rh: RH[el], arch: arch, base: O.rig.base(weapon), p: p, sc: 1 + (tier - 1) * 0.15, work: job.kind === 'special', fx: fx,
       up: /^(nova|heal|summon|rally|ward)$/.test(arch), ps: el === 'earth' ? 'rock' : /투척|던져|투창|단검|표창|부메랑|비수/.test(t) ? 'blade' : /화살|사격|저격|연사|속사|난사|석궁|활시위|궁술|화살비/.test(t) || /archer|huntsman/.test(job.family) ? 'arrow' : 'orb' };
     I.circ = !I.work && (I.up || arch === 'place' || /^(bolt|tome)$/.test(I.base)); // casters and rituals draw a circle; fighters flare an aura
+    if (dr) { I.dragon = dr[0]; I.last = dr[1]; I.sc = +(/\d(?=\.)/.exec(id) || 1); I.sc = 0.85 + 0.15 * I.sc; I.circ = I.dragon !== 'lift'; } // 에테르온 does it: its stage gives the size
     sig(I, s, job, weapon);
     return I;
   }
@@ -454,21 +455,22 @@ O.skillfx = (function () {
     for (i = 0; i < SUPL.length; i++) { f = SUPL[(st + i) % SUPL.length]; if (!used[f]) return f; }
     return 'pulse';
   }
+  var DFIN = { 'dragon_tamer.a2': 'spiral', 'dragon_tamer.a3': 'halo', 'dragon_tamer2.a1': 'comet', 'dragon_tamer2.a3': 'halo', 'dragon_tamer3.a1': 'pulse', 'dragon_tamer3.a2': 'petals' }; // the dragon's skills
   function sig(I, s, job, weapon) {
     var ln = job, g = 0, J = O.prog.jobById; while (ln && ln.tier > 2 && ln.parent && J[ln.parent] && g++ < 9) ln = J[ln.parent];
     var sg = (SIG[job.id] || (ln && SIG[ln.id]) || 'gold st').split(' '), fam = job.family || 'unique', h = hsh(job.id || s.id || ''), m = /\.a(\d)$/.exec(s.id || ''), ix = m ? +m[1] - 1 : 0;
-    var sup = supOf(I.arch), L = (FIN[fam] || FIN.unique).split(' '), k = job.id + '|' + (weapon === undefined ? '?' : I.base), F = JF[k];
+    var sup = supOf(I.arch), L = (FIN[fam] || FIN.unique).split(' '), pre = m ? s.id.slice(0, -3) : job.id, k = pre + '|' + (weapon === undefined ? '?' : I.base), F = JF[k];
     if (!F && m && job.id) { // a job's three skills close differently: in slot order, each takes its first shape the earlier slots left free
       F = JF[k] = []; var used = {};
       [1, 2, 3].forEach(function (a) {
-        var sid = job.id + '.a' + a, x = byId[sid], ar = sid === s.id ? I.arch : null, f;
+        var sid = pre + '.a' + a, x = byId[sid], ar = sid === s.id ? I.arch : null, f;
         if (!x) { F.push(null); return; }
         if (!ar) { if (weapon !== undefined) O.motion.anims(sid, weapon); var xf = O.skillparse.get(x); ar = O.motion.arch(sid) || (xf.projectile ? 'shot' : xf.radius ? 'nova' : 'power'); }
         f = finOf(L, supOf(ar), h + a - 1, used); used[f] = 1; F.push(f);
       });
     }
     I.ac = sg[0]; I.mo = sg[1]; I.fam = FIN[fam] ? fam : 'unique'; I.h = h; I.v = (h >>> 5) % 5; I.n = 3 + (h >>> 9) % 6; I.ult = ix === 2;
-    I.fin = (F && F[ix]) || finOf(L, sup, h + ix, {}); I.name = s.name || ''; I.jobName = job.name || '';
+    I.fin = DFIN[s.id] || (F && F[ix]) || finOf(L, sup, h + ix, {}); I.name = s.name || ''; I.jobName = job.name || '';
     I.fm = sup ? 'rel' : I.fx.projectile ? (I.fx.radius ? 'proj' : 'hand') : 'hit';
   }
   // ---------------- monsters: the look each kind fights in ----------------
@@ -506,7 +508,7 @@ O.skillfx = (function () {
       CH = 0;
       if (ly === 0) lit(rh[2], 70 + 24 * p, gx, gy - 8, 0.7 * fade); else glow(rh[2], rr * 0.9, gx, gy - 2, 0.35 * fade);
     }
-    if (ly === 0) return;
+    if (ly === 0 || I.dragon === 'breath') return;
     AL = e.al; SA = e.al;
     if (e.mine && p >= 3) { var af = a - e.cd, dm = ch ? (e.cd >= 0.25 ? 0.3 * oCub(k * 2) : 0) : af < 0.3 ? 0.26 * (1 - af / 0.3) : 0; if (dm > DIM.n) { DIM.n = dm; DIM.x = X(x); DIM.y = Y(y - 1); } }
     if (ch) {
@@ -1290,6 +1292,7 @@ O.skillfx = (function () {
   function projDraw(p) {
     var sk = p.sk || (p.hit && p.hit.skill), pk;
     if (sk) for (pk in PEND) { var pd = PEND[pk]; if (pd.m === 'proj' && pd.I.id === sk && (!p.owner || pd.id === p.owner)) { pd.lx = p.x; pd.ly = p.y; pd.ls = now; pd.dir = p.vx < 0 ? -1 : 1; } } // where it was last: a wall hit closes there (online snapshots carry no owner)
+    if (sk && info(sk).dragon) return; // the flame out of its partner's mouth is this shot
     var x = X(p.x), y = Y(p.y); if (x < -40 || x > W + 40 || y < -40 || y > H + 40) return;
     var mon = p.team === 'm' || p.tm === 'm', sp = Math.sqrt(p.vx * p.vx + p.vy * p.vy) || 1, ux = p.vx / sp, uy = p.vy / sp, i;
     AL = 1; SA = 1;
@@ -1333,7 +1336,8 @@ O.skillfx = (function () {
     SA = o.al;
     var big = o.dur > 0.15 || I.p >= 2, cd = Math.max(0, o.dur || 0);
     add({ f: fxCharge, id: o.id, mine: !!o.mine, I: I, cd: cd, d: cd + 0.45, x: o.x || 0, y: o.y || 0, dir: o.dir || 1, circ: I.circ && big, aura: !I.circ && !I.work && big, al: o.al });
-    PEND[o.id + '|' + o.skill] = { t: now + cd, I: I, al: o.al, mine: !!o.mine, id: o.id, m: I.fm };
+    if (I.dragon === 'breath') add({ f: fxBreath, id: o.id, mine: !!o.mine, I: I, cd: cd, d: cd + I.last, x: o.x || 0, y: o.y || 0, dir: o.dir || 1, al: o.al });
+    else PEND[o.id + '|' + o.skill] = { t: now + cd, I: I, al: o.al, mine: !!o.mine, id: o.id, m: I.fm };
     if (I.ult) {
       add({ f: fxEmblem, id: o.id, mine: !!o.mine, I: I, cd: cd, d: cd + 0.65, x: o.x || 0, y: o.y || 0, dir: o.dir || 1, al: o.al });
       if (o.mine && R.skillcut) R.skillcut({ name: I.name, job: I.jobName, acc: ach(I)[2] });
@@ -1345,7 +1349,7 @@ O.skillfx = (function () {
     var I = e.sk ? info(e.sk, weapon || null) : plain(e.el), rk = e.id + '|' + e.sk + '|' + e.k, rep = REP[rk], again = rep && now - rep.t < 0.3;
     REP[rk] = { t: now, n: again ? rep.n + 1 : 0 };
     var n = REP[rk].n, y = e.y, dir = e.dir || 1, pk = e.id + '|' + e.sk, pd = e.sk && PEND[pk];
-    SA = al;
+    SA = al; if (I.dragon === 'breath') return true; // fxBreath is on its way
     if (pd && (pd.m === 'hit' || pd.m === 'proj') && (e.k === 'slash' || e.k === 'aoe')) {
       delete PEND[pk];
       if (e.k === 'aoe') finish(I, e.x, Math.min(gnd(e.x, y) - 1, y - 0.6), dir, al, pd.mine, 1); else finish(I, e.x + dir * Math.min(2.2, (e.r || 2) * 0.6), y - 1, dir, al, pd.mine, 1);
@@ -1383,6 +1387,70 @@ O.skillfx = (function () {
   }
   function impactLite(x, gy, I, al) { SA = al; add({ f: fxGRing, x: x, y: gy, d: 0.4, r: 40, I: I, al: al }); burst('pu', x, gy - 0.1, 4, 1.5, 3, 0.45, 4, RU.smoke, { L: 0, dg: 3, c0: 1, cs: 3 }); burst('ro', x, gy - 0.1, 4, 2, 5, 0.6, 2, RU.earth, { g: 22, b: 0.3, L: 0, up: 4 }); }
 
+  // ---------------- 에테르온 ----------------
+  // a breath out of the dragon's mouth for as long as its skill lasts: puffs that swell as they fly, the dark ones behind the bright. By stage: a puff
+  // of fire; two winds twined, the sea's and the storm's; a shaft of light. L: how far, m; h: half its height there, px; r: a puff's size there
+  var BREATH = [{ L: 6, h: 11, r: 8, el: ['fire'] }, { L: 10, h: 36, r: 15, el: ['water', 'bolt'] }, { L: 15, h: 54, r: 20, el: ['holy'], beam: 1 }];
+  function puffAt(x, y, dir, u, L, w, r, ru, pass, g) { // g: the ground, along which it rolls on
+    x += dir * L * u * (1.25 - 0.25 * u); r *= u > 0.78 ? (1 - u) / 0.22 : 1; y = Math.min(y + w, g - r * 0.6); if (r < 0.7) return;
+    if (!pass) disc(x, y, r + 1.6, ru[5], 1); else if (pass === 1) disc(x, y, r, ru[u < 0.25 ? 2 : u < 0.62 ? 3 : 4], 1);
+    else if (pass === 2) disc(x - dir * r * 0.15, y - r * 0.2, r * 0.66, ru[u < 0.3 ? 1 : u < 0.65 ? 2 : 3], 1); else if (u < 0.72) disc(x - dir * r * 0.2, y - r * 0.25, r * 0.36, ru[u < 0.42 ? 0 : 1], 1);
+  }
+  // the ancient dragon's: layers of light with a rippling edge, two strands wound about them, rings running out, and where it strikes the ground it splashes
+  function shaft(x, y, dir, L, dn, h, g, t, en, front) {
+    var ru = RU.holy, w = L * oCub(t / 0.16), N = 26, i, k, b, q, r0, r1, u, a, xx, yy;
+    function half(q, f, k) { var z = q > 0.84 ? (q - 0.84) / 0.16 : 0; return Math.max(1, h * f * en * Math.sqrt(1 - z * z * 0.97) * (0.1 + 0.9 * Math.pow(q, 0.8)) * (1 + (0.05 + 0.09 * q) * Math.sin(q * 30 - t * 46 + k * 2.1))); }
+    function ax(q) { return y + dn * q * w / L; }
+    if (!front) for (k = 0; k < 5; k++) { b = [[1.08, 4, 0.5], [0.9, 3, 1], [0.7, 2, 1], [0.48, 1, 1], [0.26, 0, 1]][k];
+      for (i = 0; i < N; i++) { q = i / N; u = (i + 1) / N; r0 = half(q, b[0], k); r1 = half(u, b[0], k); xx = x + dir * w * q; yy = x + dir * w * u; // xx, yy: its two ends
+        tri(xx, ax(q) - r0, yy, ax(u) - r1, xx, Math.min(g, ax(q) + r0), ru[b[1]], b[2]); tri(yy, ax(u) - r1, xx, Math.min(g, ax(q) + r0), yy, Math.min(g, ax(u) + r1), ru[b[1]], b[2]); } }
+    for (i = 0; i < 7; i++) { q = (i / 7 + t * 2.4) % 1; r0 = half(q, 1.12, 0); a = Math.cos(q * 40) > 0; if (q < 0.96 && !front) ring(x + dir * w * q, Math.min(ax(q), g - r0), 2 + r0 * 0.28, r0, 1 + q * 1.6, ru[a ? 1 : 2], 0.9 * (1 - q) * en); }
+    for (k = 0; k < 2; k++) for (i = 1; i < 44; i++) { q = i / 44; a = q * 15 - t * 24 + k * 3.1416; if ((Math.cos(a) > 0) !== !!front) continue; yy = Math.min(g - 1, ax(q) + Math.sin(a) * half(q, 0.95, 0)); disc(x + dir * w * q, yy, (0.8 + 2.4 * q) * en, (k ? RU.gold : ru)[front ? 1 : 3], 1); if (front && i % 9 === Math.floor(t * 30) % 9) star(x + dir * w * q, yy, 5 + 5 * q, ru[0], 1); }
+    if (front && t > 0.12) { xx = x + dir * w; for (i = 0; i < 9; i++) { u = (i / 9 + t * 5.3) % 1; a = i * 2.4; r0 = h * (0.34 - 0.24 * u) * en; disc(xx + dir * Math.cos(a) * h * 0.9 * u, Math.min(g - r0 * 0.5, ax(1) + Math.sin(a) * h * (0.25 + 0.6 * u)), r0, ru[u < 0.3 ? 0 : u < 0.6 ? 1 : 2], 0.9); } }
+  }
+  function fxBreath(e, a, ly) {
+    var n = +(/\d(?=\.)/.exec(e.I.id) || 1), B0 = BREATH[n - 1], m = R.muzzle(e.id), o = e.mine ? ST.me : POS[e.id], t = a - e.cd, T = e.d - e.cd, two = B0.el.length > 1, fl = 0.2 + B0.L * 0.018, ga = two ? 0.013 : 0.02, dir, x, y, g, dn, L, j, u, q, w, pass, en, i, an;
+    if (!m || !o) return;
+    dir = o.facing || o.f || e.dir; x = X(m[0]) + dir * 2; y = Y(m[1]); g = Y(gnd(o.x, o.y)); AL = e.al; SA = e.al; L = B0.L * PX - (n > 1 ? Math.max(0, (m[0] - o.x) * dir) * PX : 0);
+    dn = Math.max(0, g - 19 - y); // from its mouth down to where those on the ground stand
+    if (t < 0) { // drawing breath
+      if (!ly) return; u = 1 + t / e.cd; orb(x, y, 1 + (1 + 1.3 * n) * oCub(u), RU[B0.el[0]], 1); glow(RH[B0.el[0]][3], 14 + 10 * u * n, x, y, 0.5);
+      for (e.acc = (e.acc || 0) + ST.dt * (30 + 25 * n); e.acc >= 1; e.acc--) { an = Math.random() * 6.2832; q = rnd(0.7, 1.2) + 0.25 * n; part(Math.random() < 0.3 ? 'st' : 'mo', m[0] + Math.cos(an) * q, m[1] + Math.sin(an) * q, -Math.cos(an) * q / 0.28, -Math.sin(an) * q / 0.28, 0.28, 2, RU[B0.el[Math.floor(Math.random() * B0.el.length)]], { c0: 2, cs: -2 }); }
+      return;
+    }
+    en = Math.min(1, t / 0.1) * Math.min(1, Math.max(0, (T - 0.15 - t) / 0.15)); // how open its mouth is
+    if (!ly) { for (i = 1; i < 4; i++) lit(RH[B0.el[0]][2], 60 + B0.h * 1.6, x + dir * L * i / 4, y + dn * i / 4, 0.8 * en); return; }
+    if (B0.beam && en > 0) shaft(x, y, dir, L, dn, B0.h, g, t, en, 0);
+    for (pass = 0; pass < 4; pass++) for (j = Math.floor(t / ga); j >= 0 && (u = (t - j * ga) / fl) < 1; j--) {
+      if (j * ga > T - 0.3 || B0.beam && (pass === 0 || j % 3)) continue;
+      q = Math.sin(j * 12.99) * 43758.55; q = (q - Math.floor(q)) * 2 - 1;
+      w = two ? Math.sin(u * 7 - t * 13 + (j % 2) * 3.1416) * B0.h * 0.55 * u + q * 5 * u : q * B0.h * 0.72 * u;
+      puffAt(x, y, dir, u, L, w + dn * u, (2 + u * B0.r) * (0.85 + 0.25 * Math.abs(q)) * (B0.beam ? 0.7 : 1), RU[B0.el[j % B0.el.length]], pass, g);
+    }
+    if (B0.beam && en > 0) shaft(x, y, dir, L, dn, B0.h, g, t, en, 1);
+    if (two && en > 0 && Math.random() < 0.75) boltDraw(boltPts(x, y, x + dir * L * (u = rnd(0.5, 0.95)), Math.min(g - 2, y + dn * u + rnd(-1, 1) * B0.h * 0.7), 4, 0.5, rng(Math.random() * 1e9)), RU.bolt, 0.95, 1);
+    for (i = 1; i < 5; i++) glow(RH[B0.el[i % B0.el.length]][2], 12 + B0.h * i / 4, x + dir * L * i / 4.4, y + dn * i / 4.4, 0.4 * en);
+    glow(RH[B0.el[0]][1], 22, x, y, 0.7 * en);
+    for (e.acc = (e.acc || 0) + ST.dt * (n > 1 ? 60 : 30) * en; e.acc >= 1; e.acc--) { u = Math.random(); part(B0.beam ? (Math.random() < 0.4 ? 'fe' : 'st') : Math.random() < 0.5 ? 'sp' : 'mo', m[0] + dir * u * L / PX, m[1] + (dn * u + rnd(-1, 1) * B0.h * u) / PX, dir * rnd(4, 12), rnd(-2.5, 1.5), rnd(0.25, 0.5), 2, RU[B0.el[Math.floor(Math.random() * B0.el.length)]], { c0: 0, cs: 3, dg: 2 }); }
+    if (n > 1 && en > 0) for (e.du = (e.du || 0) + ST.dt * 26; e.du >= 1; e.du--) part('mo', m[0] + dir * L * rnd(0.6, 1) / PX, gnd(o.x, o.y), dir * rnd(1, 6), -rnd(1, 4), rnd(0.3, 0.6), 3, RU.stone, { c0: 1, cs: 3, dg: 2, g: 6 }); // dust off the ground
+  }
+  function spit(e) { // its blow between the skills
+    if (init()) add({ f: fxSpit, id: e.id, tx: e.tx, ty: e.ty, x: e.x, y: e.y, I: plain(e.el), d: 0.42, al: 1 });
+  }
+  function fxSpit(e, a, ly) {
+    var m = R.muzzle(e.id), ru = e.I.ru, pass, j, u, x, y, dx, dy; if (m && !e.m) e.m = m; m = e.m || [e.x, e.y - 0.6]; x = X(m[0]); y = Y(m[1]); dx = X(e.tx) - x; dy = Y(e.ty) - y; AL = e.al; SA = e.al;
+    if (!ly) return lit(e.I.rh[2], 70, x + dx * Math.min(1, a / 0.2), y + dy * Math.min(1, a / 0.2), 0.8);
+    for (pass = 0; pass < 4; pass++) for (j = 0; j < 9; j++) { u = a / 0.2 - j * 0.09; if (u > 0 && u < 1) disc(x + dx * u + (pass > 1 ? dx > 0 ? -1 : 1 : 0), y + dy * u + Math.sin(j * 2.4 + a * 30) * 3 * u, (4.6 - j * 0.35) * [1.35, 1, 0.66, 0.34][pass] * (0.7 + u * 0.6), ru[[5, 3, 1, 0][pass]], 1); }
+    glow(e.I.rh[2], 20, x + dx * Math.min(1, a / 0.2), y + dy * Math.min(1, a / 0.2), 0.6);
+    if (a > 0.2 && !e.hit) { e.hit = 1; add({ f: fxFlash, x: e.tx, y: e.ty, d: 0.2, r: 9, I: e.I, al: e.al }); burst('sp', e.tx, e.ty, 8, 4, 10, 0.24, 1, ru, { dg: 4, c0: 0, cs: 3 }); burst('mo', e.tx, e.ty, 6, 2, 6, 0.35, 2, ru, { dg: 3, c0: 1, cs: 3 }); }
+  }
+  function grow(e) { // out of the egg (no n), or into its next stage
+    if (!init()) return; var g = gnd(e.x, e.y), n = e.n || 1, I = { ru: RU.gold, rh: RH.gold, p: 3, el: 'gold', sc: 1 }, i; SA = 1;
+    add({ f: fxPillar, x: e.x, y: g, d: 1.5, w: 12 + 7 * n, h: 190 + 40 * n, I: I }); for (i = 0; i < 2 + n; i++) add({ f: fxGRing, x: e.x, y: g, d: 0.8, r: 60 + 45 * i, I: I, t0: now + i * 0.13 });
+    if (!e.n) { burst('px', e.x, g - 0.8, 22, 3, 8, 0.9, 3, RU.holy, { g: 18, b: 0.35, up: 3 }); burst('px', e.x, g - 0.8, 10, 3, 7, 0.9, 2, RU.gold, { g: 18, b: 0.35, up: 3 }); } // shell
+    for (i = 0; i < 26 + 14 * n; i++) part(i % 3 ? 'st' : 'fe', e.x + rnd(-1.4, 1.4), g - rnd(0, 0.6), rnd(-0.6, 0.6), -rnd(2, 7), rnd(0.8, 1.6), i % 3 ? 3 : 2, i % 2 ? RU.gold : RU.holy, { c0: 0, cs: 3, dl: rnd(0, 0.6), dg: 1 });
+  }
+
   // ---------------- the two passes ----------------
   function layer(ly) { for (var i = 0; i < E.length; i++) { var e = E[i], a = now - e.t0; if (a >= 0) e.f(e, a, ly); } AL = 1; CH = 0; }
   function back(cx, st) { // before the light map: update, then the ground layer
@@ -1418,6 +1486,6 @@ O.skillfx = (function () {
   function clear() { E = []; P = []; GL.length = 0; LI.length = 0; REP = {}; PEND = {}; DIM.a = DIM.n = 0; }
   // cosmetic code must never break the game: on an error it logs once and switches itself off (render falls back)
   function guard(f) { return function (a, b, c) { if (off) return false; try { return f(a, b, c); } catch (err) { off = true; CH = 0; AL = 1; HD = 0; if (window.console) console.error('skillfx off:', err); return false; } }; }
-  return { cast: guard(cast), event: guard(event), back: guard(back), front: guard(front), lights: guard(lights), blow: guard(blow), foe: foe, clear: clear, info: info, ramps: function () { return RH; }, on: function () { return !off; },
+  return { cast: guard(cast), event: guard(event), spit: guard(spit), grow: guard(grow), back: guard(back), front: guard(front), lights: guard(lights), blow: guard(blow), foe: foe, clear: clear, info: info, ramps: function () { return RH; }, on: function () { return !off; },
     stats: function () { var f = [], i; for (i = 0; i < E.length; i++) if (E[i].fin) f.push(E[i].fin); else if (E[i].f === fxEmblem) f.push('@'); return { fx: E.length, parts: P.length, fin: f }; } };
 })();

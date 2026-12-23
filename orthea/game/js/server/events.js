@@ -15,7 +15,7 @@ O.worldEvents = (function () {
     voidshard: '공허 파편 채굴', shell: '조개 채집', stone: '석재 가공', fossil: '화석 발굴', rune: '룬 석판 회수', relic: '고대 유적 조사', score: '고대 악보', clue: '아페이론 단서',
     memory: '기억의 결정', shadow: '그림자 이상 현상', anomaly: '공간 붕괴', scenic: '절경 스케치', docs: '서고 열람', stage: '무대 (연주·춤·공연)', telescope: '천체 관측',
     debris: '잔해 청소', spiritherb: '정령광 약초', fairy: '숲의 길잡이 요정', glowcoral: '발광 산호·심해 촉매', frozen: '결빙 히든 구역', chest: '잠긴 보물상자', runechest: '룬 결계 암호 상자', penitent: '속죄를 원하는 무법자 (중재)', fire: '화재 구조', acro: '곡예 이동', sapling: '묘목 복원', tradegoods: '무역품 거래', gamble: '도박판 (화투)', farmplot: '농경지',
-    livestock: '가축 (사육·유도)', livestock_wild: '비선공 야수', injured: '부상자 응급 처치', onlyone: '정체불명의 유물', guardian: '수호신', gate: '숨겨진 차원문', meteor: '운석 광맥' };
+    livestock: '가축 (사육·유도)', livestock_wild: '비선공 야수', injured: '부상자 응급 처치', onlyone: '정체불명의 유물', guardian: '수호신', gate: '숨겨진 차원문', meteor: '운석 광맥', egg: '에테르온의 알' };
   var FORBIDDEN = { '실바니아 고대 성소': 'erdeon', '아페이론의 공허 구덩이': 'katabra', '파괴신의 제단': 'katabra', '뒤틀린 시공간의 틈새': 'katabra', '천공의 끝 (타락한 천상룡 둥지)': 'aerion', '아비스의 심장 (폭주한 마력핵)': 'thalassia' };
   var NPC_STARS = ['광장의 음유시인 엘라', '떠돌이 곡예단장 피오', '천족 가수 세레나', '심해의 노래꾼 마리스', '드워프 북잡이 브론'];
 
@@ -63,6 +63,31 @@ O.worldEvents = (function () {
     var ns = nodeState(world, inst);
     for (var id in inst.avatars) if (!inst.avatars[id].companion) world.send(id, { t: 'nodes', list: ns });
   }
+  // 에테르온의 알: lies in one sea map on some days. Touching it is enough: no choice is offered, and the same egg is gone for everyone else
+  function eggTick(world, inst) {
+    var day = dayKey(), reg = world.state.registry, n = inst.egg, id, av, ch;
+    if (inst.eggDay !== day) {
+      inst.eggDay = day; if (n) dropNode(world, inst, n); n = inst.egg = null;
+      if (O.dragon.nest(day) !== inst.id || reg.egg === day) return;
+      var x = inst.map.w * (0.15 + U.hash('egg@' + day) % 700 / 1000); inst.egg = n = { id: inst.id + ':egg', type: 'egg', x: x, y: inst.map.surfAt(x) };
+      inst.extraNodes.push(n); pushNodes(world, inst);
+    }
+    if (n) for (id in inst.avatars) {
+      av = inst.avatars[id]; ch = !av.companion && !av.dead && world.state.chars[id];
+      if (ch && Math.abs(av.x - n.x) < 0.9 && Math.abs(av.y - n.y) < 1.5 && touchEgg(world, ch, inst, n)) return;
+    }
+  }
+  function dropNode(world, inst, n) { inst.extraNodes = inst.extraNodes.filter(function (x) { return x !== n; }); pushNodes(world, inst); }
+  function touchEgg(world, ch, inst, n) {
+    if (ch.job === O.dragon.JOB) return false;
+    world.state.registry.egg = dayKey(); inst.egg = null; dropNode(world, inst, n);
+    ch.unlocked[O.dragon.JOB] = 1;
+    O.handlers._switchJob.call(world, ch, O.dragon.JOB, 'egg');
+    inst.emit({ t: 'fx', k: 'hatch', x: n.x, y: n.y, id: ch.id });
+    world.toast(ch.id, '알이 깨지고 새끼 용이 눈을 떴다. 에테르온이 당신을 주인으로 택했다!', 'rare');
+    world.broadcast({ t: 'msg', text: '탈라시아의 심해에서 ' + ch.name + '이(가) 에테르온의 알을 깨웠다!', kind: 'rumor' });
+    return true;
+  }
   function addCorpse(world, inst, m) {
     inst.corpses.push({ id: m.id + ':c', type: 'corpse', x: m.x, y: m.y, name: m.name, grade: m.grade, until: Date.now() + 9000, eco: m.eco });
     pushNodes(world, inst);
@@ -109,6 +134,7 @@ O.worldEvents = (function () {
     }
     var flagDay = function (k) { var key = k + '@' + dayKey(); if (ch.flags[key]) return false; ch.flags[key] = 1; return true; };
     switch (n.type) {
+      case 'egg': touchEgg(world, ch, inst, n); return;
       case 'fossil': if (!spend()) return; if (!flagDay(n.id)) return world.toast(ch.id, '오늘은 더 발굴할 화석이 없다.', 'info');
         ch.collect.col_fossil = (ch.collect.col_fossil || 0) + 1; world.lifeAction(ch, { base: 120, grade: g, prof: 'research', why: '화석 발굴' }); world.toast(ch.id, '화석을 발굴했다! (도감 ' + ch.collect.col_fossil + ')', 'good'); break;
       case 'rune': if (!spend()) return; if (!flagDay(n.id)) return world.toast(ch.id, '룬 석판은 하루에 하나만 챙길 수 있다.', 'info');
@@ -436,6 +462,12 @@ O.worldEvents = (function () {
         var es = (inst.envList || []).reduce(function (s, e) { return s + (/pressure|heat|cold/.test(e.type) ? e.level * e.mult : 0); }, 0);
         if (es !== (ch.envStrength || 0)) { ch.envStrength = es; world.refresh(ch); }
       }
+      var up = O.dragon.next(ch);
+      if (up) {
+        O.dragon.grow(ch, up); world.refresh(ch);
+        world.log(ch, '에테르온이 자랐다: ' + O.dragon.STAGE[up].name); world.toast(ch.id, '에테르온이 자랐다! ' + O.dragon.STAGE[up].name, 'good');
+        inst.emit({ t: 'fx', k: 'evolve', x: av.x, y: av.y, id: ch.id, n: up });
+      }
       if (hot) world.addCounter(ch, 'heat_survive', dt);
       if (dark) world.addCounter(ch, 'dark_survive', dt);
       if (inst.envList && inst.envList.length) world.addCounter(ch, 'env_survive', dt);
@@ -449,6 +481,7 @@ O.worldEvents = (function () {
       if (ch.flags.space_collapse && !ch.flags.glitch_return && sub.kind === 'safe') { ch.flags.glitch_return = 1; world.checkDiscovery(ch); }
       if (ch.counters.heat_survive && Math.floor(ch.counters.heat_survive) % 60 === 0 && hot) world.checkDiscovery(ch);
     }
+    eggTick(world, inst);
     // meteor shower: meteor veins in Erdeon & Aerion fields during the night
     if (clock.meteor.active && (sub.realm === 'erdeon' || sub.realm === 'aerion') && sub.kind === 'field' && !inst.meteorDone) {
       inst.meteorDone = true;
@@ -485,7 +518,7 @@ O.worldEvents = (function () {
     var ids = Object.keys(inst.avatars).filter(function (id) { return !inst.avatars[id].companion; });
     if (ids.some(function (id) { return !O.apeiron.missing(world.state.chars[id]).length; })) {
       var m = O.sim.spawnMonster(inst, inst.map.spawns[0]);
-      inst.emit({ t: 'fx', k: 'vbreak', x: m.x, y: m.y - m.h / 2 });
+      inst.emit({ t: 'fx', k: 'vphase', n: 0, x: m.x, y: m.y });
       return ids.forEach(function (id) { world.toast(id, '공허가 눈을 떴다. 절대공허 아페이론이 모습을 드러낸다!', 'rare'); });
     }
     ids.forEach(function (id) {

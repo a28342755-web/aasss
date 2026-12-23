@@ -61,12 +61,14 @@ O.motion = (function () {
     paint: ['sculpt', 'inspect'], sculpt: ['hammer', 'paint'], dance: ['play', 'orate'], rescue: ['tend', 'carry'], guide: ['orate', 'survey'], tend: ['rescue', 'stir'],
     write: ['orate', 'inspect'], orate: ['guide', 'write'] };
   // a job's three actives never share a motion: in slot order, each takes its best archetype the earlier slots left free
+  var DRAGON = { 'dragon_tamer.a2': 'rally', 'dragon_tamer.a3': 'ward', 'dragon_tamer2.a3': 'ward', 'dragon_tamer3.a1': 'slam', 'dragon_tamer3.a2': 'rally', 'dragon_tamer3.a3': 'shot' }; // the tamer only gives the sign: what the words describe, the dragon does
   function archOf(s, base) {
-    var n = /\.a([123])$/.exec(s.id || ''), k = s.job + ':' + base, J;
+    var n = /^(.*)\.a([123])$/.exec(s.id || ''), p = n && n[1], k = p + ':' + base, J; // p: the job, or one stage of the dragon's
     function c(x) { return classify(x, O.skillparse.get(x), O.prog.jobById[x.job] || {}, base); }
-    if (!n || !byId[s.job + '.a1'] || !byId[s.job + '.a2'] || !byId[s.job + '.a3']) return c(s)[0];
-    if (!JOB[k]) { J = JOB[k] = []; [1, 2, 3].forEach(function (a) { var l = c(byId[s.job + '.a' + a]); J.push(l.filter(function (x) { return J.indexOf(x) < 0; })[0] || l[0]); }); }
-    return JOB[k][n[1] - 1];
+    if (DRAGON[s.id]) return DRAGON[s.id];
+    if (!n || !byId[p + '.a1'] || !byId[p + '.a2'] || !byId[p + '.a3']) return c(s)[0];
+    if (!JOB[k]) { J = JOB[k] = []; [1, 2, 3].forEach(function (a) { var l = c(byId[p + '.a' + a]); J.push(l.filter(function (x) { return J.indexOf(x) < 0; })[0] || l[0]); }); }
+    return JOB[k][n[2] - 1];
   }
 
   // archetypes: c = 4 cast keys (t 0, .35, .7, 1), r = 4 release keys (t .15 strike, .35, .6, 1) or rk = a full release key list

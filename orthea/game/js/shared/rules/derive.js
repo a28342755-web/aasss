@@ -15,12 +15,12 @@ O.derive = (function () {
   // passives currently active for the character (current job's p1/p2 are kept even after death)
   function passiveSkills(ch) {
     if (!ch.job) return [];
-    return ['p1', 'p2'].map(function (s) { return skillById[ch.job + '.' + s]; }).filter(Boolean);
+    return [].concat.apply([], O.dragon.kits(ch).map(function (k) { return [skillById[k + '.p1'], skillById[k + '.p2']]; })).filter(Boolean);
   }
   function activeSkills(ch) {
     if (!ch.job) return [];
     var rec = O.prog.recoveredActives(ch);
-    var list = rec.map(function (s) { return ch.job + '.' + s; });
+    var list = rec.map(function (s) { return O.dragon.kit(ch) + '.' + s; });
     var inh = (ch.inherited || []).slice(0, ch.activesLost ? ch.inheritSlots || 0 : 2);
     var copy = ch.copied && ch.copied.until > Date.now() ? [ch.copied.id] : []; // 메타트론의 깃펜: 60초 임시 필사
     return list.concat(inh, copy).filter(function (id, i, a) { return skillById[id] && a.indexOf(id) === i; });
@@ -77,13 +77,14 @@ O.derive = (function () {
     if (ch.job === 'alchemist') resist.poison += 0.45;
     if (ch.job === 'echo_locator') resist.dark = 1;
     if (ch.job === 'survivalist' || ch.job === 'pathfinder') { resist.heat += 0.5; resist.cold += 0.5; }
+    if (ch.job === O.dragon.JOB && O.dragon.kits(ch).length === 2) { resist.pressure += 0.5; resist.storm += 0.5; } // its wings; the third stage's 70 % against everything takes their place
     if (ch.guardianPower === 'abyss') resist.pressure = 1;
     var st = {
       level: L, E: E, wtype: wtype, aType: weapon && weapon.onlyOne ? (RANGED[wtype] ? 'magic' : 'phys') : wt.type, range: wt.range, hitTime: wt.hitTime,
       ranged: !!RANGED[wtype], cancelAt: wt.cancelAt || 0, A: A, R: R, maxHP: maxHP, maxMP: maxMP, maxEND: maxEND,
       crit: T.baseCrit + d.crit + (wt.critBonus || 0) + (mods.crit || 0) / 100, critDmg: T.baseCritDmg + d.critDmg + (mods.critDmg || 0) / 100,
       evade: d.evade + (mods.evade || 0) / 100, acc: d.accuracy + (mods.acc || 0) / 100, atkSpd: d.atkSpd + (mods.atkSpd || 0) / 100,
-      moveSpd: 1 + d.moveSpd + (mods.moveSpd || 0) / 100, castSpd: d.castSpd, castMod: (wt.castMod || 0) + (mods.cast || 0) / 100,
+      moveSpd: 1 + d.moveSpd + (mods.moveSpd || 0) / 100, airSpd: (mods.airSpd || 0) / 100, castSpd: d.castSpd, castMod: (wt.castMod || 0) + (mods.cast || 0) / 100,
       cdMod: (wt.cdMod || 0) + (mods.cd || 0) / 100, endCostMul: 1 + (mods.endCost || 0) / 100, mpCostMul: 1 + (mods.mpCost || 0) / 100,
       statusRes: d.statusResist + (mods.statusRes || 0) / 100, healEff: d.healEff + (mods.heal || 0) / 100 + (wt.supportMod || 0), healRecv: mods.healRecv || 0,
       stagger: d.stagger, comboDmg: d.comboDmg, comboMult: (mods.comboMult || 0) / 100, pen: mods.pen || 0, skillS: mods.skillS || 0, aoe: mods.aoe || 0,

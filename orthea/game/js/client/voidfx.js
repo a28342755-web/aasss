@@ -73,16 +73,17 @@ O.voidfx = (function () {
     }
     return out;
   }
-  function floorFire(cx, st, K, f) {
+  function floorFire(cx, st, K, f, ledges) { // the ledges burn behind everyone, the floor in front
     var live = f[0] <= 0, rise = live ? Math.round(TALL * Math.min(1, -f[0] / 0.18 + 0.35, Math.max(0, f[1]) / 0.3)) : Math.round(5 + 2 * Math.sin(st.time * 16)), fr = strips.floor[Math.floor(st.time * 12) % NF], a = Math.floor(K.toX(0)), b = Math.ceil(K.toX(K.W));
     if (rise < 1) return;
     cx.globalAlpha = live ? 1 : 0.55 + 0.35 * Math.sin(st.time * 16);
     surfaces(K, a, b).forEach(function (r) {
+      if (r[2] < K.map.base !== ledges) return;
       var x = K.sx(r[0]), end = K.sx(r[1] + 1), y = K.sy(r[2]) + 2, h = live && r[2] < K.map.base ? Math.min(rise, 26) : rise, u, w; // the ledges burn lower than the floor
       while (x < end) { u = ((Math.round(r[0] * K.PX) + x - K.sx(r[0])) % LEN + LEN) % LEN; w = Math.min(LEN - u, end - x); cx.drawImage(fr, u, 0 + (live ? 0 : 8), w, h, x, y - h, w, h); x += w; }
     });
     cx.globalAlpha = 1;
-    if (Math.random() < (live ? 0.9 : 0.5)) K.spawn({ t: 'mote', x: K.toX(Math.random() * K.W), y: K.map.base - 0.1, vx: (Math.random() - 0.5) * 0.6, vy: -2 - Math.random() * 2, life: 0.9, c: C[Math.random() < 0.5 ? 1 : 2], s: 1, add: 1 });
+    if (!ledges && Math.random() < (live ? 0.9 : 0.5)) K.spawn({ t: 'mote', x: K.toX(Math.random() * K.W), y: K.map.base - 0.1, vx: (Math.random() - 0.5) * 0.6, vy: -2 - Math.random() * 2, life: 0.9, c: C[Math.random() < 0.5 ? 1 : 2], s: 1, add: 1 });
   }
   function wall(cx, st, K, at, dir) { // dir 1: the left end, eaten from the left
     var x = K.sx(at), fr = strips.wall[Math.floor(st.time * 10 + (dir < 0 ? 3 : 0)) % NF], back = strips.wall[Math.floor(st.time * 6) % NF], y, off = Math.floor(st.time * 26) % LEN;
@@ -110,7 +111,7 @@ O.voidfx = (function () {
   function front(cx, st, K) {
     var v = st.vo, m, d, rx, ry, x, y, i, n; if (!v) return;
     init(); if (v.env) air(st, K, v.env);
-    if (v.f) floorFire(cx, st, K, v.f);
+    if (v.f) floorFire(cx, st, K, v.f, false);
     if (v.f && v.f[0] > 0) v.f.slice(2).forEach(function (q) { // this way: up here
       var X = K.sx(q), Y = K.sy(K.map.base - O.apeiron.TOP) - 34 + Math.floor(st.time * 5) % 2 * 3; if (X < 0 || X > K.W) return;
       for (i = 0; i < 6; i++) { cx.fillStyle = '#07090e'; cx.fillRect(X - 7 + i, Y + i * 2 - 1, 14 - i * 2, 4); } for (i = 0; i < 6; i++) { cx.fillStyle = i < 2 ? '#ffffff' : '#6fe4dc'; cx.fillRect(X - 6 + i, Y + i * 2, 12 - i * 2, 2); }
@@ -128,5 +129,6 @@ O.voidfx = (function () {
     if (v.c[st.meId]) pips(cx, st, K.sx(st.me.x), K.sy(st.me.y) - 74, v.c[st.meId]);
     (st.avatars || []).forEach(function (o) { if (v.c[o.id]) pips(cx, st, K.sx(o.x), K.sy(o.y) - 74, v.c[o.id]); });
   }
-  return { ground: ground, front: front };
+  function back(cx, st, K) { if (st.vo && st.vo.f) { init(); floorFire(cx, st, K, st.vo.f, true); } }
+  return { back: back, ground: ground, front: front };
 })();

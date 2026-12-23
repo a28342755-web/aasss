@@ -27,6 +27,7 @@ O.stats = (function () {
 
   function mpGroup(job) {
     if (!job) return 'physical';
+    if (job.mp) return job.mp;
     var fam = O.DATA.jobs.families.find(function (f) { return f.id === job.family; });
     return fam ? fam.mp : 'physical';
   }

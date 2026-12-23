@@ -200,7 +200,7 @@ O.prog = (function () {
   // C-plan inheritance: up to 2 prior-stage actives with skill proficiency >= 70%
   function inheritable(ch) {
     if (!ch.job) return [];
-    return ['a1', 'a2', 'a3'].map(function (s) { return ch.job + '.' + s; }).concat(ch.inherited || []).filter(function (id) {
+    return ['a1', 'a2', 'a3'].map(function (s) { return O.dragon.kit(ch) + '.' + s; }).concat(ch.inherited || []).filter(function (id) {
       return (ch.skillProf && ch.skillProf[id] || 0) >= T.inheritMin;
     });
   }

@@ -84,7 +84,7 @@ O.sprites = (function () {
   // family body builds (rig.js BUILD); a job's own build= token wins
   var FAM_BUILD = { knight: 'heavy', warrior: 'brute', lancer: 'athletic', archer: 'slim', rogue: 'slim', mage: 'tall', summoner: 'tall', martial: 'athletic', huntsman: 'athletic',
     swordsman: 'slim', farm: 'stout', craft: 'heavy', econ: 'stout', art: 'slim', unique: 'tall' };
-  // ---- per-job looks (all 185 jobs): build, cut of the costume, headgear, the tool on the back (carry) or what drifts
+  // ---- per-job looks (all 186 jobs): build, cut of the costume, headgear, the tool on the back (carry) or what drifts
   // around (float), colours, element aura — drawn by figure.js. Tokens: flag | key=value; colour names come from the shared
   // palette. A job with a spec ignores its family's default gear.
   var NAMED = { steel: '#8d9bb0', silver: '#b0bccb', white: '#f4f7fa', ivory: '#d6dee7', gold: '#ffd36b', amber: '#ffb24a', bronze: '#c2662f', iron: '#56657e',
@@ -276,7 +276,8 @@ O.sprites = (function () {
     echo_locator: 'torso=leather leather=teal c=purple phones=cyan scouter=cyan aura=wind hs=13 build=slim ws=fork idle=idle_salute face=stern tool=fork c2=plum boot=cyan shoe=low',
     soul_bounder: 'robe c=ivory hood=ivory chains=cyan trim=cyan aura=spirit glowEye=cyan float=wisp idle=idle_pray ws=crescent tool=crescent shoe=bare',
     nomad_archive: 'torso=coat cut=trench c=sand hat=tan hatType=turban pack scroll scarf=crimson beard build=normal ws=crook idle=idle_back prop=lantern pat=stripe face=old tool=crook shoe=sandal boot=crimson',
-    chaos_waker: 'robe cut=slit c=black trim=red horns=crimson wing=wine wing2=crimson wingType=bat onewing aura=fire glowEye=red build=brute ws=torch idle=idle_victory face=fierce hs=9 tool=torch boot=crimson shoe=cap'
+    chaos_waker: 'robe cut=slit c=black trim=red horns=crimson wing=wine wing2=crimson wingType=bat onewing aura=fire glowEye=red build=brute ws=torch idle=idle_victory face=fierce hs=9 tool=torch boot=crimson shoe=cap',
+    dragon_tamer: 'torso=coat cut=jacket c=white shirt=navy fur=ivory trim=gold scarf=sky goggles horns=gold hornType=back pauld=1 onepauld pauldCol=gold bracer=gold strap c2=navy build=athletic ws=sun idle=idle_perch face=gentle hs=13 boots boot=gold'
   };
   function parseLook(spec) {
     var o = {};

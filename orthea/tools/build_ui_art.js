@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Build the interface art, orthea/game/assets/ui.js: one 24 px icon for each of the 925 skills (tools/skill_icons.txt says which
+// Build the interface art, orthea/game/assets/ui.js: one 24 px icon for each of the 940 skills (tools/skill_icons.txt says which
 // silhouette; the colours are the skill's own effect colours), the menu and button icons, window frames, paper, cursor and logo.
 // Silhouettes: game-icons.net (CC BY 3.0), shaded into pixel art by tools/item_icons_shade.js; everything else is drawn here.
 // Usage: node orthea/tools/build_ui_art.js <game-icons icons.json> [--sheet preview.png]     (see build_item_icons.js for the json)

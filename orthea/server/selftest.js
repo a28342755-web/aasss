@@ -35,7 +35,7 @@ assert.ok(O.econ.craftOdds(1, 100, 70, 0.5).succ <= 0.98 && O.econ.craftOdds(5, 
 // reputation stages
 assert.deepStrictEqual([-6000, -3000, -1000, 0, 2000, 6000, 9500].map(O.rep.stageOf), [-3, -2, -1, 0, 1, 2, 3]);
 // data completeness
-assert.strictEqual(O.DATA.jobs.jobs.length, 185); assert.strictEqual(O.DATA.skills.length, 925);
+assert.strictEqual(O.DATA.jobs.jobs.length, 186); assert.strictEqual(O.DATA.skills.length, 940);
 assert.strictEqual(O.DATA.world.regions.length, 25); assert.strictEqual(O.DATA.T.onlyOne.length, 16); assert.strictEqual(O.DATA.T.combos.length, 12);
 assert.strictEqual(Object.keys(O.DATA.unlocks).length, 65);
 console.log('selftest OK');

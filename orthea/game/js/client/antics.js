@@ -526,6 +526,7 @@ O.antics = O.part('O.antics=', function () {
     M.forEach(function (m) { m.b.forEach(function (q) { b = b || [q[0], q[1], q[0], q[1]]; b = [Math.min(b[0], q[0] - 1), Math.min(b[1], q[1] - 1), Math.max(b[2], q[0] + 1), Math.max(b[3], Math.min(q[1], R.floor) + 1)]; }); });
     p = P.draw(R, c.G, scale, { box: b, own: !!b, pal: shine(c) }); if (b) { B = new Brush(p, R); M.forEach(function (m) { m.f(B); }); } p = trim(p);
     if (anim === 'cast') { B = c.v.orb ? spot(c, c.v.orb) : one(c, 'X') && (c.v.shot || c.v.let) ? P.tip(R, c.G, one(c, 'X')) : mouth(c); p.muz = [(B[0] - R.cx) * scale, (B[1] - R.floor) * scale]; } // where the shot leaves it
+    if (R.plan === 'drake') { M = c.G.T[one(c, 'w').n][0]; B = c.G.T[one(c, 'h').n][0]; p.seat = [((M.x + B.x) / 2 - R.cx) * scale, ((M.y + B.y) / 2 - R.floor) * scale]; } // between neck and wing, where one can sit
     return p;
   }
   // cut to what is painted; the ground line stays in it. ox: the body's middle, low: the rows below the ground

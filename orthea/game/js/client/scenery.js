@@ -1997,6 +1997,7 @@ O.sceneryMaker = function () {
     onlyone: function (x, y, r) { var y1 = steps(x, y, 46, 3, 'marble'); rect(x - 7, y1 - 13, 14, 13, M('marble') | 5); rect(x + 3, y1 - 13, 4, 13, M('marble') | 3); rect(x - 10, y1 - 16, 20, 4, M('gold') | 6); rect(x - 10, y1 - 13, 20, 1, M('gold') | 3); crystal(x, y1 - 22, 25, 17, 0, 'gold', 3); crystal(x, y1 - 24, 13, 15, PI, 'gold', 4); act({ t: 'glow', x: x, y: y1 - 32, r: 60, m: 'glowy' }); act({ t: 'ring', x: x, y: y1 - 32, r: 24, m: 'glowy' }); },
     // the guardians and the wild goat are alive: the renderer draws them (LIVE in client/render.js), and here is only what lies about them
     livestock_wild: function () {},
+    egg: function (x, y) { act({ t: 'glow', x: x, y: y - 24, r: 74, m: 'glowy' }); },
     guardian_deer: function (x, y) { act({ t: 'glow', x: x + 4, y: y - 42, r: 66, m: 'glowy' }); },
     guardian_mole: function (x, y, r) { heap(x, y + 2, 66, 11, 'rock', r, {}); act({ t: 'glow', x: x, y: y - 28, r: 58, m: 'glowp' }); },
     guardian_fox: function (x, y) { act({ t: 'glow', x: x, y: y - 28, r: 58, m: 'glowb' }); },

@@ -79,7 +79,7 @@ GitHub Actions(`build-apk.yml`)가 브랜치에 푸시할 때마다 `Orthea-Andr
 node orthea/server/selftest.js
 ```
 
-이 셀프테스트는 v2.64의 공식 예시값(체력·방어·피해·EXP·숙련도·제작·환경)과 데이터 개수(185직업 · 925스킬 · 4영역 25지역)를 검증합니다. CI에서도 실행됩니다.
+이 셀프테스트는 v2.64의 공식 예시값(체력·방어·피해·EXP·숙련도·제작·환경)과 데이터 개수(186직업 · 940스킬 · 4영역 25지역)를 검증합니다. CI에서도 실행됩니다.
 
 ## 아트 스타일과 생성
 
@@ -148,7 +148,7 @@ npm i --no-save --prefix /tmp/gi @iconify-json/game-icons@1.2.4
 node orthea/tools/build_item_icons.js /tmp/gi/node_modules/@iconify-json/game-icons/icons.json --sheet /tmp/items.png
 ```
 
-스킬 아이콘 925개와 메뉴·버튼 아이콘도 같은 game-icons.net 실루엣(CC BY 3.0)을 같은 방식으로 칠한 것이고, 스킬 색은 그 스킬 이펙트의 색입니다.
+스킬 아이콘 940개와 메뉴·버튼 아이콘도 같은 game-icons.net 실루엣(CC BY 3.0)을 같은 방식으로 칠한 것이고, 스킬 색은 그 스킬 이펙트의 색입니다.
 창틀·가죽 이름표·양피지·커서·로고는 `tools/ui_art_draw.js`가 직접 그립니다. 전부 `game/assets/ui.js` 한 파일에 담기며 다시 만들려면 아래를 실행합니다.
 
 ```bash

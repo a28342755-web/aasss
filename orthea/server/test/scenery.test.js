@@ -4,7 +4,7 @@ require('../../game/js/client/scenery.js');
 const K = globalThis.O.scenery, U = globalThis.O.util, subs = globalThis.O.DATA.world.subregions, hue = m => { const D = K.MAT[m]; return D && (D.e || D.n || D.c || D); };
 assert.deepStrictEqual(subs.filter(s => !K.places().includes(s.id)).map(s => s.id), [], 'places without a scene');
 assert.deepStrictEqual(subs.filter(s => !K.GROUND[s.theme]).map(s => s.theme), [], 'themes without a ground');
-const kinds = new Set(['onlyone', 'injured', 'chest', 'runechest', 'penitent', 'meteor', 'gate', 'spiritherb', 'fairy', 'glowcoral', 'frozen', 'guardian_deer', 'guardian_mole', 'guardian_fox', 'guardian_turtle']); // these come from events; a corpse is drawn by lib/pfx.js
+const kinds = new Set(['onlyone', 'injured', 'chest', 'runechest', 'penitent', 'meteor', 'gate', 'spiritherb', 'fairy', 'glowcoral', 'frozen', 'guardian_deer', 'guardian_mole', 'guardian_fox', 'guardian_turtle', 'egg']); // these come from events; a corpse is drawn by lib/pfx.js
 subs.forEach(s => globalThis.O.mapgen.build(s.id).nodes.forEach(n => kinds.add(n.type)));
 assert.deepStrictEqual([...kinds].filter(k => !(k in K.NODE)), [], 'gathering points without a picture');
 const day = K.env('open', { phase: 'day', phaseProgress: 0.5, light: 1 });

@@ -45,7 +45,8 @@ O.handlers = (function () {
     var av = this.avatarOf(ch); if (!av || av.dead) return;
     if ((av.fallImmuneUntil || 0) > this.instances[ch.sub].time) return; // 조니어 공중 캐치
     var env = av.envFx || {};
-    var dmg = O.physics.fallDamage(m.dist, av.st.maxHP, 1 + (env.fall || 0));
+    var soft = 1 + ((av.st.mods.fallRes || 0) + O.combat.modSum(av, 'fallRes', this.instances[ch.sub].time)) / 100;
+    var dmg = O.physics.fallDamage(m.dist, av.st.maxHP, (1 + (env.fall || 0)) * Math.max(0, soft));
     if (dmg > 0) { av.hp -= dmg; this.instances[ch.sub].emit({ t: 'hurt', id: av.id, v: dmg, x: av.x, y: av.y - 1.7, stun: T.frames.fallStun, fall: 1 }); if (av.hp <= 0) this.instances[ch.sub].killPlayer(av, null); }
   };
   H.hazard = function (ch) {
@@ -630,7 +631,7 @@ O.handlers = (function () {
   H._switchJob = function (ch, jid, how) {
     var job = jobById[jid], cur = ch.job ? jobById[ch.job] : null;
     var promotion = job.prereq && ch.job && job.prereq.indexOf(ch.job) >= 0;
-    var free = how === 'admin' || promotion || ch.freeReclass && ch.level < T.freeReclassBefore || !ch.job; // admin: no fee, cooldown or frozen skills
+    var free = how === 'admin' || how === 'egg' || promotion || ch.freeReclass && ch.level < T.freeReclassBefore || !ch.job; // admin: no fee, cooldown or frozen skills
     if (!free) {
       var wait = ch.lastReclass + T.econ.reclassCooldownH * 3600000 - Date.now();
       if (wait > 0) return this.toast(ch.id, Math.ceil(wait / 3600000) + '시간 뒤에 다시 바꿀 수 있다.', 'bad');
@@ -638,19 +639,26 @@ O.handlers = (function () {
       if (ch.or < fee) return this.toast(ch.id, '제단에 바칠 ' + fee + ' 오르가 모자라다.', 'bad');
       ch.or -= fee; ch.lastReclass = Date.now();
       // previous job's active skill proficiency is frozen (returns at 50%)
-      if (ch.job) ['a1', 'a2', 'a3'].forEach(function (s) { var id = ch.job + '.' + s; if (ch.skillProf[id]) { ch.frozenProf[id] = ch.skillProf[id]; ch.skillProf[id] = 0; } });
+      if (ch.job) ['a1', 'a2', 'a3'].forEach(function (s) { var id = O.dragon.kit(ch) + '.' + s; if (ch.skillProf[id]) { ch.frozenProf[id] = ch.skillProf[id]; ch.skillProf[id] = 0; } });
     }
-    ['a1', 'a2', 'a3'].forEach(function (s) { var id = jid + '.' + s; if (ch.frozenProf[id]) { ch.skillProf[id] = ch.frozenProf[id] * 0.5; delete ch.frozenProf[id]; } });
+    ['a1', 'a2', 'a3'].forEach(function (s) { var id = O.dragon.kit(ch, jid) + '.' + s; if (ch.frozenProf[id]) { ch.skillProf[id] = ch.frozenProf[id] * 0.5; delete ch.frozenProf[id]; } });
     var keep = [];
     if (promotion) { // direct promotion: 1 skill with >= 70% inherited
       keep = O.prog.inheritable(ch).slice(0, 1);
     } else if (job.kind === 'special' && job.prereq && job.prereq.length && cur && cur.kind === 'combat' && job.prereq.indexOf(cur.id) >= 0) keep = O.prog.inheritable(ch).slice(0, 1);
     if (ch.job) ch.jobHistory.push(ch.job);
     ch.job = jid; ch.inherited = keep; ch.freeReclass = false; ch.evoLv = ch.level;
+    if (jid === O.dragon.JOB && !ch.dragon) O.dragon.hatch(ch);
     if (job.kind === 'combat' && job.tier === 1) ch.offerShown = 0;
-    this.log(ch, ({ discovery: '전향: ', admin: '관리자 전향: ' }[how] || '재전향: ') + job.name);
+    this.log(ch, ({ discovery: '전향: ', admin: '관리자 전향: ', egg: '에테르온의 알에 닿았다. 전향: ' }[how] || '재전향: ') + job.name);
     this.toast(ch.id, job.name + '(으)로 전향했다.', 'level');
     this.refresh(ch); this.checkDiscovery(ch);
+  };
+
+  H.dragonKeep = function (ch, m) { // which actives of the dragon's earlier stages stay usable
+    var ok = O.dragon.keepable(ch);
+    ch.inherited = (Array.isArray(m.ids) ? m.ids : []).filter(function (id, i, a) { return ok.indexOf(id) >= 0 && a.indexOf(id) === i; }).slice(0, T.inheritMax);
+    this.refresh(ch);
   };
 
   // ---------------- death (VI / XVII §5.2 / v2.64) ----------------
@@ -672,6 +680,7 @@ O.handlers = (function () {
       var keptOr = hotel ? Math.floor(ch.or * 0.05) : 0;
       var lost = O.prog.applyDeath(ch, { noProfLoss: ch.job === 'nomad_archive', keepProf: keepProf });
       ch.or = keptOr;
+      if (ch.dragon) O.dragon.hatch(ch, true); // it starts over with its tamer
       if (mailbox) ch.mailbox = mailbox;
       ch.innStreak = 0;
       ch.npcReq = Object.keys(ch.npcReq).reduce(function (o, k) { if (!ch.npcReq[k].parcel) o[k] = ch.npcReq[k]; return o; }, {});

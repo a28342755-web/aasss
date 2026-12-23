@@ -184,3 +184,6 @@ echo_locator: echo-ripples sonic-boom vibrating-shield human-ear swamp-bat
 soul_bounder: chained-heart heart-minus soul-vessel life-in-the-balance pierced-heart
 nomad_archive: oasis desert-camp camel tribal-gear bindle
 chaos_waker: unbalanced unstable-projectile entangled-typhoon gooey-eyed-sun triple-skulls
+dragon_tamer: fire-breath fairy-wings dragon-shield nest-eggs dinosaur-egg
+dragon_tamer2: winged-arrow flame-tunnel shoulder-scales sea-dragon spiked-dragon-head
+dragon_tamer3: winged-emblem fluffy-wing dragon-orb winged-scepter dragon-balls

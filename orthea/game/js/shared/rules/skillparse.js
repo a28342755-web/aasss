@@ -25,7 +25,7 @@ O.skillparse = (function () {
     ['mpRegen', /MP\s*(?:자연\s*)?회복(?:량|속도)?|마력\s*(?:자연\s*)?회복|마나\s*회복/], ['drop', /드랍률|드롭률|전리품.{0,6}확률/],
     ['exp', /경험치\s*(?:획득량)?/], ['prof', /숙련도\s*(?:획득량|획득|상승)?/], ['rep', /평판\s*(?:획득량|획득|상승|효율)?/],
     ['dur', /지속\s*시간/], ['range', /사거리/], ['envRes', /환경\s*페널티|환경\s*피해|지형\s*피해/],
-    ['craftGreat', /대성공\s*확률|대성공률/], ['craftSucc', /제작\s*성공률|성공률/], ['matLoss', /손실률|재료\s*손실|소멸률/],
+    ['fallRes', /낙하\s*피해/], ['craftGreat', /대성공\s*확률|대성공률/], ['craftSucc', /제작\s*성공률|성공률/], ['matLoss', /손실률|재료\s*손실|소멸률/],
     ['yield', /획득량|수확량|채집량|생산량|수량/], ['rare', /최상급|희귀.{0,8}확률|고등급.{0,6}확률/], ['sell', /판매\s*(?:수익|가)|매각가|수익률|순이익/],
     ['buy', /구매가|할인/], ['fee', /수수료/], ['repair', /수리비|수리\s*비용/], ['travel', /교통비|이동\s*비용|운임/],
     ['summon', /소환수.{0,6}(?:공격력|피해)/], ['dmgTaken', /받는\s*피해|피격\s*피해|피해\s*경감|피해를?\s*경감/],
@@ -58,7 +58,7 @@ O.skillparse = (function () {
         var pct = !!r[2];
         // "피해 40% 경감" / "X% 감소" phrasing -> negative
         var tail = t.slice(re.lastIndex, re.lastIndex + 6);
-        if (/^\s*(경감|감소|완화|단축)/.test(tail) && v > 0) v = -v;
+        if (/^\s*(경감|감소|완화|단축|무효)/.test(tail) && v > 0) v = -v;
         if (key === 'dmgTaken' && v > 0 && /경감/.test(r[0])) v = -v;
         out.push({ key: key, v: v, pct: pct || key === 'craftGreat', at: r.index, dur: durNear(t, r.index) });
       }
@@ -100,7 +100,21 @@ O.skillparse = (function () {
     'music_master.a2': { party: true, radius: 14, dur: 1.5, mods: [{ key: 'dmgTaken', v: -45, pct: true }, { key: 'kbRes', v: 100, pct: true }] },
     'alchemist.a1': { party: true, radius: 10, dur: 600, mods: [{ key: 'envRes', v: 60, pct: true }] },
     'geographer.a2': { mods: [{ key: 'envRes', v: 40, pct: true }], statuses: [] },
-    'firefighter.p1': { mods: [] }, 'alchemist.p2': { mods: [] } // one kind of environment each: the sheet has those lines
+    'firefighter.p1': { mods: [] }, 'alchemist.p2': { mods: [] }, // one kind of environment each: the sheet has those lines
+    // 드래곤 테이머; what its passives do beyond a number is in shared/sim/dragon.js
+    'dragon_tamer.a1': { projectile: true, mods: [] },
+    'dragon_tamer.a2': { utility: false }, 'dragon_tamer3.a2': { utility: false },
+    'dragon_tamer.a3': { cleanse: 1 }, // one ill
+    'dragon_tamer.p1': { mods: [{ key: 'fallRes', v: -50, pct: true }, { key: 'calmRegen', v: 15, pct: true }] },
+    'dragon_tamer.p2': { mods: [] },
+    'dragon_tamer2.a1': { dash: 9, element: '바람' },
+    'dragon_tamer2.a2': { element: '번개', statuses: [{ key: '감전', dur: 3, dot: null }], mods: [{ key: 'moveSpd', v: -30, pct: true, at: 0, dur: 3 }] },
+    'dragon_tamer2.a3': { shieldPct: 25, mods: [{ key: 'envRes', v: 50, pct: true, dur: 6 }] },
+    'dragon_tamer2.p1': { cond: [], mods: [{ key: 'airSpd', v: 20, pct: true }] },
+    'dragon_tamer3.a1': { element: '신성', posture: 3 },
+    'dragon_tamer3.a3': { element: '신성', party: true, cleanse: true, hits: 10, perHit: 0.68, beat: 0.3, tall: 2.25, shieldPct: 0, statuses: [], mods: [] }, // three seconds of it
+    'dragon_tamer3.p1': { cond: [], mods: [{ key: 'envRes', v: 70, pct: true }, { key: 'fallRes', v: -100, pct: true }] },
+    'dragon_tamer3.p2': { mods: [] }
   };
 
   function parse(skill) {

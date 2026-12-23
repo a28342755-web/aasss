@@ -4,7 +4,7 @@
 // attacks and skills, the frames of the windup / active / cancel and cast / release phases. The sheets come from the same
 // skeletal rig the game draws live, so they stay in sync with it.
 //
-// Usage: node orthea/tools/export_sheets.js [job ids...]   (default: all 185 jobs; output: orthea/build/sheets/<job>/)
+// Usage: node orthea/tools/export_sheets.js [job ids...]   (default: all 186 jobs; output: orthea/build/sheets/<job>/)
 // Needs Playwright with Chromium (npm i -D playwright && npx playwright install chromium).
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');

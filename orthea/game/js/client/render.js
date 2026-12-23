@@ -73,7 +73,7 @@ O.render = (function () {
       moving = moving.filter(function (a) { return a.t !== 'glow'; });
     });
     fogTex = fogTexture(theme);
-    particles = []; texts = []; weather = []; mfx = {}; corpses = []; meTrail = []; cloth = {}; puffAt = 0;
+    particles = []; texts = []; weather = []; mfx = {}; acts = {}; wings = {}; corpses = []; meTrail = []; cloth = {}; puffAt = 0;
     if (O.skillfx) O.skillfx.clear(); if (O.pfx) O.pfx.clear();
   }
   function shade(m) { var K = O.scenery; return '#' + K.shade(K.MAT[m], 3.4, K.DAY).map(function (v) { return (256 + Math.min(255, Math.round(v))).toString(16).slice(1); }).join(''); } // the middle tone of a painter's material
@@ -143,14 +143,16 @@ O.render = (function () {
       if (d.or) { cx.fillStyle = '#b08020'; cx.fillRect(x - 3, y - 8 + bob, 7, 7); cx.fillStyle = '#ffd040'; cx.fillRect(x - 3, y - 8 + bob, 6, 6); cx.fillStyle = '#fff6c0'; cx.fillRect(x - 2, y - 7 + bob, 2, 2); }
       else { var def = O.content.items[d.item]; if (def) cx.drawImage(S.itemIcon(d.item), x - 12, y - 25 + bob); }
     });
+    if (lend) O.voidfx.back(cx, st, lend);
     (st.monsters || []).forEach(function (m) { drawMonster(m, st); });
     corpses = corpses.filter(drawCorpse);
     if (lend) O.voidfx.ground(cx, st, lend); // its footholds stand in front of it
     (st.summons || []).forEach(function (s) {
-      var kind = s.kind || s.k, f = mfx[s.id], x = sx(s.x), y = sy(s.y); // the server sends k and n
+      var kind = s.kind || s.k, f = mfx[s.id], x = sx(s.x), y = sy(s.y), nm = s.name || s.n || ''; // the server sends k and n
+      if (DRAGONS[nm]) return drawDragon(s, DRAGONS[nm], st);
       if (kind === 'trap') { cx.fillStyle = '#6a5030'; cx.fillRect(x - 9, y - 3, 18, 3); cx.fillStyle = '#c0a060'; cx.fillRect(x - 8, y - 4, 16, 1); return; }
       if (f && Math.abs(s.x - f.px) > 0.005) f.way = s.x > f.px ? 1 : -1;
-      var cls = O.monsters.classify(kind === 'turret' ? '은신처 방어 봇' : petOf(s.name || s.n || ''));
+      var cls = O.monsters.classify(kind === 'turret' ? '은신처 방어 봇' : petOf(nm));
       drawMonster({ id: s.id, x: s.x, y: s.y - (cls.flying ? 0.5 : 0), w: 0.8, h: 1, g: 1, f: f && f.way || 1, pet: 1, cls: cls }, st);
     });
     (st.avatars || []).forEach(function (a) { drawAvatar(a, st, false); });
@@ -241,7 +243,7 @@ O.render = (function () {
     });
   }
   // the guardians and the wild goat live and breathe: their pictures (client/bestiary.js) and how tall they stand, px
-  var LIVE = { deer: ['드리아스의 방랑 사슴', 88], mole: ['크리스탈 몰러', 54], fox: ['클라우드 스프라이트 구름여우', 60], turtle: ['펄 쉘 거북', 54], livestock_wild: ['마운틴 고트', 50] };
+  var LIVE = { egg: ['에테르온의 알', 45], deer: ['드리아스의 방랑 사슴', 88], mole: ['크리스탈 몰러', 54], fox: ['클라우드 스프라이트 구름여우', 60], turtle: ['펄 쉘 거북', 54], livestock_wild: ['마운틴 고트', 50] };
   // gathering points and chests: painted once per kind, place and look (client/scenery.js)
   function nodeArt(n) {
     var K = O.scenery, th = mapRef.sub.theme, t = n.type === 'guardian' ? 'guardian_' + n.gd : n.type, v = (O.util.hash(n.id || '') >>> 0) % 3, key = t + v, a = nodeCv[key], Y, c, d;
@@ -348,7 +350,34 @@ O.render = (function () {
   function petOf(n) { for (var i = 0; i < PETS.length; i++) if (PETS[i][0].test(n)) return PETS[i][1]; return '클라우드 스프라이트'; }
   function petHit(e) { // its blow lands: it turns to its prey and strikes, from afar with a streak of sparks
     var f = mfx[e.id], i; if (!f) return; f.st = rt; f.way = e.tx > e.x ? 1 : -1;
+    if (wings[e.id]) { f.act = 'cast'; if (O.skillfx) O.skillfx.spit(e); return; }
     if (Math.abs(e.tx - e.x) > 2.5) for (i = 0; i < 8; i++) spawn({ t: 'spark', x: e.x + f.way * 0.5, y: e.y - 0.8, vx: (e.tx - e.x) * (5 + i * 0.35), vy: (e.ty - e.y + 0.8) * (5 + i * 0.35), life: 0.17, c: EL_COL[e.el] || '#ffe9a0', s: 2, add: 1 });
+  }
+  // 에테르온 (shared/sim/dragon.js), H px tall. seat: where its tamer sits, px ahead of its middle and over its feet. While a skill goes on it is
+  // drawn where that skill has it, by the tamer as they are drawn: a message of where it is would come late
+  var DRAGONS = { '에테르온 해츨링': { H: 36 }, '에테르온 드레이크': { H: 76 }, '에인션트 천상룡': { H: 118 } }, acts = {}, wings = {}; // acts: by tamer; wings: where each dragon is drawn
+  function act(id, skill, cast) { var a = O.dragon.ACT[skill]; if (a) acts[id] = { how: a[0], sk: skill, t0: rt, cast: cast, end: rt + cast + a[1] }; }
+  function drawDragon(s, D, st) {
+    var who = s.owner || s.o, o = who === st.meId ? st.me : (st.avatars || []).filter(function (a) { return a.id === who; })[0], a = acts[who], f = mfx[s.id], p = wings[s.id], x = s.x, y = s.y, pose = null, t = 0, k = 9, way, up = 0, i;
+    if (!D.cls) { D.cls = Object.assign({}, O.monsters.classify(s.name || s.n), { flying: true }); ['cast', 'walk', 'hard', 'slam', 'roar'].forEach(function (n) { O.bake.get(D.cls, D.H, n, 0, 1, 0); }); }
+    if (a && (a.end < rt || !o)) { delete acts[who]; a = null; }
+    way = o ? o.facing || o.f || 1 : f && f.way || 1; if (f && rt - f.st < 0.7) way = f.way;
+    if (a) {
+      t = rt - a.t0 - a.cast; k = 26; a.pet = s.id; x = o.x; y = o.y; way = o.facing || o.f || 1;
+      if (a.how === 'breath') { x += way * (0.7 + D.H / 110); y -= (62 - D.H * 0.5) / PX; pose = ['cast', t < 0 ? Math.max(0, Math.floor((t / Math.max(0.1, a.cast) + 1) * 4)) : t > a.end - a.t0 - a.cast - 0.24 ? 8 + Math.floor((t - (a.end - a.t0 - a.cast - 0.24)) / 0.06) : 5 + Math.floor(t * 9) % 3]; }
+      else if (a.how === 'guard') { x += way * (0.5 + D.H / 120); y -= 0.25; pose = t < 0.5 ? ['roar', 5 + Math.floor(t * 8) % 3] : null; }
+      else if (a.how === 'lift') { x -= way * 0.12; y -= 33 / PX; pose = ['walk', Math.floor(rt * 22) % 12]; }
+      else { // on its back; a dive starts from above
+        if (a.sk === 'dragon_tamer3.a1') { up = t < 0 ? 74 * Math.sin((1 + t / a.cast) * 1.571) : t < 0.09 ? 74 * (1 - t / 0.09) : 0; pose = t < 0 ? ['idle', 3] : t < 0.09 ? ['hard', 5] : t < 0.4 ? ['slam', 6 + Math.floor(t * 8) % 2] : null; }
+        if (a.sk === 'dragon_tamer2.a1') { up = t < 0 ? 30 * Math.sin((1 + t / a.cast) * 1.571) : t < 0.4 ? 30 * (1 - t / 0.4) : 0; pose = t < 0 ? ['idle', 3] : t < 0.45 ? ['hard', 5 + Math.floor(t * 9) % 2] : null; }
+        y -= up / PX; k = 40;
+      }
+    }
+    if (!p || Math.abs(p.x - x) > 9) p = wings[s.id] = { x: x, y: y };
+    i = a && a.on ? 1 : Math.min(1, st.dt * k); p.x += (x - p.x) * i; p.y += (y - p.y) * i;
+    if (a && a.how === 'ride' && Math.abs(x - p.x) + Math.abs(y - p.y) < 0.5) a.on = 1;
+    drawMonster({ id: s.id, x: p.x, y: p.y, w: D.H / 40, h: D.H / PX, H: D.H, g: 1, f: way, cls: D.cls, pose: pose }, st);
+    f = mfx[s.id]; if (a && a.on && f && f.spr && f.spr.seat) { o.seat = [sx(p.x) + f.face * f.spr.seat[0], sy(p.y) + 3 - f.fl + f.spr.seat[1]]; if (!/^atk|:/.test(o.anim) || rt < a.t0 + a.cast + 0.5) { o.anim = 'ride'; o.animT = null; } }
   }
   // the motion each kind of blow is struck with, and how long its telegraph lasts where nobody has said
   var ACT = { basic: 'atk', strong: 'hard', aoe: 'slam', proj: 'cast', volley: 'cast', summon: 'roar', wipe: 'roar', gaze: 'roar', fault: 'slam' }, WARN = { basic: 0.55, strong: 0.9, proj: 0.6, wipe: 3 };
@@ -374,6 +403,7 @@ O.render = (function () {
     f.ph += anim === 'walk' || anim === 'run' ? (air ? 0 : pace ? Math.min(gone / (pace * f.H) * 4, st.dt * 13) : Math.max(st.dt * (cls.flying ? 7 : 3), Math.min(gone / f.H * 4.4, st.dt * 11)) / big) : st.dt * 5 / big;
     var fi = wind ? (f.at < 0.07 ? 0 : f.at < 0.16 ? 1 : (f.dur || WARN[wind] || 1.2) - f.at < 0.12 ? 4 : f.at < 0.28 || Math.floor(f.at * 5) % 3 === 0 ? 2 : 3) : NF[anim] === 12 && anim !== 'walk' && anim !== 'idle' ? (strT < 0.05 ? 5 : strT < 0.15 ? 6 : strT < 0.25 ? 7 : Math.min(11, 8 + Math.floor((strT - 0.25) / 0.07)))
       : anim === 'hurt' ? Math.min(NF.hurt - 1, Math.floor(hurtT / 0.075)) : Math.floor(f.ph * (anim === 'walk' ? 3 : anim === 'run' ? 2 : 1.5));
+    if (m.pose) { anim = m.pose[0]; fi = Math.min(NF[anim] - 1, m.pose[1]); }
     var spr = O.bake.get(cls, f.H, anim, fi, f.g, f.night); if (!spr) return;
     var beat = Math.floor(f.ph / 2); if (beat !== f.beat) { if ((f.run || f.H > 90) && (anim === 'walk' || anim === 'run') && !air && !cls.flying && !mapRef.water && st.time - puffAt > 0.1) { puffAt = st.time; dust(m.x - face * m.w * 0.25, m.y, f.H > 90 ? 4 : 2); } f.beat = beat; } // a runner's or a heavy one's step raises dust
     if (f.look && face !== f.look) f.turn = st.time; f.look = face;
@@ -392,7 +422,7 @@ O.render = (function () {
     else { cx.drawImage(spr, ox, -h, w, h); cx.globalAlpha = 0.75; cx.drawImage(S.sceneRim(spr, rimC, dir), ox, -h, w, h); cx.globalAlpha = 1; }
     if (wind) { cx.globalAlpha = 0.04 + 0.1 * pul; cx.drawImage(red, ox, -h, w, h); cx.globalAlpha = 1; }
     cx.restore();
-    f.spr = spr; f.x = m.x; f.y = m.y; f.face = face; f.cls = cls; f.boss = m.boss || m.b;
+    f.spr = spr; f.x = m.x; f.y = m.y; f.fl = fl; f.face = face; f.cls = cls; f.boss = m.boss || m.b;
     if (O.pfx) O.pfx.suffer(cx, m, f, x + jolt, foot, w, h); // pixelfx: statuses and marks on the body
     var top = y - m.h * PX;
     var prim = m.primer ? Object.keys(m.primer) : (m.pr || []);
@@ -424,6 +454,7 @@ O.render = (function () {
     cx.save(); cx.translate(sx(f.x), sy(c.end ? f.y : y) + 3 + (spr.low || 0)); if (f.face < 0) cx.scale(-1, 1); cx.globalAlpha = a; cx.drawImage(T < 0.05 ? S.silhouette(spr, '#ffffff') : spr, -spr.ox, -spr.height); cx.restore();
     return true;
   }
+  var HIP = 19; // the hips over the feet, px, sitting astride
   function drawAvatar(a, st, me) {
     if (!a) return;
     var x = sx(a.x), y = sy(a.y); if (!me && (x < -60 || x > VW + 60)) return;
@@ -433,7 +464,7 @@ O.render = (function () {
     var idx = RG.index(anim, a.animT != null ? a.animT : st.time + (a.seed || 0), a.animDur);
     var face = a.facing || a.f || 1, ox = face > 0 ? RG.FX : RG.CW - RG.FX;
     var spr = S.avatarSprite(look, anim, idx, face);
-    shadow(a.x, a.y, 0.6);
+    if (a.seat) { x = a.seat[0]; y = a.seat[1] + HIP; } else shadow(a.x, a.y, 0.6); // on the dragon's back
     if (O.pfx) O.pfx.trail(cx, a, me, spr, ox, anim); // pixelfx: after-images of a dodge or dash
     if (me) {
       if (a.dashing && !(O.pfx && O.pfx.on()) && (!meTrail.length || st.time - meTrail[meTrail.length - 1].t > 0.025)) meTrail.push({ spr: spr, x: a.x, y: a.y, t: st.time, ox: ox });
@@ -543,7 +574,7 @@ O.render = (function () {
   // juice API
   function hit(id, crit) { var f = mfx[id]; if (f) { f.flash = rt + 0.09; f.sq = rt; if (O.pfx && O.pfx.hit(f, crit)) return; impact(f.x + (Math.random() - 0.5) * 0.3, f.y - (f.spr ? f.spr.height / PX * 0.55 : 0.8), crit ? '#ffd040' : null, crit ? 2 : 1); } }
   function kill(id) { var f = mfx[id]; if (f && f.spr) { corpses.push({ id: id, f: f, t0: rt }); delete mfx[id]; } }
-  function muzzle(id) { var f = mfx[id], m = f && f.spr && f.spr.muz; return m ? [f.x + f.face * m[0] / PX, f.y + (m[1] + 3) / PX] : null; } // where the shot leaves it, m
+  function muzzle(id) { var f = mfx[acts[id] && acts[id].how === 'breath' && acts[id].pet || id], m = f && f.spr && f.spr.muz; return m ? [f.x + f.face * m[0] / PX, f.y + (m[1] + 3 - f.fl) / PX] : null; } // where the shot leaves it, m
   function crumble(f) { // where pixelfx is off: a puff and some bits of it
     var pal = f.cls.palette || ['#ffe0a0', '#ffffff', '#a08060'];
     for (var i = 0; i < 14; i++) spawn({ t: 'debris', x: f.x, y: f.y - 0.6, vx: (Math.random() - 0.5) * 9, vy: -3 - Math.random() * 6, g: 22, life: 0.7 + Math.random() * 0.5, c: pal[i % 3], s: 2 + (i % 2) });
@@ -580,10 +611,11 @@ O.render = (function () {
   function drawText(st, dt) {
     tx.setTransform(1, 0, 0, 1, 0, 0); tx.clearRect(0, 0, tv.width, tv.height); tx.imageSmoothingEnabled = false; placed = [];
     var k = tv.width / VW;
-    if (st.me) label(st.me.name, sx(st.me.x) * k, (sy(st.me.y) - 52) * k, '#b8e89a');
-    if (st.nearLabel) label(st.nearLabel, sx(st.me.x) * k, (sy(st.me.y) - 68) * k, '#ffd36b');
+    function head(a) { return a.seat ? [a.seat[0], a.seat[1] + HIP - 52] : [sx(a.x), sy(a.y) - 52]; }
+    if (st.me) label(st.me.name, head(st.me)[0] * k, head(st.me)[1] * k, '#b8e89a');
+    if (st.nearLabel) label(st.nearLabel, head(st.me)[0] * k, (head(st.me)[1] - 16) * k, '#ffd36b');
     (st.npcs || []).forEach(function (n) { var x = sx(n.x), y = sy(n.y) - 52; if (x < -40 || x > VW + 40) return; label(n.def.name, x * k, y * k, '#fff0a8'); });
-    (st.avatars || []).forEach(function (a) { var x = sx(a.x), y = sy(a.y) - 52; if (x < -60 || x > VW + 60) return; label((a.title || a.tl ? '«' + (a.title || a.tl) + '» ' : '') + (a.name || a.n), x * k, y * k, a.companion || a.cp ? '#9fd0ff' : '#f4f7fa'); });
+    (st.avatars || []).forEach(function (a) { var x = head(a)[0], y = head(a)[1]; if (x < -60 || x > VW + 60) return; label((a.title || a.tl ? '«' + (a.title || a.tl) + '» ' : '') + (a.name || a.n), x * k, y * k, a.companion || a.cp ? '#9fd0ff' : '#f4f7fa'); });
     (st.monsters || []).forEach(function (m) { if (m.dead || m.d || st.vo && st.vo.id === m.id) return; var g = m.grade || m.g; if (g >= 3 || m.boss || m.b) label((m.title ? m.title + ' ' : '') + (m.name || m.n) + ' G' + g, sx(m.x) * k, (sy(m.y) - m.h * PX - 14) * k, g >= 4 ? '#ffb24a' : '#ff9a8a'); });
     mapRef.portals.forEach(function (p, i) { var x = sx(p.x); if (x < -60 || x > VW + 60 || (p.secret && !(st.secretOk || [])[i])) return; label('▲ ' + p.label, x * k, (sy(p.y) - 52) * k, p.transport ? '#ffd36b' : '#bff8ff'); });
     mapRef.stations.forEach(function (s) { var x = sx(s.x); if (x < -60 || x > VW + 60) return; label(STATION_NAME[s.type] || s.type, x * k, (sy(s.y) - (s.type === 'campfire' ? 46 : O.scenery.TRADE[s.type][1])) * k, '#d6dee7'); });
@@ -697,7 +729,7 @@ O.render = (function () {
   function toScreen(x, y) { return { x: sx(x), y: sy(y) }; }
   function toWorld(px, py) { return { x: (px + cam.x) / PX, y: (py + cam.y) / PX }; }
   var api = { init: init, resize: resize, setMap: setMap, draw: draw, title: title, burst: burst, slash: slash, ring: ring, text: text, impact: impact, toScreen: toScreen, toWorld: toWorld,
-    hit: hit, kill: kill, tele: tele, muzzle: muzzle, petHit: petHit, shake: shake, punch: punch, ink: ink, cutin: cutin, skillcut: skillcut, dust: dust, shk: shk, cam: cam, setQuality: setQuality, quality: function () { return quality; },
+    hit: hit, kill: kill, tele: tele, muzzle: muzzle, petHit: petHit, act: act, shake: shake, punch: punch, ink: ink, cutin: cutin, skillcut: skillcut, dust: dust, shk: shk, cam: cam, setQuality: setQuality, quality: function () { return quality; },
     PRIMER_COL: PRIMER_COL, EL_COL: EL_COL, VW: VW, VH: VH, PX: PX, fxAlpha: 1, ground: function (x, y) { return mapRef ? mapRef.surfBelow(x, y) : y; } };
   return api;
 })();

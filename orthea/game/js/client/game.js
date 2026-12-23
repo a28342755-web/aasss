@@ -171,7 +171,7 @@ O.game = (function () {
       case 'cast': G.cds[m.id] = G.t + (m.cd || 0); break;
       case 'craftres': G.poses.skill = { work: 'hammer', t0: G.t, cast: 0.15, rec: 0.75, until: G.t + 0.9 }; O.audio.play(m.res === 'great' ? 'rare' : m.res === 'fail' ? 'hurt' : 'coin'); if (document.getElementById('modal').className.indexOf('open') >= 0) setTimeout(function () { UI.service({ kind: 'craft', station: G.atStation('forge') ? 'forge' : 'workbench' }); }, 60); break;
       case 'tp': if (G.me) { G.me.x = m.x; G.me.y = m.y; G.me.vx = G.me.vy = 0; } break;
-      case 'power': if (m.p === 'sky') G.flyUntil = G.t + m.dur; if (m.p === 'updraft' && G.me) { G.me.vy = -15; G.me.onGround = false; G.flyUntil = G.t + 1.2; } break;
+      case 'power': if (m.p === 'sky') { G.flyUntil = G.t + m.dur; G.softUntil = G.flyUntil + 1; } if (m.p === 'lift' && G.me) { G.liftUntil = G.t + m.dur; G.softUntil = G.liftUntil + 0.6; if (G.me.onGround) { G.me.vy = -O.physics.JUMP_V * 0.6; G.me.onGround = false; } } if (m.p === 'updraft' && G.me) { G.me.vy = -15; G.me.onGround = false; G.flyUntil = G.t + 1.2; } break;
       case 'reveal': G.reveal = m.list; setTimeout(function () { G.reveal = null; }, 15000); break;
       case 'invite': if (confirm(m.from + '의 파티 초대를 수락할까요?')) G.send({ op: 'party', do: 'accept', party: m.party }); break;
       case 'chat': UI.log('[' + (m.ch === 'world' ? '월드' : '맵') + '] ' + m.from + ': ' + m.text, 'chat'); break;
@@ -234,6 +234,7 @@ O.game = (function () {
         else if (e.k === 'slam') { R.ring(e.x, e.y, e.r, '#ff6040'); R.dust(e.x, e.y, 10); R.shake(3, 0.25); }
         else if (e.k === 'wipe') R.ring(e.x, e.y, 12, '#ff2020');
         else if (e.k === 'pet') R.petHit(e);
+        else if (e.k === 'hatch' || e.k === 'evolve') { O.skillfx.grow(e); R.shake(3, 0.4); R.ink(); if (e.id === meId) { areaCard(O.dragon.STAGE[e.n || 1].name, e.n ? '에테르온이 자랐다' : '유일 직업 드래곤 테이머'); O.audio.play('rare'); } }
         else if (e.k === 'resist') R.text(e.x, e.y, 'RESIST', '#c0c0c0', 9);
         else if (e.k === 'miss') R.text(e.x, e.y, 'MISS', '#e0e0e0', 9);
         else if (e.k === 'dodge') { if (e.id === meId) { R.text(e.x, e.y, '회피!', '#ffffff', 10); O.audio.play('dodge'); } }
@@ -251,6 +252,7 @@ O.game = (function () {
       case 'cast': { // the skill's own motion: cast phases over the sim's cast time, release + recovery after it
         var sc = { skill: e.skill, t0: G.t, cast: e.dur || 0, rec: recOf(e.skill) }; sc.until = G.t + sc.cast + sc.rec;
         if (e.id === meId) { G.poses.cast = G.t + Math.max(0.25, e.dur || 0.25); G.poses.skill = sc; } else G.avAnim[e.id] = sc;
+        R.act(e.id, e.skill, e.dur || 0);
         var ca = e.id === meId ? G.me : avRaw(e.id); // charge-up, magic circle and release effects
         if (ca) O.skillfx.cast({ id: e.id, skill: e.skill, dur: e.dur || 0, weapon: weaponOf(e.id), mine: e.id === meId, al: e.id === meId ? 1 : G.settings.partyFx / 100, x: ca.x, y: ca.y, dir: ca.facing || ca.f || 1 });
         break;
@@ -396,13 +398,13 @@ O.game = (function () {
     var casting = (G.poses.cast || 0) > G.t;
     if (p.jump) G.buf.jump = G.t + 0.1; // a jump pressed just before touching down still counts
     var input = { left: st.left && !uiOpen, right: st.right && !uiOpen, up: st.up && !uiOpen, down: st.down && !uiOpen, jump: (G.buf.jump || 0) > G.t && !uiOpen, jumpHeld: st.jumpHeld,
-      move: (sheet.moveSpd || 1) * (1 + (env ? env.move : 0)), jumpMul: 1 + (env ? env.jump : 0) + (G.rtJump || 0), lock: me.stunUntil > G.t || casting || (av && av.dead), fly: G.flyUntil > G.t };
+      move: (sheet.moveSpd || 1) * (1 + (env ? env.move : 0)) * (me.onGround ? 1 : 1 + (sheet.airSpd || 0)), jumpMul: (1 + (env ? env.jump : 0) + (G.rtJump || 0)) * (G.liftUntil > G.t ? 1.2247 : 1), lock: me.stunUntil > G.t || casting || (av && av.dead), fly: G.flyUntil > G.t };
     if (input.fly) input.move *= 2;
     if (p.jump && me.onGround && !input.lock) { O.audio.play('jump'); R.dust(me.x, me.y, 4); }
     var ev = O.physics.step(me, G.map, simDt, input, G.t);
     if (me.jumpAt || me.vy < -1 || me.onLadder) G.buf.jump = 0;
     if (ev.landed) { R.dust(me.x, me.y, ev.landed > 3 ? 10 : 4); if (ev.landed > T.frames.fallSafe) R.shake(2, 0.15); G.poses.land = G.t + 0.18; }
-    if (ev.landed && ev.landed > T.frames.fallSafe) { G.send({ op: 'fall', dist: ev.landed }); G.poses.react = { anim: 'down', t0: G.t, dur: 0.7, lock: T.frames.fallStun }; } // crash, then get up
+    if (ev.landed && ev.landed > T.frames.fallSafe) { G.send({ op: 'fall', dist: ev.landed }); if (!(sheet.fallRes <= -100 || G.softUntil > G.t)) G.poses.react = { anim: 'down', t0: G.t, dur: 0.7, lock: T.frames.fallStun }; } // crash, then get up
     if (ev.splat) G.poses.react = { anim: 'wallhit', t0: G.t, dur: 0.35 }; // knocked into a wall
     if (me.onGround && Math.abs(me.vx) > 3 && G.t > (G.dustAt || 0)) { G.dustAt = G.t + 0.22; R.dust(me.x - me.facing * 0.3, me.y, 1); } // footstep puffs
     if (ev.hazard && G.t > G.hazardTimer) { G.hazardTimer = G.t + 0.5; G.send({ op: 'hazard' }); }

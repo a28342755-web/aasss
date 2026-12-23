@@ -127,6 +127,7 @@ O.serverHooks = function (world) {
     onPlayerHurt: function (inst, av, m, dmg, guarded, just) {
       var ch = chOf(av); if (!ch) return;
       var g = m.grade || 1;
+      if (dmg > 0) O.dragon.hurt(av);
       if (defOk(ch, m)) world.addProf(ch, 'defense', guarded ? (just ? T.profGain.defParry : T.profGain.defGuard) : T.profGain.defHit, g, just ? T.frames.justGuard.profMult : 1);
       if (m.name === '트레저 미믹' && av.hp > 0) { world.addCounter(ch, 'mimic_hit', 1); world.checkDiscovery(ch); }
       av.rage = Math.min(100, (av.rage || 0) + Math.round(dmg / Math.max(1, av.st.maxHP) * 200));
@@ -194,6 +195,7 @@ O.serverHooks = function (world) {
     onSkillDone: function (inst, av, skill) {
       var ch = chOf(av); if (!ch) return;
       var now = Date.now();
+      O.dragon.done(inst, av, skill, function (msg) { world.send(ch.id, msg); });
       if (skill.id === 'thief.a2') { // 함정·자물쇠 해체: +35% for 15 s, tries the nearest chest at once
         ch.lockpickUntil = now + 15000;
         var c = (inst.extraNodes || []).find(function (n) { return /chest/.test(n.type) && Math.abs(n.x - av.x) < 3; });

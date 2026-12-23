@@ -159,7 +159,7 @@ O.World = (function () {
     var v = U.clone(ch);
     delete v.owner; // the owner key is what logs a session in (an account's never leaves the server); the page doesn't use it
     v.sheet = { A: Math.round(st.A), R: Math.round(st.R), maxHP: st.maxHP, maxMP: st.maxMP, maxEND: st.maxEND, crit: st.crit, critDmg: st.critDmg,
-      evade: st.evade, acc: st.acc, atkSpd: st.atkSpd, moveSpd: st.moveSpd, wtype: st.wtype, range: st.range, ranged: st.ranged, hitTime: st.hitTime,
+      evade: st.evade, acc: st.acc, atkSpd: st.atkSpd, moveSpd: st.moveSpd, airSpd: st.airSpd, fallRes: st.mods.fallRes || 0, wtype: st.wtype, range: st.range, ranged: st.ranged, hitTime: st.hitTime,
       statusRes: st.statusRes, E: st.E, resist: st.resist, life: st.life, endCostMul: st.endCostMul };
     v.skillsActive = O.derive.activeSkills(ch);
     v.offer = O.prog.offers(ch);
@@ -192,6 +192,7 @@ O.World = (function () {
     var av = prev || {};
     var ratioHP = prev ? prev.hp / Math.max(1, prev.st.maxHP) : null;
     av.id = ch.id; av.name = ch.name; av.look = ch.look; av.job = ch.job; av.level = ch.level; av.st = st;
+    av.dragon = O.dragon.stage(ch); av.dragonDied = !!(ch.dragon && ch.dragon.died);
     av.skills = O.derive.activeSkills(ch);
     av.passives = st.passives;
     av.periodic = st.passives.filter(function (p) { return p.fx.trigger === 'periodic' && p.fx.every; });

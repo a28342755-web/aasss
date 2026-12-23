@@ -235,9 +235,10 @@ O.sim = (function () {
     var inCombat = av.combatUntil > now;
     var resting = av.resting;
     // regeneration (v2.64): HP 0.2%/1.5%/5% per s, END 4~8.2/10~20.5, MP 2/6 × (1+WIL·0.02)
-    var hpR = (resting ? 0.05 : inCombat ? 0.002 : 0.015) * st.maxHP;
+    var calm = inCombat ? 1 : 1 + (st.mods.calmRegen || 0) / 100; // 천상의 유대
+    var hpR = (resting ? 0.05 : inCombat ? 0.002 : 0.015) * st.maxHP * calm;
     var endR = (inCombat ? st.endRegenIn : st.endRegenOut) * (1 + (envFx ? envFx.endRegen : 0)) * (1 + C.modSum(av, 'endRegen', now) / 100);
-    var mpR = (inCombat ? st.mpRegenIn : st.mpRegenOut) * (1 + (C.modSum(av, 'mpRegen', now) + O.regionTime.avatar(inst.sub, inst.clock, av.job).mpRegen) / 100);
+    var mpR = (inCombat ? st.mpRegenIn : st.mpRegenOut) * calm * (1 + (C.modSum(av, 'mpRegen', now) + O.regionTime.avatar(inst.sub, inst.clock, av.job).mpRegen) / 100);
     av.hp = Math.min(st.maxHP, av.hp + hpR * dt);
     av.end = Math.min(st.maxEND, av.end + endR * dt);
     av.mp = Math.min(st.maxMP, av.mp + mpR * dt);
@@ -399,6 +400,7 @@ O.sim = (function () {
     // lands on the motion's strike key (0.15 into the visual recovery, as motion.js plays it), never after castUntil (a next skill would replace it)
     if (cast > 0.05) av.pendingCast = { skill: skill, fx: fx, opt: opt, at: Math.min(av.castUntil, now + cast + 0.15 * Math.max(0.3, fx.recovery || 0.35)) }; else execSkill(inst, av, skill, fx, opt);
     if (fx.invuln) av.invulnUntil = now + fx.invuln;
+    O.dragon.begin(inst, av, skill, cast);
     inst.emit({ t: 'cast', id: av.id, skill: skill.id, dur: cast, name: skill.name });
     inst.hooks.onCast && inst.hooks.onCast(inst, av, skill, fx);
     proc(inst, av, 'cast', {});
@@ -416,7 +418,7 @@ O.sim = (function () {
     var perS = fx.perHit || S / hits;
     var statuses = fx.statuses.map(function (s) { return { key: s.key, dur: s.dur, dot: s.dot, chance: fx.chance }; });
     var hit = { S: perS, text: text, attrs: attrs, explicit: skill.detonator, ignoreR: fx.ignoreR, trueDmg: fx.trueDmg, skill: skill.id, statuses: statuses,
-      kb: fx.kb, launch: fx.launch, wallStun: fx.wallStun, element: fx.element, posture: /자세|그로기|경직/.test(skill.detail) ? 1.5 : 1, critBonus: /확정\s*치명/.test(skill.detail) ? 1 : 0 };
+      kb: fx.kb, launch: fx.launch, wallStun: fx.wallStun, element: fx.element, posture: fx.posture || (/자세|그로기|경직/.test(skill.detail) ? 1.5 : 1), critBonus: /확정\s*치명/.test(skill.detail) ? 1 : 0 };
     var range = fx.range || (st.ranged && !fx.radius ? st.range : Math.max(st.range, 2.5));
     var radius = fx.radius ? fx.radius * (1 + (st.aoe || 0) / 100) : 0;
     var enemyDebuffs = [], selfBuffs = [];
@@ -453,7 +455,7 @@ O.sim = (function () {
         inst.monsters.forEach(function (m) {
           if (m.dead) return;
           var dx = (m.x - start) * dir;
-          if (dx >= -m.w / 2 - 0.4 && dx <= span + m.w / 2 && Math.abs((m.y - m.h / 2) - (av.y - 0.9)) < 1.6 + m.h / 2) { C.hitMonster(inst, av, m, h); targetsHit++; applyDebuffs(m); }
+          if (dx >= -m.w / 2 - 0.4 && dx <= span + m.w / 2 && Math.abs((m.y - m.h / 2) - (av.y - 0.9)) < (fx.tall || 1.6) + m.h / 2) { C.hitMonster(inst, av, m, h); targetsHit++; applyDebuffs(m); }
         });
         inst.emit({ t: 'fx', k: 'slash', x: av.x, y: av.y, dir: dir, r: span, el: fx.element, id: av.id, sk: skill.id });
       }
@@ -468,7 +470,7 @@ O.sim = (function () {
       if (fx.guardBreak) m.debuffs.push({ key: 'R', v: -0.15, until: now + 3 });
     }
     if (!fx.trap && !fx.zone) {
-      if (hits > 1 && !fx.projectile) { for (var k = 0; k < hits; k++) inst.later(k * 0.09, function () { if (!av.dead) strike(hit); }); }
+      if (hits > 1 && !fx.projectile) { for (var k = 0; k < hits; k++) inst.later(k * (fx.beat || 0.09), function () { if (!av.dead) strike(hit); }); }
       else strike(hit);
     }
     // taunt without damage (e.g. 전선 도발: radius 6 m)
@@ -486,7 +488,8 @@ O.sim = (function () {
     if (fx.undying) allies.forEach(function (a) { a.undyingUntil = now + fx.undying; });
     if (fx.mpRestore && S === 0) allies.forEach(function (a) { a.mp = Math.min(a.st.maxMP, a.mp + fx.mpRestore); });
     if (fx.endRestore && S === 0) allies.forEach(function (a) { a.end = Math.min(a.st.maxEND, a.end + fx.endRestore); });
-    if (fx.cleanse) allies.forEach(function (a) { a.status = {}; a.buffs = a.buffs.filter(function (b) { return b.v >= 0 || LESS[b.key]; }); O.apeiron.cleanse(inst, a, skill.id === 'dragon_tamer3.a3'); });
+    if (fx.cleanse === 1) relieve(inst, av);
+    else if (fx.cleanse) allies.forEach(function (a) { a.status = {}; a.buffs = a.buffs.filter(function (b) { return b.v >= 0 || LESS[b.key]; }); O.apeiron.cleanse(inst, a, skill.id === 'dragon_tamer3.a3'); });
     if (fx.lifesteal) av.buffs.push({ key: 'lifesteal', v: fx.lifesteal, until: now + dur, src: skill.id });
     if (fx.stealth) { av.stealthUntil = now + fx.stealth; inst.monsters.forEach(function (m) { if (m.target === av.id) { m.target = null; delete m.threat[av.id]; } }); }
     if (fx.aggroDrop) inst.monsters.forEach(function (m) { if (m.threat[av.id]) m.threat[av.id] *= 0.0; });
@@ -508,6 +511,11 @@ O.sim = (function () {
     }
     if (fx.utility && inst.hooks.onUtility) inst.hooks.onUtility(inst, av, skill, fx);
     if (inst.hooks.onSkillDone) inst.hooks.onSkillDone(inst, av, skill, fx, targetsHit);
+  }
+
+  function relieve(inst, a) { // one ill only: a status, else a weakening, else one void mark
+    var k = Object.keys(a.status)[0], b = a.buffs.filter(function (x) { return x.v < 0 && !LESS[x.key]; })[0];
+    if (k) delete a.status[k]; else if (b) a.buffs.splice(a.buffs.indexOf(b), 1); else O.apeiron.cleanse(inst, a, false);
   }
 
   // ---------------- entities tick ----------------
@@ -573,14 +581,17 @@ O.sim = (function () {
     // pets follow; turrets stay
     var tgt = null, best = 99;
     inst.monsters.forEach(function (m) { if (!m.dead) { var d = Math.abs(m.x - s.x) + Math.abs(m.y - s.y) * 0.5; if (d < best && d < s.range + 4) { best = d; tgt = m; } } });
-    if (s.kind === 'pet') {
+    if (s.partner) { // 에테르온 flies: it goes straight to its place, and lets prey go that is far from its tamer
+      var at = O.dragon.place(inst, s, av, best < 10 && Math.abs(tgt.x - av.x) < 13 && Math.abs(tgt.y - av.y) < 7 ? tgt : null), q = Math.min(1, dt * at.k);
+      s.x += (at.x - s.x) * q; s.y += (at.y - s.y) * q;
+    } else if (s.kind === 'pet') {
       var goal = tgt && best < 12 ? tgt.x - Math.sign(tgt.x - s.x) * 1 : av.x - av.facing * 1.4;
       s.x += U.clamp(goal - s.x, -6 * dt, 6 * dt);
       s.y += ((tgt && best < 12 ? tgt.y : av.y) - s.y) * Math.min(1, dt * 4);
     }
-    if (tgt && best <= s.range && now >= s.atkCd) {
+    if (tgt && best <= s.range && now >= s.atkCd && !s.busy) {
       s.atkCd = now + 1.4;
-      C.hitMonster(inst, av, tgt, { S: s.S, text: s.text, attrs: C.detAttrs(s.text), statuses: s.statuses.slice(0, 1), summon: true });
+      C.hitMonster(inst, av, tgt, { S: s.S, text: s.text, attrs: C.detAttrs(s.text), statuses: s.statuses.slice(0, 1), summon: true, partner: s.partner });
       C.addThreat(tgt, av.id, -Math.min(tgt.threat[av.id] || 0, (tgt.threat[av.id] || 0) * T.aggro.summonShare * 0.1));
       inst.emit({ t: 'fx', k: 'pet', id: s.id, x: s.x, y: s.y, tx: tgt.x, ty: tgt.y - tgt.h / 2, el: s.element });
     }
@@ -657,6 +668,7 @@ O.sim = (function () {
     }
     for (var i = inst.monsters.length - 1; i >= 0; i--) { var m = inst.monsters[i]; if (m) monsterTick(inst, m, dt); }
     inst.projectiles = inst.projectiles.filter(function (p) { return !projTick(inst, p, dt); });
+    O.dragon.attend(inst);
     inst.summons = inst.summons.filter(function (s) { return !summonTick(inst, s, dt); });
     inst.zones = inst.zones.filter(function (z) { return !zoneTick(inst, z); });
     // drops fall & expire; auto-pickup on touch (owner priority 10 s)

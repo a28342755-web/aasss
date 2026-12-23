@@ -50,9 +50,9 @@ const server = http.createServer((req, res) => {
       if (chain.size !== jb.tier + 1) bad.push(jb.id + ': attack chain of ' + chain.size + ' moves at tier ' + jb.tier);
       const own = [R.idleAnim(jb.family, jb.id), R.dodgeAnim(jb.family), R.guardAnim(wp, !!look.shield)].concat([...chain]);
       own.concat(BASE).forEach(n => check(look, n, jb.id));
-      const ar = [];
+      Object.keys(sk).filter(id => sk[id].job === jb.id && /\.a1$/.test(id)).forEach(first => { const pre = first.slice(0, -3), ar = []; // one set of three, the dragon tamer's three
       ['a1', 'a2', 'a3'].forEach(slot => {
-        const s = sk[jb.id + '.' + slot]; if (!s) { bad.push(jb.id + ': missing skill ' + slot); return; }
+        const s = sk[pre + '.' + slot]; if (!s) { bad.push(pre + ': missing skill ' + slot); return; }
         actives++;
         if (!O.skillparse.get(s).active) bad.push(s.id + ': skill is not usable (not active)');
         const key = O.motion.anims(s.id, wp); check(look, key + ':c', s.id); check(look, key + ':r', s.id);
@@ -60,7 +60,8 @@ const server = http.createServer((req, res) => {
         const g = JSON.stringify(R.ANIM[key + ':c'].frames) + JSON.stringify(R.ANIM[key + ':r'].frames); (sig[g] = sig[g] || []).push(s.id);
         if (jb.kind === 'special') { special++; if (WORK.indexOf(a) >= 0) specialWork++; }
       });
-      if (ar.length === 3 && new Set(ar).size < 3) { sharedArch++; bad.push(jb.id + ': skills share an archetype ' + ar.join(',')); }
+      if (ar.length === 3 && new Set(ar).size < 3) { sharedArch++; bad.push(pre + ': skills share an archetype ' + ar.join(',')); }
+      });
       uniq[own.join('|')] = 1; // the job's own motion set (idle, dodge, guard, attack chain)
     });
     // any weapon in any family: the combo has tier + 1 different moves, all drawn
@@ -103,22 +104,22 @@ const server = http.createServer((req, res) => {
     await p.waitForFunction(() => O.game.G.inst && O.game.G.me && O.game.G.char);
     await p.evaluate(() => { const G = O.game.G, d = O.render.draw; G.seen = []; O.render.draw = function (st) { if (st.me && G.seen.indexOf(st.me.anim) < 0) G.seen.push(st.me.anim); return d.apply(this, arguments); };
       G.toasts = []; const t = O.ui.toast; O.ui.toast = function (m) { G.toasts.push(m); return t.apply(this, arguments); }; G.home = { x: G.me.x, y: G.me.y }; });
-    const jobs = await p.evaluate(() => Object.keys(O.prog.jobById)), fails = [];
+    const sets = await p.evaluate(() => O.DATA.skills.filter(s => /\.a1$/.test(s.id)).map(s => [s.job, s.id.slice(0, -3)])), fails = []; // one set of three to a job; the dragon tamer has one for each stage
     let used = 0;
-    for (const job of jobs) {
+    for (const [job, pre] of sets) {
       for (const slot of ['a1', 'a2', 'a3']) {
-        const id = job + '.' + slot;
-        await p.evaluate(({ job, id }) => { const G = O.game.G, av = G.inst.avatars[G.char.id], ch = G.net.world.state.chars[G.char.id], sk = [job + '.a1', job + '.a2', job + '.a3'];
+        const id = pre + '.' + slot;
+        await p.evaluate(({ job, pre, id }) => { const G = O.game.G, av = G.inst.avatars[G.char.id], ch = G.net.world.state.chars[G.char.id], sk = [pre + '.a1', pre + '.a2', pre + '.a3'];
           G.char.job = ch.job = av.job = job; G.char.skillsActive = ch.skillsActive = sk; av.skills = sk;
           av.mp = av.end = 99999; av.hp = av.st.maxHP; av.rage = av.ki = 100; av.cds = {}; av.castUntil = 0; av.pendingCast = null; av.dead = false; ch.or = 1e7;
           G.cds = {}; G.poses.skill = null; G.poses.attack = 0; G.seen = []; G.toasts = []; G.me.x = G.home.x; G.me.y = G.home.y; G.me.vx = G.me.vy = 0; G.me.dashTime = 0;
-          G.useSkill(id); }, { job, id });
+          G.useSkill(id); }, { job, pre, id });
         const ok = await p.waitForFunction(id => O.game.G.seen.some(a => a && a.indexOf('sk:' + id + ':') === 0), id, { timeout: 2500 }).then(() => true, () => false);
         if (ok) used++; else fails.push(id + ' ' + (await p.evaluate(() => O.game.G.toasts.join(' / ') + ' | ' + O.game.G.seen.join(','))));
       }
     }
     liveFail = fails.length;
-    console.log('실행 검사: 스킬 ' + used + ' / ' + jobs.length * 3 + '개가 자기 모션으로 화면에 나옴' + (fails.length ? '\nLIVE FAIL\n' + fails.slice(0, 30).join('\n') : '\nLIVE OK'));
+    console.log('실행 검사: 스킬 ' + used + ' / ' + sets.length * 3 + '개가 자기 모션으로 화면에 나옴' + (fails.length ? '\nLIVE FAIL\n' + fails.slice(0, 30).join('\n') : '\nLIVE OK'));
   }
   if (errs.length) console.log('PAGE ERRORS\n' + errs.slice(0, 10).join('\n'));
   await b.close(); server.close();
