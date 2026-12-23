@@ -98,6 +98,7 @@ O.World = (function () {
     var self = this, s = this.sessionOf(ch.id);
     this.leaveMap(ch.id);
     if (s) s.charId = null;
+    if (ch.party) O.party.leave(this, ch);
     [ch.equip.weapon, ch.equip.offhand].concat(ch.inv).forEach(function (it) { if (it && it.onlyOne) O.worldEvents.releaseOnlyOne(self, it.onlyOne); });
     delete this.state.chars[ch.id];
     this.save();
@@ -199,7 +200,7 @@ O.World = (function () {
     av.hp = prev ? Math.min(st.maxHP, Math.max(1, Math.round(ratioHP * st.maxHP))) : Math.min(st.maxHP, ch.hp || st.maxHP);
     av.mp = Math.min(st.maxMP, prev ? prev.mp : ch.mp);
     av.end = Math.min(st.maxEND, prev ? prev.end : ch.end);
-    av.party = ch.party || null;
+    av.party = ch.party || ch.id; // allies on this map: the same party, and one's own hired adventurers
     av.fashion = ch.equip.fashion && ch.equip.fashion.id;
     av.weaponId = ch.equip.weapon && (ch.equip.weapon.onlyOne || ch.equip.weapon.wtype); av.weaponGrade = ch.equip.weapon ? ch.equip.weapon.grade : 0; // the client draws both
     av.title = ch.titles[0] || '';
@@ -261,11 +262,11 @@ O.World = (function () {
 
   // ---------- progression glue ----------
   P.addCounter = function (ch, key, n) { ch.counters[key] = (ch.counters[key] || 0) + (n || 1); };
-  P.addExp = function (ch, amount, why, exact) { // exact: no life-skill EXP bonus (admin gifts give what was typed)
+  P.addExp = function (ch, amount, why, exact, part) { // exact: no life-skill EXP bonus (admin gifts give what was typed); part: percent of a party's kill
     if (amount <= 0) return;
     if (!exact) amount = Math.round(amount * (1 + (O.derive.sheet(ch).life.exp || 0) / 100));
     var ups = O.prog.addExp(ch, amount);
-    this.send(ch.id, { t: 'exp', v: amount, why: why });
+    this.send(ch.id, { t: 'exp', v: amount, why: why, part: part });
     if (ups) {
       this.toast(ch.id, '레벨 업! Lv ' + ch.level + ' (스탯 포인트 +' + ups * T.pointsPerLevel + ')', 'level');
       this.log(ch, '레벨 ' + ch.level + '이(가) 되었다.');
@@ -361,6 +362,7 @@ O.World = (function () {
     }
     O.worldEvents.tick(this, dt);
     O.civic.tick(this, dt);
+    O.party.tick(this, dt);
     // push dirty character views (throttled)
     this.pushTimer = (this.pushTimer || 0) + dt;
     if (this.pushTimer > 0.25) {

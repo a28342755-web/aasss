@@ -47,7 +47,7 @@ O.sim = (function () {
       x: s.x, y: s.y - 0.01, w: sz.w, h: sz.h, pw: sz.pw, ph: sz.ph, vx: 0, vy: 0, facing: -1, spawnX: s.x, spawnY: s.y, spawn: s,
       hp: st.hp, maxHp: st.hp, R: st.R, atk: st.atk, strongMul: st.strong, wipeMul: st.wipe, postureMax: st.posture, posture: 0,
       groggyDur: st.groggy, ccRes: st.cc, ccDur: st.ccDur, shield: 0,
-      state: 'idle', target: null, threat: {}, dmgBy: {}, lastCombat: 0, atkCd: 0, windup: null, status: {}, buildup: {}, primer: {},
+      state: 'idle', target: null, threat: {}, dmgBy: {}, took: {}, help: {}, lastCombat: 0, atkCd: 0, windup: null, status: {}, buildup: {}, primer: {},
       primerStacks: {}, comboIcd: {}, debuffs: [], night: night, raid: !!opt.raid, minion: !!opt.minion,
       aggressive: grade >= 2 || opt.raid || false, sight: grade >= 3 ? 12 : 8, patrolDir: 1, nextPattern: 0, lastSummon: 0, lastWipe: 0
     };
@@ -64,7 +64,7 @@ O.sim = (function () {
     var loot = inst.hooks.onKill ? inst.hooks.onKill(inst, m, av) : null;
     (loot || []).forEach(function (l, i) {
       inst.drops.push({ id: 'd' + (inst.seq++), x: m.x + (i - loot.length / 2) * 0.5, y: m.y - 0.01, vy: -4, item: l.item, n: l.n || 1, or: l.or || 0,
-        owner: l.owner || (av && av.id), until: inst.time + 120, ownUntil: inst.time + 10, inst: l.inst });
+        owner: l.owner || (av && (av.owner || av.id)), party: l.owner ? null : av && av.party, cut: l.cut, win: l.win, until: inst.time + 120, ownUntil: inst.time + 10, inst: l.inst });
     });
     proc(inst, av, 'kill', { m: m });
   }
@@ -87,7 +87,7 @@ O.sim = (function () {
         var src = inst.avatars[s.src];
         var d = s.dot && s.A ? s.A * s.dot * F.dotTick : m.maxHp * C.DOT[k] * F.dotTick * (m.grade >= 3 ? 0.05 : 1);
         if (inst.vo && inst.vo.id === m.id) d = O.apeiron.take(inst, m, d);
-        m.hp -= d; m.dmgBy[s.src] = (m.dmgBy[s.src] || 0) + d;
+        C.note(m.dmgBy, s.src, Math.min(d, m.hp)); m.hp -= d;
         inst.emit({ t: 'dmg', id: m.id, v: Math.round(d), dot: k, x: m.x, y: m.y - m.h });
         if (m.hp <= 0 && src) { killMonster(inst, m, src); return; }
       }
@@ -119,7 +119,7 @@ O.sim = (function () {
     m.target = t;
     // leash: 25 m from spawn or 10 s without combat -> reset, go home
     if (t && !last && (Math.abs(m.x - m.spawnX) > T.aggro.leashDist || (m.lastCombat && now - m.lastCombat > T.aggro.leashIdle && m.threat[t] > 1))) {
-      m.threat = {}; m.target = null; t = null; m.returning = true; m.hp = m.maxHp; m.dmgBy = {};
+      m.threat = {}; m.target = null; t = null; m.returning = true; m.hp = m.maxHp; m.dmgBy = {}; m.took = {}; m.help = {};
     }
     if (m.returning && Math.abs(m.x - m.spawnX) < 1) m.returning = false;
     if (t) {
@@ -465,6 +465,7 @@ O.sim = (function () {
         var key = md.key === 'Rpct' ? 'R' : md.key === 'moveSpd' || md.key === 'atkSpd' ? 'slow' : md.key === 'dmgDealt' || md.key === 'atk' ? 'weaken' : md.key;
         m.debuffs.push({ key: key, v: key === 'slow' ? Math.abs(md.v) / 100 : md.v / 100, until: now + (md.dur || fx.dur || 5) });
       });
+      if (S <= 0) C.note(m.help, av.id, st.maxHP * T.contrib.act); // a skill that only weakens is support
       if (fx.taunt) C.taunt(inst, m, av, fx.taunt);
       if (fx.pull) { m.x += (av.x + dir * 1.2 - m.x) * 0.6; }
       if (fx.guardBreak) m.debuffs.push({ key: 'R', v: -0.15, until: now + 3 });
@@ -483,7 +484,8 @@ O.sim = (function () {
     selfBuffs.forEach(function (md) { allies.forEach(function (a) { a.buffs.push({ key: md.key, v: md.v, until: now + (md.dur || dur), src: skill.id }); }); });
     if (fx.healPct) allies.forEach(function (a) { C.healAvatar(inst, a, a.st.maxHP * fx.healPct / 100, av); });
     if (fx.healS) allies.forEach(function (a) { C.healAvatar(inst, a, st.A * fx.healS * (1 + (st.healEff || 0)), av); });
-    if (fx.shieldPct || fx.shieldPctMP) allies.forEach(function (a) { a.shield = Math.max(a.shield, fx.shieldPctMP ? st.maxMP * fx.shieldPctMP / 100 : a.st.maxHP * fx.shieldPct / 100); a.shieldUntil = now + dur; });
+    if (fx.shieldPct || fx.shieldPctMP) allies.forEach(function (a) { a.shield = Math.max(a.shield, fx.shieldPctMP ? st.maxMP * fx.shieldPctMP / 100 : a.st.maxHP * fx.shieldPct / 100); a.shieldUntil = now + dur; a.shieldBy = av.id; });
+    else if (S <= 0 && fx.party && !fx.healPct && !fx.healS) allies.forEach(function (a) { C.helped(inst, av, a, st.maxHP * T.contrib.act / Math.max(1, allies.length - 1)); }); // healing and shields count by what they save
     if (fx.invuln && fx.party) allies.forEach(function (a) { a.invulnUntil = Math.max(a.invulnUntil, now + fx.invuln); });
     if (fx.undying) allies.forEach(function (a) { a.undyingUntil = now + fx.undying; });
     if (fx.mpRestore && S === 0) allies.forEach(function (a) { a.mp = Math.min(a.st.maxMP, a.mp + fx.mpRestore); });
@@ -671,13 +673,13 @@ O.sim = (function () {
     O.dragon.attend(inst);
     inst.summons = inst.summons.filter(function (s) { return !summonTick(inst, s, dt); });
     inst.zones = inst.zones.filter(function (z) { return !zoneTick(inst, z); });
-    // drops fall & expire; auto-pickup on touch (owner priority 10 s)
+    // drops fall & expire; auto-pickup on touch (the killer and their party come first for 10 s)
     inst.drops = inst.drops.filter(function (d) {
       if (d.vy != null) { d.vy += 20 * dt; var gy = inst.map.surfBelow(d.x, d.y - 0.05); d.y += d.vy * dt; if (d.y >= gy && d.vy > 0) { d.y = gy - 0.01; d.vy = null; } }
       if (now > d.until) return false;
       for (var aid in inst.avatars) {
         var a = inst.avatars[aid];
-        if (a.dead || (d.owner && d.owner !== aid && now < d.ownUntil)) continue;
+        if (a.dead || (d.owner && d.owner !== aid && !(d.party && d.party === a.party) && now < d.ownUntil)) continue;
         if (Math.abs(a.x - d.x) < 0.9 && Math.abs(a.y - d.y) < 1.6) { if (inst.hooks.onPickup && inst.hooks.onPickup(inst, a, d) !== false) return false; }
       }
       return true;

@@ -39,26 +39,27 @@ O.serverHooks = function (world) {
       var kch = killer ? world.state.chars[killer.companion ? killer.owner : killer.id] : null;
       if (kch && (m.wanted || m.poacher)) O.civic.onKill(world, kch, m, inst);
       if (kch) O.civic.onBeastKill(world, kch, m);
-      // contributors: avatars that dealt damage, plus their party members in the same map
+      // contributors: avatars that dealt damage, plus their party members in the same map. Players of one party share by contribution (server/party.js)
       var ids = Object.keys(m.dmgBy).filter(function (id) { return inst.avatars[id]; });
       var party = {};
       ids.forEach(function (id) { var a = inst.avatars[id]; var key = a.party || a.id; (party[key] = party[key] || []).push(id); });
-      var loot = [], last = m.species === O.apeiron.ID, team = [];
+      var loot = [], last = m.species === O.apeiron.ID, team = [], mine = null;
       Object.keys(party).forEach(function (key) {
         var members = [];
         for (var aid in inst.avatars) { var a = inst.avatars[aid]; if ((a.party || a.id) === key && !a.dead) members.push(a); }
-        var size = members.length;
-        members.forEach(function (a) {
+        var men = members.filter(chOf), part = O.party.shares(inst, m, men), cut = O.party.cuts(part), many = men.length > 1; // hired adventurers make the party bigger, but what they did is their owner's
+        if (many && killer && (killer.party || killer.id) === key) mine = { men: men, cut: cut };
+        var said = many && g >= 3 && m.name + ' 기여도: ' + men.map(function (a, i) { return a.name + ' ' + Math.round(part[i] * 100) + '%'; }).join(', ');
+        men.forEach(function (a, i) {
           var ch = chOf(a);
-          if (!ch) return;
           var wkey = a.st.wtype === 'unarmed' ? 'unarmed' : a.st.wtype;
           var profLv = Math.max(O.prog.profLevel(ch, wkey), O.prog.maxCombatProf(ch));
-          var support = ch.job && jobById[ch.job].kind === 'special' && !m.dmgBy[a.id];
-          var exp = O.econ.combatExp(g, sub.depth, m.night || m.eco === 'night', size, profLv, ch.level, support);
-          if (last) exp = Math.round(O.econ.combatExp(g, 2, false, size, profLv, ch.level, support) * 135 / 95); // 135M as the plan gives it, without the depth and night the common table adds
-          team.push(ch);
-          if (clock.voidNight && clock.voidNight.active) exp *= 1;
-          world.addExp(ch, exp, m.name + ' 처치');
+          var support = !many && ch.job && jobById[ch.job].kind === 'special' && !m.dmgBy[a.id]; // among several players the shares see to it
+          var exp = O.econ.combatExp(g, sub.depth, m.night || m.eco === 'night', members.length, profLv, ch.level, support);
+          if (last) exp = Math.round(O.econ.combatExp(g, 2, false, members.length, profLv, ch.level, support) * 135 / 95); // 135M as the plan gives it, without the depth and night the common table adds
+          team.push(a);
+          world.addExp(ch, Math.round(exp * men.length * cut[i]), m.name + ' 처치', false, many ? Math.round(part[i] * 100) : null);
+          if (many) { ch.partyPts = (ch.partyPts || 0) + part[i] * m.maxHp; if (said) world.toast(ch.id, said, 'info'); }
           world.addProf(ch, 'job:' + (ch.job || 'adventurer'), T.profGain.jobKill, g);
           world.addCounter(ch, 'kill:' + m.species, 1);
           ch.codex[m.species] = (ch.codex[m.species] || 0) + 1;
@@ -84,9 +85,10 @@ O.serverHooks = function (world) {
       var or = last ? 0 : O.econ.monsterOr(g, r);
       if (or > 0) loot.push({ item: null, or: or });
       if (last) { // 3,500~5,000 Or shared out, the finest void shards and a title of their own
-        var pot = 3500 + Math.floor(r() * 1501);
-        team.forEach(function (ch) {
-          loot.push({ item: null, or: Math.floor(pot / team.length), owner: ch.id }, { item: 'mat_voidshard_5', n: 3, owner: ch.id });
+        var pay = O.party.whole(3500 + Math.floor(r() * 1501), O.party.cuts(O.party.shares(inst, m, team)));
+        team.forEach(function (a, i) {
+          var ch = chOf(a);
+          loot.push({ item: null, or: pay[i], owner: ch.id }, { item: 'mat_voidshard_5', n: 3, owner: ch.id });
           if (ch.titles.indexOf(LAST_TITLE) < 0) { ch.titles.unshift(LAST_TITLE); world.log(ch, '칭호: ' + LAST_TITLE); world.toast(ch.id, '칭호 「' + LAST_TITLE + '」을(를) 얻었다!', 'rare'); }
           world.log(ch, '절대공허 아페이론을 쓰러뜨렸다.'); world.refresh(ch);
         });
@@ -104,9 +106,12 @@ O.serverHooks = function (world) {
       var out = [];
       loot.forEach(function (l) {
         if (l.item === '_corpse') { O.worldEvents.addCorpse(world, inst, m); return; }
+        if (mine && !l.owner) { // whoever of the party picks it up: money goes out in parts, a thing to the one it is drawn for
+          if (l.or) { l.cut = {}; O.party.whole(l.or, mine.cut).forEach(function (n, i) { l.cut[mine.men[i].id] = n; }); }
+          else l.win = mine.men[O.party.draw(mine.cut)].id;
+        }
         out.push(l);
       });
-      // G5 Or is distributed among the raid
       return out;
     },
     onPlayerHit: function (inst, av, m, hit, dmg, crit) {
@@ -173,11 +178,19 @@ O.serverHooks = function (world) {
     onPickup: function (inst, av, d) {
       var ch = chOf(av);
       if (!ch) return false;
-      if (d.or) { ch.or += d.or; world.send(ch.id, { t: 'loot', or: d.or }); world.pushChar(ch); return true; }
-      if (!world.give(ch, d.item, d.n, d.inst)) { if (!d.warned) { world.toast(ch.id, '가방이 가득 찼다.', 'bad'); d.warned = 1; } return false; }
-      if (d.item === 'mat_automaton_scrap') { ch.collect.mat_automaton_scrap = (ch.collect.mat_automaton_scrap || 0) + 1; world.checkDiscovery(ch); }
-      world.send(ch.id, { t: 'loot', item: d.item, n: d.n, grade: d.inst && d.inst.grade });
-      world.pushChar(ch);
+      var ours = d.party && d.party === av.party, to = ours && world.charById(d.win) || ch; // someone else who comes later takes it all
+      if (d.or) {
+        var cut = ours && d.cut; if (!cut) { cut = {}; cut[ch.id] = d.or; }
+        Object.keys(cut).forEach(function (id) { var c = world.charById(id); if (!c || !cut[id]) return; c.or += cut[id]; world.send(id, { t: 'loot', or: cut[id] }); world.pushChar(c); });
+        return true;
+      }
+      var kept = world.give(to, d.item, d.n, d.inst);
+      if (!kept && to !== ch) { to = ch; kept = world.give(ch, d.item, d.n, d.inst); } // no room in the winner's bag
+      if (!kept) { if (!d.warned) { world.toast(ch.id, '가방이 가득 찼다.', 'bad'); d.warned = 1; } return false; }
+      if (d.item === 'mat_automaton_scrap') { to.collect.mat_automaton_scrap = (to.collect.mat_automaton_scrap || 0) + 1; world.checkDiscovery(to); }
+      world.send(to.id, { t: 'loot', item: d.item, n: d.n, grade: d.inst && d.inst.grade });
+      if (to !== ch) world.send(ch.id, { t: 'loot', item: d.item, n: d.n, who: to.name });
+      world.pushChar(to);
       return true;
     },
     payOr: function (av, n) { var ch = chOf(av); if (!ch || ch.or < n) return false; ch.or -= n; world.pushChar(ch); return true; },

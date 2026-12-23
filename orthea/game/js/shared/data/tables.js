@@ -139,6 +139,7 @@ O.DATA.T = {
   // ---------------- v2.64 EXP / proficiency ----------------
   partyShare: { 1: 1.0, 2: 0.65, 3: 0.52, 4: 0.40, 5: 0.36, 6: 0.32, 7: 0.30, 8: 0.28 },
   supportShare: 0.70,
+  contrib: { even: 0.3, took: 0.25, help: 0.25, act: 0.05 }, // party rewards: the part everyone gets alike; what taking blows and helping can add to a share of the damage; one support skill counts as healing this much of a life bar
   profMax: 100,
   profGain: { weaponHit: 5, weaponSkill: 15, defHit: 8, defGuard: 18, defParry: 35, jobCast: 20, jobKill: 30, lifeGather: 15, lifeCraft: 40 },
   profGrade: [0, 1.0, 2.5, 5.0, 9.0, 15.0],

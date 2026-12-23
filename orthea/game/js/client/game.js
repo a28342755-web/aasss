@@ -153,16 +153,16 @@ O.game = (function () {
       case 'admin': var ad = G.admin || {}, af = ad.form || {}; if (m.info) af.admchar = m.info.id; // the server answers with this character (the first one at the start)
         G.admin = { chars: m.chars || ad.chars, info: m.chars ? m.info : ad.info, msg: m.msg, why: m.why, form: af };
         if (!ad.go) UI.openPanel('admin'); else if (m.why) UI.toast(m.why, 'bad'); break; // a map-tab trip: the move itself is the answer, only a refusal needs words
-      case 'welcome': G.char = m.char; G.registry = m.registry; G.awaitChars = false; G.running = true; document.getElementById('title').className = ''; UI.toast(G.net.code ? G.net.code + ' 방을 열었다. 오른쪽 위를 눌러 친구를 부르자.' : G.offline ? '혼자 하는 월드에 들어왔다.' : '온라인 월드에 들어왔다.', 'good'); break;
+      case 'welcome': G.party = G.who = null; G.mates = {}; UI.ask(null); G.char = m.char; G.registry = m.registry; G.awaitChars = false; G.running = true; document.getElementById('title').className = ''; UI.toast(G.net.code ? G.net.code + ' 방을 열었다. 오른쪽 위를 눌러 친구를 부르자.' : G.offline ? '혼자 하는 월드에 들어왔다.' : '온라인 월드에 들어왔다.', 'good'); break;
       case 'char': var off = G.char && G.char.offer; G.char = m.char; if (!off && m.char.offer && !UI.isOpen()) UI.offer(m.char.offer); UI.refresh(); break;
       case 'map': enterMap(m); break;
       case 'nodes': G.nodes = m.list; break;
       case 'evt': m.list.forEach(onEvent); break;
       case 'snap': G.mirror = m.snap; if (m.snap.nodes) G.nodes = m.snap.nodes; if (m.me && G.me) { G.meStats = m.me; } break;
       case 'msg': if (O.pfx && m.kind === 'level') O.pfx.news('level'); if (!m.quiet) UI.toast(m.text, m.kind); break;
-      case 'exp': if (G.me) R.text(G.me.x, G.me.y - 2.2, '+' + U.fmt(m.v) + ' EXP', '#c0ffa0', 9, 1.2); break;
+      case 'exp': if (G.me) R.text(G.me.x, G.me.y - 2.2, '+' + U.fmt(m.v) + ' EXP' + (m.part != null ? ', 기여 ' + m.part + '%' : ''), '#c0ffa0', 9, 1.2); break;
       case 'rep': UI.log((m.delta > 0 ? '+' : '') + m.delta + ' ' + m.name + ' 평판 (' + (m.why || '') + ')', m.delta > 0 ? 'good' : 'bad'); break;
-      case 'loot': O.audio.play('coin'); UI.log(m.or ? '+' + m.or + ' 오르' : '획득: ' + (O.content.items[m.item] || { name: m.item }).name + (m.n > 1 ? ' ×' + m.n : ''), 'info'); break;
+      case 'loot': O.audio.play('coin'); UI.log(m.or ? '+' + m.or + ' 오르' : (m.who ? m.who + '의 몫: ' : '획득: ') + (O.content.items[m.item] || { name: m.item }).name + (m.n > 1 ? ' ×' + m.n : ''), 'info'); break;
       case 'dlg': UI.dialog(m); break;
       case 'ui': UI.service(m); break;
       case 'offer': UI.offer(m.offer); O.audio.play('rare'); break;
@@ -173,7 +173,9 @@ O.game = (function () {
       case 'tp': if (G.me) { G.me.x = m.x; G.me.y = m.y; G.me.vx = G.me.vy = 0; } break;
       case 'power': if (m.p === 'sky') { G.flyUntil = G.t + m.dur; G.softUntil = G.flyUntil + 1; } if (m.p === 'lift' && G.me) { G.liftUntil = G.t + m.dur; G.softUntil = G.liftUntil + 0.6; if (G.me.onGround) { G.me.vy = -O.physics.JUMP_V * 0.6; G.me.onGround = false; } } if (m.p === 'updraft' && G.me) { G.me.vy = -15; G.me.onGround = false; G.flyUntil = G.t + 1.2; } break;
       case 'reveal': G.reveal = m.list; setTimeout(function () { G.reveal = null; }, 15000); break;
-      case 'invite': if (confirm(m.from + '의 파티 초대를 수락할까요?')) G.send({ op: 'party', do: 'accept', party: m.party }); break;
+      case 'invite': UI.ask(m); break;
+      case 'party': G.party = m.list && m; G.mates = {}; (m.list || []).forEach(function (p) { G.mates[p.id] = 1; }); UI.refresh(); break;
+      case 'who': G.who = m.list; UI.refresh(); break;
       case 'chat': UI.log('[' + (m.ch === 'world' ? '월드' : '맵') + '] ' + m.from + ': ' + m.text, 'chat'); break;
     }
   }
@@ -383,6 +385,7 @@ O.game = (function () {
         if (p.power) G.send({ op: 'guardian' });
         if (p.oo) G.send({ op: 'ooPower' });
       }
+      if (p.yes) UI.answer(true);
       if (p.chat) { var txt = prompt('채팅'); if (txt) G.send({ op: 'chat', text: txt, ch: txt.indexOf('/w ') === 0 ? 'world' : 'map' }); }
     }
     // local physics
@@ -449,7 +452,7 @@ O.game = (function () {
     G.envList = G.inst ? (G.inst.envList || []) : O.env.active(G.map.sub, clock);
     var vo = G.inst ? O.apeiron.view(G.inst) : G.mirror && G.mirror.vo, pad = vo && vo.f ? vo.f[2] : 0; // the last boss's field
     if (!G.inst) { if (vo && vo.env) G.envList = G.envList.concat(O.apeiron.envEntry(vo.env)); if (pad !== G.padAt) { G.padAt = pad; O.apeiron.pads(G.map, pad ? vo.f.slice(2) : null); } }
-    var fs = { vo: vo, meId: G.char.id, me: meDraw, time: G.t, clock: clock, daylight: clock.light, nodes: G.nodes, reveal: G.reveal, primers: G.primers, rhythm: G.rhythm, secretOk: G.char.secretOk, vision: env && env.vision ? env.vision : 0,
+    var fs = { vo: vo, meId: G.char.id, mates: G.mates, me: meDraw, time: G.t, clock: clock, daylight: clock.light, nodes: G.nodes, reveal: G.reveal, primers: G.primers, rhythm: G.rhythm, secretOk: G.char.secretOk, vision: env && env.vision ? env.vision : 0,
       npcs: G.map.npcs.map(function (n) { return { x: n.x, y: n.y, def: npcById[n.id], mark: markFor(n.id) }; }), nearLabel: uiOpen ? null : nearLabel(), lights: [] };
     if (G.inst) {
       fs.monsters = G.inst.monsters; fs.drops = G.inst.drops; fs.projectiles = G.inst.projectiles; fs.summons = G.inst.summons; fs.zones = G.inst.zones;
@@ -470,6 +473,7 @@ O.game = (function () {
   }
   // job family of another avatar (stance and signature moves)
   function avRaw(id) { return G.inst ? G.inst.avatars[id] : (G.mirror && (G.mirror.avs || []).find(function (v) { return v.id === id; })); } // another avatar, offline sim or online snapshot
+  G.avatar = avRaw;
   function weaponOf(id) { // the weapon an avatar's motions are composed for (the same key the frame uses)
     if (G.char && id === G.char.id) { var w = G.char.equip.weapon; return w ? (w.onlyOne || w.wtype) : null; }
     var a = id && avRaw(id); return a ? (a.weaponId || a.w || (a.st && a.st.wtype) || null) : null;

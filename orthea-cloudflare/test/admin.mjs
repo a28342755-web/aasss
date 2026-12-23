@@ -238,7 +238,7 @@ assert.match((await act({ do: 'raids' }, qid)).why, /이미/);
 const farmer = globalThis.O.DATA.jobs.jobs.find((j) => j.kind !== 'combat').id;
 r = await act({ do: 'bot', job: 'squire', n: 2 });
 assert.ok(r.ok && r.info.bots.length === 2 && r.info.bots.every((b) => b.job === 'squire' && !b.escort) && r.info.botMax === 5 && r.msg.includes('봇 동료 스콰이어 2명'), r.msg);
-assert.equal((await p.next('char', (m) => m.char.companions.length === 2)).char.party, cid, 'the character leads the party');
+assert.ok(!(await p.next('char', (m) => m.char.companions.length === 2)).char.party, 'bots alone are no party of players');
 const two = await p.next('snap', (m) => m.snap.avs.filter((x) => x.cp).length === 2); // both stand in the map
 // the party's settings: the character's numbers on the bots (HP bars show it), skill timing, potion lines
 const mh = (m) => { const me = m.snap.avs.find((x) => x.id === cid); return m.snap.avs.filter((x) => x.cp).map((x) => x.mh === me.mh); };
@@ -264,7 +264,7 @@ r = await act({ do: 'unbot', id: r.info.bots[0].id });
 assert.ok(r.ok && r.info.bots.length === 4 && r.msg.endsWith(' 뺌'), r.msg);
 r = await act({ do: 'unbot' });
 assert.ok(r.ok && r.info.bots.length === 0 && r.msg.includes('봇 동료 4명 뺌'), r.msg);
-assert.equal((await p.next('char', (m) => m.char.companions.length === 0 && m.char.party !== undefined)).char.party, null, 'no party left'); // (older pushes had no party at all)
+await p.next('char', (m) => m.char.companions.length === 0);
 assert.match((await act({ do: 'unbot' })).why, /봇 동료가 없어요/);
 assert.equal((await act({ do: 'bot', job: 'squire', n: 1 }, qid)).info.bots.length, 1, 'an offline character gets one too (it joins on the next visit)');
 

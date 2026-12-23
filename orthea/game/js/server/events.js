@@ -755,24 +755,8 @@ O.worldEvents = (function () {
     world.addCounter(ch, 'pioneer', 1);
     world.toast(ch.id, '보물지도의 비밀 장소를 찾았다! +' + or + ' 오르', 'rare');
   }
-  function partyOp(world, ch, m) {
-    if (m.do === 'invite') {
-      var t = Object.keys(world.state.chars).map(function (k) { return world.state.chars[k]; }).find(function (c) { return c.name === m.name && world.sessionOf(c.id); });
-      if (!t) return world.toast(ch.id, '접속 중인 플레이어를 찾을 수 없다.', 'bad');
-      world.send(t.id, { t: 'invite', from: ch.name, party: ch.party || ch.id });
-    }
-    if (m.do === 'accept') {
-      var leader = world.state.chars[m.party] || null;
-      var members = Object.keys(world.state.chars).filter(function (k) { return world.state.chars[k].party === m.party; }).length;
-      var cap = subById[ch.sub].kind === 'raid' ? 8 : 6;
-      if (members >= cap) return world.toast(ch.id, '파티가 가득 찼다. 파티는 여섯 명, 레이드는 여덟 명까지다.', 'bad');
-      ch.party = m.party; if (leader) leader.party = m.party;
-      world.refresh(ch); if (leader) world.refresh(leader);
-    }
-    if (m.do === 'leave') { ch.party = null; world.refresh(ch); }
-  }
   return { init: init, onInstance: onInstance, nodeState: nodeState, interactNode: interactNode, addCorpse: addCorpse, activity: activity,
     releaseOnlyOne: releaseOnlyOne, rumorLine: rumorLine, trialHint: trialHint, checkGuardian: checkGuardian, usePower: usePower,
     callGuards: callGuards, onEnter: onEnter, instanceTick: instanceTick, tick: tick, popRank: popRank, auctionList: auctionList,
-    auctionOp: auctionOp, reveal: reveal, openLocked: openLocked, openChest: openChest, treasure: treasure, partyOp: partyOp, NODE_LABEL: NODE_LABEL, pushNodes: pushNodes };
+    auctionOp: auctionOp, reveal: reveal, openLocked: openLocked, openChest: openChest, treasure: treasure, NODE_LABEL: NODE_LABEL, pushNodes: pushNodes };
 })();

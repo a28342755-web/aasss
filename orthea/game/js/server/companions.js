@@ -1,5 +1,5 @@
-// Offline party members: AI adventurers hired at inns so party (6) / raid (8) rules, EXP sharing and status-combo
-// synergy are playable without other humans. Online, real players form parties the same way (party id on avatars).
+// Hired party members: AI adventurers from the inns, so EXP sharing and status-combo synergy are playable without other humans.
+// They follow their owner into whatever party of real players the owner joins (server/party.js) and take no seat there.
 var O = globalThis.O || (globalThis.O = {});
 
 O.companions = (function () {
@@ -19,7 +19,7 @@ O.companions = (function () {
       job: cp.job, profs: profs, buffs: [], resists: [], or: 0, inherited: [], activesLost: false, skillProf: {} };
     return { st: O.derive.sheet(pseudo), skills: O.derive.activeSkills(pseudo), w: w, g: g };
   }
-  var CAP = 5, seq = 0; // members besides the player: a party of 6
+  var CAP = 5, seq = 0; // besides their owner: six together
   // the admin's party settings (ch.botCfg): when skills go off, and the HP / MP line under which a bot drinks a free potion (0 = never)
   var MODES = { often: '쿨마다 바로', some: '가끔 (기본)', boss: '보스·강적에게만', off: '쓰지 않음' }, POT = [0, 30, 50, 70], POT_CD = 3;
   // the owner's numbers a synced bot takes; its weapon, range, job passives and skill costs stay its own
@@ -27,14 +27,14 @@ O.companions = (function () {
     'endRegenIn', 'endRegenOut', 'mpRegenIn', 'mpRegenOut', 'resist'];
   function add(world, ch, job) { // a new member of this job; it joins ch's map now when ch is in one, else when ch next enters a map
     var cp = { id: ch.id + ':cp' + Date.now().toString(36) + (seq++).toString(36), name: NAMES[Math.floor(Math.random() * NAMES.length)], family: job.family, job: job.id, level: ch.level };
-    ch.companions = ch.companions || []; ch.companions.push(cp); ch.party = ch.party || ch.id;
+    ch.companions = ch.companions || []; ch.companions.push(cp);
     var inst = world.instances[ch.sub]; if (inst && inst.avatars[ch.id]) place(world, inst, ch, cp);
     return cp;
   }
   function hire(world, ch, m) {
     var sub = O.DATA.world.subregions.find(function (s) { return s.id === ch.sub; });
     if (sub.kind !== 'safe') return world.toast(ch.id, '용병은 마을 여관에서만 고용할 수 있다.', 'bad');
-    if ((ch.companions || []).length >= CAP) return world.toast(ch.id, '파티가 여섯 명으로 가득 찼다. 궁극 보스가 있는 곳에서는 여덟 명까지 함께한다.', 'bad');
+    if ((ch.companions || []).length >= CAP) return world.toast(ch.id, '고용할 수 있는 동료는 다섯 명까지다.', 'bad');
     var cost = 20 + ch.level * 2;
     if (ch.or < cost) return world.toast(ch.id, '고용비 ' + cost + ' 오르가 모자라다.', 'bad');
     ch.or -= cost;
@@ -50,7 +50,6 @@ O.companions = (function () {
   function dismiss(world, ch, id) {
     var inst = world.instances[ch.sub];
     ch.companions = (ch.companions || []).filter(function (c) { if (c.id === id && inst) O.sim.removeAvatar(inst, c.id); return c.id !== id; });
-    if (!ch.companions.length && ch.party === ch.id) ch.party = null;
     world.refresh(ch);
   }
   function place(world, inst, ch, cp) {
@@ -88,8 +87,9 @@ O.companions = (function () {
   function tick(world, inst, dt) {
     for (var id in inst.avatars) {
       var av = inst.avatars[id];
-      if (!av.companion || av.dead) continue;
+      if (!av.companion) continue;
       var owner = inst.avatars[av.owner]; if (!owner) continue;
+      av.party = owner.party; if (av.dead) continue;
       var ch = world.state.chars[av.owner], cfg = ch && ch.botCfg && !(ch.escort && ch.escort.cp === av.id) ? ch.botCfg : {}; // the escorted newbie stays a newbie
       sync(av, owner, cfg.sync);
       var tgt = null, best = 14;

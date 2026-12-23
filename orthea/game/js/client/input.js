@@ -8,7 +8,7 @@ O.input = (function () {
     ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
     Space: 'jump', AltLeft: 'jump', KeyJ: 'attack', KeyZ: 'attack', ControlLeft: 'attack', KeyK: 'dodge', KeyX: 'dodge', ShiftLeft: 'dodge',
     KeyL: 'guard', KeyC: 'guard', Digit1: 's1', Digit2: 's2', Digit3: 's3', Digit4: 's4', Digit5: 's5', KeyU: 's1', KeyI: 's2', KeyO: 's3', KeyP: 's4',
-    KeyF: 'interact', KeyE: 'interact', Escape: 'menu', KeyM: 'map', Tab: 'bag', KeyB: 'bag', KeyV: 'char', KeyN: 'skills', KeyG: 'power', KeyH: 'oo', Enter: 'chat',
+    KeyF: 'interact', KeyE: 'interact', Escape: 'menu', KeyM: 'map', Tab: 'bag', KeyB: 'bag', KeyV: 'char', KeyN: 'skills', KeyG: 'power', KeyH: 'oo', KeyY: 'yes', Enter: 'chat',
     KeyQ: 'potion', KeyR: 's5', Digit6: 's6', KeyT: 's6'
   };
   var enabled = true;

@@ -736,11 +736,11 @@ O.handlers = (function () {
     this.refresh(ch);
   };
 
-  // ---------------- party & companions (offline: AI adventurers hired at inns) ----------------
+  // ---------------- party: hired adventurers (server/companions.js) and other players (server/party.js) ----------------
   H.party = function (ch, m) {
     if (m.do === 'hire') return O.companions.hire(this, ch, m);
     if (m.do === 'dismiss') return O.companions.dismiss(this, ch, m.id);
-    if (m.do === 'invite' || m.do === 'accept' || m.do === 'leave') return O.worldEvents.partyOp(this, ch, m);
+    O.party.op(this, ch, m);
   };
   H.chat = function (ch, m) {
     var text = String(m.text || '').slice(0, 200); if (!text) return;

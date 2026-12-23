@@ -117,7 +117,7 @@ O.combat = (function () {
       m.debuffs.push({ key: 'healCut', v: 0.5, until: now + 5 });
     }
     if (c.id === 'void') O.apeiron.lift(inst, m, true); // 균열 반전 breaks the last boss's barrier, and it reels
-    dealRaw(inst, av, m, dmg, { combo: c, crit: c.id === 'rupture' || c.id === 'nightmare' });
+    dealRaw(inst, av, m, dmg, { combo: c, crit: c.id === 'rupture' || c.id === 'nightmare', primer: primerSrc });
     inst.emit({ t: 'combo', id: m.id, k: c.id, name: c.name, eng: c.eng, color: c.color, dmg: Math.round(dmg), x: m.x, y: m.y - m.h, by: av.id, hitstop: F.hitstop.combo });
     // aggro split primer 40% / detonator 60%
     addThreat(m, av.id, dmg * AG.detShare);
@@ -204,12 +204,21 @@ O.combat = (function () {
     inst.onPlayerHit && inst.onPlayerHit(av, m, hit, dmg, isCrit);
     return dmg;
   }
+  // what a monster remembers for sharing out its reward (server/party.js): dmgBy, took and help, by avatar id
+  function note(book, id, v) { if (book && v > 0) book[id] = (book[id] || 0) + v; }
+  function strange(a, b) { return !!a && (a.owner || a.id) !== (b.owner || b.id); } // looking after oneself or one's own hired adventurers helps nobody else
+  function helped(inst, src, a, v) { // something done for a, who is in the fight: split over the monsters fighting them
+    if (!strange(src, a)) return;
+    var ms = inst.monsters.filter(function (m) { return !m.dead && m.threat[a.id]; });
+    ms.forEach(function (m) { note(m.help, src.id, v / ms.length); });
+  }
   function dealRaw(inst, av, m, dmg, info) {
     if (m.shield > 0) { var ab = Math.min(m.shield, dmg); m.shield -= ab; dmg -= ab; }
     if (inst.vo && inst.vo.id === m.id) dmg = O.apeiron.take(inst, m, dmg);
+    var got = Math.min(dmg, m.hp), two = info.primer && info.primer !== av.id; // no more than it had left; a combo is the work of both hands
     m.hp -= dmg;
     m.lastHitBy = av.id; m.lastCombat = inst.time;
-    m.dmgBy[av.id] = (m.dmgBy[av.id] || 0) + dmg;
+    note(m.dmgBy, av.id, two ? got * AG.detShare : got); if (two) note(m.dmgBy, info.primer, got * AG.primerShare);
     if (av.st.lifesteal) healAvatar(inst, av, dmg * av.st.lifesteal, av, true);
     inst.emit({ t: 'dmg', id: m.id, v: Math.round(dmg), crit: !!info.crit, combo: info.combo && info.combo.id, x: m.x, y: m.y - m.h, by: av.id,
       hitstop: info.crit ? F.hitstop.strong : F.hitstop.normal });
@@ -228,6 +237,7 @@ O.combat = (function () {
     if (atk.kind !== 'wipe' && Math.random() < Math.min(0.6, st.evade + modSum(av, 'evade', now) / 100)) { inst.emit({ t: 'fx', k: 'miss', x: av.x, y: av.y - 1.6, id: av.id }); return 0; }
     var Rp = st.R * (1 + modSum(av, 'Rpct', now) / 100);
     var dmg = S.damage(m.atkNow || m.atk, atk.mult || 1, Rp);
+    note(m.took, av.id, Math.min(dmg, st.maxHP)); // the whole blow, whether it is guarded, shielded or borne
     // guard: frontal 120°; just guard (pressed within 200 ms) blocks fully, refunds END 10, double defense proficiency
     var front = (m.x - av.x) * av.facing >= 0;
     var guarded = false, just = false;
@@ -241,7 +251,7 @@ O.combat = (function () {
     dmg *= 1 + modSum(av, 'dmgTaken', now) / 100 + (st.dmgTaken || 0) / 100;
     if (/공허/.test(m.name)) dmg *= 1 - modSum(av, 'voidRes', now) / 100;
     dmg = link(inst, m, av, Math.max(0, dmg));
-    if (av.shield > 0 && dmg > 0) { var ab = Math.min(av.shield, dmg); av.shield -= ab; dmg -= ab; }
+    if (av.shield > 0 && dmg > 0) { var ab = Math.min(av.shield, dmg); av.shield -= ab; dmg -= ab; if (strange(inst.avatars[av.shieldBy], av)) note(m.help, av.shieldBy, ab); }
     av.hp -= dmg;
     if (av.hp <= 0 && av.undyingUntil > now) av.hp = 1;
     av.combatUntil = now + 5;
@@ -262,7 +272,7 @@ O.combat = (function () {
     if (over > 0) dmg -= over * v / 100;
     var ring = inst.alliesNear(av, 10).filter(function (a) { return a !== av && modSum(a, 'link', now) && !(a.invulnUntil > now); }), part = dmg / (ring.length + 1);
     ring.forEach(function (a) {
-      var d = part, ab = Math.min(a.shield || 0, d); a.shield -= ab; a.hp -= d - ab; a.combatUntil = now + 5;
+      var d = part, ab = Math.min(a.shield || 0, d); note(m.took, a.id, d); a.shield -= ab; a.hp -= d - ab; a.combatUntil = now + 5;
       if (a.hp <= 0 && a.undyingUntil > now) a.hp = 1;
       inst.emit({ t: 'hurt', id: a.id, v: Math.round(part), guard: false, just: false, x: a.x, y: a.y - 1.7, kb: 0, dir: 1, stun: 0 });
       if (a.hp <= 0) inst.killPlayer(a, m);
@@ -285,6 +295,7 @@ O.combat = (function () {
     if (!silent && real > 0) inst.emit({ t: 'heal', id: a.id, v: Math.round(real), x: a.x, y: a.y - 1.8 });
     // effective heal threat 0.5 split across engaged monsters
     if (src && real > 0) inst.monsters.forEach(function (m) { if (!m.dead && m.threat[a.id]) addThreat(m, src.id, real * AG.heal / 2); });
+    helped(inst, src, a, real);
     return real;
   }
   // target selection with switch thresholds (melee 110% within 4 m, ranged 130%)
@@ -311,6 +322,6 @@ O.combat = (function () {
     m.target = av.id; m.tauntUntil = now + (m.grade >= 3 ? fix : 3);
   }
   return { hitMonster: hitMonster, dealRaw: dealRaw, hitPlayer: hitPlayer, applyStatus: applyStatus, applyPlayerStatus: applyPlayerStatus, healAvatar: healAvatar,
-    pickTarget: pickTarget, taunt: taunt, addThreat: addThreat, tryCombo: tryCombo, detAttrs: detAttrs, effR: effR, modSum: modSum,
+    note: note, helped: helped, pickTarget: pickTarget, taunt: taunt, addThreat: addThreat, tryCombo: tryCombo, detAttrs: detAttrs, effR: effR, modSum: modSum,
     PRIMERS: PRIMERS, CC: CC, DOT: DOT, COMBO_BY_NAME: COMBO_BY_NAME };
 })();

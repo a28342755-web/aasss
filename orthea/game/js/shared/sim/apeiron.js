@@ -30,7 +30,7 @@ O.apeiron = (function () {
     inst.monsters.forEach(function (o) { if (o.minion && !o.dead) { o.dead = true; o.hp = 0; o.respawnAt = Infinity; inst.emit({ t: 'kill', id: o.id, x: o.x, y: o.y }); } });
   }
   function reset(inst, m) {
-    m.hp = m.maxHp; m.posture = 0; m.threat = {}; m.dmgBy = {}; m.target = null; m.windup = null; m.lastCombat = 0; m.status = {}; m.debuffs = []; m.primer = {}; m.primerStacks = {}; m.buildup = {};
+    m.hp = m.maxHp; m.posture = 0; m.threat = {}; m.dmgBy = {}; m.took = {}; m.help = {}; m.target = null; m.windup = null; m.lastCombat = 0; m.status = {}; m.debuffs = []; m.primer = {}; m.primerStacks = {}; m.buildup = {};
     m.x = m.spawnX; end(inst); fresh(inst, m);
   }
   function mark(inst, a, txt, id) { inst.emit({ t: 'fx', k: 'mark', x: a.x, y: a.y - (a.st ? 2.4 : a.h * 0.7), txt: txt, id: id }); }

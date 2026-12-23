@@ -63,7 +63,13 @@ O.ui = (function () {
       var b = e.target.closest('[data-cmd]'); if (!b) return;
       var arg = b.getAttribute('data-arg'); O.audio.play('ui');
       cmd(b.getAttribute('data-cmd'), arg ? JSON.parse(arg) : undefined, b);
+      if (document.activeElement && document.activeElement.tagName === 'INPUT') document.activeElement.blur(); // a tap leaves the field focused on some phones: the keyboard goes, and the window may be drawn again
     });
+    // the menu is drawn again whenever the character changes. That must not take a button away between press and release, nor a field while it is typed in
+    ['mousedown', 'touchstart'].forEach(function (t) { $('panel').addEventListener(t, function () { held = true; }, { passive: true }); });
+    ['mouseup', 'touchend', 'touchcancel'].forEach(function (t) { window.addEventListener(t, function () { held = false; settle(); }, { passive: true }); });
+    $('panel').addEventListener('focusout', settle);
+    $('panel').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'invname' && !e.isComposing) cmd('invite'); });
     document.addEventListener('keydown', function (e) { // the game's own keys are off while a window is open, so Esc is heard here (and goes no further, or it would open the menu again)
       if (e.key !== 'Escape' || !(panelOpen || $('modal').className) || /dead/.test($('modal').className)) return;
       e.stopPropagation(); e.preventDefault(); if ($('modal').className) closeModal(); else closePanel();
@@ -79,6 +85,10 @@ O.ui = (function () {
     document.body.addEventListener('input', admField);
     document.body.addEventListener('change', admField);
   }
+  var held = false, stale = false; // a button or finger is down on the menu; a redraw was put off
+  function busy() { var f = document.activeElement; return held || !!f && f.tagName === 'INPUT' && $('panel').contains(f); }
+  function refresh() { if (!panelOpen || curTab === 'admin') return; if (busy()) stale = true; else renderPanel(); } // the admin form keeps what is typed while the character updates
+  function settle() { setTimeout(function () { if (stale && !busy()) refresh(); }, 350); } // later than the click that follows a tap
   // ---------------- HUD ----------------
   function put(el, html) { if (el._h !== html) { el._h = html; el.innerHTML = html; } } // rebuilt only when it changed, so hover labels and bar movement survive
   function meter(el, v, max) {
@@ -95,11 +105,12 @@ O.ui = (function () {
   function hud(ch, av, clock, sub, envFx) {
     var now = performance.now(); if (now - lastHud < 100) return; lastHud = now;
     if (!ch || !av) return;
-    var sh = ch.sheet, job = ch.job ? jobById[ch.job] : null, L = $('hud-left'), i, h, el;
+    var sh = ch.sheet, job = ch.job ? jobById[ch.job] : null, L = $('hud-left'), P = G.party ? G.party.list.filter(function (p) { return p.id !== ch.id; }) : [], i, h, el;
     put(L, '<div class="face" data-cmd="tab" data-arg=\'"char"\'><img alt="" src="' + fig(lookOf(ch.look, ch.job, ch.equip), 'head') + '"><b>' + ch.level + '</b></div>' +
       '<div class="me"><div class="nm"><b>' + esc(ch.name) + '</b><span class="job">' + (job ? job.name : '모험가') + '</span>' + (ch.points ? '<span class="pts" data-cmd="tab" data-arg=\'"char"\'>+' + ch.points + '</span>' : '') + '</div>' +
       '<div class="bar hp"><i></i><span></span></div><div class="bar mp"><i></i><span></span></div><div class="bar end"><i></i><span></span></div>' +
-      '<div class="or">' + mi('coin') + fmt(ch.or) + (ch.bounty ? '<span class="bad">현상금 ' + fmt(ch.bounty) + '</span>' : '') + '</div></div><div class="xp"><i></i></div>');
+      '<div class="or">' + mi('coin') + fmt(ch.or) + (ch.bounty ? '<span class="bad">현상금 ' + fmt(ch.bounty) + '</span>' : '') + '</div></div><div class="xp"><i></i></div>' + (P.length ? '<div class="mates" data-cmd="tab" data-arg=\'"party"\'>' + P.map(function (p) { return '<div class="bar hp' + (p.off ? ' off' : '') + '"><i></i><span>' + esc(p.n) + '</span></div>'; }).join('') + '</div>' : ''));
+    el = L.querySelectorAll('.mates i'); P.forEach(function (p, n) { var a = G.avatar(p.id); el[n].style.width = Math.max(0, Math.min(1, a ? a.hp / (a.mh || a.st.maxHP) : p.hp / p.mh)) * 100 + '%'; }); // on this map as it happens, elsewhere once a second
     meter(L.querySelector('.hp'), Math.round(av.hp), sh.maxHP); meter(L.querySelector('.mp'), Math.round(av.mp), sh.maxMP); meter(L.querySelector('.end'), Math.round(av.end), sh.maxEND);
     L.querySelector('.xp i').style.width = ch.exp / O.stats.expToNext(ch.level) * 100 + '%';
     h = EVENTS.map(function (e) { return clock[e[0]] && clock[e[0]].active ? '<div class="ev ' + e[1] + '">' + mi(e[2]) + e[3] + '</div>' : ''; }).join('') +
@@ -119,7 +130,8 @@ O.ui = (function () {
       document.querySelector('#touch [data-a="power"]').style.display = ch.guardianPower ? '' : 'none';
       document.querySelector('#touch [data-a="oo"]').style.display = ['weapon', 'offhand', 'art1', 'art2', 'art3'].some(function (s) { return ch.equip[s] && (C.items[ch.equip[s].id] || {}).cat === 'oo'; }) ? '' : 'none';
     }
-    if (panelOpen && (curTab === 'char' || curTab === 'bag') && Math.random() < 0.1) renderPanel();
+    if ((curTab === 'char' || curTab === 'bag') && Math.random() < 0.1) refresh();
+    plate();
   }
   // the last boss: its life across the top, a notch where each phase and each barrier begins, and what is going on now
   var PHASE = [0, ['창세의 이면', '네 대륙의 환경이 45초마다 번갈아 덮쳐 온다'], ['균형의 붕괴', '공허 잠식이 쌓이고, 체력 50%와 30%에서 무적 결계가 선다'], ['절대 무(無)의 강림', '전장 양 끝에서 공허가 밀려온다']];
@@ -142,10 +154,12 @@ O.ui = (function () {
 
   // ---------------- panel (menu tabs) ----------------
   var TABS = [['char', '캐릭터'], ['skills', '스킬'], ['job', '직업'], ['bag', '가방'], ['journal', '일지'], ['map', '지도'], ['lore', '연대기'], ['rep', '평판'], ['party', '파티'], ['settings', '설정']], PAPER = { journal: 1, map: 1, lore: 1 };
-  function openPanel(tab) { curTab = tab || curTab; panelOpen = true; $('panel').classList.add('open'); O.input.setEnabled(false); renderPanel(); }
+  function openPanel(tab) { curTab = tab || curTab; panelOpen = true; $('panel').classList.add('open'); O.input.setEnabled(false); if (curTab === 'party' && others()) G.send({ op: 'party', do: 'who' }); renderPanel(); }
   function closePanel() { panelOpen = false; $('panel').classList.remove('open'); O.input.setEnabled(true); shopCtx = null; }
   function renderPanel() {
     var ch = G.char; if (!ch) return;
+    stale = false;
+    var typed = Array.prototype.filter.call($('panel').querySelectorAll('input[id]'), function (f) { return curTab !== 'admin' && f.value !== f.defaultValue; });
     var name = '', tabs = TABS.concat(G.account ? [['admin', '관리자']] : []).map(function (t) {
       if (t[0] === curTab) name = t[1]; return '<button class="tab' + (t[0] === curTab ? ' on' : '') + '" data-cmd="tab" data-arg=\'"' + t[0] + '"\' aria-label="' + t[1] + '">' + ic(t[0]) + '<span>' + t[1] + '</span></button>'; }).join('');
     var body = ({ char: tabChar, skills: tabSkills, job: tabJob, bag: tabBag, journal: tabJournal, map: tabMap, lore: tabLore, rep: tabRep, party: tabParty, settings: tabSettings, admin: tabAdmin }[curTab] || tabChar)(ch);
@@ -153,6 +167,7 @@ O.ui = (function () {
     $('panel').innerHTML = '<div class="tabs">' + tabs + '</div><div class="phead"><h2>' + name + '</h2><span class="or">' + mi('coin') + fmt(ch.or) + '</span><button class="btn x" data-cmd="close" aria-label="닫기">' + mi('close') + '</button></div>' +
       '<div class="pbody' + (PAPER[curTab] ? ' paper' : '') + '" data-tab="' + curTab + '">' + body + '</div>';
     if (keep) $('panel').querySelector('.pbody').scrollTop = keep;
+    typed.forEach(function (f) { if ($(f.id)) $(f.id).value = f.value; });
   }
   function mini(v) { return '<div class="mini"><i style="width:' + Math.max(0, Math.min(100, v)) + '%"></i></div>'; }
   function kv(rows) { return '<table class="kv">' + rows.map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('') + '</table>'; }
@@ -335,12 +350,45 @@ O.ui = (function () {
     T.repStages.slice().reverse().forEach(function (s) { h += '<p><b class="st' + s.stage + '">' + s.name.split(' (')[0] + '</b> <span class="dim">' + fmt(s.min) + '부터</span> ' + esc(s.desc) + '</p>'; });
     return h;
   }
+  // ---------------- party: other players and hired adventurers ----------------
+  function others() { return !G.offline || !!G.net.code; } // there can be other players here
+  function face(look, job, fa) { return '<div class="cell"><img class="ico x2" alt="" src="' + fig(lookOf(look, job, fa && { fashion: { id: fa } }), 'head') + '"></div>'; }
+  function rank(p) { return 'Lv ' + p.lv + ' ' + esc(jobById[p.job] ? jobById[p.job].name : '모험가'); }
+  function person(p, note, end) { return '<div class="li">' + face(p.look, p.job, p.fa) + '<span><b>' + esc(p.n) + '</b>' + (p.lead ? ' <span class="gold">대장</span>' : '') + '<br><span class="dim">' + rank(p) + (note ? ', ' + note : '') + '</span></span>' + (end || '') + '</div>'; }
   function tabParty(ch) {
-    var h = '<h3>동료 <small>파티 6명, 레이드 8명까지</small></h3>', mates = ch.companions || [];
-    mates.forEach(function (c) { h += '<div class="li"><div class="cell"><img class="ico x2" alt="" src="' + fig(lookOf({ skin: U.hash(c.id) % 4, hair: U.hash(c.name) % 6 }, c.job), 'head') + '"></div><span><b>' + esc(c.name) + '</b><br><span class="dim">Lv ' + c.level + ' ' + esc(jobById[c.job].name) + '</span></span>' + B('party', '떠나보내기', { do: 'dismiss', id: c.id }) + '</div>'; });
-    if (!mates.length) h += '<p class="dim">함께하는 동료가 없다. 여관에 가면 모험가를 고용할 수 있다.</p>';
-    if (!G.offline || G.net.code) h += '<h3>다른 플레이어</h3><div class="row"><input id="invname" placeholder="플레이어 이름">' + B('invite', '초대') + B('party', '파티에서 나가기', { do: 'leave' }) + '</div>';
-    return h;
+    var P = G.party, h = '', mates = ch.companions || [], C = T.contrib, free = G.who && G.who.filter(function (p) { return !G.mates[p.id]; }), boss = P && P.list.some(function (p) { return p.lead && p.id === ch.id; });
+    if (others()) {
+      h += '<h3>파티' + (P ? ' <small>' + P.list.length + ' / ' + P.cap + '명</small>' : '') + '</h3>' + (P ? P.list.map(function (p) {
+        return person(p, p.off ? '<span class="bad">접속 끊김</span>' : esc(subById[p.sub].name), (p.pt != null ? '<span class="part gold">기여 ' + p.pt + '%</span>' : '') + (boss && p.id !== ch.id ? B('party', '내보내기', { do: 'kick', id: p.id }) : ''));
+      }).join('') + '<p class="dim">경험치, 오르, 물건 모두 ' + C.even * 100 + '%는 똑같이, ' + (100 - C.even * 100) + '%는 기여도대로 나눈다. 준 피해가 바탕이고, 앞에서 맞아 준 몫과 치유하고 지켜 준 몫이 더해진다.</p>' + B('party', '파티에서 나가기', { do: 'leave' }) :
+        '<p class="dim">아직 혼자다. 함께할 사람을 부르자.</p>');
+      h += '<h3>부르기</h3><div class="row"><input id="invname" maxlength="20" placeholder="이름" aria-label="초대할 사람의 이름">' + B('invite', '초대') + B('tab', '다시 찾기', 'party') + '</div>' + (!free ? '' : free.length ? free.map(function (p) {
+        return person(p, p.here ? '같은 곳에 있다' : '', p.busy ? '<span class="part dim">다른 파티</span>' : B('invite', '초대', p.id));
+      }).join('') : '<p class="dim">지금 접속한 다른 사람이 없다.</p>');
+    }
+    h += '<h3>고용한 동료 <small>' + mates.length + ' / ' + O.companions.CAP + '명</small></h3>';
+    mates.forEach(function (c) { h += person({ look: { skin: U.hash(c.id) % 4, hair: U.hash(c.name) % 6 }, job: c.job, n: c.name, lv: c.level }, '', B('party', '떠나보내기', { do: 'dismiss', id: c.id })); });
+    return h + (mates.length ? '' : '<p class="dim">여관에 가면 모험가를 고용할 수 있다.</p>');
+  }
+  // an invitation: a plate over everything that never stops the game. Y or a tap answers it, and it goes by itself
+  var asks = [];
+  function ask(m) { // null: none left (a new character came in)
+    asks = m ? asks.filter(function (a) { return a.id !== m.id; }).concat(m) : [];
+    if (m) { m.until = performance.now() + m.left * 1000; O.audio.play('rare'); }
+    plate();
+  }
+  function plate() {
+    var now = performance.now(), el = $('ask'), a; asks = asks.filter(function (x) { return x.until > now; }); a = asks[0];
+    if (!a) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'ask'; el.setAttribute('role', 'alert'); document.body.appendChild(el); }
+    put(el, '<div class="li">' + face(a.look, a.job, a.fa) + '<span><b>' + esc(a.from) + '</b> <span class="dim">' + rank(a) + '</span><br>' + (a.n > 1 ? a.n + '명이 함께하는 ' : '') + '파티에 초대했다.</span></div><div class="row">' + B('answer', '수락' + (document.body.classList.contains('touch') ? '' : ' <kbd>Y</kbd>'), true, 'big') + B('answer', '거절', false) + '</div>' + mini(100));
+    el.querySelector('.mini i').style.width = (a.until - now) / a.left / 10 + '%';
+  }
+  function answer(yes) {
+    var a = asks.shift(); if (!a) return;
+    G.send({ op: 'party', do: yes ? 'accept' : 'decline', id: a.id });
+    if (yes) asks = []; // joining ends the others too
+    plate();
   }
   // ---------------- admin: the site owner's tools, one section at a time (the server checks the key; this only draws the forms) ----------------
   var ADM_SECS = [['item', '아이템'], ['grow', '돈·레벨'], ['job', '직업'], ['stat', '능력치'], ['prof', '숙련도'], ['char', '캐릭터'], ['party', '봇 파티'], ['acct', '계정'], ['notice', '공지']];
@@ -486,7 +534,7 @@ O.ui = (function () {
     var h = '<h3>화면</h3>' + set('그래픽<br><small class="dim">움직임이 끊기면 가볍게를 고른다</small>', B('gfx', '화려하게', 'high', q === 'high' ? 'on' : '') + B('gfx', '가볍게', 'low', q === 'low' ? 'on' : '')) +
       set('파티원 이펙트<br><small class="dim">콤보 표식은 늘 또렷하게 보인다</small>', [10, 30, 50, 70, 100].map(function (v) { return B('partyFx', v + '%', v, S.partyFx === v ? 'on' : ''); }).join('')) +
       set('화면 흔들림', B('shakeToggle', S.shake !== false ? '켜짐' : '꺼짐', undefined, S.shake !== false ? 'on' : '')) + set('효과음', B('sound', O.audio.isOn() ? '켜짐' : '꺼짐', undefined, O.audio.isOn() ? 'on' : ''));
-    if (!document.body.classList.contains('touch')) h += '<h3>조작</h3><div class="keys">' + [['←→ A D', '이동'], ['↑↓ W S', '사다리'], ['Space', '점프'], ['J Z', '공격'], ['K X', '회피'], ['L C', '가드'], ['1~5', '스킬'], ['F E', '말 걸기, 줍기'], ['Q', '포션'], ['G', '수호신의 권능'], ['H', '온리원 능력'], ['Tab B', '가방'], ['M', '지도'], ['Esc', '메뉴']]
+    if (!document.body.classList.contains('touch')) h += '<h3>조작</h3><div class="keys">' + [['←→ A D', '이동'], ['↑↓ W S', '사다리'], ['Space', '점프'], ['J Z', '공격'], ['K X', '회피'], ['L C', '가드'], ['1~5', '스킬'], ['F E', '말 걸기, 줍기'], ['Q', '포션'], ['G', '수호신의 권능'], ['H', '온리원 능력'], ['Y', '초대 수락'], ['Tab B', '가방'], ['M', '지도'], ['Esc', '메뉴']]
       .map(function (k) { return '<span><kbd>' + k[0] + '</kbd>' + k[1] + '</span>'; }).join('') + '</div>';
     if (G.offline && !G.net.code) h += '<h3>시간 건너뛰기 <small>혼자 할 때만</small></h3><div class="row">' + B('warp', '한 시간', 1) + B('warp', '여섯 시간', 6) + B('warp', '하루', 24) + B('warp', '한 계절', 24 * 16 * 30) + '</div><p class="dim">게임의 하루는 90분, 한 계절은 30일이다.</p>';
     h += '<h3>저장</h3><p class="dim">' + (G.net.code ? '방 ' + G.net.code + '의 방장. 월드는 이 기기에 저장된다.' : G.offline ? '혼자 하는 월드. 이 기기에 저장된다.' : '온라인. 서버에 저장된다.') + '</p><div class="row">' + B('save', '저장') + B('export', '파일로 내보내기') + B('import', '파일에서 가져오기') + B('title', '처음 화면으로') + '</div>';
@@ -624,7 +672,7 @@ O.ui = (function () {
   function cmd(c, a, el) {
     var send = G.send;
     switch (c) {
-      case 'tab': if (!panelOpen) openPanel(a); else { curTab = a; renderPanel(); } break;
+      case 'tab': openPanel(a); break;
       case 'close': closePanel(); break;
       case 'closeModal': closeModal(); break;
       case 'alloc': send({ op: 'alloc', stat: a.stat, n: a.n }); break;
@@ -647,7 +695,8 @@ O.ui = (function () {
       case 'rest': send({ op: 'rest' }); closeModal(); break;
       case 'hire': send({ op: 'party', do: 'hire', family: a }); break;
       case 'party': send({ op: 'party', do: a.do, id: a.id }); break;
-      case 'invite': send({ op: 'party', do: 'invite', name: $('invname').value }); break;
+      case 'invite': send(a ? { op: 'party', do: 'invite', id: a } : { op: 'party', do: 'invite', name: $('invname').value }); break;
+      case 'answer': answer(a); break;
       case 'mailbox': send({ op: 'mailbox', do: a.do, idx: a.idx }); break;
       case 'mail': send({ op: 'mail', do: a.do, idx: a.idx }); break;
       case 'mailSend': send({ op: 'mail', do: 'send', to: $('mailto').value, or: +($('mailor').value || 0), text: $('mailtext').value }); break;
@@ -690,6 +739,6 @@ O.ui = (function () {
     }
   }
   return { init: init, hud: hud, boss: boss, PHASE: PHASE, toast: toast, log: log, openPanel: openPanel, closePanel: closePanel, renderPanel: renderPanel, dialog: dialog, service: service,
-    offer: offer, unlock: unlock, dead: dead, modal: modal, closeModal: closeModal, isOpen: function () { return panelOpen || !!$('modal').className; }, cmd: cmd, esc: esc, ic: ic, stand: stand, look: lookOf, idle: idleOf,
-    refresh: function () { if (panelOpen && curTab !== 'admin') renderPanel(); } }; // the admin form keeps what is typed while the character updates
+    offer: offer, unlock: unlock, dead: dead, modal: modal, closeModal: closeModal, isOpen: function () { return panelOpen || !!$('modal').className; }, cmd: cmd, ask: ask, answer: answer, esc: esc, ic: ic, stand: stand, look: lookOf, idle: idleOf,
+    refresh: refresh };
 })();

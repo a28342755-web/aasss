@@ -615,7 +615,7 @@ O.render = (function () {
     if (st.me) label(st.me.name, head(st.me)[0] * k, head(st.me)[1] * k, '#b8e89a');
     if (st.nearLabel) label(st.nearLabel, head(st.me)[0] * k, (head(st.me)[1] - 16) * k, '#ffd36b');
     (st.npcs || []).forEach(function (n) { var x = sx(n.x), y = sy(n.y) - 52; if (x < -40 || x > VW + 40) return; label(n.def.name, x * k, y * k, '#fff0a8'); });
-    (st.avatars || []).forEach(function (a) { var x = head(a)[0], y = head(a)[1]; if (x < -60 || x > VW + 60) return; label((a.title || a.tl ? '«' + (a.title || a.tl) + '» ' : '') + (a.name || a.n), x * k, y * k, a.companion || a.cp ? '#9fd0ff' : '#f4f7fa'); });
+    (st.avatars || []).forEach(function (a) { var x = head(a)[0], y = head(a)[1]; if (x < -60 || x > VW + 60) return; label((a.title || a.tl ? '«' + (a.title || a.tl) + '» ' : '') + (a.name || a.n), x * k, y * k, a.companion || a.cp ? '#9fd0ff' : st.mates && st.mates[a.id] ? '#8fe08a' : '#f4f7fa'); });
     (st.monsters || []).forEach(function (m) { if (m.dead || m.d || st.vo && st.vo.id === m.id) return; var g = m.grade || m.g; if (g >= 3 || m.boss || m.b) label((m.title ? m.title + ' ' : '') + (m.name || m.n) + ' G' + g, sx(m.x) * k, (sy(m.y) - m.h * PX - 14) * k, g >= 4 ? '#ffb24a' : '#ff9a8a'); });
     mapRef.portals.forEach(function (p, i) { var x = sx(p.x); if (x < -60 || x > VW + 60 || (p.secret && !(st.secretOk || [])[i])) return; label('▲ ' + p.label, x * k, (sy(p.y) - 52) * k, p.transport ? '#ffd36b' : '#bff8ff'); });
     mapRef.stations.forEach(function (s) { var x = sx(s.x); if (x < -60 || x > VW + 60) return; label(STATION_NAME[s.type] || s.type, x * k, (sy(s.y) - (s.type === 'campfire' ? 46 : O.scenery.TRADE[s.type][1])) * k, '#d6dee7'); });

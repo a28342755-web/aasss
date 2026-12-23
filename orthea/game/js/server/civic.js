@@ -104,7 +104,7 @@ O.civic = (function () {
   // ---------------- newbie escort ----------------
   function startEscort(world, ch, npc) {
     if (ch.escort) return world.toast(ch.id, '이미 ' + ch.escort.name + '을(를) 안내하는 중이다. (목적지: ' + subById[ch.escort.to].name + ')', 'info');
-    if ((ch.companions || []).length >= 5) return world.toast(ch.id, '파티가 가득 차 초보자를 데려갈 수 없다.', 'bad');
+    if ((ch.companions || []).length >= 5) return world.toast(ch.id, '함께 다니는 동료가 다섯 명이라 초보자를 데려갈 수 없다.', 'bad');
     var here = subById[ch.sub];
     var dests = W.subregions.filter(function (s) { return s.kind === 'safe' && s.id !== here.id && s.realm === here.realm; });
     var to = dests[U.hash(ch.id + (ch.counters.escort || 0)) % dests.length];
@@ -112,7 +112,7 @@ O.civic = (function () {
     var job = O.DATA.jobs.jobs.find(function (j) { return j.family === fam.id && j.tier === 1; });
     var name = '초보 모험가 ' + U.pick(Math.random, NEWBIE);
     var cp = { id: ch.id + ':nb' + Date.now().toString(36), name: name, family: fam.id, job: job.id, level: Math.max(1, Math.min(40, ch.level - 50)), escort: true };
-    ch.companions = ch.companions || []; ch.companions.push(cp); ch.party = ch.party || ch.id;
+    ch.companions = ch.companions || []; ch.companions.push(cp);
     ch.escort = { name: name, cp: cp.id, to: to.id, npc: npc.id };
     var inst = world.instances[ch.sub]; if (inst) O.companions.place(world, inst, ch, cp);
     world.toast(ch.id, name + '을(를) ' + to.name + '까지 데려다 주자. 도중에 쓰러지면 실패한다.', 'good');
