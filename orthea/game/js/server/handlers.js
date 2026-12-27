@@ -16,7 +16,7 @@ O.handlers = (function () {
 
   // ---------------- movement / action ----------------
   H.pos = function (ch, m) {
-    var av = this.avatarOf(ch); if (!av || av.dead) return;
+    var av = this.avatarOf(ch); if (!av || av.dead || m.s && m.s !== ch.sub) return; // s: where the page thinks it is. Its last words from the place just left do not count here
     var dx = Math.abs((m.x || 0) - av.x);
     if (dx < 6) this.addCounter(ch, 'travel_m', dx);
     av.x = m.x; av.y = m.y; av.vx = m.vx || 0; av.vy = m.vy || 0; av.facing = m.f || av.facing; av.onGround = !!m.g;
@@ -97,6 +97,9 @@ O.handlers = (function () {
     var st = O.derive.sheet(ch);
     ch.hp = st.maxHP; ch.mp = st.maxMP; ch.end = st.maxEND;
     this.enterMap(ch, ch.respawnSub || 'r1_2');
+    if (O.rep.wantedIn(ch, regById[subById[ch.sub].region].faction)) { // or the guards would cut the same person down again and again
+      this.avatarOf(ch).sought = true; this.toast(ch.id, '아직 현상수배 중이다. 경비병 눈에 띄기 전에 마을을 떠나자.', 'bad');
+    }
   };
   H.teleport = function (ch, m) { // mage-family privilege (II: 순간이동은 마법사 계열 고유 특권)
     if (!ch.job || jobById[ch.job].family !== 'mage') return this.toast(ch.id, '순간이동은 마법사 계열만 쓸 수 있다.', 'bad');
@@ -430,7 +433,7 @@ O.handlers = (function () {
     if (!ch.bounty && O.rep.minValue(ch) > -500) return this.toast(ch.id, '속죄할 죄가 없다.', 'info');
     var fine = Math.max(T.econ.bounty, ch.bounty || 0);
     if (ch.or < fine) return this.toast(ch.id, '벌금 ' + fine + ' 오르가 필요하다', 'bad');
-    ch.or -= fine; ch.bounty = 0;
+    ch.or -= fine; ch.bounty = 0; O.worldEvents.dropGuards(this, ch);
     var worst = null, wv = 0; for (var f in ch.rep.fac) if (ch.rep.fac[f] < wv) { wv = ch.rep.fac[f]; worst = f; }
     if (worst) this.repChange(ch, { fac: worst }, Math.min(2500, -wv / 2) * (ch.job === 'counselor' ? 1.5 : 1), '속죄 중재');
     this.toast(ch.id, '벌금을 내고 속죄했다. 기억은 서서히 옅어질 것이다.', 'good');

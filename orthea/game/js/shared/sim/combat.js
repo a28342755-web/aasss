@@ -227,9 +227,11 @@ O.combat = (function () {
 
   // ---------- monster -> player ----------
   // atk: {mult, kind:'basic'|'strong'|'aoe'|'wipe'|'proj', kb, status}
+  // a town's guards come for one person (m.guard); everybody else, and what they hired or called up, is left out of it
+  function foe(m, av) { return !m.guard || m.guard === (av.owner || av.id); }
   function hitPlayer(inst, m, av, atk) {
     var now = inst.time, st = av.st;
-    if (av.dead) return 0;
+    if (av.dead || !foe(m, av)) return 0;
     if (av.dodgeUntil > now || av.invulnUntil > now || av.hitInvulnUntil > now) { inst.emit({ t: 'fx', k: 'dodge', x: av.x, y: av.y - 1.6, id: av.id }); inst.onDodge && inst.onDodge(av, m); return 0; }
     if (av.stealthUntil > now && atk.kind !== 'aoe' && atk.kind !== 'wipe') return 0;
     if (av.airUntil > now && atk.kind === 'aoe') return 0; // blows that go through the ground pass under a flyer
@@ -300,7 +302,8 @@ O.combat = (function () {
   }
   // target selection with switch thresholds (melee 110% within 4 m, ranged 130%)
   function pickTarget(inst, m) {
-    var now = inst.time;
+    var now = inst.time, w = m.guard && inst.avatars[m.guard];
+    if (m.guard) return w && !w.dead && !(w.stealthUntil > now) ? w.id : null;
     if (m.tauntUntil > now && m.target && inst.avatars[m.target] && !inst.avatars[m.target].dead) return m.target;
     var cur = m.target && inst.avatars[m.target] && !inst.avatars[m.target].dead ? m.target : null;
     var curV = cur ? m.threat[cur] || 0 : 0, best = cur, bestV = curV;
@@ -322,6 +325,6 @@ O.combat = (function () {
     m.target = av.id; m.tauntUntil = now + (m.grade >= 3 ? fix : 3);
   }
   return { hitMonster: hitMonster, dealRaw: dealRaw, hitPlayer: hitPlayer, applyStatus: applyStatus, applyPlayerStatus: applyPlayerStatus, healAvatar: healAvatar,
-    note: note, helped: helped, pickTarget: pickTarget, taunt: taunt, addThreat: addThreat, tryCombo: tryCombo, detAttrs: detAttrs, effR: effR, modSum: modSum,
+    note: note, helped: helped, foe: foe, pickTarget: pickTarget, taunt: taunt, addThreat: addThreat, tryCombo: tryCombo, detAttrs: detAttrs, effR: effR, modSum: modSum,
     PRIMERS: PRIMERS, CC: CC, DOT: DOT, COMBO_BY_NAME: COMBO_BY_NAME };
 })();

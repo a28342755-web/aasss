@@ -430,16 +430,18 @@ O.worldEvents = (function () {
   function setTimeoutSafe(fn, ms) { if (typeof setTimeout !== 'undefined') setTimeout(fn, ms); }
 
   // ---------------- raids, events, guards ----------------
-  function callGuards(world, ch) {
+  function callGuards(world, ch) { // two of them, for this one person
     var inst = world.instances[ch.sub]; if (!inst || inst.sub.kind !== 'safe') return;
-    var av = world.avatarOf(ch); if (!av) return;
+    var av = world.avatarOf(ch); if (!av || inst.monsters.some(function (m) { return m.guard === ch.id && !m.dead; })) return;
     var pool = W.monsters.filter(function (m) { return /친위대/.test(m.name); }); // people in armour: '가드' would pick a skeleton
     var sp = pool[0] ? pool[0].id : inst.sub.raid[0] || W.monsters[0].id;
+    var dir = av.x < inst.map.w / 2 ? 1 : -1; // out of the town, in view: people arrive at its edges
     for (var i = 0; i < 2; i++) {
-      var m = O.sim.spawnMonster(inst, { x: av.x + (i ? 6 : -6), y: av.y, species: sp, grade: 2 }, { minion: true });
-      if (m) { m.name = '경비병'; m.threat[ch.id] = 100; m.target = ch.id; m.aggressive = true; m.guard = true; }
+      var x = av.x + dir * (9 + i * 2), m = O.sim.spawnMonster(inst, { x: x, y: inst.map.surfAt(x), species: sp, grade: 2 }, { minion: true });
+      if (m) { m.name = '경비병'; m.guard = ch.id; m.threat[ch.id] = 100; }
     }
   }
+  function dropGuards(world, ch) { var inst = world.instances[ch.sub]; if (inst) inst.monsters = inst.monsters.filter(function (m) { return m.guard !== ch.id; }); } // it is settled
   function onEnter(world, ch, sub) {
     if (FORBIDDEN[sub.name] && !ch.flags['forbidden:' + FORBIDDEN[sub.name]]) {
       ch.flags['forbidden:' + FORBIDDEN[sub.name]] = 1;
@@ -447,7 +449,6 @@ O.worldEvents = (function () {
       world.toast(ch.id, '금기 구역에 발을 들였다…', 'rare');
     }
     if ((sub.name === '카르케스 수몰촌' || sub.name === '나그람 폐허') && world.clock.isNight) ch.flags.shadow_anomaly = 1;
-    if (O.rep.wantedIn(ch, regById[sub.region].faction) && sub.kind === 'safe') world.toast(ch.id, '현상수배 중! 경비병이 당신을 노린다.', 'bad');
   }
   function instanceTick(world, inst, dt) {
     var now = Date.now();
@@ -458,6 +459,10 @@ O.worldEvents = (function () {
     for (var id in inst.avatars) {
       var av = inst.avatars[id]; if (av.companion || av.dead) continue;
       var ch = world.state.chars[id];
+      var sought = sub.kind === 'safe' && O.rep.wantedIn(ch, regById[sub.region].faction); // on coming in, or on falling this low while here
+      if (sought && !av.sought) { world.toast(id, '현상수배 중! 경비병이 당신을 노린다.', 'bad'); callGuards(world, ch); }
+      if (!sought && av.sought) dropGuards(world, ch);
+      av.sought = sought;
       if (ch.equip.oo && ch.equip.oo.onlyOne === 'abyss_gauge') { // abyss gauge scales with pressure / heat / cold strength
         var es = (inst.envList || []).reduce(function (s, e) { return s + (/pressure|heat|cold/.test(e.type) ? e.level * e.mult : 0); }, 0);
         if (es !== (ch.envStrength || 0)) { ch.envStrength = es; world.refresh(ch); }
@@ -757,6 +762,6 @@ O.worldEvents = (function () {
   }
   return { init: init, onInstance: onInstance, nodeState: nodeState, interactNode: interactNode, addCorpse: addCorpse, activity: activity,
     releaseOnlyOne: releaseOnlyOne, rumorLine: rumorLine, trialHint: trialHint, checkGuardian: checkGuardian, usePower: usePower,
-    callGuards: callGuards, onEnter: onEnter, instanceTick: instanceTick, tick: tick, popRank: popRank, auctionList: auctionList,
+    callGuards: callGuards, dropGuards: dropGuards, onEnter: onEnter, instanceTick: instanceTick, tick: tick, popRank: popRank, auctionList: auctionList,
     auctionOp: auctionOp, reveal: reveal, openLocked: openLocked, openChest: openChest, treasure: treasure, NODE_LABEL: NODE_LABEL, pushNodes: pushNodes };
 })();

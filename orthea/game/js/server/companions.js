@@ -93,7 +93,7 @@ O.companions = (function () {
       var ch = world.state.chars[av.owner], cfg = ch && ch.botCfg && !(ch.escort && ch.escort.cp === av.id) ? ch.botCfg : {}; // the escorted newbie stays a newbie
       sync(av, owner, cfg.sync);
       var tgt = null, best = 14;
-      inst.monsters.forEach(function (m) { if (!m.dead && Math.abs(m.y - av.y) < 4) { var d = Math.abs(m.x - av.x); if (d < best) { best = d; tgt = m; } } });
+      inst.monsters.forEach(function (m) { if (!m.dead && O.combat.foe(m, av) && Math.abs(m.y - av.y) < 4) { var d = Math.abs(m.x - av.x); if (d < best) { best = d; tgt = m; } } });
       var input = { move: av.st.moveSpd * 0.95 };
       var range = av.st.ranged ? Math.min(9, av.st.range) : Math.max(1.4, av.st.range * 0.8);
       var go = O.apeiron.refuge(inst, av);

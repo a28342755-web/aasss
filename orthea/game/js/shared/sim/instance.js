@@ -108,7 +108,7 @@ O.sim = (function () {
     if (last && O.apeiron.tick(inst, m, dt, cc)) return;
     var t = cc ? null : C.pickTarget(inst, m);
     // acquire (pre-emptive aggression: G2+, night beasts, species grudge)
-    if (!t && !cc && (m.aggressive || rt.aggressive || (m.cls.beast && inst.clock && (inst.clock.phase === 'night' || inst.clock.phase === 'dusk')) || (inst.grudge && inst.grudge[m.species] > 30))) {
+    if (!t && !cc && !m.guard && (m.aggressive || rt.aggressive || (m.cls.beast && inst.clock && (inst.clock.phase === 'night' || inst.clock.phase === 'dusk')) || (inst.grudge && inst.grudge[m.species] > 30))) {
       var sight = m.sight + rt.sight + (inst.clock && inst.clock.phase === 'dusk' ? 2 : 0) + Math.min(6, (inst.grudge && inst.grudge[m.species] || 0) / 20);
       for (var id in inst.avatars) {
         var a = inst.avatars[id];
@@ -117,8 +117,8 @@ O.sim = (function () {
       }
     }
     m.target = t;
-    // leash: 25 m from spawn or 10 s without combat -> reset, go home
-    if (t && !last && (Math.abs(m.x - m.spawnX) > T.aggro.leashDist || (m.lastCombat && now - m.lastCombat > T.aggro.leashIdle && m.threat[t] > 1))) {
+    // leash: 25 m from spawn or 10 s without combat -> reset, go home (guards follow all over the town)
+    if (t && !last && !m.guard && (Math.abs(m.x - m.spawnX) > T.aggro.leashDist || (m.lastCombat && now - m.lastCombat > T.aggro.leashIdle && m.threat[t] > 1))) {
       m.threat = {}; m.target = null; t = null; m.returning = true; m.hp = m.maxHp; m.dmgBy = {}; m.took = {}; m.help = {};
     }
     if (m.returning && Math.abs(m.x - m.spawnX) < 1) m.returning = false;
@@ -224,7 +224,7 @@ O.sim = (function () {
   }
   function removeAvatar(inst, id) {
     delete inst.avatars[id];
-    inst.monsters.forEach(function (m) { delete m.threat[id]; if (m.target === id) m.target = null; });
+    inst.monsters = inst.monsters.filter(function (m) { delete m.threat[id]; if (m.target === id) m.target = null; return m.guard !== id; }); // the guards who came for this one leave too
     inst.summons = inst.summons.filter(function (s) { return s.owner !== id; });
   }
   function avatarTick(inst, av, dt, envFx) {
@@ -571,7 +571,7 @@ O.sim = (function () {
     if (s.kind === 'trap') {
       for (var i = 0; i < inst.monsters.length; i++) {
         var m = inst.monsters[i];
-        if (!m.dead && Math.abs(m.x - s.x) <= s.r && Math.abs(m.y - s.y) <= 2) {
+        if (!m.dead && C.foe(m, av) && Math.abs(m.x - s.x) <= s.r && Math.abs(m.y - s.y) <= 2) {
           inst.monsters.forEach(function (o) { if (!o.dead && Math.abs(o.x - s.x) <= s.r && Math.abs(o.y - s.y) <= 2.5) C.hitMonster(inst, av, o, Object.assign({}, s.hit, { S: s.S })); });
           inst.emit({ t: 'fx', k: 'trap', x: s.x, y: s.y, r: s.r });
           inst.hooks.onTrap && inst.hooks.onTrap(inst, av);
@@ -582,7 +582,7 @@ O.sim = (function () {
     }
     // pets follow; turrets stay
     var tgt = null, best = 99;
-    inst.monsters.forEach(function (m) { if (!m.dead) { var d = Math.abs(m.x - s.x) + Math.abs(m.y - s.y) * 0.5; if (d < best && d < s.range + 4) { best = d; tgt = m; } } });
+    inst.monsters.forEach(function (m) { if (!m.dead && C.foe(m, av)) { var d = Math.abs(m.x - s.x) + Math.abs(m.y - s.y) * 0.5; if (d < best && d < s.range + 4) { best = d; tgt = m; } } });
     if (s.partner) { // 에테르온 flies: it goes straight to its place, and lets prey go that is far from its tamer
       var at = O.dragon.place(inst, s, av, best < 10 && Math.abs(tgt.x - av.x) < 13 && Math.abs(tgt.y - av.y) < 7 ? tgt : null), q = Math.min(1, dt * at.k);
       s.x += (at.x - s.x) * q; s.y += (at.y - s.y) * q;

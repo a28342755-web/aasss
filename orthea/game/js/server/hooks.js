@@ -35,6 +35,7 @@ O.serverHooks = function (world) {
 
   return {
     onKill: function (inst, m, killer) {
+      if (m.guard) return []; // worth nothing: they come again every time they are called
       var g = m.grade, sub = inst.sub, clock = world.clock;
       var kch = killer ? world.state.chars[killer.companion ? killer.owner : killer.id] : null;
       if (kch && (m.wanted || m.poacher)) O.civic.onKill(world, kch, m, inst);

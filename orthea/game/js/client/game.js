@@ -442,7 +442,7 @@ O.game = (function () {
     var guarding = st.guard && !uiOpen;
     // report position (offline: every frame; online 15 Hz)
     G.sendTimer -= dt;
-    if (G.offline || G.sendTimer <= 0) { G.sendTimer = 0.066; G.send({ op: 'pos', x: me.x, y: me.y, vx: me.vx, vy: me.vy, f: me.facing, g: me.onGround, gd: guarding }); }
+    if (G.offline || G.sendTimer <= 0) { G.sendTimer = 0.066; G.send({ op: 'pos', s: G.sub, x: me.x, y: me.y, vx: me.vx, vy: me.vy, f: me.facing, g: me.onGround, gd: guarding }); }
     G.net.tick(simDt);
     // animation state (skeletal rig): one-shots carry their start time and duration, loops their own clock
     var weaponId = G.char.equip.weapon && G.char.equip.weapon.wtype;
