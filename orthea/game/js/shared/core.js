@@ -1,9 +1,9 @@
 // Orthea shared core: namespace + small utilities used by client, server and Node.
 var O = globalThis.O || (globalThis.O = {});
 O.DATA = O.DATA || {};
-// the files that draw the monsters run through here and leave their source text behind, so that a Web Worker can run the very same code (client/bake.js)
-O.part = function (as, make) { O.part.src += as + '(' + make + ')();\n'; return make(); };
-O.part.src = '';
+// the files that draw the monsters (src: client/bake.js) and the people (people: client/rig.js) run through here and leave their source text behind, so that a Web Worker can run the very same code
+O.part = function (as, make, of) { O.part[of || 'src'] += as + '(' + make + ')();\n'; return make(); };
+O.part.src = O.part.people = '';
 
 O.util = (function () {
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }

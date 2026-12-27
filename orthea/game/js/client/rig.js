@@ -4,9 +4,9 @@
 // simulation (joint anchors are exported). Facing right; the caller mirrors.
 var O = globalThis.O || (globalThis.O = {});
 
-O.rig = (function () {
+O.rig = O.part('O.rig=', function () {
   var K = 1.5, CW = 96, CH = 80, FX = 40, FY = 74; // scale vs. the 16 px rig, canvas, foot anchor (feet bottom row = FY - 1)
-  var D = Math.PI / 180, cache = {}, jcache = {}, cacheN = 0;
+  var D = Math.PI / 180, cache = new Map(), jcache = {};
   function dir(a) { return [Math.sin(a * D), Math.cos(a * D)]; } // 0 = down, 90 = forward, 180 = up
   function S() { return O.sprites; }
 
@@ -406,13 +406,17 @@ O.rig = (function () {
     nature: ['#86bf68', '#bfe08e'], void: ['#ff6fc8', '#b067d4'], poison: ['#86bf68', '#5c9e56'], wind: ['#d6dee7', '#bff8ff'], arcane: ['#3f80e0', '#7ab8ff'],
     blood: ['#c4323a', '#8a1f2e'], spirit: ['#6fe4dc', '#bff8ff'], gold: ['#ffb24a', '#fff0a8'], time: ['#b0bccb', '#6fe4dc'], shadow: ['#263042', '#552a80'] };
 
-  function draw(look, p, fi, n) {
-    var c = document.createElement('canvas'); c.width = CW; c.height = CH;
-    var wp = look.weapon && look.weapon !== 'shield' ? look.weapon : null, long = UPRIGHT[wp] || (LONGT[look.tool] && wp !== 'book' && O.figure.tooled(wp)), k, q;
+  function rested(look, p) {
+    var wp = look.weapon && look.weapon !== 'shield' ? look.weapon : null, long = isLong(look, wp), k, q;
     if (p.rest && !p.bow && (long ? Math.cos(p.w * Math.PI / 180) > 0.3 && !(look.ws === 'cane' && wp === 'staff') : wp === 'bow' && !GUN[look.ws] && p.aF < 20)) { // at rest a long weapon stands beside the body, a bow is held clear of it
       q = {}; for (k in p) q[k] = p[k]; q.aF = 38; q.eF = 42; q.w = 178; p = q;
     }
-    var x = c.getContext('2d'), j = solve(look, p), wAng = p.w;
+    return p;
+  }
+  function isLong(look, wp) { return UPRIGHT[wp] || (LONGT[look.tool] && wp !== 'book' && O.figure.tooled(wp)); }
+  function draw(look, p, fi, n) {
+    var c = document.createElement('canvas'); c.width = CW; c.height = CH; p = rested(look, p);
+    var wp = look.weapon && look.weapon !== 'shield' ? look.weapon : null, long = isLong(look, wp), x = c.getContext('2d'), j = solve(look, p), wAng = p.w;
     GLOWC = p.gc || look.orb || '#7ab8ff';
     if (wAng == null) wAng = long ? 160 : j.fa + 35;
     if (wp === 'bow') wAng = p.aim || 90;
@@ -441,7 +445,7 @@ O.rig = (function () {
       for (var g = 0; g < 6 + p.glow * 4; g++) { var ga = g * 2.4 + p.glow, gr = 3 + (g % 4) + p.glow * 1.5; x.globalAlpha = 0.45 + 0.55 * ((g + p.glow) % 2); x.fillStyle = g % 3 ? gc : '#ffffff'; x.fillRect(Math.round(gh[0] + Math.cos(ga) * gr), Math.round(gh[1] + Math.sin(ga) * gr), g % 4 ? 1 : 2, g % 4 ? 1 : 2); }
       x.globalAlpha = 1;
     }
-    return { c: c, j: j };
+    return S().snap(c);
   }
   function smear(x, sm, j, wp, wAng) {
     if (sm === 'line' || sm === 'arrow') { var tip = wpt(j.haF, wAng, weaponLen(wp) / K, 0); for (var i = 1; i < 14; i++) { x.fillStyle = 'rgba(255,255,255,' + (0.75 - i * 0.05).toFixed(2) + ')'; x.fillRect(Math.round(tip[0] - i * 2), Math.round(tip[1] + (i % 4 === 0 ? 1 : 0)), 3, 1); x.fillRect(Math.round(tip[0] - i * 2.2), Math.round(tip[1] - 3 + (i % 3)), 2, 1); } return; }
@@ -466,17 +470,36 @@ O.rig = (function () {
   }
 
   // ---------------- public ----------------
-  function frame(look, anim, idx) {
-    var A = ANIM[anim] || ANIM.idle, n = A.frames.length, i = ((idx % n) + n) % n;
-    var key = anim + i + '|' + JSON.stringify(look);
-    if (!cache[key]) { if (++cacheN > 1200) { cache = {}; jcache = {}; cacheN = 1; } var r = draw(look, A.frames[i], i, n); cache[key] = S().snap(r.c); jcache[key] = r.j; } // ~37 MB of 96x80 frames
-    return cache[key];
+  // One frame takes some milliseconds to draw, too long in the middle of a fight. With soon, a worker running this same code draws it and the rest of
+  // its animation (2: it is wanted now, 1: it may be some time later), and the answer is null until it is there. Without a worker it is drawn on the spot.
+  var ids = new WeakMap(), hand = null, line = [], busy = 0, asked = {};
+  function keyOf(look, anim, i) { var s = ids.get(look); if (!s) ids.set(look, s = '|' + JSON.stringify(look)); return anim + i + s; }
+  function keep(key, c) { // 1200 frames of 96x80 are ~37 MB; the one longest unused goes first
+    cache.set(key, c); if (cache.size > 1200) { var old = cache.keys().next().value; cache.delete(old); delete jcache[old]; delete asked[old]; }
+    return c;
   }
-  // joint anchors of a cached frame (canvas coords) for capes / hair / scarves simulated by the renderer
+  function frame(look, anim, idx, soon) {
+    var A = ANIM[anim] || ANIM.idle, n = A.frames.length, i = ((idx % n) + n) % n, key = keyOf(look, anim, i), k, q, c = cache.get(key);
+    if (c) { cache.delete(key); cache.set(key, c); return c; }
+    if (soon && hand === null) open();
+    if (!soon || !hand) return keep(key, draw(look, A.frames[i], i, n));
+    for (k = 0; k < n; k++) { q = keyOf(look, anim, (i + k) % n); if (!cache.has(q) && !(asked[q] >= soon)) { asked[q] = soon; line[soon].push({ key: q, look: look, p: A.frames[(i + k) % n], i: (i + k) % n, n: n }); } }
+    next(); return null;
+  }
+  function next() { while (hand && busy < 2 && (line[2].length || line[1].length)) { var q = (line[2].length ? line[2] : line[1]).shift(); if (asked[q.key] !== 3) { asked[q.key] = 3; busy++; hand.postMessage(q); } } } // two at a time, so that what is wanted can overtake
+  function open() {
+    hand = false; line = [0, [], []]; if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') return;
+    try {
+      var w = new Worker(URL.createObjectURL(new Blob(['var O = {}, document = { createElement: function () { var c = new OffscreenCanvas(1, 1), g = c.getContext; c.getContext = function (k) { return g.call(c, k, { willReadFrequently: true }); }; return c; } };\n' +
+        O.part.people + 'onmessage = function (e) { var q = e.data, b = O.rig.draw(q.look, q.p, q.i, q.n).transferToImageBitmap(); postMessage({ key: q.key, b: b }, [b]); };'], { type: 'text/javascript' })));
+      w.onmessage = function (e) { keep(e.data.key, e.data.b); busy--; next(); };
+      w.onerror = function (e) { if (e.preventDefault) e.preventDefault(); w.terminate(); hand = false; }; // blocked or broken: draw here from now on
+      hand = w;
+    } catch (e) { hand = false; }
+  }
   function joints(look, anim, idx) {
-    var A = ANIM[anim] || ANIM.idle, n = A.frames.length, i = ((idx % n) + n) % n, key = anim + i + '|' + JSON.stringify(look);
-    if (!jcache[key]) frame(look, anim, idx);
-    return jcache[key];
+    var A = ANIM[anim] || ANIM.idle, n = A.frames.length, i = ((idx % n) + n) % n, key = keyOf(look, anim, i);
+    return jcache[key] || (jcache[key] = solve(look, rested(look, A.frames[i])));
   }
   function index(anim, t, dur) {
     var A = ANIM[anim] || ANIM.idle, n = A.frames.length;
@@ -484,6 +507,6 @@ O.rig = (function () {
     var i = Math.floor(t * A.fps);
     return A.loop ? i % n : Math.min(n - 1, i);
   }
-  return { frame: frame, joints: joints, index: index, attackAnim: attackAnim, idleAnim: idleAnim, dodgeAnim: dodgeAnim, guardAnim: guardAnim, P: P, keys: keys,
+  return { frame: frame, draw: draw, joints: joints, index: index, attackAnim: attackAnim, idleAnim: idleAnim, dodgeAnim: dodgeAnim, guardAnim: guardAnim, P: P, keys: keys,
     base: function (w) { return ATK[w] || 'punch'; }, CHAIN: CHAIN, KIND: KIND, STANCE: { slash: SW, stab: DG, smash: AX, thrust: SP, shoot: BW, bolt: ST, tome: BK, shove: SH, punch: FI }, build: build, ANIM: ANIM, CW: CW, CH: CH, FX: FX, FY: FY, K: K, ramp: ramp };
-})();
+}, 'people');

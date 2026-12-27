@@ -163,6 +163,7 @@ O.skillfx = (function () {
     img = cg.createImageData(W, H); B = new Uint32Array(img.data.buffer);
     return true;
   }
+  var QN = 2048, QS = new Float64Array(QN + 1), qi; for (qi = 0; qi <= QN; qi++) QS[qi] = Math.sin(qi / QN * Math.PI / 2); // a quarter turn of the sine; read backwards, the cosine
   function dirty(a, b, c, d) { if (a < bx0) bx0 = a; if (b < by0) by0 = b; if (c > bx1) bx1 = c; if (d > by1) by1 = d; }
   // one pixel; alpha below 1 becomes an ordered-dither pattern; CH keeps only the far (-1) or near (1) half around CY;
   // HD (thin lines, rings, stars): own alpha is a hard cut instead, as a dithered 1 px line reads as dotted noise
@@ -171,6 +172,14 @@ O.skillfx = (function () {
     if (HD) { if (a < 0.4) return; a = AL; } else a *= AL;
     if (a < 1 && BAY[((y & 3) << 2) | (x & 3)] > a) return;
     B[y * W + x] = c;
+  }
+  function row(x0, x1, y, c, a) { // the pixels x0..x1 of one row, as pp would set them one by one
+    if (y < 0 || y >= H || (CH && (y < CY ? -1 : 1) !== CH)) return;
+    if (HD) { if (a < 0.4) return; a = AL; } else a *= AL;
+    if (x0 < 0) x0 = 0; if (x1 >= W) x1 = W - 1;
+    var o = y * W, b = (y & 3) << 2, x;
+    if (a >= 1) for (x = x0; x <= x1; x++) B[o + x] = c;
+    else for (x = x0; x <= x1; x++) if (BAY[b | (x & 3)] <= a) B[o + x] = c;
   }
   function flush(cx) {
     var ax = Math.max(0, Math.floor(bx0)), ay = Math.max(0, Math.floor(by0)), bx = Math.min(W - 1, Math.ceil(bx1)), by = Math.min(H - 1, Math.ceil(by1));
@@ -192,23 +201,32 @@ O.skillfx = (function () {
   }
 
   // ---------------- primitives (screen px) ----------------
-  function blk(x, y, s, c, a) { x = Math.round(x - (s - 1) / 2); y = Math.round(y - (s - 1) / 2); dirty(x, y, x + s, y + s); for (var j = 0; j < s; j++) for (var i = 0; i < s; i++) pp(x + i, y + j, c, a); }
+  function blk(x, y, s, c, a) { x = Math.round(x - (s - 1) / 2); y = Math.round(y - (s - 1) / 2); dirty(x, y, x + s, y + s); for (var j = 0, w = Math.ceil(s) - 1; j < s; j++) row(x, x + w, y + j, c, a); }
   function disc(x, y, r, c, a) {
     x = Math.round(x); y = Math.round(y);
     if (r < 0.75) { dirty(x, y, x, y); pp(x, y, c, a); return; }
     var ri = Math.ceil(r), rr = r * r + r * 0.6; dirty(x - ri, y - ri, x + ri, y + ri);
-    for (var j = -ri; j <= ri; j++) for (var i = -ri; i <= ri; i++) if (i * i + j * j <= rr) pp(x + i, y + j, c, a);
+    for (var j = -ri; j <= ri; j++) { var i = rr - j * j; if (i >= 0) { i = Math.min(ri, Math.floor(Math.sqrt(i))); row(x - i, x + i, y + j, c, a); } }
   }
   function ell(x, y, rx, ry, c, a) { // filled ellipse
     x = Math.round(x); y = Math.round(y); ry = Math.max(1, ry); var iy = Math.ceil(ry); dirty(x - rx - 1, y - iy, x + rx + 1, y + iy);
-    for (var j = -iy; j <= iy; j++) { var wi = Math.round(rx * Math.sqrt(Math.max(0, 1 - j * j / (ry * ry)))); for (var i = -wi; i <= wi; i++) pp(x + i, y + j, c, a); }
+    for (var j = -iy; j <= iy; j++) { var wi = Math.round(rx * Math.sqrt(Math.max(0, 1 - j * j / (ry * ry)))); row(x - wi, x + wi, y + j, c, a); }
   }
   function ring(x, y, rx, ry, th, c, a) { // ellipse outline, th px thick (radially)
-    if (rx < 0.75) return; x = Math.round(x); y = Math.round(y);
-    var n = Math.ceil(rx * 6.4) + 8, t = Math.max(1, Math.round(th)), kk = ry / rx, s, i, an;
-    dirty(x - rx - 1, y - ry - 1, x + rx + 1, y + ry + 1); HD = 1;
-    for (s = 0; s < t; s++) { var r0 = rx - s, r1 = ry - s * kk; if (r0 < 0.5) break; for (i = 0; i < n; i++) { an = i / n * 6.2832; pp(Math.round(x + Math.cos(an) * r0), Math.round(y + Math.sin(an) * r1), c, a); } }
-    HD = 0;
+    if (rx < 0.75 || a < 0.4) return; x = Math.round(x); y = Math.round(y); // thin: its own alpha is a hard cut, as in pp
+    var n = Math.ceil(rx * 1.6) + 2, t = Math.max(1, Math.round(th)), kk = ry / rx, y0 = CH > 0 ? Math.max(0, CY) : 0, y1 = CH < 0 ? Math.min(H, CY) : H, b = B, w = W, al = AL, s, i, j, k, u, v, pu, pv, px, py;
+    dirty(x - rx - 1, y - ry - 1, x + rx + 1, y + ry + 1);
+    for (s = 0; s < t; s++) {
+      var r0 = rx - s, r1 = r0 * kk; if (r0 < 0.5) break; pu = -1;
+      for (i = 0; i <= n; i++) { // a quarter of it, and its three mirror images
+        j = (i * QN / n + 0.5) | 0; u = (QS[QN - j] * r0 + 0.5) | 0; v = (QS[j] * r1 + 0.5) | 0; if (u === pu && v === pv) continue; pu = u; pv = v;
+        for (k = -1; k < 2; k += 2) {
+          py = y + k * v; if (py < y0 || py >= y1) continue;
+          px = x - u; if (px >= 0 && px < w && (al >= 1 || BAY[((py & 3) << 2) | (px & 3)] <= al)) b[py * w + px] = c;
+          px = x + u; if (px >= 0 && px < w && (al >= 1 || BAY[((py & 3) << 2) | (px & 3)] <= al)) b[py * w + px] = c;
+        }
+      }
+    }
   }
   function tline(xa, ya, xb, yb, w, c, a) { // Bresenham with a w x w brush
     xa = Math.round(xa); ya = Math.round(ya); xb = Math.round(xb); yb = Math.round(yb);
@@ -231,7 +249,7 @@ O.skillfx = (function () {
       for (i = 0; i < 3; i++) { var e = E3[i]; if ((e[1] <= yc && e[3] > yc) || (e[3] <= yc && e[1] > yc)) xs.push(e[0] + (yc - e[1]) / (e[3] - e[1]) * (e[2] - e[0])); }
       if (xs.length < 2) continue;
       m = Math.round(Math.min(xs[0], xs[1])); var mx = Math.round(Math.max(xs[0], xs[1]));
-      for (i = m; i <= mx; i++) pp(i, y, c, a);
+      row(m, mx, y, c, a);
     }
   }
   function star(x, y, r, c, a) { // 4-point twinkle, fading toward the tips
@@ -1196,7 +1214,7 @@ O.skillfx = (function () {
     if (x + rx < -10 || x - rx > W + 10) return;
     AL = 1; SA = 1; CH = ly ? 1 : -1; CY = gy;
     var ix = Math.ceil(rx), iy = Math.ceil(ry), ph = Math.round(now * 12); dirty(x - ix, gy - iy, x + ix, gy + iy);
-    for (var j = -iy; j <= iy; j++) { var wi = Math.round(rx * Math.sqrt(Math.max(0, 1 - j * j / (ry * ry)))); for (i = -wi; i <= wi; i++) if (((x + i + gy + j + ph) & 3) === 0 && ((gy + j) & 1) === 0) pp(x + i, gy + j, ru[4], 0.8); }
+    for (var j = -iy + (gy - iy & 1); j <= iy; j += 2) { var wi = Math.round(rx * Math.sqrt(Math.max(0, 1 - j * j / (ry * ry)))); for (i = -wi + (-(x - wi + gy + j + ph) & 3); i <= wi; i += 4) pp(x + i, gy + j, ru[4], 0.8); } // every other row, every fourth pixel
     ring(x, gy, rx, ry, 2, acc(I, 0)[1], 0.9); ring(x, gy, rx * 0.86, ry * 0.86, 1, ru[3], 0.7);
     for (i = 0; i < 16; i++) { var an = now * 0.8 + i * 0.3927, c = Math.cos(an), sn = Math.sin(an); line(x + c * rx * 0.88, gy + sn * ry * 0.88, x + c * rx * 0.96, gy + sn * ry * 0.96, ru[0], 0.8); }
     CH = 0;

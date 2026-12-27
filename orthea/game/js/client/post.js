@@ -48,10 +48,12 @@ O.post = (function () {
     var f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
     return { f: f, t: t, w: w, h: h };
   }
-  function init(canvas) {
+  function init(canvas, forced) { // forced: the player asks for it, so even where there is no graphics chip and it takes 50 to 100 ms a picture
     if (gl) return true;
     cv = canvas;
     try { gl = cv.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false, preserveDrawingBuffer: false }); } catch (e) { gl = null; }
+    var who = gl && !forced && gl.getExtension('WEBGL_debug_renderer_info');
+    if (who && /swiftshader|llvmpipe|basic render|software/i.test(gl.getParameter(who.UNMASKED_RENDERER_WEBGL))) gl = null;
     if (!gl) return false;
     P.bright = program(BRIGHT); P.blur = program(BLUR); P.final = program(FINAL);
     if (!P.bright || !P.blur || !P.final) { gl = null; return false; }

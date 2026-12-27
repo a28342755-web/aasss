@@ -341,9 +341,9 @@ O.sim = (function () {
   }
   function basicAttack(inst, av, a) {
     var now = inst.time, st = av.st;
-    if (now < av.atkReadyAt || now < av.castUntil) return { ok: false };
+    if (now < av.atkReadyAt - 0.1 || now < av.castUntil) return { ok: false }; // 0.1 s slack for network timing, taken off the next one: nobody attacks more often
     var ht = st.hitTime * (1 - Math.min(0.5, st.atkSpd + C.modSum(av, 'atkSpd', now) / 100)) * (1 - (av.envFx ? av.envFx.atkSpd || 0 : 0)); // 혹한: 공속 -10/-22%
-    av.atkReadyAt = now + ht * (st.cancelAt ? 0.75 : 0.9);
+    av.atkReadyAt = Math.max(now, av.atkReadyAt || 0) + ht * (st.cancelAt ? 0.75 : 0.9);
     // windup 25% / active 20% / recovery 55%: cancel at half the recovery, 30% for sword, dagger and the blade master's breathing
     var sp = F.attackSplit, cf = st.cancelAt || ((av.passives || []).some(function (p) { return p.id === 'blade_master.p1'; }) ? 0.3 : F.cancelAt);
     av.cancelOkAt = now + ht * (sp[0] + sp[1] + sp[2] * cf);

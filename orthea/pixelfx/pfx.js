@@ -74,10 +74,11 @@ import * as lootBeam from "pixelfx/fx/pickups/loot-beam.js";
 import * as levelUp from "pixelfx/fx/ui/level-up.js";
 import * as splash from "pixelfx/fx/water/splash.js";
 import { puff, guard, ring, wave, pop, remains, coin } from "./own.js";
+import "./fast.js";
 
 const O = globalThis.O || (globalThis.O = {}), FPS = 30;
 const calm = globalThis.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
-let R = null, S = null, G = null, ST = null, now = 0, low = false, few = false, mapAt = 0, last = {}, seed = 1;
+let R = null, S = null, G = null, ST = null, now = 0, low = false, few = false, mapAt = 0, last = {};
 let live = [], glows = [], shine = 1;
 const people = new Map(), auras = new Map(), trails = new Map(), healed = new Map(), warned = new Map(), known = new Set();
 const has = (list, ...names) => names.some((n) => list.includes(n));
@@ -87,39 +88,133 @@ const share = (id) => (!id || mine(id) ? 1 : (G.settings.partyFx ?? 100) / 100);
 /** A ramp of n steps from dark through one colour to white, for effects tinted by a single colour of the game's. */
 const tint = (c, n = 7) => Array.from({ length: n }, (_, i) => { const u = i / (n - 1); return toHex(u < 0.6 ? mix(BLACK, hex(c), 0.22 + (0.78 * u) / 0.6) : mix(hex(c), WHITE, (u - 0.6) / 0.4)); });
 
-// ---------------- surfaces: the frames the library draws into, and canvases over them for the game to draw ----------------
-const pool = new Map();
-function surface(w, h) {
-  const spare = pool.get(w + "x" + h);
-  if (spare && spare.length) return spare.pop();
-  const layer = (px) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return { c, g: c.getContext("2d", { willReadFrequently: true }), px, img: new ImageData(new Uint8ClampedArray(px.buffer), w, h) }; };
-  const back = createFrame(w, h), front = createFrame(w, h); front.light = back.light; // one light for both layers
-  return { w, h, back, front, B: layer(back.color), F: layer(front.color), L: layer(back.light), hasBack: false };
+// ---------------- the studio ----------------
+// Drawing an effect pixel by pixel is by far the dearest thing in a fight, so it is done apart from the game, in a worker made from this
+// very file's text (O.pfxMain). Where no worker is to be had, a few milliseconds of every frame go to it instead. It is asked for
+//   { body: id, a }                              a sprite that effects are drawn around, before the first of them
+//   { id, mod, o, on, b, t0, dt, n }             n pictures of effect `mod`, from t0 seconds in, dt apart; on: the body it is drawn around
+// and hands back { id, k, p }, p being picture k: { w, h, c, b, f, l }: what goes behind a body, what goes over it and the light, side by
+// side in w x h pixels, each as [column, width, height, x, y from the effect's origin] or null when there is nothing on it.
+export const ALL = { hitSpark, critHit, bluntHit, parry, shieldBlock, heavyLanding, groundSlam, poof, disintegrate, dissolveBurn, shatterDeath, spawnPortal, heal, divineShield, holyPillar, smite, blinkIn, blinkOut, portalFx, manaBurst, campfire, iceShatter, electrified, thunderclap, burning, frozen, poisoned, stunned, sleep, cursed, bleeding, slowed, swordSlash, heavyCleave, hammerSmash, spinSlash, doubleSlash, daggerFlurry, thrust, smallExplosion, implosion, darkExplosion, lootBeam, levelUp, splash, puff, guard, ring, wave, pop, remains, coin };
+const bodies = new Map(), jobs = [], desks = new Map();
+/** The frames a picture of w x h is drawn into: used and wiped at once, so one pair a size will do. */
+function desk(w, h) {
+  const k = w + "x" + h; let d = desks.get(k); if (d) return d;
+  if (desks.size > 30) desks.clear(); // every body has its own size
+  d = { back: createFrame(w, h), front: createFrame(w, h) }; d.front.light = d.back.light; // one light for both layers
+  desks.set(k, d); return d;
 }
-function free(s) { if (pool.size > 40) pool.clear(); /* every body has its own size */ const k = s.w + "x" + s.h, l = pool.get(k) || []; if (!l.length) pool.set(k, l); if (l.length < 6) l.push(s); }
-function render(s, fx, ox, oy) {
-  s.back.ox = s.front.ox = -ox; s.back.oy = s.front.oy = -oy;
-  clearFrame(s.back); clearFrame(s.front);
-  fx.draw(s.back, "back"); fx.draw(s.front, "front");
-  let any = 0; for (let i = 0, c = s.back.color; i < c.length; i++) any |= c[i];
-  s.hasBack = any !== 0;
-  if (s.hasBack) s.B.g.putImageData(s.B.img, 0, 0);
-  s.F.g.putImageData(s.F.img, 0, 0); s.L.g.putImageData(s.L.img, 0, 0);
+/** The part of a layer that is drawn on: [left, top, width, height], or null. */
+function edge(px, w, h) {
+  let i = 0, j = w * h - 1; while (i <= j && !px[i]) i++; if (i > j) return null; while (!px[j]) j--;
+  const y0 = (i / w) | 0, y1 = (j / w) | 0; let x0 = w, x1 = -1;
+  for (let y = y0; y <= y1; y++) { const r = y * w; let x = 0; while (x < x0 && !px[r + x]) x++; x0 = x; x = w - 1; while (x > x1 && !px[r + x]) x--; x1 = x; }
+  return [x0, y0, x1 - x0 + 1, y1 - y0 + 1];
+}
+function shot(fx, { w, h, ox, oy }) {
+  const { back, front } = desk(w, h);
+  back.ox = front.ox = -ox; back.oy = front.oy = -oy; back.color.fill(0); clearFrame(front);
+  fx.draw(back, "back"); fx.draw(front, "front");
+  const all = [back.color, front.color, back.light], cut = all.map((px) => edge(px, w, h)), W = cut.reduce((n, c) => n + (c ? c[2] : 0), 0), H = Math.max(...cut.map((c) => (c ? c[3] : 0))), px = new Uint32Array(W * H);
+  let at = 0; const [b, f, l] = cut.map((c, i) => {
+    if (!c) return null;
+    const [x, y, cw, ch] = c, from = at; at += cw;
+    for (let r = 0; r < ch; r++) { const q = (y + r) * w + x; px.set(all[i].subarray(q, q + cw), r * W + from); }
+    return [from, cw, ch, x - ox, y - oy];
+  });
+  return { w: W, h: H, px, b, f, l };
+}
+function order(m) {
+  if (m.body) return void bodies.set(m.body, m.a);
+  if (m.forget) return bodies.clear();
+  jobs.unshift({ ...m, k: 0, fx: createFx(ALL[m.mod], { ...m.o, ...(m.on ? { actor: bodies.get(m.on) } : {}), x: 0, y: 0 }) }); // what has just begun is what is waited for
+}
+/** Draw what was asked for, a picture of each in turn, for ms milliseconds. */
+function work(ms, hand) {
+  const end = performance.now() + ms;
+  while (jobs.length) {
+    const j = jobs.shift(); j.fx.update(j.t0 + j.k * j.dt - j.fx.t); hand({ id: j.id, k: j.k, p: shot(j.fx, j.b) });
+    if (++j.k < j.n) jobs.push(j);
+    if (performance.now() >= end) break;
+  }
+}
+if (typeof document === "undefined" && typeof postMessage === "function") { // this is the worker
+  const bell = new MessageChannel(); let on = false;
+  const next = () => { on = jobs.length > 0; if (on) bell.port2.postMessage(0); };
+  const raw = (m) => postMessage(m, [m.p.px.buffer]);
+  const hand = (m) => { // as a bitmap if it can be, which the page has only to draw
+    const { p } = m; if (!p.w || typeof createImageBitmap === "undefined") return raw(m);
+    createImageBitmap(new ImageData(new Uint8ClampedArray(p.px.buffer), p.w, p.h)).then((c) => { p.c = c; p.px = null; postMessage(m, [c]); }, () => raw(m));
+  };
+  bell.port1.onmessage = () => { work(0, hand); next(); }; // one at a time, so that what comes in meanwhile is heard
+  onmessage = (e) => { order(e.data); if (!on) next(); };
+}
+
+// ---------------- the game's side of it ----------------
+let studio = null, sent = new WeakMap(), serial = 0, held = 0; // studio: the worker, or false; held: pixels kept
+const films = new Map(), rolls = new Map(), KEEP = 9e6; // rolls: who waits for pictures, by id; KEEP: the most pixels to keep, 4 bytes each
+function open() {
+  studio = false; if (typeof Worker === "undefined" || !O.pfxMain) return;
+  try {
+    const v = new Worker(URL.createObjectURL(new Blob(["(" + O.pfxMain + ")()"], { type: "text/javascript" })));
+    v.onmessage = (e) => got(e.data);
+    v.onerror = (e) => { if (e.preventDefault) e.preventDefault(); v.terminate(); studio = false; live = []; held = 0; sent = new WeakMap(); for (const l of [films, rolls, auras, loops]) l.clear(); }; // blocked or broken: draw here from now on
+    studio = v;
+  } catch (e) { studio = false; }
+}
+const ask = (m) => { if (studio === null) open(); if (studio) studio.postMessage(m); else order(m); };
+/** The number a body goes by; a new one is sent over first. */
+function bodyNo(a) {
+  let n = sent.get(a); if (n) return n;
+  if (++serial % 700 === 0) { sent = new WeakMap(); ask({ forget: 1 }); }
+  sent.set(a, (n = serial)); ask({ body: n, a: { mask: a.mask, pixels: a.pixels, x: a.x, y: a.y, w: a.w, h: a.h, k: a.k, head: a.head, chest: a.chest, eyes: a.eyes } });
+  return n;
+}
+function got({ id, k, p }) {
+  const r = rolls.get(id); if (!r) return;
+  if (r.worn) { const old = r.p; r.busy = false; r.p = lay(p, old && old.c); if (old && old.c !== p.c) shut(old); return; }
+  r.out[k] = p; r.px += p.w * p.h; held += p.w * p.h; if (++r.got === r.n) rolls.delete(id);
+  if (held > KEEP) for (const [key, f] of films) { if (held <= KEEP * 0.8) break; if (f !== r && now - f.seen > 5 && !live.some((e) => e.f === f)) { films.delete(key); rolls.delete(f.id); held -= f.px; f.gone = true; f.out.forEach(shut); } }
+}
+const shut = (p) => { if (p && p.c && p.c.close) p.c.close(); };
+/** A picture that came as plain pixels goes on a canvas (an old one if it is big enough), once it is about to be shown. */
+function lay(p, old) {
+  if (p.c || !p.w) return p;
+  if (old && old.width >= p.w && old.height >= p.h) p.c = old; else { p.c = document.createElement("canvas"); p.c.width = p.w; p.c.height = p.h; }
+  p.c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(p.px.buffer), p.w, p.h), 0, 0); p.px = null; return p;
+}
+/** Draw layer q of picture p with its origin at screen (x, y), mirrored for whoever faces left. */
+function put(g, p, q, x, y, flip) {
+  if (!q) return;
+  if (!flip) return void g.drawImage(p.c, q[0], 0, q[1], q[2], x + q[3], y + q[4], q[1], q[2]);
+  g.save(); g.translate(x, y); g.scale(-1, 1); g.drawImage(p.c, q[0], 0, q[1], q[2], q[3], q[4], q[1], q[2]); g.restore();
 }
 /** The canvas an effect needs: its own size, grown for a body bigger than the library's stock 24 x 38 one. */
 function box(meta, o) {
   let [w, h] = meta.size, [ox, oy] = meta.origin;
   const a = o.actor, left = a ? Math.max(0, -a.x - 12) : 0, right = a ? Math.max(0, a.x + a.w - 12) : 0, gy = a ? Math.max(0, -a.y - 38) : 0; // what has fallen lies to one side of its feet
   w += left + right; h += gy; ox += left; oy += gy;
-  return { w, h, ox: o.flip ? w - ox : ox, oy };
+  return { w, h, ox, oy };
 }
+
+/** The film of an effect with these options, n pictures dt apart from t0 seconds in: the one there is, or a new one begun. */
+function film(mod, o, t0, dt, n, take) {
+  const { actor, ...own } = o, on = actor ? bodyNo(actor) : 0, key = [mod.meta.name, on, t0, n, take, JSON.stringify(own)].join();
+  let f = films.get(key);
+  if (f) films.delete(key); else { f = { id: "f" + ++serial, n, out: [], got: 0, px: 0, t0, D: mod.meta.duration }; rolls.set(f.id, f); ask({ id: f.id, mod: MOD.get(mod), o: { seed: 8 + 7 * take, ...own }, on, b: box(mod.meta, o), t0, dt, n }); }
+  f.seen = now; films.set(key, f); return f; // the last played is the last to be thrown away
+}
+const MOD = new Map(Object.keys(ALL).map((k) => [ALL[k], k]));
 
 // ---------------- bodies: a sprite of the game as the library's actor (mask, colours, feet at 0, 0) ----------------
 const actors = new WeakMap();
+let read = null;
 function actorOf(spr, ax, ay, mirror) {
   const k = ax + "," + ay + (mirror ? "m" : ""); let m = actors.get(spr); if (!m) actors.set(spr, (m = {}));
   if (m[k]) return m[k];
-  const W = spr.width, H = spr.height, src = new Uint32Array(spr.getContext("2d").getImageData(0, 0, W, H).data.buffer);
+  if (!read) read = document.createElement("canvas").getContext("2d", { willReadFrequently: true }); // kept off the graphics chip, where reading back is slow
+  const W = (read.canvas.width = spr.width), H = (read.canvas.height = spr.height); read.drawImage(spr, 0, 0);
+  const src = new Uint32Array(read.getImageData(0, 0, W, H).data.buffer);
   let x0 = W, y0 = H, x1 = -1, y1 = -1;
   const at = (x, y) => src[y * W + (mirror ? W - 1 - x : x)];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (at(x, y) >>> 24 > 127) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
@@ -146,44 +241,41 @@ const person = (id) => { const s = people.get(id); return s && s.spr ? { actor: 
 const where = (id) => (mine(id) ? ST && ST.me : people.get(id));
 
 // ---------------- one-shots ----------------
+// A fight plays the same few effects over and over, so each is drawn once, as a film of pictures, and played back from then on. There are
+// three takes of each, so that no two in a row are alike.
+const takes = new Map();
 /** Start an effect at (x, y) metres, y at the feet. how: lit (shaded by the scene, for dust and smoke), rate, skip (seconds in), end (seconds in, faded out by then), body (a whole death, only so many at once), at (() => {x, y} to follow), up (upside down about a height in px), glow ([colour, px] cast on the scene), al. */
 function play(mod, x, y, o = {}, how = {}) {
   const s = R.toScreen(x, y), al = how.al ?? 1;
   if (al <= 0 || s.x < -150 || s.x > R.VW + 150 || s.y < -150 || s.y > R.VH + 200) return;
-  if (live.length >= (few ? 12 : 48)) free(live.shift().s);
-  if (mod.meta.options.stone && o.stone == null) o = { ...o, stone: soil(x, y)[1] }; // dust and rubble of the ground it hits
-  const b = box(mod.meta, o);
-  live.push({ ...how, al, x, y, b, fx: createFx(mod, { light: 0.75, seed: (seed = (seed + 7) % 997), ...o, x: 0, y: 0 }), s: surface(b.w, b.h), acc: (how.skip || 0) + 0.012, rate: how.rate || 1, drawn: false });
+  if (live.length >= (few ? 12 : 48)) live.shift();
+  const { flip = false, ...own } = { light: 0.75, ...o }, D = mod.meta.duration, t0 = (how.skip || 0) + 0.028, n = Math.max(1, Math.ceil((Math.min(D, how.end || D) - t0) * FPS)), take = o.actor || few ? 0 : ((takes.get(mod) || 0) + 1) % 3; takes.set(mod, take);
+  if (mod.meta.options.stone && o.stone == null) own.stone = soil(x, y)[1]; // dust and rubble of the ground it hits
+  live.push({ ...how, al, x, y, flip, f: film(mod, own, t0, 1 / FPS, n, take), t: 0, rate: how.rate || 1, p: null });
 }
 function step(dt) {
-  const t0 = performance.now();
+  if (!studio) work(3, got);
   live = live.filter((e) => {
-    e.acc += dt * e.rate;
-    const p = e.at && e.at(); if (p) { e.x = p.x; e.y = p.y; }
-    if ((e.drawn && e.acc < 1 / FPS) || performance.now() - t0 > 4) return true; // out of time this frame: the rest catch up on the next one
-    e.fx.update(e.acc); e.acc = 0;
-    if (e.fx.done() || e.fx.t >= e.end) { free(e.s); return false; }
-    e.drawn = true; render(e.s, e.fx, e.b.ox, e.b.oy);
-    return true;
+    const f = e.f, p = e.at && e.at(), t = e.t + dt * e.rate, k = Math.floor(t * FPS); if (p) { e.x = p.x; e.y = p.y; }
+    if (k >= f.n) return false;
+    if (f.out[k]) { e.t = t; e.p = lay(f.out[k]); return true; }
+    return (e.late = (e.late || 0) + dt) < 1; // it waits for its picture
   });
 }
 function blit(cx, layer, e, k = 1) {
-  const s = R.toScreen(e.x, e.y), x = s.x - e.b.ox, y = s.y - e.b.oy;
-  cx.globalAlpha = e.al * k * (e.end ? clamp((e.end - e.fx.t) / 0.3) : 1);
-  if (e.up) { cx.save(); cx.translate(0, 2 * (s.y - e.up)); cx.scale(1, -1); cx.drawImage(layer.c, x, y); cx.restore(); } else cx.drawImage(layer.c, x, y);
+  const p = e.p, q = p[layer]; if (!q) return;
+  const s = R.toScreen(e.x, e.y); cx.globalAlpha = e.al * k * (e.end ? clamp((e.end - e.f.t0 - e.t) / 0.3) : 1);
+  if (e.up) { cx.save(); cx.translate(0, 2 * (s.y - e.up)); cx.scale(1, -1); put(cx, p, q, s.x, s.y, e.flip); cx.restore(); } else put(cx, p, q, s.x, s.y, e.flip);
   cx.globalAlpha = 1;
 }
 
-// ---------------- loops baked once, a frame at a time ----------------
+// ---------------- loops: one film each, going round ----------------
 const loops = new Map();
 function loop(cx, key, mod, o, fps, x, y, flip) {
-  let l = loops.get(key);
-  if (!l) loops.set(key, (l = { fx: createFx(mod, { light: 0.8, ...o, x: 0, y: 0 }), b: box(mod.meta, o), n: Math.round(mod.meta.duration * fps), out: [] }));
-  const i = Math.floor(now * fps) % l.n, b = l.b;
-  if (!l.out[i]) { const s = surface(b.w, b.h); l.fx.update(i / fps - l.fx.t); render(s, l.fx, b.ox, b.oy); if (s.hasBack) { s.B.g.drawImage(s.F.c, 0, 0); s.F = s.B; } l.out[i] = { c: s.F.c, l: s.L.c }; }
-  const f = l.out[i], X = x - (flip ? b.w - b.ox : b.ox), Y = y - b.oy;
-  const put = (g, c) => { if (!flip) return g.drawImage(c, X, Y); g.save(); g.translate(X + b.w, Y); g.scale(-1, 1); g.drawImage(c, 0, 0); g.restore(); };
-  put(cx, f.c); glows.push((g) => put(g, f.l));
+  let l = loops.get(key), p;
+  if (!l || l.f.gone) loops.set(key, (l = { f: film(mod, { light: 0.8, ...o }, 0, 1 / fps, Math.round(mod.meta.duration * fps), 0), p: null }));
+  l.f.seen = now; p = l.f.out[Math.floor(now * fps) % l.f.n]; if (p) l.p = lay(p); p = l.p; if (!p) return;
+  put(cx, p, p.b, x, y, flip); put(cx, p, p.f, x, y, flip); glows.push((g) => put(g, p, p.l, x, y, flip));
 }
 
 // ---------------- statuses worn by a body ----------------
@@ -199,21 +291,20 @@ function wear(cx, id, kinds, spr, ax, ay, x, y, flip, mirror) {
   let n = 0;
   for (const k of kinds) {
     const d = WORN[k], key = id + k; if (!d || n >= (few ? 1 : 2)) continue;
-    const [w, h] = d[0].meta.size, [ox, oy] = d[0].meta.origin, half = Math.max(ox, w - ox) + Math.max(0, ax - 12, spr.width - ax - 12), gy = Math.max(0, spr.height - 38);
     let q = auras.get(key);
-    if (!q) {
-      if (auras.size >= (few ? 4 : 14)) continue;
-      auras.set(key, (q = { fx: createFx(d[0], { light: 0.7, ...d[1], actor: actorOf(spr, ax, ay, mirror), x: 0, y: 0 }), t: now, tick: -1, phase: (auras.size % 3) / 3 }));
-    }
-    if (!q.s || q.ox < half || q.oy < oy + gy) { if (q.s) free(q.s); q.ox = Math.max(q.ox || 0, half); q.oy = Math.max(q.oy || 0, oy + gy); q.s = surface(q.ox * 2, h - oy + q.oy); q.tick = -1; } // an arm stretched out for a blow needs more room than the stance did
+    if (!q) { if (auras.size >= (few ? 4 : 14)) continue; auras.set(key, (q = { id: "w" + ++serial, worn: true, t0: now, t: -9, p: null })); rolls.set(q.id, q); }
     n++; q.seen = now;
-    const tick = Math.floor(now * 20 + q.phase), o = q.fx.options; // a third of them redrawn at a time
-    if (tick !== q.tick || q.spr !== spr || o.flip !== flip) { o.actor = actorOf(spr, ax, ay, mirror); o.flip = flip; q.fx.update(now - q.t); q.t = now; q.tick = tick; q.spr = spr; render(q.s, q.fx, q.ox, q.oy); }
-    const X = x - q.ox, Y = y - q.oy, s = q.s;
-    if (s.hasBack) { cx.globalCompositeOperation = "destination-over"; cx.drawImage(s.B.c, X, Y); cx.globalCompositeOperation = "source-over"; }
-    cx.drawImage(s.F.c, X, Y); glows.push((g) => g.drawImage(s.L.c, X, Y));
+    if (!q.busy && (q.spr !== spr || now - q.t > (studio === false ? 0.12 : 0.05))) { // a new pose, or time for the next picture
+      const [w, h] = d[0].meta.size, [ox, oy] = d[0].meta.origin, half = Math.max(ox, w - ox) + Math.max(0, ax - 12, spr.width - ax - 12), up = oy + Math.max(0, spr.height - 38);
+      q.busy = true; q.spr = spr; q.t = now;
+      ask({ id: q.id, mod: MOD.get(d[0]), o: { light: 0.7, ...d[1] }, on: bodyNo(actorOf(spr, ax, ay, mirror)), b: { w: half * 2, h: h - oy + up, ox: half, oy: up }, t0: now - q.t0, dt: 0, n: 1 });
+    }
+    const p = q.p; if (!p) continue;
+    if (p.b) { cx.globalCompositeOperation = "destination-over"; put(cx, p, p.b, x, y, flip); cx.globalCompositeOperation = "source-over"; }
+    put(cx, p, p.f, x, y, flip); glows.push((g) => put(g, p, p.l, x, y, flip));
   }
 }
+function undress(k, q) { auras.delete(k); rolls.delete(q.id); shut(q.p); }
 const rims = new WeakMap();
 /** The 1 px outline just outside a sprite, in one colour. */
 function outline(spr, col) {
@@ -255,7 +346,7 @@ function hit(f, crit) {
   if (f.jolt && now - f.jolt < 0.05) return true;
   const by = last.by && where(last.by), dir = by ? (f.x >= by.x ? 1 : -1) : -f.face || 1, al = share(last.by), h = f.spr ? f.spr.height : 40;
   f.jolt = now; f.push = dir;
-  const arm = (people.get(last.by) || {}).weapon, base = arm ? O.rig.base(arm) : "", o = { flip: dir < 0, height: Math.max(8, Math.round(h * 0.45)), light: 0.5 }, magic = /bolt|tome/.test(base);
+  const arm = (people.get(last.by) || {}).weapon, base = arm ? O.rig.base(arm) : "", o = { flip: dir < 0, height: Math.max(8, Math.round(h * 0.056) * 8), light: 0.5 }, magic = /bolt|tome/.test(base);
   if (crit) play(critHit, f.x, f.y, magic ? { ...o, palette: PAL.arcane } : o, { al, skip: 0.045, glow: ["#ffd040", 90] });
   else if (/smash|punch|shove/.test(base)) play(bluntHit, f.x, f.y, o, { al, glow: ["#ffc98a", 60] });
   else play(hitSpark, f.x, f.y, magic ? { ...o, palette: PAL.arcane } : o, { al, glow: [magic ? "#9a48ec" : "#ffb35c", 60] });
@@ -502,19 +593,19 @@ function back(cx, st) { // behind everyone, before the scene's light
   shine = low ? 0.9 - 0.4 * clamp(st.daylight || 0) : 0.4; // the post pass blooms whatever is bright, so the glow goes in low; plain rendering gets more
   appear(st.monsters);
   step(Math.min(0.05, st.dt || 0.016));
-  for (const [k, q] of auras) if (now - q.seen > 0.5 || q.seen > now) { free(q.s); auras.delete(k); }
-  for (const e of live) if (e.drawn && e.s.hasBack) blit(cx, e.s.B, e);
+  for (const [k, q] of auras) if (now - q.seen > 0.5 || q.seen > now) undress(k, q);
+  for (const e of live) if (e.p) blit(cx, "b", e);
 }
-function mid(cx) { for (const e of live) if (e.drawn && e.lit) blit(cx, e.s.F, e); } // dust and smoke: lit with the world
+function mid(cx) { for (const e of live) if (e.p && e.lit) blit(cx, "f", e); } // dust and smoke: lit with the world
 function front(cx) { // after the scene's light: what shines, then all the glow
-  for (const e of live) if (e.drawn && !e.lit) blit(cx, e.s.F, e);
+  for (const e of live) if (e.p && !e.lit) blit(cx, "f", e);
   cx.globalCompositeOperation = "lighter";
-  for (const e of live) if (e.drawn) blit(cx, e.s.L, e, shine);
+  for (const e of live) if (e.p) blit(cx, "l", e, shine);
   cx.globalAlpha = shine; for (const g of glows) g(cx); cx.globalAlpha = 1;
   cx.globalCompositeOperation = "source-over"; glows.length = 0;
 }
-function lights(L) { for (const e of live) if (e.glow) { const s = R.toScreen(e.x, e.y), k = 1 - clamp(e.fx.t / (e.fx.meta.duration * 0.7)); if (k > 0) L(e.glow[0], e.glow[1] * 1.4, s.x, s.y - 22, 0.9 * k * e.al); } }
-function clear() { live.forEach((e) => free(e.s)); live = []; glows.length = 0; for (const l of [auras, people, trails, track, healed, warned, known]) l.clear(); mapAt = now; }
+function lights(L) { for (const e of live) if (e.glow) { const s = R.toScreen(e.x, e.y), k = 1 - clamp((e.f.t0 + e.t) / (e.f.D * 0.7)); if (k > 0) L(e.glow[0], e.glow[1] * 1.4, s.x, s.y - 22, 0.9 * k * e.al); } }
+function clear() { live = []; glows.length = 0; auras.forEach((q, k) => undress(k, q)); for (const l of [people, trails, track, healed, warned, known]) l.clear(); mapAt = now; }
 
 // cosmetic code must never break the game: on an error it logs once and switches itself off, and every hook falls back
 let off = false;
@@ -527,9 +618,9 @@ O.pfx = {
   avatar: safe(avatar), trail: safe(trail), portal: safe(portal), station: safe(station), drop: safe(drop), corpse: safe(corpse), dust: safe(dust), blink: safe(blink), on: () => !off,
   blast: safe(skillBlast), slash: safe(skillSlash), cast: safe(skillCast), blasts: BLAST,
   burst: safe((x, y, c, n, v) => { play(pop, x, y, { palette: tint(c, 5), n: Math.min(16, n || 8), speed: (v || 4) * 24 }, { al: R.fxAlpha, glow: [c, 40] }); return true; }),
-  ring: safe((x, y, r, c) => { play(wave, x, y, { palette: tint(c || "#ffd080", 5), r: Math.min(165, r * R.PX) }, { al: R.fxAlpha, glow: [c || "#ffd080", 90] }); return true; }),
+  ring: safe((x, y, r, c) => { play(wave, x, y, { palette: tint(c || "#ffd080", 5), r: Math.min(165, Math.round(r * R.PX / 8) * 8) }, { al: R.fxAlpha, glow: [c || "#ffd080", 90] }); return true; }),
   glide: (list) => safe(glide, list)(list), fly: (list) => safe(fly, list)(list),
   /** Seconds the scene moves on this frame: nearly held while a blow connects. */
   dt: (dt) => (!off && G && G.hitstop > 0 ? dt * 0.15 : dt),
-  stats: () => ({ live: live.length, auras: auras.size, loops: loops.size, off }),
+  stats: () => ({ live: live.length, auras: auras.size, loops: loops.size, films: films.size, held, waiting: rolls.size, studio: !!studio, off }),
 };

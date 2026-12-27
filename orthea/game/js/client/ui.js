@@ -44,10 +44,10 @@ O.ui = (function () {
   function fig(look, anim) { // a sprite frame as a picture; 'head' crops the 24 px around the face
     var k = anim + JSON.stringify(look), a = anim === 'head' ? 'idle' : anim, s, c, h;
     if (figs[k]) return figs[k];
-    s = O.sprites.avatarSprite(look, a, 0, 1); c = document.createElement('canvas'); c.width = c.height = 24;
-    if (anim === 'head') { h = O.rig.joints(look, a, 0).head; c.getContext('2d').drawImage(s, Math.round(11 - h[0]), Math.round(11 - h[1])); s = c; }
+    s = O.sprites.avatarSprite(look, a, 0, 1); h = anim === 'head' && O.rig.joints(look, a, 0).head; c = document.createElement('canvas'); c.width = h ? 24 : s.width; c.height = h ? 24 : s.height;
+    c.getContext('2d').drawImage(s, h ? Math.round(11 - h[0]) : 0, h ? Math.round(11 - h[1]) : 0);
     if (++figN > 300) { figs = {}; figN = 1; }
-    return (figs[k] = s.toDataURL());
+    return (figs[k] = c.toDataURL());
   }
   function stand(look, z, anim) { // on a wooden floor, z CSS px to a sprite pixel
     var R = O.rig; return '<div class="stand"><img alt="" src="' + fig(look, anim || 'idle') + '" style="width:' + R.CW * z + 'px;margin-left:-' + R.FX * z + 'px;bottom:' + (22 - (R.CH - R.FY) * z) + 'px"></div>';

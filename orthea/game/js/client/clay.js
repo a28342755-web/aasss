@@ -2,7 +2,7 @@
 // as one body, with texture that moves with each shape and a contour line on the far side of every overlap.
 var O = globalThis.O || (globalThis.O = {});
 
-O.clay = (function () {
+O.clay = O.part('O.clay=', function () {
   function S() { return O.sprites; }
   function ramp(c) { return O.rig.ramp(c); }
   // Each pixel keeps the clay's height, material, texture and mass. Shapes of one material merge like clay (a smooth max of heights)
@@ -171,4 +171,4 @@ O.clay = (function () {
     end: function (cv) { resolve(cv); G = null; ZB = 0; SEP = false; },
     blob: blob, tube: tube, box: box, poly: poly, rc: rc, front: Z, sep: function (on) { SEP = !!on; }, tex: function (M, t) { G.tex[matId(M)] = t; }, rim: rimTint
   };
-})();
+}, 'people');

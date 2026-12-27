@@ -99,6 +99,7 @@ node orthea/server/selftest.js
 닿는 순간의 이펙트는 [pixelfx](https://github.com/patch-gg/pixelfx) 0.3.1(MIT)로 그립니다: 타격 불꽃과 치명타, 몬스터의 죽음(산산조각·불타 사라짐·얼어 부서짐), 몸에 걸린 상태이상, 회피 잔상, 가드, 땅을 차는 먼지,
 포털·모닥불·코인·전리품 빛기둥, 몬스터 공격 예고선, 그리고 스킬이 닿는 순간(불·암흑·피·대지의 폭발과 번개·신성·얼음·허공·마력·독·물의 보강, 근접 스킬의 속성색 베기, 소환의 포털, 은신의 연기, 포효와 고무의 충격파).
 스킬 이펙트의 시전 연출(마법진·기운·플래시·직업 문양)은 그대로 `skillfx.js`가 그립니다. pixelfx는 꾸미는 용도뿐이라 규칙을 건드리지 않고, 렌더러·`skillfx.js`의 모든 호출에는 옛 그림이 대신 남아 있어 오류가 나면 스스로 꺼집니다(콘솔에 `pfx off:` 한 번). pixelfx를 빼도 남는 변경은 히트스톱 동안 공격 자세를 맞은 순간에 잠깐 멈추는 한 곳(`game.js`)뿐입니다.
+이펙트는 게임 화면과 따로 웹 워커에서 그려 완성된 그림만 받아 씁니다(같은 이펙트는 다시 그리지 않고 재사용). 워커를 못 쓰는 곳에서는 프레임마다 3ms씩만 나눠 그립니다. `pixelfx/fast.js`는 라이브러리의 화가를 같은 그림이 나오는 빠른 것으로 바꾼 것이고, 묶을 때마다 모든 이펙트를 두 방식으로 그려 한 픽셀이라도 다르면 멈춥니다.
 접착 코드(`pixelfx/pfx.js`)와 자체 이펙트(`pixelfx/own.js`)를 라이브러리와 함께 한 파일로 묶어 `game/js/lib/pfx.js`에 두고(맨 앞에 라이선스 전문), 게임은 `O.pfx`로 부릅니다. 이 묶음은 PeerJS처럼 ES5가 아니라 ES2017입니다. 다시 만들려면:
 
 ```bash
@@ -172,7 +173,7 @@ UI와 게임 안 글자는 도트 폰트 [갈무리 Galmuri11·Galmuri14](https:
 | `game/js/server/` | 권위 월드 서버: 상태, 핸들러, 이벤트, 파티와 기여도 분배, 동료, 해금 행동(검거·호위·중재·선거) |
 | `game/js/client/` | 픽셀 렌더러, 캐릭터 리그와 그림(`rig.js`·`figure.js`·`clay.js`), 몬스터 그림과 동작(`bestiary.js`·`puppet.js`·`antics.js`), 입력, HUD와 메뉴, 오디오 |
 | `game/js/lib/` | 묶음 라이브러리: PeerJS, pixelfx(`pfx.js`, `tools/build_pfx.js`로 만듦) |
-| `pixelfx/` | pixelfx를 게임에 잇는 코드(`pfx.js`), 자체 이펙트(`own.js`), 라이선스 |
+| `pixelfx/` | pixelfx를 게임에 잇는 코드(`pfx.js`), 자체 이펙트(`own.js`), 빠른 화가(`fast.js`), 라이선스 |
 | `server/` | Node 온라인 서버, 로더, 셀프테스트 |
 | `game/assets/` | 만들어 둔 도트 그림: 아이템 아이콘 한 장(`items.js`), 스킬·메뉴 아이콘과 창틀·양피지·로고(`ui.js`) |
 | `android/` | Gradle `:orthea` 모듈 (assets = `../game`) |

@@ -13,7 +13,7 @@ O.render = (function () {
   var tileLayer = null, mapRef = null, light = null, lx = null, nodeCv = {}, emitters = [], moving = [], fogTex = null;
   var bgCv = null, bgx = null, mask = null, mk = null; // backdrop pass + world coverage mask
   var particles = [], texts = [], weather = [], npcLooks = {}, meTrail = [], mfx = {}, corpses = [], cloth = {}, puffAt = 0, rt = 0, rimC = '#ffe6b8';
-  var shk = { tr: 0, on: true }, fxs = { flash: 0, ca: 0, zoom: 0, ink: 0 }, inkAt = 0, perf = { n: 0, acc: 0, done: false };
+  var shk = { tr: 0, on: true }, fxs = { flash: 0, ca: 0, zoom: 0, ink: 0 }, inkAt = 0, perf = { n: 0, t: 0, last: 0, from: 0, step: 0, was: 0, done: false };
   var PRIMER_COL = { '빙결': '#7fe9ff', '혹한': '#7fe9ff', '화상': '#ff9a3c', '침수': '#4aa8ff', '습기': '#4aa8ff', '감전': '#ffe95a', '부식': '#b6ff4a', '산성': '#b6ff4a',
     '출혈': '#8a2be2', '맹독': '#8a2be2', '에어본': '#d0a070', '속박': '#ff5a5a', '골절': '#ff5a5a', '기절': '#ffd0d0', '수면': '#8080ff', '공포': '#5a3d8a',
     '시야 차단': '#c0c0ff', '실명': '#c0c0ff', '저주': '#fff1a8', '역병': '#fff1a8', '암흑': '#fff1a8', '불안정 룬 각인': '#7f9cff', '약점 스캔': '#7f9cff', '공허 잠식': '#ff3cf0', '시간 정지': '#ff3cf0' };
@@ -28,19 +28,30 @@ O.render = (function () {
     light = document.createElement('canvas'); light.width = VW; light.height = VH; lx = light.getContext('2d');
     bgCv = document.createElement('canvas'); bgCv.width = VW; bgCv.height = VH; bgx = bgCv.getContext('2d'); bgx.imageSmoothingEnabled = false;
     mask = document.createElement('canvas'); mask.width = VW; mask.height = VH; mk = mask.getContext('2d');
-    try { quality = localStorage.getItem('orthea.gfx') || 'high'; } catch (e) { quality = 'high'; }
-    setQuality(quality); perf.done = false; // the startup choice may still be auto-corrected
-    resize();
+    var own = null; try { own = localStorage.getItem(GFX); } catch (e) { /* private mode */ }
+    if (own) setQuality(own); else if (!mode('high')) mode('low');
   }
-  function setQuality(q) {
-    quality = q; if (perf) perf.done = true; // an explicit choice is never overridden by the auto guard
-    if (!cv) return false;
-    usePost = q === 'high' && !!O.post && O.post.init(glCv);
+  var GFX = 'orthea.gfx2'; // the player's own choice; under the older name the guard below used to leave its verdict too, and for good
+  function setQuality(q) { // the player has chosen, so nothing here corrects it any more
+    perf.done = true; perf.step = 0; try { localStorage.setItem(GFX, q); } catch (e) { /* not persisted */ }
+    return mode(q, true);
+  }
+  function mode(q, forced) {
+    quality = q; if (!cv) return false;
+    usePost = q === 'high' && !!O.post && O.post.init(glCv, forced);
     cx = (usePost ? cv : gameCv).getContext('2d'); cx.imageSmoothingEnabled = false;
     glCv.style.display = usePost ? 'block' : 'none'; gameCv.style.display = usePost ? 'none' : 'block';
-    try { localStorage.setItem('orthea.gfx', q); } catch (e) { /* not persisted */ }
     resize();
     return usePost;
+  }
+  // Weak device guard. 3 s under 45 pictures a second, and the finished picture is put out at the art's own size and enlarged by the page (step 1: it looks
+  // the same); if that is not enough, this visit goes on without the post-processing (step 2). Where that does not help either, the screen or a battery saver sets the pace: all back.
+  function watch() {
+    var n = performance.now(), gap = Math.min(100, n - perf.last), ms; perf.last = n; if (perf.done || n < perf.from) return;
+    perf.t += gap; perf.n++; if (perf.t < 3000) return;
+    ms = perf.t / perf.n; perf.t = perf.n = 0;
+    if (perf.step === 2) { perf.done = true; if (ms > perf.was * 0.85) { perf.step = 0; mode('high'); } }
+    else if (ms > 22) { if (!perf.step) perf.was = ms; if (++perf.step === 1) resize(); else mode('low'); }
   }
   function resize() {
     if (!tv) return {};
@@ -49,11 +60,12 @@ O.render = (function () {
     [gameCv, tv, glCv].forEach(function (c) { if (!c) return; c.style.width = cw + 'px'; c.style.height = ch + 'px'; c.style.left = Math.floor((w - cw) / 2) + 'px'; c.style.top = Math.floor((h - ch) / 2) + 'px'; });
     dpr = Math.min(2, window.devicePixelRatio || 1);
     tv.width = Math.floor(cw * dpr); tv.height = Math.floor(ch * dpr);
-    if (glCv) { glCv.width = Math.min(2560, Math.floor(cw * dpr)); glCv.height = Math.min(1440, Math.floor(ch * dpr)); }
+    if (glCv) { glCv.width = perf.step ? VW : Math.min(2560, Math.floor(cw * dpr)); glCv.height = perf.step ? VH : Math.min(1440, Math.floor(ch * dpr)); }
     return { scale: scale, left: (w - cw) / 2, top: (h - ch) / 2 };
   }
   var vines = [];
   function setMap(map) {
+    perf.from = performance.now() + 2000; perf.t = perf.n = 0; // what a new place costs while it comes in is not held against the device
     mapRef = map; var theme = map.sub.theme, K = O.scenery, G = K.GROUND[theme] || K.GROUND.plains, r = O.util.rng(O.util.hash(map.id + ':decor')), stage = {}, x, y, v;
     vines = [];
     var vc = /forest|swamp|jungle|grove|marsh|bog/.test(theme) ? ['#2c6440', '#5c9e56'] : /cave|ruin|dwarf|necro|deep|crystal|mine/.test(theme) ? ['#3c4a36', '#6a7a4a'] : null;
@@ -73,7 +85,8 @@ O.render = (function () {
       moving = moving.filter(function (a) { return a.t !== 'glow'; });
     });
     fogTex = fogTexture(theme);
-    particles = []; texts = []; weather = []; mfx = {}; acts = {}; wings = {}; corpses = []; meTrail = []; cloth = {}; puffAt = 0;
+    [8, 11, 14, 17].forEach(function (z) { tag('0', '#ffffff', Math.max(1, Math.round(z * tv.width / VW / 8)), 1); }); // the first use of a letter size takes some 10 ms: here, not at the first blow
+    particles = []; texts = []; weather = []; mfx = {}; acts = {}; wings = {}; corpses = []; meTrail = []; cloth = {}; seen = {}; puffAt = 0;
     if (O.skillfx) O.skillfx.clear(); if (O.pfx) O.pfx.clear();
   }
   function shade(m) { var K = O.scenery; return '#' + K.shade(K.MAT[m], 3.4, K.DAY).map(function (v) { return (256 + Math.min(255, Math.round(v))).toString(16).slice(1); }).join(''); } // the middle tone of a painter's material
@@ -99,9 +112,8 @@ O.render = (function () {
   // ---------------- frame ----------------
   function draw(st, dt) {
     if (!mapRef) return;
-    st.dt = dt; rt = st.time;
-    // weak device guard: if post-processing holds the game under ~24 fps for 5 s, drop to the plain renderer once
-    if (usePost && !perf.done) { perf.acc += dt; perf.n++; if (perf.acc > 5) { perf.done = true; if (perf.n / perf.acc < 24) setQuality('low'); } }
+    st.dt = dt; rt = st.time; few.n = 2;
+    if (usePost || perf.step) watch();
     updateCam(st.me, dt);
     var shx = 0, shy = 0;
     if (shk.tr > 0) { shk.tr = Math.max(0, shk.tr - dt * 1.5); var kk = shk.tr * shk.tr * 9 * U, tq = st.time * 29; // trauma model: big hits shake hard, small ones barely
@@ -294,13 +306,14 @@ O.render = (function () {
     var x = sx(n.x), y = sy(n.y); if (x < -60 || x > VW + 60) return;
     var d = n.def, look = npcLooks[d.id] || (npcLooks[d.id] = S.npcLook(d)), h = O.util.hash(d.id) >>> 0;
     var face = Math.abs(st.me.x - n.x) < 6 ? (st.me.x > n.x ? 1 : -1) : (h % 2 ? 1 : -1), pose = look.idle || 'idle', idx = RG.index(pose, st.time + (h % 9) * 0.11);
-    var spr = S.avatarSprite(look, pose, idx, face), ox = face > 0 ? RG.FX : RG.CW - RG.FX;
+    var spr = picture('npc' + d.id, look, pose, idx, face), ox = face > 0 ? RG.FX : RG.CW - RG.FX; if (!spr) return;
     shadow(n.x, n.y, 0.55);
     drawCloth('npc' + d.id, look, pose, idx, face, x, y, ONE, st);
     cx.drawImage(spr, x - ox, y - RG.FY); rim(spr, x - ox, y - RG.FY, 1);
     if (n.mark) { var my = y - 66 - Math.round(Math.sin(st.time * 4) * 2); cx.fillStyle = st.time % 1 < 0.5 ? '#ffd040' : '#c070ff'; cx.fillRect(x - 3, my, 6, 9); cx.fillRect(x - 3, my + 11, 6, 3); }
   }
-  function rim(spr, x, y, dir, w, h) { var a = cx.globalAlpha; cx.globalAlpha = a * 0.75; cx.drawImage(S.sceneRim(spr, rimC, dir), x, y, w || spr.width, h || spr.height); cx.globalAlpha = a; }
+  var few = { n: 0 };
+  function rim(spr, x, y, dir, w, h) { var a = cx.globalAlpha, c = S.sceneRim(spr, rimC, dir, few); if (!c) return; cx.globalAlpha = a * 0.75; cx.drawImage(c, x, y, w || spr.width, h || spr.height); cx.globalAlpha = a; }
   // squash & stretch: an underdamped spring (scale -> 1) per character, kicked by events read off its animation and fall speed
   var sq = {}, ONE = { sx: 1, sy: 1 };
   function squash(id, a, anim, face, st) {
@@ -421,7 +434,7 @@ O.render = (function () {
       for (var e = 0; e < 4; e++) cx.drawImage(red, ox + (e < 2 ? (e ? eo : -eo) : 0), -h + (e < 2 ? 0 : e === 2 ? -eo : eo), w, h); cx.globalAlpha = 1;
     }
     if (f.flash > st.time) cx.drawImage(S.silhouette(spr, '#ffffff'), ox, -h, w, h);
-    else { cx.drawImage(spr, ox, -h, w, h); cx.globalAlpha = 0.75; cx.drawImage(S.sceneRim(spr, rimC, dir), ox, -h, w, h); cx.globalAlpha = 1; }
+    else { cx.drawImage(spr, ox, -h, w, h); rim(spr, ox, -h, dir, w, h); }
     if (wind) { cx.globalAlpha = 0.04 + 0.1 * pul; cx.drawImage(red, ox, -h, w, h); cx.globalAlpha = 1; }
     cx.restore();
     f.spr = spr; f.x = m.x; f.y = m.y; f.fl = fl; f.face = face; f.cls = cls; f.boss = m.boss || m.b;
@@ -456,16 +469,28 @@ O.render = (function () {
     cx.save(); cx.translate(sx(f.x), sy(c.end ? f.y : y) + 3 + (spr.low || 0)); if (f.face < 0) cx.scale(-1, 1); cx.globalAlpha = a; cx.drawImage(T < 0.05 ? S.silhouette(spr, '#ffffff') : spr, -spr.ox, -spr.height); cx.restore();
     return true;
   }
+  // someone in a pose. While that is still being drawn (client/rig.js) they stay in the last one they were seen in; null: never seen yet
+  var seen = {};
+  function picture(id, look, anim, idx, face) {
+    var s = S.avatarSprite(look, anim, idx, face, 2), w = seen[id];
+    if (s) { if (!w) w = seen[id] = []; w[0] = look; w[1] = anim; w[2] = idx; return s; }
+    return w && S.avatarSprite(w[0], w[1], w[2], face, 2) || (id.slice(0, 2) === 'me' ? S.avatarSprite(look, anim, idx, face) : null);
+  }
+  function lookOf(a) { return S.lookFor(a.look || {}, a.job ? (O.prog.jobById[a.job] || {}).family : null, a.fashion || a.fa, a.weaponId || a.w, a.off, a.job, a.wg); } // the same one every time for the same outfit
+  // a pose or a skill this person is about to need: composed now, drawn when the worker has nothing else to do
+  function ready(a, what) {
+    var w = a.weaponId || null, k; if (RG.ANIM[what]) return RG.frame(lookOf(a), what, 0, 1);
+    O.skillfx.info(what, w); k = O.motion.anims(what, w); RG.frame(lookOf(a), k + ':c', 0, 1); RG.frame(lookOf(a), k + ':r', 0, 1);
+  }
   var HIP = 19; // the hips over the feet, px, sitting astride
   function drawAvatar(a, st, me) {
     if (!a) return;
     var x = sx(a.x), y = sy(a.y); if (!me && (x < -60 || x > VW + 60)) return;
-    var fam = a.job ? (O.prog.jobById[a.job] || {}).family : null;
-    var look = S.lookFor(a.look || {}, fam, a.fashion || a.fa, a.weaponId || a.w, a.off, a.job, a.wg);
+    var look = lookOf(a);
     var anim = a.anim || (a.dead || a.d ? 'dead' : 'idle');
     var idx = RG.index(anim, a.animT != null ? a.animT : st.time + (a.seed || 0), a.animDur);
     var face = a.facing || a.f || 1, ox = face > 0 ? RG.FX : RG.CW - RG.FX;
-    var spr = S.avatarSprite(look, anim, idx, face);
+    var cid = (me ? 'me' : 'av') + (a.id || a.name), spr = picture(cid, look, anim, idx, face); if (!spr) return;
     if (a.seat) { x = a.seat[0]; y = a.seat[1] + HIP; } else shadow(a.x, a.y, 0.6); // on the dragon's back
     if (O.pfx) O.pfx.trail(cx, a, me, spr, ox, anim); // pixelfx: after-images of a dodge or dash
     if (me) {
@@ -474,7 +499,6 @@ O.render = (function () {
       meTrail.forEach(function (t) { var al = 1 - (st.time - t.t) / 0.24; cx.globalAlpha = 0.45 * al; cx.drawImage(S.silhouette(t.spr, '#9fd8ff'), sx(t.x) - t.ox, sy(t.y) - RG.FY); });
       cx.globalAlpha = 1;
     }
-    var cid = (me ? 'me' : 'av') + (a.id || a.name);
     if (a.oo && anim !== 'dead') relic(cid, a.oo, x - face * 24, y - 42, st.time);
     var q = squash(cid, a, anim, face, st), dw = Math.round(spr.width * q.sx), dh = Math.round(spr.height * q.sy);
     var dx = Math.round(x - ox * q.sx), dy = Math.round(y - RG.FY * q.sy); // scaled about the feet
@@ -744,7 +768,7 @@ O.render = (function () {
 
   function toScreen(x, y) { return { x: sx(x), y: sy(y) }; }
   function toWorld(px, py) { return { x: (px + cam.x) / PX, y: (py + cam.y) / PX }; }
-  var api = { init: init, resize: resize, setMap: setMap, draw: draw, title: title, burst: burst, slash: slash, ring: ring, text: text, impact: impact, toScreen: toScreen, toWorld: toWorld,
+  var api = { init: init, resize: resize, setMap: setMap, draw: draw, ready: ready, title: title, burst: burst, slash: slash, ring: ring, text: text, impact: impact, toScreen: toScreen, toWorld: toWorld,
     hit: hit, kill: kill, tele: tele, muzzle: muzzle, petHit: petHit, act: act, shake: shake, punch: punch, ink: ink, cutin: cutin, skillcut: skillcut, dust: dust, shk: shk, cam: cam, setQuality: setQuality, quality: function () { return quality; },
     PRIMER_COL: PRIMER_COL, EL_COL: EL_COL, VW: VW, VH: VH, PX: PX, fxAlpha: 1, ground: function (x, y) { return mapRef ? mapRef.surfBelow(x, y) : y; } };
   return api;

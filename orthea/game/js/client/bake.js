@@ -9,7 +9,7 @@ O.bake = (function () {
   function start() {
     w = false; if (typeof Worker === 'undefined') return;
     try {
-      var src = 'var O={};\n' + O.part.src + draw + '\nonmessage=function(e){var m=draw(e.data);postMessage(m,[m.px]);};', v = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+      var src = 'var O={};\n' + O.part.src + draw + '\nonmessage=function(e){var m=draw(e.data);Promise.resolve().then(function(){return createImageBitmap(new ImageData(new Uint8ClampedArray(m.px),m.w,m.h));}).then(function(b){m.px=b;postMessage(m,[b]);},function(){postMessage(m,[m.px]);});};', v = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
       v.onmessage = function (e) { busy--; got(e.data); next(); }; v.onerror = function (e) { if (e.preventDefault) e.preventDefault(); w = false; v.terminate(); }; // blocked or broken: draw here from now on
       w = v;
     } catch (e) { w = false; }
@@ -17,12 +17,13 @@ O.bake = (function () {
   function next() { while (w && busy < 2 && queue.length) { busy++; w.postMessage(queue.shift()); } } // two at a time, so that what is on screen can overtake what is only likely
   function got(m) {
     var s = sets[m.who], c, k, old; if (!s) return;
-    c = O.sprites.canvas(m.w, m.h); c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(m.px), m.w, m.h), 0, 0); c.ox = m.ox; c.low = m.low; c.quake = m.quake; c.muz = m.muz; c.seat = m.seat; s.f[m.f] = c; s.n += m.w * m.h; held += m.w * m.h;
+    if (m.px.close) c = m.px; else { c = O.sprites.canvas(m.w, m.h); c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(m.px), m.w, m.h), 0, 0); }
+    c.ox = m.ox; c.low = m.low; c.quake = m.quake; c.muz = m.muz; c.seat = m.seat; s.f[m.f] = c; s.n += m.w * m.h; held += m.w * m.h;
     while (held > MAX) { old = null; for (k in sets) if (k !== m.who && (!old || sets[k].t < sets[old].t)) old = k; if (!old) break; held -= sets[old].n; delete sets[old]; queue = queue.filter(function (q) { return q.who !== old; }); } // the kind not seen for longest goes
   }
   // what a kind is going to need, the likeliest first. Only bosses strike all round them, and only the great ones call for help
   function likely(cls, grade) { var Z = O.DATA.shapes[cls.name] || []; return ['idle', Z[2] && 'walk', 'atk', 'hurt', Z[3] && 'run', 'hard', 'die', (cls.ranged || grade >= 3) && 'cast', grade >= 3 && 'slam', grade >= 4 && 'roar']; }
-  // a canvas; .ox: the column its body stands on, .low: the rows of it that are below the ground, .quake: set where the blow strikes the ground, .muz: where a shot leaves it, .seat: where a rider sits (px from the foot of that column). one: just this frame, not the whole set
+  // a picture (from the worker an ImageBitmap, else a canvas); .ox: the column its body stands on, .low: the rows of it that are below the ground, .quake: set where the blow strikes the ground, .muz: where a shot leaves it, .seat: where a rider sits (px from the foot of that column). one: just this frame, not the whole set
   function get(cls, px, anim, idx, grade, night, one) {
     if (w === null) start();
     var NF = O.antics.NF, who = cls.name + Math.round(px) + (night ? 'n' : ''), s = sets[who] || (sets[who] = { f: {}, asked: {}, n: 0, last: null }), i = idx % NF[anim], f = anim + i, k;

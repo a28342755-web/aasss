@@ -6,7 +6,7 @@ O.game = (function () {
   var T = O.DATA.T, U = O.util, R = O.render, UI = O.ui, IN = O.input, SP = O.skillparse;
   var skillById = U.byId(O.DATA.skills), npcById = U.byId(O.DATA.world.npcs);
   var G = { net: null, char: null, sub: null, map: null, me: null, inst: null, mirror: null, nodes: [], reveal: null, cds: {}, registry: null, t: 0,
-    offline: true, poses: {}, buf: {}, pst: {}, avAnim: {}, avState: {}, envList: [], primers: {}, rhythm: null, gustAt: 0, envAt: 0, envLocal: null, rtJump: 0, settings: loadSettings(), hitstop: 0, lastTarget: null, flyUntil: 0, sendTimer: 0, hazardTimer: 0, lastFrame: 0, running: false };
+    offline: true, poses: {}, begun: [], buf: {}, pst: {}, avAnim: {}, avState: {}, envList: [], primers: {}, rhythm: null, gustAt: 0, envAt: 0, envLocal: null, rtJump: 0, settings: loadSettings(), hitstop: 0, lastTarget: null, flyUntil: 0, sendTimer: 0, hazardTimer: 0, lastFrame: 0, running: false };
   G.now = function () { return G.t; };
   G.send = function (m) { if (G.net) G.net.send(m); };
   G.count = function (id) {
@@ -182,7 +182,7 @@ O.game = (function () {
   function enterMap(m) {
     G.sub = m.sub; G.map = O.mapgen.build(m.sub); R.setMap(G.map);
     G.me = { x: m.x, y: m.y, w: T.frames.hurtbox[0], h: T.frames.hurtbox[1], vx: 0, vy: 0, facing: 1, onGround: false, kbTime: 0, dashTime: 0, stunUntil: 0, fallStartY: null };
-    G.inst = G.net.instance(m.sub); G.mirror = m.snap; G.nodes = (m.snap && m.snap.nodes) || []; G.envAt = 0; G.envLocal = null; G.avState = {}; G.avAnim = {}; G.met = {};
+    G.inst = G.net.instance(m.sub); G.mirror = m.snap; G.nodes = (m.snap && m.snap.nodes) || []; G.envAt = 0; G.envLocal = null; G.avState = {}; G.avAnim = {}; G.met = {}; G.begun = []; G.atkAt = G.castEnd = G.cancelOkAt = 0;
     if (!G.inst) { G.padAt = 0; O.apeiron.pads(G.map, null); }
     if (m.clock) G.clock = m.clock;
     if (G.cardSub !== G.map.sub.id) { G.cardSub = G.map.sub.id; areaCard(G.map.sub.name, O.DATA.world.regions.find(function (r) { return r.id === G.map.sub.region; }).name); }
@@ -197,8 +197,27 @@ O.game = (function () {
   }
   function loadSettings() { var s = { partyFx: 100, shake: true }; try { Object.assign(s, JSON.parse(localStorage.getItem('orthea.settings') || '{}')); } catch (e) { /* private mode: defaults */ } return s; }
   function saveSettings() { try { localStorage.setItem('orthea.settings', JSON.stringify(G.settings)); } catch (e) { /* not persisted */ } }
+  // Online, the player's own swing or cast begins at the key press, not a round trip later when the server says so. Its word then only
+  // corrects the length (confirmed); a move it refused never gets that word and simply ends.
+  function begin(e) {
+    if (G.inst || ['기절', '빙결', '수면', '공포'].some(function (k) { return G.pst[k] > G.t; })) return;
+    e.id = G.char.id; e.own = 1; onEvent(e); G.begun.push({ k: e.skill || e.t, at: G.t });
+  }
+  function confirmed(e) {
+    var k = e.skill || e.t, i = G.begun.findIndex(function (b) { return b.k === k; }), at = i < 0 ? 0 : G.begun[i].at, P = G.poses; if (i < 0) return false;
+    G.begun.splice(0, i + 1);
+    if (G.begun.length) return true; // the next one is already under way
+    if (e.t === 'swing') { P.attack = P.attackAt + Math.max(0.2, e.dur); G.atkAt = at + atkHold(e); G.cancelOkAt = G.t + cutAt(e); }
+    else if (P.skill && P.skill.skill === k) { P.skill.cast = e.dur; P.skill.until = P.skill.t0 + e.dur + P.skill.rec; P.cast = P.skill.t0 + Math.max(0.25, e.dur); G.castEnd = G.t + castHold(e); }
+    return true;
+  }
+  // how long the server refuses the next move, as in shared/sim/instance.js: an attack after an attack, a dodge or skill after an attack, anything after a cast
+  function atkHold(e) { return e.dur * ((T.weapons[e.w] || {}).cancelAt ? 0.75 : 0.9); }
+  function cutAt(e) { return Math.max(0.2, e.dur || 0.5) * (0.45 + 0.55 * (e.cf || 0.5)); }
+  function castHold(e) { return e.dur + (SP.get(skillById[e.skill]).recovery || 0) * 0.5; }
   function onEvent(e) {
     var meId = G.char && G.char.id;
+    if (!e.own && e.id === meId && (e.t === 'swing' || e.t === 'cast') && confirmed(e)) return;
     if (O.pfx) O.pfx.event(e);
     switch (e.t) {
       case 'dmg': R.text(e.x + (Math.random() - 0.5) * 0.6, e.y, U.fmt(e.v), e.dot ? '#c080ff' : e.crit ? '#ffd040' : e.by === meId ? '#ffffff' : '#c8c8c8', e.crit ? 13 : 10);
@@ -224,7 +243,7 @@ O.game = (function () {
           var rd = e.just ? 0.3 : e.guard ? T.frames.guard.stun : e.kb ? 0.35 : T.frames.hitstun; G.avAnim[e.id] = { anim: e.just ? 'guard_parry' : e.guard ? 'guard_hit' : e.kb ? 'knockback' : 'hurt', t0: G.t, until: G.t + rd, dur: rd }; }
         break;
       case 'kill': { var km = findMon(e.id); R.kill(e.id); R.burst(e.x, e.y - 0.6, '#ffe0a0', 8, 5); if (km && (km.boss || km.b)) { R.shake(4, 0.35); R.punch(0.05, 0.8, 0.25); R.ink(); G.hitstop = Math.max(G.hitstop, 0.25); } O.audio.play('kill'); break; }
-      case 'combo': R.text(e.x, e.y - 0.6, e.name + '! ' + e.eng.toUpperCase() + ' ' + U.fmt(e.dmg), e.color, 16, 1.6); R.ring(e.x, e.y + 0.4, 4, e.color); G.hitstop = Math.max(G.hitstop, e.hitstop || 0.075); R.shake(3, 0.25); R.punch(0.04, 0.7, 0.15); if (e.by === meId) R.ink(); O.audio.play('combo'); break;
+      case 'combo': R.text(e.x, e.y - 0.6, e.name + '! ' + e.eng.toUpperCase() + ' ' + U.fmt(e.dmg), e.color, 16, 1.6); R.ring(e.x, e.y + 0.4, 4, e.color); R.shake(3, 0.25); R.punch(0.04, 0.7, 0.15); if (e.by === meId) { G.hitstop = Math.max(G.hitstop, e.hitstop || 0.075); R.ink(); } O.audio.play('combo'); break;
       case 'primer': var mon = findMon(e.id); if (mon) R.text(mon.x, mon.y - mon.h - 0.4, e.k, R.PRIMER_COL[e.k] || '#fff', 9, 1); G.primers[e.id] = { k: e.k, t0: G.t, win: e.win || 6 }; break;
       case 'rhythm': if (e.ids.indexOf(meId) >= 0) { G.rhythm = { t0: G.t, period: e.period, until: G.t + e.dur }; UI.toast('고리가 닫히는 순간 콤보를 터뜨리면 공명한다!', 'good'); } break;
       case 'fx':
@@ -253,7 +272,7 @@ O.game = (function () {
       case 'tele': R.tele(e.id, e.dur); if (e.k === 'wipe') UI.toast(e.p === 3 ? '창세 말소! 구르거나 막아라!' : '치명적인 공격이 온다! 구르거나 막아라!', 'bad'); else if (e.k === 'fault') UI.toast('바닥이 공허로 무너진다! 공중 발판으로 올라가라!', 'bad'); else if (e.k === 'gaze') UI.toast('아페이론이 노려본다. 곧 돌진해 온다!', 'bad'); break;
       case 'cast': { // the skill's own motion: cast phases over the sim's cast time, release + recovery after it
         var sc = { skill: e.skill, t0: G.t, cast: e.dur || 0, rec: recOf(e.skill) }; sc.until = G.t + sc.cast + sc.rec;
-        if (e.id === meId) { G.poses.cast = G.t + Math.max(0.25, e.dur || 0.25); G.poses.skill = sc; } else G.avAnim[e.id] = sc;
+        if (e.id === meId) { G.poses.cast = G.t + Math.max(0.25, e.dur || 0.25); G.poses.skill = sc; G.castEnd = G.t + castHold(e) + 0.06; } else G.avAnim[e.id] = sc; // 0.06: the server counts in steps of 50 ms
         R.act(e.id, e.skill, e.dur || 0);
         var ca = e.id === meId ? G.me : avRaw(e.id); // charge-up, magic circle and release effects
         if (ca) O.skillfx.cast({ id: e.id, skill: e.skill, dur: e.dur || 0, weapon: weaponOf(e.id), mine: e.id === meId, al: e.id === meId ? 1 : G.settings.partyFx / 100, x: ca.x, y: ca.y, dir: ca.facing || ca.f || 1 });
@@ -262,7 +281,7 @@ O.game = (function () {
       case 'dodge': if (e.id !== meId) G.avAnim[e.id] = { anim: O.rig.dodgeAnim(famOf(e.id)), t0: G.t, until: G.t + 0.4, dur: 0.4 }; break;
       case 'swing': { // the whole weapon period: windup 25 %, strike 20 %, recovery 55 % (v2.64)
         var sd = Math.max(0.2, e.dur || 0.5);
-        if (e.id === meId) { G.poses.attack = G.t + sd; G.poses.attackAt = G.t; G.atkN = (G.atkN || 0) + 1; G.cancelOkAt = G.t + sd * (0.45 + 0.55 * (e.cf || 0.5)); G.atkCounter = G.riposteHit = G.t < (G.counterUntil || 0); G.counterUntil = 0; }
+        if (e.id === meId) { G.poses.attack = G.t + sd; G.poses.attackAt = G.t; G.atkN = (G.atkN || 0) + 1; G.cancelOkAt = G.t + cutAt(e); G.atkAt = G.t + atkHold(e); G.atkCounter = G.riposteHit = G.t < (G.counterUntil || 0); G.counterUntil = 0; }
         else { var so = G.avState[e.id] || (G.avState[e.id] = { px: 0, py: 0, walkT: 0, deadAt: 0, seed: (U.hash(e.id) % 100) / 37 }), oj = jobOf(e.id); so.n = (so.n || 0) + 1;
           G.avAnim[e.id] = { anim: O.rig.attackAnim(e.w, oj.family, so.n, oj.tier, G.t < (so.counterUntil || 0)), t0: G.t, until: G.t + sd, dur: sd }; so.counterUntil = 0; }
         break;
@@ -277,8 +296,8 @@ O.game = (function () {
     if (!id || !G.me) return;
     var s = skillById[id], fx = SP.get(s);
     if ((G.cds[id] || 0) > G.t) return;
-    var av = myAv();
-    if (av && (av.end < fx.cost.END || av.mp < fx.cost.MP)) { UI.toast(av.end < fx.cost.END ? '지구력이 모자라다.' : 'MP가 모자라다.', 'bad'); return; }
+    var av = myAv() || G.meStats;
+    if (av && (av.end < fx.cost.END * (G.char.sheet.endCostMul || 1) || av.mp < fx.cost.MP * (G.char.sheet.mpCostMul || 1))) { UI.toast(av.end < fx.cost.END ? '지구력이 모자라다.' : 'MP가 모자라다.', 'bad'); return; }
     var startX = G.me.x;
     // client owns movement: dashes / back-steps / blinks move the local body, server checks hits along the path
     if (fx.dash && !fx.projectile) {
@@ -286,6 +305,7 @@ O.game = (function () {
       if (fx.teleport) blink(dir * dist); else { G.me.dashTime = Math.min(0.35, dist / 18); G.me.dashVx = dir * dist / G.me.dashTime; }
     } else if (fx.teleport && !fx.S) blink(G.me.facing * 5);
     G.send({ op: 'act', a: { type: 'skill', id: id, startX: startX } });
+    if (!fx.cost.rage && !fx.cost.ki && !fx.cost.Or && !fx.cost.HPpct) begin({ t: 'cast', skill: id, dur: fx.cast * (G.char.sheet.castMul || 1) }); // those it cannot check here
     G.cds[id] = G.t + fx.cd * 0.98;
   };
   function blink(dx) {
@@ -358,6 +378,7 @@ O.game = (function () {
     G.t += dt;
     var simDt = dt;
     if (G.hitstop > 0) { G.hitstop -= dt; simDt = dt * 0.15; if (G.poses.attack > G.t) { var sw = G.poses.attack - G.poses.attackAt; G.poses.attackAt = Math.min(G.poses.attackAt + dt - simDt, G.t - sw * 0.27); G.poses.attack = G.poses.attackAt + sw; } } // the pose holds with the hit, at contact
+    if (G.begun.length && G.t - G.begun[0].at > 1.5) delete G.cds[G.begun.shift().k]; // the server took no notice: that skill was not spent
     var p = IN.take(), st = IN.state, me = G.me, av = myAv();
     var sheet = G.char.sheet;
     var uiOpen = UI.isOpen();
@@ -367,18 +388,24 @@ O.game = (function () {
       var dead = av ? av.dead : (G.meStats && G.meStats.dead);
       var stunned = me.stunUntil > G.t || (av && (av.status['기절'] || av.status['빙결'] || av.status['수면']));
       if (!dead && !stunned) {
-        if (p.attack) { G.send({ op: 'act', a: { type: 'attack' } }); }
-        // dodge / skills pressed during an attack's recovery fire at its cancel point (v2.64); presses older than 0.4 s drop
+        // what is pressed too early waits for its moment (0.25 s for an attack, 0.4 s for the rest) instead of being refused:
+        // an attack for the end of the last one, dodge / skills for an attack's cancel point (v2.64), a skill for the end of a cast
         var skills = G.char.skillsActive || [];
+        var clk = av ? G.inst.time : G.t, castEnd = (av ? av.castUntil : G.castEnd) || 0; // offline the sim here knows best (it stands still while a hit holds)
+        if (p.attack) G.buf.attack = G.t + 0.25;
+        if (G.buf.attack > G.t && !G.buf.skill && clk >= Math.max((av ? av.atkReadyAt : G.atkAt) || 0, castEnd)) {
+          G.buf.attack = 0; G.send({ op: 'act', a: { type: 'attack' } });
+          begin({ t: 'swing', dur: sheet.hitTime * (1 - Math.min(0.5, sheet.atkSpd || 0)), w: sheet.wtype, cf: (T.weapons[sheet.wtype] || {}).cancelAt });
+        }
         if (p.dodge) G.buf.dodge = G.t + 0.4;
         ['s1', 's2', 's3', 's4', 's5', 's6'].forEach(function (k, i) { if (p[k] && skills[i]) G.buf.skill = { id: skills[i], until: G.t + 0.4 }; });
-        if (G.t >= (G.cancelOkAt || 0)) {
+        if (clk >= ((av ? av.cancelOkAt : G.cancelOkAt) || 0)) {
           if (G.buf.dodge > G.t && G.t >= (G.dodgeCdUntil || 0)) { // the server refuses a dodge inside its cooldown without spending END, so the local dash must wait too (else it is free and endless)
             if ((av ? av.end : G.meStats ? G.meStats.end : 0) >= T.frames.dodge.end * (sheet.endCostMul || 1)) { G.dodgeCdUntil = G.t + T.frames.dodge.cd; me.dashTime = 0.26; me.dashVx = me.facing * T.frames.dodge.dist / 0.26; me.dodgeUntil = G.t + 0.28; if (me.onGround) R.dust(me.x, me.y, 6); }
             G.send({ op: 'act', a: { type: 'dodge' } });
           }
-          if (G.buf.skill && G.buf.skill.until > G.t) G.useSkill(G.buf.skill.id);
-          G.buf.dodge = 0; G.buf.skill = null;
+          G.buf.dodge = 0;
+          if (G.buf.skill && clk >= castEnd) { if (G.buf.skill.until > G.t) G.useSkill(G.buf.skill.id); G.buf.skill = null; }
         }
         if (p.interact) doInteract();
         if (p.potion) G.quickPotion();
@@ -447,6 +474,9 @@ O.game = (function () {
     var meDraw = { x: me.x, y: me.y, vx: me.vx, vy: me.vy, facing: me.facing, name: G.char.name, look: G.char.look, job: G.char.job, fashion: G.char.equip.fashion && G.char.equip.fashion.id,
       weaponId: weaponId, wg: weaponId && G.char.equip.weapon.grade, off: G.char.equip.offhand ? G.char.equip.offhand.wtype : false, oo: G.char.equip.oo && G.char.equip.oo.onlyOne, anim: anim, animT: animT, animDur: animDur, guarding: guarding,
       dashing: (me.dodgeUntil || 0) > G.t || me.dashTime > 0, flash: (me.flashUntil || 0) > G.t, shield: av ? av.shield : 0, dead: isDead };
+    var kit = [weaponId, meDraw.wg, meDraw.off, meDraw.job, meDraw.fashion].concat(G.char.skillsActive || []).join(); // new kit: its poses and skills are made ready before the first blow, one a frame
+    if (kit !== G.kit) { G.kit = kit; G.ahead = [0, 1, 2, 3].map(function (n) { return O.rig.attackAnim(weaponId, fam, n, (O.prog.jobById[G.char.job] || {}).tier); }).concat('run', 'air', 'land', O.rig.dodgeAnim(fam), G.char.skillsActive || [], 'hurt', 'hurt_back', 'walk', 'skid', 'jump_prep', O.rig.guardAnim(weaponId, !!meDraw.off), 'guard_hit', 'climb'); }
+    if (G.ahead.length) R.ready(meDraw, G.ahead.shift());
     // frame state
     var clock = O.time.now();
     G.envList = G.inst ? (G.inst.envList || []) : O.env.active(G.map.sub, clock);
@@ -504,10 +534,11 @@ O.game = (function () {
     else a.anim = O.rig.idleAnim(famOf(a.id, a.job), a.job);
     return a;
   }
+  var third = {}; // the third steps of the unlocks as text, to find an npc's name in
   function markFor(npcId) {
     var ch = G.char; if (!ch) return false;
     var n = npcById[npcId];
-    for (var j in ch.phases) if (ch.phases[j] === 2 && !ch.unlocked[j] && JSON.stringify(O.DATA.unlocks[j].p3).indexOf(n.name) >= 0) return true;
+    for (var j in ch.phases) if (ch.phases[j] === 2 && !ch.unlocked[j] && (third[j] || (third[j] = JSON.stringify(O.DATA.unlocks[j].p3))).indexOf(n.name) >= 0) return true;
     return O.content.SPECIAL_QUESTS.some(function (q) { return q.npc === n.name && ch.flags['qstart:' + q.id] && !ch.quests.done[q.id]; });
   }
   G.saveSettings = saveSettings;

@@ -162,7 +162,7 @@ O.World = (function () {
     delete v.owner; // the owner key is what logs a session in (an account's never leaves the server); the page doesn't use it
     v.sheet = { A: Math.round(st.A), R: Math.round(st.R), maxHP: st.maxHP, maxMP: st.maxMP, maxEND: st.maxEND, crit: st.crit, critDmg: st.critDmg,
       evade: st.evade, acc: st.acc, atkSpd: st.atkSpd, moveSpd: st.moveSpd, airSpd: st.airSpd, fallRes: st.mods.fallRes || 0, wtype: st.wtype, range: st.range, ranged: st.ranged, hitTime: st.hitTime,
-      statusRes: st.statusRes, E: st.E, resist: st.resist, life: st.life, endCostMul: st.endCostMul };
+      statusRes: st.statusRes, E: st.E, resist: st.resist, life: st.life, endCostMul: st.endCostMul, mpCostMul: st.mpCostMul, castMul: (1 + (st.castMod || 0)) * (1 - Math.min(0.5, st.castSpd || 0)) };
     v.skillsActive = O.derive.activeSkills(ch);
     v.offer = O.prog.offers(ch);
     var self = this; v.secretOk = O.mapgen.build(ch.sub).portals.map(function (p) { return !p.secret || O.handlers._secretOk.call(self, ch, p); });

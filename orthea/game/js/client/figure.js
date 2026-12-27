@@ -5,7 +5,7 @@
 // sits behind the chest line and the far one ahead of it; the caller mirrors.
 var O = globalThis.O || (globalThis.O = {});
 
-O.figure = (function () {
+O.figure = O.part('O.figure=', function () {
   var K, L, p, j, B, T, hc, ph, style, SK, HR, CL, PA, BT, MT, LE, TR, SL, D = Math.PI / 180, RM = {};
   var GOLD = '#ffd36b', INK = '#160f12', WHITE = '#f4f7fa', BONE = '#f2cfa8', STEEL = '#8d9bb0', WOOD = '#7d5442';
   function sh(c, a) { return O.sprites.shade(c, a); }
@@ -751,4 +751,4 @@ O.figure = (function () {
   }
   function tooled(w) { return /^(sword|axe|dagger|spear|staff|book)$/.test(w); }
   return { paint: paint, over: over, tooled: tooled };
-})();
+}, 'people');

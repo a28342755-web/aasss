@@ -75,6 +75,7 @@ O.input = (function () {
 O.audio = (function () {
   var ctx = null, on = true;
   function ensure() { if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { on = false; } } return ctx; }
+  function unlock() { if (ensure()) ['sine', 'square', 'triangle', 'sawtooth'].forEach(function (k) { ctx.createOscillator().type = k; }); } // a browser works out the tables of a wave the first time, some 10 ms: at the first click, not at the first blow
   function tone(f, d, type, vol, slide) {
     if (!on || !ensure()) return;
     var t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
@@ -90,5 +91,5 @@ O.audio = (function () {
     ui: function () { tone(660, 0.04, 'triangle', 0.025); }, dodge: function () { tone(500, 0.06, 'triangle', 0.02, 0.5); }, guard: function () { tone(900, 0.05, 'square', 0.03); },
     kill: function () { tone(300, 0.1, 'triangle', 0.04, 0.3); }, rare: function () { [784, 988, 1175].forEach(function (f, i) { setTimeout(function () { tone(f, 0.1, 'triangle', 0.04); }, i * 70); }); }
   };
-  return { play: function (n) { try { SFX[n] && SFX[n](); } catch (e) { /* audio blocked */ } }, setOn: function (v) { on = v; }, isOn: function () { return on; }, unlock: ensure };
+  return { play: function (n) { try { SFX[n] && SFX[n](); } catch (e) { /* audio blocked */ } }, setOn: function (v) { on = v; }, isOn: function () { return on; }, unlock: unlock };
 })();

@@ -43,4 +43,6 @@ status combos), v2.64 (formulas, frame data, aggro, errata). Rule from v2.64: **
   invite{id,from,lv,job,look,fa,n,left}, party{cap,list} (list null: no party any more), who{list} (players online);
   instance evt kinds add primer{win}, rhythm{ids,period,dur}, fx{k:mark|hwatu|power,txt}; ui kind board.
 - Snapshot avatars carry `ws` (worst faction stage) so online clients can offer 포박/중재 on Stage -3/-2 players, and `oo` (the only-one worn).
+- Online the client starts its own swing or cast at the key press (`begin` in client/game.js); the server's `swing`/`cast` events then only correct
+  the length. For that `char.sheet` carries mpCostMul and castMul, and the world takes a basic attack up to 0.1 s early, off the next one.
 - Node loader: orthea/server/load.js (FILES order). Browser loads the same files in index.html.

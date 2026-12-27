@@ -2,7 +2,7 @@
 // Monsters: client/bestiary.js.
 var O = globalThis.O || (globalThis.O = {});
 
-O.sprites = (function () {
+O.sprites = O.part('O.sprites=', function () {
   var cache = {};
   function canvas(w, h) { var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
   function rgb(hex) { var n = parseInt(hex.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
@@ -59,9 +59,9 @@ O.sprites = (function () {
   // scene light on a sprite: the outline pixels facing the key light (upper left) in the scene's light colour, cached per source.
   // dir -1 = the sprite will be drawn mirrored, so its lit edge is taken from the other side and still lands upper left on screen
   var rimCache = new WeakMap();
-  function sceneRim(src, col, dir) {
+  function sceneRim(src, col, dir, few) { // few.n: how many new ones may still be made in this picture; null when there are none left
     var m = rimCache.get(src), k = col + dir; if (!m) rimCache.set(src, m = {});
-    if (m[k]) return m[k];
+    if (m[k] || few.n-- < 1) return m[k];
     var c = canvas(src.width, src.height), x = c.getContext('2d');
     x.drawImage(src, 0, 0); x.globalCompositeOperation = 'destination-out'; x.drawImage(src, dir, 1); // keep pixels whose light-side neighbour is empty
     x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height);
@@ -308,7 +308,9 @@ O.sprites = (function () {
     if (!r && j && j.parent) r = realmOf(j.parent);
     return (realmCache[id] = r);
   }
-  function lookFor(look, family, fashion, weapon, offhand, job, wg) { // wg: the weapon's grade, which picks its shape and metal
+  var worn = {}, wornN = 0;
+  function lookFor(look, family, fashion, weapon, offhand, job, wg) { // wg: the weapon's grade, which picks its shape and metal. The same look is the same object, not to be changed
+    var key = look ? [look.skin, look.hair, look.color, family, fashion, weapon, offhand, job, wg].join() : '|' + [family, fashion, weapon, offhand, job, wg].join(); if (worn[key]) return worn[key];
     var J = jobLook(job), W = FASHION[fashion] && (fashion !== 'fas_novice' || !J) ? wardrobe[fashion] || (wardrobe[fashion] = parseLook(FASHION[fashion])) : null; // the starter clothes give way to the job's own
     var cloth = (W && W.cloth) || (J && J.cloth) || FAM_COLOR[family] || CLOTH[(look && look.color) || 0], F = J || {}, k;
     var o = { skin: SKIN[(look && look.skin) || 0], hair: HAIR[(look && look.hair) || 0], cloth: cloth, weapon: weapon || null, hs: ((look && look.hair) || 0) % 4 };
@@ -320,7 +322,8 @@ O.sprites = (function () {
     if (o.shield && !o.shieldCol) o.shieldCol = shade(cloth, -0.1);
     var A = !W && REGION[realmOf(job)]; // regional accents on top of the job's own colours, never replacing them
     if (A) { if (typeof o.cape === 'string') o.cape = mix(o.cape, A.cape, 0.2); if (A.sash && !o.belt) o.belt = A.sash; if (!o.trim) o.trim = A.trim; if (A.fur && !o.fur) o.fur = A.fur; if (A.scarf && !o.scarf && !o.cape) o.scarf = A.scarf; }
-    return o;
+    if (++wornN > 500) { worn = {}; wornN = 1; }
+    return (worn[key] = o);
   }
   // townspeople: outfits by trade in the same tokens, a few cuts per trade picked by the NPC's id; the first match wins
   var NPC_SPEC = [
@@ -371,14 +374,13 @@ O.sprites = (function () {
     if (npc.race === 'merfolk') { v = TAILS[(h >>> 13) % TAILS.length]; o.tail = v[0]; o.fin = v[1]; if (o.robe) o.cut = 'short'; else if (o.torso === 'coat') o.cut = 'jacket'; }
     return o;
   }
-  var flipCache = {}, flipN = 0;
-  // rig frame for a look/animation, mirrored for left-facing entities
-  function avatarSprite(look, anim, idx, face) {
-    var c = O.rig.frame(look, anim, idx);
-    if (face > 0) return c;
-    var k = anim + idx + '|' + JSON.stringify(look);
-    if (!flipCache[k]) { if (++flipN > 1200) { flipCache = {}; flipN = 1; } flipCache[k] = flip(c); }
-    return flipCache[k];
+  var flips = new WeakMap();
+  // rig frame for a look/animation, mirrored for left-facing entities; soon: see O.rig.frame
+  function avatarSprite(look, anim, idx, face, soon) {
+    var c = O.rig.frame(look, anim, idx, soon), m;
+    if (face > 0 || !c) return c;
+    m = flips.get(c); if (!m) flips.set(c, m = flip(c));
+    return m;
   }
 
   // the colour of the ground of each theme: footstep dust is mixed from it (pixelfx/pfx.js)
@@ -442,4 +444,4 @@ O.sprites = (function () {
   return { iconV: function () { return art.v; }, PEOPLE: { skin: SKIN, hair: HAIR }, PX: PX, SC: SC, sctx: sctx, lookFor: lookFor, jobLook: jobLook, npcLook: npcLook, avatarSprite: avatarSprite, silhouette: silhouette, sceneRim: sceneRim, realmOf: realmOf, snap: snap, itemIcon: itemIcon,
     glow: glow, vignette: vignette, portal: portal, rgba: rgba,
     THEME: THEME, shade: shade, FAM_COLOR: FAM_COLOR, canvas: canvas, outline: outline, rgb: rgb, hex: hex, near: near };
-})();
+}, 'people');
