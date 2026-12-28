@@ -17,9 +17,9 @@ O.civic = (function () {
   var ELECTION_MS = 20 * 60000, TERM_MS = 7 * 86400000;
 
   function chars(world) { return world.state.chars; }
-  function worstStage(ch) { var w = 0, f = O.rep.ensure(ch).fac; for (var k in f) w = Math.min(w, O.rep.stageOf(f[k])); return w; }
+  function worstStage(ch) { return ch.jail && ch.jail.out ? -3 : O.rep.stageOf(O.rep.guilt(ch)); } // with those who keep the law; whoever runs from a prison is wanted
   function near(a, b, r) { return a && b && Math.abs(a.x - b.x) <= r && Math.abs(a.y - b.y) <= r + 1; }
-  function bountyShare(ch) { return ch.job === 'constable' ? 1.5 : ch.job === 'bounty_hunter' ? 1.3 : 1; } // 포상금 / 생포 전문가
+  function bountyShare(ch) { return ch.job === 'constable' ? 1.5 : ch.job === 'bounty_hunter' || ch.job === 'manhunter' ? 1.3 : 1; } // 포상금 / 생포 전문가
 
   // ---------------- wanted outlaws ----------------
   function spawnWanted(world, inst) {
@@ -57,25 +57,28 @@ O.civic = (function () {
       if (FORESTER) world.repChange(ch, { npc: FORESTER.id }, 100, '밀렵꾼 처단');
       world.toast(ch.id, m.name + ' 처단. 숲이 안도한다.', 'good'); world.checkDiscovery(ch);
     }
-    if (!m.wanted || !ch) return;
-    var pay = Math.round(m.wanted.bounty * bountyShare(ch));
+    if (m.wanted && ch) captured(world, ch, m.name, m.wanted.bounty, inst.sub.region);
+  }
+  function captured(world, ch, name, bounty, reg) { // one of the wanted is off the streets
+    var pay = Math.round(bounty * bountyShare(ch));
     ch.or += pay;
     world.addCounter(ch, 'arrest', 1);
-    var reg = inst.sub.region;
     world.state.security[reg] = Math.min(100, (world.state.security[reg] || 50) + 5); // 마을 치안 → 물가 안정
     if (CAPTAIN) world.repChange(ch, { npc: CAPTAIN.id }, 250, '현상수배범 검거');
     world.repChange(ch, { fac: regById[reg].faction }, 60, '치안 기여');
-    world.toast(ch.id, m.name + ' 검거! 현상금 ' + pay + ' 오르', 'rare');
-    world.log(ch, m.name + '을(를) 검거하고 현상금 ' + pay + ' 오르를 받았다.');
-    world.checkDiscovery(ch);
+    world.toast(ch.id, name + ' 검거! 현상금 ' + pay + ' 오르', 'rare');
+    world.log(ch, name + '을(를) 검거하고 현상금 ' + pay + ' 오르를 받았다.');
+    world.checkDiscovery(ch); world.pushChar(ch);
   }
-  // online: take a Stage -3 player in (3 s to break free)
+  // online: take a Stage -3 player in, once they are nearly down (3 s to break free). What follows is in server/prison.js
   function arrest(world, ch, targetId) {
     var t = chars(world)[targetId], inst = world.instances[ch.sub];
     if (!t || t === ch || t.sub !== ch.sub || !inst) return;
     var a = inst.avatars[ch.id], b = inst.avatars[t.id]; if (!a || !b || a.dead) return;
     if (!near(a, b, 2.5)) return world.toast(ch.id, '포박하기엔 너무 멀다.', 'bad');
     if (worstStage(t) > -3 || b.mimic) return world.toast(ch.id, t.name + '은(는) 현상수배범이 아니다.', 'bad');
+    if (b.taken) return;
+    if (b.hp > b.st.maxHP * O.DATA.T.prison.subdued) return world.toast(ch.id, t.name + '은(는) 아직 힘이 남았다. 체력이 10% 아래로 떨어져야 묶을 수 있다.', 'bad');
     world.pendingArrests = world.pendingArrests || [];
     if (world.pendingArrests.some(function (p) { return p.target === t.id; })) return;
     world.pendingArrests.push({ by: ch.id, target: t.id, at: Date.now() + 3000 });
@@ -88,15 +91,7 @@ O.civic = (function () {
       var c = chars(world)[p.by], t = chars(world)[p.target]; if (!c || !t) return false;
       var inst = world.instances[c.sub], a = inst && inst.avatars[c.id], b = inst && inst.avatars[t.id];
       if (t.sub !== c.sub || !near(a, b, 4)) { world.toast(c.id, t.name + '이(가) 포박을 벗어났다.', 'bad'); world.toast(t.id, '포박을 뿌리쳤다!', 'good'); return false; }
-      var fine = Math.min(t.or, 500 + 10 * t.level), pay = Math.round(fine * bountyShare(c));
-      t.or -= fine; c.or += pay;
-      world.addCounter(c, 'arrest', 1);
-      if (CAPTAIN) world.repChange(c, { npc: CAPTAIN.id }, 250, '현상수배범 검거');
-      var f = O.rep.ensure(t).fac; for (var k in f) if (O.rep.stageOf(f[k]) <= -3) f[k] = Math.max(f[k], -5000); // 형을 치르고 Stage -3 → -2 경계로
-      world.toast(c.id, t.name + ' 검거! 포상금 ' + pay + ' 오르', 'rare');
-      world.toast(t.id, '검거되었다. 벌금 ' + fine + ' 오르를 내고 구금소에서 풀려났다.', 'bad');
-      world.changeMap(t, t.respawnSub || 'r1_2');
-      world.pushChar(c); world.pushChar(t); world.checkDiscovery(c);
+      if (!b.dead) O.prison.capture(world, inst, b, c.id);
       return false;
     });
   }
@@ -181,7 +176,8 @@ O.civic = (function () {
     if (!t || t === ch || t.sub !== ch.sub || !inst) return;
     if (!near(inst.avatars[ch.id], inst.avatars[t.id], 3)) return world.toast(ch.id, '대화하기엔 너무 멀다.', 'bad');
     if ((ch.stats.WIL || 0) < 20) return world.toast(ch.id, '중재하려면 정신력이 20은 되어야 한다.', 'bad');
-    if (worstStage(t) > -2) return world.toast(ch.id, t.name + '은(는) 속죄가 필요한 상태가 아니다.', 'bad');
+    var brand = ch.job === 'counselor' && O.prison.branded(t);
+    if (worstStage(t) > -2 && !brand) return world.toast(ch.id, t.name + '은(는) 속죄가 필요한 상태가 아니다.', 'bad');
     ch.mediated = ch.mediated || {};
     if (ch.mediated[t.id] > Date.now() - 86400000) return world.toast(ch.id, '오늘은 이미 ' + t.name + '의 속죄를 중재했다.', 'bad');
     ch.mediated[t.id] = Date.now();
@@ -191,6 +187,7 @@ O.civic = (function () {
     world.addCounter(ch, 'mediate', 1);
     world.toast(ch.id, t.name + '의 속죄를 중재했다. (+' + fee + ' 오르)', 'good');
     world.toast(t.id, ch.name + '의 중재로 적대 평판이 누그러졌다. (+' + boost + ')', 'good');
+    if (brand) { t.brand -= (t.brand - Date.now()) / 2; world.toast(t.id, '카운슬러의 상담으로 전과자 낙인이 남을 시간이 절반으로 줄었다.', 'good'); }
     world.pushChar(ch); world.pushChar(t); world.checkDiscovery(ch);
   }
 
@@ -201,7 +198,7 @@ O.civic = (function () {
     var canRun = O.prog.evalCond(ch, ['jobProf', ['administrator', 'constable'], 50], { clock: world.clock }) && townStage >= 3 && !e;
     return { region: regById[reg].name, canRun: canRun, townStage: townStage,
       election: e ? { name: e.name, endsIn: Math.max(0, e.end - Date.now()), votes: Object.keys(e.votes).length, mine: e.cand === ch.id, voted: !!e.votes[ch.id] } : null,
-      mayor: mayor && mayor.until > Date.now() ? mayor.name : null,
+      mayor: mayor && mayor.until > Date.now() ? mayor.name : null, prison: O.prison.bylaw(world, ch),
       festival: !!(world.state.festivals && world.state.festivals[reg] && world.state.festivals[reg].until > Date.now()),
       canFestival: !!(mayor && mayor.id === ch.id && mayor.until > Date.now() && !(world.state.festivals && world.state.festivals[reg] && world.state.festivals[reg].until > Date.now())) };
   }
@@ -221,6 +218,7 @@ O.civic = (function () {
       world.addCounter(ch, 'festival', 1); world.addCounter(ch, 'popularity', 5);
       world.broadcast({ t: 'msg', text: '[' + regById[reg].name + '] ' + ch.name + ' 시장이 지역 축제를 열었다! 한 시간 동안 물건값이 싸진다.' + (world.clock.season === 'autumn' ? ' 가을 축제라 더 많이 깎아 준다!' : ''), kind: 'rare' });
     }
+    if (m.do === 'prison') O.prison.ordain(world, ch, m);
     world.send(ch.id, { t: 'ui', kind: 'board', data: boardInfo(world, ch) });
   }
   function resolveElections(world, now) {
@@ -266,6 +264,6 @@ O.civic = (function () {
     // outlaws keep turning up in occupied fields (≈ one per 10 min per field)
     for (var id in world.instances) { var inst = world.instances[id]; if (inst.sub.kind === 'field' && Object.keys(inst.avatars).length && Math.random() < 1 / 600) spawnWanted(world, inst); }
   }
-  return { broker: function () { return BROKER; }, onKill: onKill, onBeastKill: onBeastKill, spawnPoacher: spawnPoacher, arrest: arrest, mediate: mediate, mediateNpc: mediateNpc, startEscort: startEscort, escortFailed: escortFailed, onEnter: onEnter,
+  return { broker: function () { return BROKER; }, captured: captured, onKill: onKill, onBeastKill: onBeastKill, spawnPoacher: spawnPoacher, arrest: arrest, mediate: mediate, mediateNpc: mediateNpc, startEscort: startEscort, escortFailed: escortFailed, onEnter: onEnter,
     election: election, boardInfo: boardInfo, onInstance: onInstance, tick: tick, spawnWanted: spawnWanted, worstStage: worstStage };
 })();

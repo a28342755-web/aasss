@@ -156,6 +156,9 @@ const ID = { // [icon, slots, extra]
   oo_iris_brush: ['large-paint-brush', { A: M.pink, B: M.wood, C: M.gold }], oo_metatron_quill: ['quill', { A: M.cloth, B: M.gold }], oo_seraphim_baton: ['winged-scepter', { A: M.gold, B: M.cloth, C: M.sky }],
   oo_siren_conch: ['spiral-shell', { A: M.rose, B: M.pink }], oo_morpheus_net: ['dream-catcher', { A: M.pink, B: M.sky }], oo_abyss_gauge: ['speedometer', { A: M.bronze, B: M.teal }],
   oo_atlantis_key: ['skeleton-key', { A: M.gold, B: M.teal }],
+  jail_token: ['token', { A: M.bronze, B: M.iron }], jail_spike: ['stiletto', { A: M.bronze, B: M.iron }], jail_shard: ['war-pick', { A: M.wood, B: M.stone, C: M.steel }], jail_food: ['sliced-bread', { A: M.amber, B: M.straw }],
+  jail_plan: ['calendar', { A: M.paper, B: M.blue }], jail_key: ['house-keys', { A: M.gold, B: M.steel }], jail_cloak: ['cloak', { A: M.dark, B: M.purple }],
+  jail_smoke: ['smoke-bomb', { A: M.cloth, B: M.dark, C: M.stone }], haul_crate: ['cargo-crate', { A: M.crimson, B: M.steel, C: M.gold }],
 };
 
 function recipe(id, def, mons) {

@@ -57,6 +57,7 @@ O.World = (function () {
       var ch = s.charId && this.state.chars[s.charId];
       if (!ch) return;
       var op = String(msg.op), h = op.charAt(0) !== '_' && Object.prototype.hasOwnProperty.call(O.handlers, op) ? O.handlers[op] : null; // '_' helpers are internal (a client naming _reward would finish a quest)
+      var no = h && O.prison.allows(this, ch, op); if (no !== undefined && h) { if (no) s.send({ t: 'msg', text: no, kind: 'bad' }); return; }
       if (h) h.call(this, ch, msg, s);
     } catch (e) {
       if (typeof console !== 'undefined') console.error('handler error', msg.op, e);
@@ -100,7 +101,7 @@ O.World = (function () {
     this.leaveMap(ch.id);
     if (s) s.charId = null;
     if (ch.party) O.party.leave(this, ch);
-    [ch.equip.oo].concat(ch.inv).forEach(function (it) { if (it && it.onlyOne) O.worldEvents.releaseOnlyOne(self, it.onlyOne); });
+    [ch.equip.oo].concat(ch.inv, ch.impound ? ch.impound.vault : []).forEach(function (it) { if (it && it.onlyOne) O.worldEvents.releaseOnlyOne(self, it.onlyOne); });
     delete this.state.chars[ch.id];
     this.save();
   };
@@ -118,10 +119,10 @@ O.World = (function () {
     n = n || 1;
     if (d.stack) {
       var g = inst && inst.grade || d.grade || 0;
-      var slot = ch.inv.find(function (it) { return it.id === id && (it.grade || 0) === g && !!it.recycled === !!(inst && inst.recycled); });
+      var slot = ch.inv.find(function (it) { return it.id === id && (it.grade || 0) === g && C.alike(it, inst); });
       if (slot) { slot.n += n; return true; }
       if (ch.inv.length >= ch.invMax) return false;
-      var it = { id: id, n: n, grade: g }; if (inst && inst.recycled) it.recycled = 1;
+      var it = { id: id, n: n, grade: g }; C.TAGS.forEach(function (k) { if (inst && inst[k]) it[k] = 1; });
       ch.inv.push(it); return true;
     }
     for (var i = 0; i < n; i++) {
@@ -224,13 +225,14 @@ O.World = (function () {
     av.x = ch.x; av.y = ch.y; av.facing = 1; av.dead = false;
     O.sim.addAvatar(inst, av);
     var veil = ((ch.mimicUntil || 0) - Date.now()) / 1000; if (veil > 0) av.mimic = av.stealthUntil = inst.time + veil; // 완벽 의태 holds from one place to the next
-    (ch.companions || []).forEach(function (cp) { O.companions.place(this, inst, ch, cp); }, this);
     var sub = subById[subId];
+    if (sub.kind !== 'prison') (ch.companions || []).forEach(function (cp) { O.companions.place(this, inst, ch, cp); }, this);
     for (var rq in ch.npcReq) { var q = ch.npcReq[rq]; if (q.accepted && q.obj.visit === subId && !q.visited) { q.visited = true; this.toast(ch.id, '정찰 완료: ' + sub.name + '. 의뢰인에게 알리자.', 'good'); } }
-    if (firstVisit) { this.addCounter(ch, 'pioneer', 1); this.lifeAction(ch, { base: 200, grade: Math.max(1, sub.grade || 1), sub: sub, prof: null }); this.log(ch, '새 지역 발견: ' + sub.name); }
+    if (firstVisit && sub.kind !== 'prison') { this.addCounter(ch, 'pioneer', 1); this.lifeAction(ch, { base: 200, grade: Math.max(1, sub.grade || 1), sub: sub, prof: null }); this.log(ch, '새 지역 발견: ' + sub.name); }
     if (sub.kind === 'safe') { ch.respawnSub = subId; if (ch.flags.space_collapse && !ch.flags.glitch_return) { ch.flags.glitch_return = 1; this.toast(ch.id, '공간 붕괴에서 살아 돌아왔다…', 'rare'); } }
     O.worldEvents.onEnter(this, ch, sub);
     O.civic.onEnter(this, ch, sub);
+    O.prison.onEnter(this, ch, sub); if (this.avatarOf(ch) !== av) return; // sent on at once
     this.send(ch.id, { t: 'map', sub: subId, x: av.x, y: av.y, snap: this.snapshot(inst, true), clock: this.clock });
     this.checkDiscovery(ch);
     this.pushChar(ch);
@@ -253,22 +255,22 @@ O.World = (function () {
 
   // snapshot of an instance for the client (online). Offline clients read the instance directly.
   P.snapshot = function (inst, full) {
-    var mons = inst.monsters.map(function (m) {
+    var mons = inst.monsters.filter(function (m) { return !m.quarry; }).map(function (m) {
       return { id: m.id, sp: m.species, n: m.name, g: m.grade, b: m.boss, x: +m.x.toFixed(2), y: +m.y.toFixed(2), w: m.w, h: m.h, f: m.facing, hp: Math.round(m.hp),
-        mh: m.maxHp, d: m.dead, wu: m.windup ? m.windup.kind : 0, pr: Object.keys(m.primer), st: Object.keys(m.status), eco: m.eco, ng: m.night };
+        mh: m.maxHp, d: m.dead, wu: m.windup ? m.windup.kind : 0, pr: Object.keys(m.primer), st: Object.keys(m.status), eco: m.eco, ng: m.night, wd: m.warder, hu: m.warder && m.hunt ? 1 : undefined, aw: m.away > inst.time ? 1 : undefined };
     });
     var avs = [];
     for (var id in inst.avatars) { var a = inst.avatars[id]; avs.push({ id: a.id, n: a.mimic ? '' : a.name, gd: a.guard, mi: a.mimic ? 1 : undefined, x: a.x, y: a.y, f: a.facing, hp: a.hp, mh: a.st.maxHP, look: a.look, job: a.job, fa: a.fashion, w: a.weaponId, wg: a.weaponGrade || undefined, oo: a.oo, d: a.dead, cp: !!a.companion, tl: a.title, ws: a.companion || a.mimic || !this.state.chars[a.id] ? 0 : O.civic.worstStage(this.state.chars[a.id]) }); }
     return { mons: mons, avs: avs, drops: inst.drops.map(function (d) { return { id: d.id, x: d.x, y: d.y, item: d.item, or: d.or }; }),
       proj: inst.projectiles.map(function (p) { return { x: p.x, y: p.y, vx: p.vx, vy: p.vy, tm: p.team, sk: p.hit && p.hit.skill, mg: p.hit && p.hit.text === '마력탄' ? 1 : undefined, sp: p.sp || undefined, big: p.big || undefined, ow: p.sp && p.traveled < 3 ? p.owner : undefined, tr: p.sp ? +p.traveled.toFixed(1) : undefined }; }), // sk, mg, sp ... tr: how the client draws it
       sums: inst.summons.map(function (s) { return { id: s.id, x: s.x, y: s.y, k: s.kind, n: s.name, o: s.owner }; }),
-      zones: inst.zones.map(function (z) { return { x: z.x, y: z.y, r: z.r, el: z.el, sk: z.hit && z.hit.skill }; }), nodes: full ? O.worldEvents.nodeState(this, inst) : undefined, vo: O.apeiron.view(inst) };
+      zones: inst.zones.map(function (z) { return { x: z.x, y: z.y, r: z.r, el: z.el, sk: z.hit && z.hit.skill }; }), nodes: full ? O.worldEvents.nodeState(this, inst) : undefined, vo: O.apeiron.view(inst), ja: O.breakout.view(inst) };
   };
 
   // ---------- progression glue ----------
   P.addCounter = function (ch, key, n) { ch.counters[key] = (ch.counters[key] || 0) + (n || 1); };
   P.addExp = function (ch, amount, why, exact, part) { // exact: no life-skill EXP bonus (admin gifts give what was typed); part: percent of a party's kill
-    if (amount <= 0) return;
+    if (amount <= 0 || !exact && O.prog.walled(ch)) return;
     if (!exact) amount = Math.round(amount * (1 + (O.derive.sheet(ch).life.exp || 0) / 100));
     var ups = O.prog.addExp(ch, amount);
     this.send(ch.id, { t: 'exp', v: amount, why: why, part: part });
@@ -360,7 +362,7 @@ O.World = (function () {
         if (inst.snapTimer >= 0.08) {
           inst.snapTimer = 0;
           var snap = this.snapshot(inst, false);
-          for (var pid in inst.avatars) { var pa = inst.avatars[pid]; if (!pa.companion) this.send(pid, { t: 'snap', snap: snap, me: { hp: pa.hp, mp: pa.mp, end: pa.end, shield: pa.shield, dead: pa.dead, rs: pa.rs, ms: O.sim.haste(pa, inst.time) || undefined, mi: pa.mimic ? 1 : undefined } }); }
+          for (var pid in inst.avatars) { var pa = inst.avatars[pid]; if (!pa.companion) this.send(pid, { t: 'snap', snap: snap, me: { hp: pa.hp, mp: pa.mp, end: pa.end, shield: pa.shield, dead: pa.dead, rs: pa.rs, ms: O.sim.haste(pa, inst.time) || undefined, mi: pa.mimic ? 1 : undefined, jl: O.breakout.mine(this.state.chars[pid], pa, inst) } }); }
         }
       }
       O.worldEvents.instanceTick(this, inst, dt);
@@ -368,6 +370,7 @@ O.World = (function () {
     O.worldEvents.tick(this, dt);
     O.civic.tick(this, dt);
     O.party.tick(this, dt);
+    O.prison.tick(this, dt);
     // push dirty character views (throttled)
     this.pushTimer = (this.pushTimer || 0) + dt;
     if (this.pushTimer > 0.25) {

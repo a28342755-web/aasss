@@ -171,8 +171,9 @@ O.game = (function () {
       case 'cast': G.cds[m.id] = G.t + (m.cd || 0); break;
       case 'craftres': G.poses.skill = { work: 'hammer', t0: G.t, cast: 0.15, rec: 0.75, until: G.t + 0.9 }; O.audio.play(m.res === 'great' ? 'rare' : m.res === 'fail' ? 'hurt' : 'coin'); if (document.getElementById('modal').className.indexOf('open') >= 0) setTimeout(function () { UI.service({ kind: 'craft', station: G.atStation('forge') ? 'forge' : 'workbench' }); }, 60); break;
       case 'tp': if (G.me) { G.me.x = m.x; G.me.y = m.y; G.me.vx = G.me.vy = 0; } break;
-      case 'power': if (m.p === 'sky') { G.flyUntil = G.t + m.dur; G.softUntil = G.flyUntil + 1; } if (m.p === 'lift' && G.me) { G.liftUntil = G.t + m.dur; G.softUntil = G.liftUntil + 0.6; if (G.me.onGround) { G.me.vy = -O.physics.JUMP_V * 0.6; G.me.onGround = false; } } if (m.p === 'updraft' && G.me) { G.me.vy = -15; G.me.onGround = false; G.flyUntil = G.t + 1.2; } break;
-      case 'reveal': G.reveal = m.list; setTimeout(function () { G.reveal = null; }, 15000); break;
+      case 'power': if (m.p === 'sky') { G.flyUntil = G.t + m.dur; G.softUntil = G.flyUntil + 1; } if (m.p === 'lift' && G.me) { G.liftUntil = G.t + m.dur; G.softUntil = G.liftUntil + 0.6; if (G.me.onGround) { G.me.vy = -O.physics.JUMP_V * 0.6; G.me.onGround = false; } } if (m.p === 'updraft' && G.me) { G.me.vy = -15; G.me.onGround = false; G.flyUntil = G.t + 1.2; } if (m.p === 'ghost') G.ghostUntil = G.t + m.sec; break;
+      case 'reveal': G.reveal = m.list; if (m.pipes) G.pipesUntil = G.t + m.pipes; setTimeout(function () { G.reveal = null; }, 15000); break;
+      case 'toil': G.poses.skill = { work: m.k === 'dig' ? 'dig' : O.DATA.prisons[G.sub].toil, t0: G.t, cast: 0.2, rec: 0.6, until: G.t + 0.8 }; O.audio.play('chip'); break;
       case 'invite': UI.ask(m); break;
       case 'party': G.party = m.list && m; G.mates = {}; (m.list || []).forEach(function (p) { G.mates[p.id] = 1; }); UI.refresh(); break;
       case 'who': G.who = m.list; UI.refresh(); break;
@@ -183,7 +184,8 @@ O.game = (function () {
     G.sub = m.sub; G.map = O.mapgen.build(m.sub); R.setMap(G.map);
     G.me = { x: m.x, y: m.y, w: T.frames.hurtbox[0], h: T.frames.hurtbox[1], vx: 0, vy: 0, facing: 1, onGround: false, kbTime: 0, dashTime: 0, stunUntil: 0, fallStartY: null };
     G.inst = G.net.instance(m.sub); G.mirror = m.snap; G.nodes = (m.snap && m.snap.nodes) || []; G.envAt = 0; G.envLocal = null; G.avState = {}; G.avAnim = {}; G.met = {}; G.begun = []; G.atkAt = G.castEnd = G.cancelOkAt = 0;
-    if (!G.inst) { G.padAt = 0; O.apeiron.pads(G.map, null); }
+    if (!G.inst) { G.padAt = 0; O.apeiron.pads(G.map, null); if (G.map.jail) O.gaol.doors(G.map, m.snap && m.snap.ja && m.snap.ja.o); }
+    G.ja = G.jl = null; G.ghostUntil = G.pipesUntil = 0; G.doorsAt = '';
     if (m.clock) G.clock = m.clock;
     if (G.cardSub !== G.map.sub.id) { G.cardSub = G.map.sub.id; areaCard(G.map.sub.name, O.DATA.world.regions.find(function (r) { return r.id === G.map.sub.region; }).name); }
   }
@@ -261,6 +263,7 @@ O.game = (function () {
         else if (e.k === 'miss') R.text(e.x, e.y, 'MISS', '#e0e0e0', 9);
         else if (e.k === 'dodge') { if (e.id === meId) { R.text(e.x, e.y, '회피!', '#ffffff', 10); O.audio.play('dodge'); } }
         else if (e.k === 'groggy') { R.text(e.x, e.y, 'GROGGY!', '#ffb030', 13, 1.4); R.ink(); }
+        else if (e.k === 'whistle') { R.ring(e.x, e.y, 5, '#ffe9a0'); O.audio.play('whistle'); }
         else if (e.k === 'splat') { R.text(e.x, e.y, '벽 충돌!', '#ffd0a0', 11); R.burst(e.x, e.y, '#e0c0a0', 10, 4); }
         else if (e.k === 'power') { R.ring(e.x, e.y, 10, '#ffe080'); R.ring(e.x, e.y, 6, '#ffffff'); }
         else if (e.k === 'vphase') { R.ring(e.x, e.y, 14, '#d644e2'); R.shake(4, 0.5); R.punch(0.04, 0.8, 0.2); if (e.n) { areaCard(UI.PHASE[e.n][0], UI.PHASE[e.n][1]); O.audio.play('kill'); } }
@@ -299,7 +302,7 @@ O.game = (function () {
     if ((G.cds[id] || 0) > G.t) return;
     var av = myAv() || G.meStats;
     if (av && (av.end < fx.cost.END * (G.char.sheet.endCostMul || 1) || av.mp < fx.cost.MP * (G.char.sheet.mpCostMul || 1))) { UI.toast(av.end < fx.cost.END ? '지구력이 모자라다.' : 'MP가 모자라다.', 'bad'); return; }
-    var startX = G.me.x;
+    var startX = G.me.x, why = O.breakout.barred(G.char, G.map.sub, s); if (why) return UI.toast(why, 'bad');
     // client owns movement: dashes / back-steps / blinks move the local body, server checks hits along the path
     if (fx.dash && !fx.projectile) {
       var dir = fx.back ? -G.me.facing : G.me.facing, dist = Math.min(12, fx.dash);
@@ -320,12 +323,13 @@ O.game = (function () {
     if (idx < 0) return UI.toast('회복 포션이 없다.', 'bad');
     G.send({ op: 'use', idx: idx });
   };
+  function around() { return G.map.jail ? O.gaolfx.nodes(G.nodes || [], G.ja, G.pipesUntil > G.t) : G.nodes || []; } // what there is to use and to see here
   function interact() {
     var me = G.me, best = null, bd = 2.6;
     G.map.portals.forEach(function (p, i) { if (p.secret && !(G.char.secretOk || [])[i]) return; var d = Math.abs(p.x - me.x) + Math.abs(p.y - me.y) * 0.5; if (d < bd) { bd = d; best = { k: 'portal', i: i }; } });
     G.map.npcs.forEach(function (n) { var d = Math.abs(n.x - me.x) + Math.abs(n.y - me.y) * 0.5; if (d < bd) { bd = d; best = { k: 'npc', id: n.id }; } });
     G.map.stations.forEach(function (s) { var d = Math.abs(s.x - me.x) + Math.abs(s.y - me.y) * 0.5; if (d < bd) { bd = d; best = { k: 'station', id: s.type }; } });
-    (G.nodes || []).forEach(function (n) { var d = Math.abs(n.x - me.x) + Math.abs(n.y - me.y) * 0.5; if (d < bd) { bd = d; best = { k: n.type === 'corpse' ? 'corpse' : 'node', id: n.id }; } });
+    around().forEach(function (n) { var d = Math.abs(n.x - me.x) + Math.abs(n.y - me.y) * 0.5; if (d < bd) { bd = d; best = { k: n.type === 'corpse' ? 'corpse' : 'node', id: n.id }; } });
     // online: wanted (Stage -3) players can be arrested, Stage -2 players offered mediation
     if (!G.offline && G.mirror) G.mirror.avs.forEach(function (a) {
       if (a.id === G.char.id || a.cp || !(a.ws <= -2)) return;
@@ -347,7 +351,7 @@ O.game = (function () {
     var b = interact(); if (!b) return;
     if (b.k === 'portal') G.send({ op: 'portal', idx: b.i });
     else if (b.k === 'player') G.send({ op: b.op, target: b.id });
-    else { G.send({ op: 'interact', kind: b.k, id: b.id }); var nd = b.k === 'node' && (G.nodes || []).find(function (n) { return n.id === b.id; }); if (nd) G.poses.skill = { work: O.motion.forNode(nd.type), t0: G.t, cast: 0.2, rec: 0.6, until: G.t + 0.8 }; }
+    else { G.send({ op: 'interact', kind: b.k, id: b.id }); var nd = b.k === 'node' && (G.nodes || []).find(function (n) { return n.id === b.id; }); if (nd && nd.type !== 'gaolwork') G.poses.skill = { work: O.motion.forNode(nd.type), t0: G.t, cast: 0.2, rec: 0.6, until: G.t + 0.8 }; }
   }
   G.canDetonate = function (s) {
     var list = G.inst ? G.inst.monsters : (G.mirror ? G.mirror.mons : []);
@@ -426,20 +430,22 @@ O.game = (function () {
     var env = av && av.envFx ? av.envFx : G.envLocal;
     // storm gusts (XIV 강풍 L1 2 m / L2 3 m) shove the player every few seconds
     if (env && env.gust > 0 && G.t > G.gustAt && !me.onLadder) { G.gustAt = G.t + 4 + Math.random() * 3; O.physics.knock(me, Math.sin(G.t * 0.37) > 0 ? 1 : -1, env.gust, 0.4); R.text(me.x, me.y - 2.2, '강풍!', '#c0e0ff', 9); }
-    var casting = (G.poses.cast || 0) > G.t;
+    var casting = (G.poses.cast || 0) > G.t, bound = (G.pst['속박'] || 0) > G.t || G.map.jail && (G.pst['기절'] || 0) > G.t, still = uiOpen || bound; // bound: hand and foot
     if (p.jump) G.buf.jump = G.t + 0.1; // a jump pressed just before touching down still counts
-    var input = { left: st.left && !uiOpen, right: st.right && !uiOpen, up: st.up && !uiOpen, down: st.down && !uiOpen, jump: (G.buf.jump || 0) > G.t && !uiOpen, jumpHeld: st.jumpHeld,
-      move: (sheet.moveSpd || 1) * (1 + (av ? O.sim.haste(av, G.inst.time) : G.meStats && G.meStats.ms || 0)) * (1 + (env ? env.move : 0)) * (me.onGround ? 1 : 1 + (sheet.airSpd || 0)), jumpMul: (1 + (env ? env.jump : 0) + (G.rtJump || 0)) * (G.liftUntil > G.t ? 1.2247 : 1), lock: me.stunUntil > G.t || casting || (av && av.dead), fly: G.flyUntil > G.t };
-    if (input.fly) input.move *= 2;
+    var input = { left: st.left && !still, right: st.right && !still, up: st.up && !still, down: st.down && !still, jump: (G.buf.jump || 0) > G.t && !still, jumpHeld: st.jumpHeld && !bound,
+      move: (sheet.moveSpd || 1) * (1 + (av ? O.sim.haste(av, G.inst.time) : G.meStats && G.meStats.ms || 0)) * (1 + (env ? env.move : 0)) * (me.onGround ? 1 : 1 + (sheet.airSpd || 0)), jumpMul: (1 + (env ? env.jump : 0) + (G.rtJump || 0)) * (G.liftUntil > G.t ? 1.2247 : 1), lock: me.stunUntil > G.t || casting || bound || (av && av.dead), fly: G.flyUntil > G.t };
+    if (input.fly) input.move *= 2; if (G.jl && G.jl.slow) input.move *= 1 + T.env.pressure.L2.move; // the shackle of the deep-sea prison
     if (p.jump && me.onGround && !input.lock) { O.audio.play('jump'); R.dust(me.x, me.y, 4); }
-    var ev = O.physics.step(me, G.map, simDt, input, G.t);
+    var laid = G.map.extra, inDoor = G.map.jail && O.gaol.within(G.map, me); // 충돌 판정 해제: closed doors let this one body through, the outer wall does not. Whoever stands in a door that shuts steps out of it either way
+    if (inDoor || G.ghostUntil > G.t) O.gaol.doors(G.map, Object.keys(G.map.jail.doors).filter(function (n) { return n !== 'breach' || n === inDoor || O.gaolfx.isOpen(G.ja, n); }));
+    var ev = O.physics.step(me, G.map, simDt, input, G.t); G.map.extra = laid;
     if (me.jumpAt || me.vy < -1 || me.onLadder) G.buf.jump = 0;
     if (ev.landed) { R.dust(me.x, me.y, ev.landed > 3 ? 10 : 4); if (ev.landed > T.frames.fallSafe) R.shake(2, 0.15); G.poses.land = G.t + 0.18; }
     if (ev.landed && ev.landed > T.frames.fallSafe) { G.send({ op: 'fall', dist: ev.landed }); if (!(sheet.fallRes <= -100 || G.softUntil > G.t)) G.poses.react = { anim: 'down', t0: G.t, dur: 0.7, lock: T.frames.fallStun }; } // crash, then get up
     if (ev.splat) G.poses.react = { anim: 'wallhit', t0: G.t, dur: 0.35 }; // knocked into a wall
     if (me.onGround && Math.abs(me.vx) > 3 && G.t > (G.dustAt || 0)) { G.dustAt = G.t + 0.22; R.dust(me.x - me.facing * 0.3, me.y, 1); } // footstep puffs
     if (ev.hazard && G.t > G.hazardTimer) { G.hazardTimer = G.t + 0.5; G.send({ op: 'hazard' }); }
-    if (ev.fellOut) { G.send({ op: 'fellOut' }); me.y = G.map.entry.y; me.x = G.map.entry.x; me.vy = 0; }
+    if (ev.fellOut) { G.send({ op: 'fellOut' }); if (G.jl && G.jl.at === G.sub) me.y = G.map.h; else { me.y = G.map.entry.y; me.x = G.map.entry.x; } me.vy = 0; } // off a prison tower: the server says whether somebody or the wind catches them
     var guarding = st.guard && !uiOpen;
     // report position (offline: every frame; online 15 Hz)
     G.sendTimer -= dt;
@@ -483,7 +489,9 @@ O.game = (function () {
     G.envList = G.inst ? (G.inst.envList || []) : O.env.active(G.map.sub, clock);
     var vo = G.inst ? O.apeiron.view(G.inst) : G.mirror && G.mirror.vo, pad = vo && vo.f ? vo.f[2] : 0; // the last boss's field
     if (!G.inst) { if (vo && vo.env) G.envList = G.envList.concat(O.apeiron.envEntry(vo.env)); if (pad !== G.padAt) { G.padAt = pad; O.apeiron.pads(G.map, pad ? vo.f.slice(2) : null); } }
-    var fs = { vo: vo, meId: G.char.id, mates: G.mates, me: meDraw, time: G.t, clock: clock, daylight: clock.light, nodes: G.nodes, reveal: G.reveal, primers: G.primers, rhythm: G.rhythm, secretOk: G.char.secretOk, vision: env && env.vision ? env.vision : 0,
+    G.ja = G.inst ? O.breakout.view(G.inst) : G.mirror && G.mirror.ja; G.jl = G.inst ? av && O.breakout.mine(G.net.world.state.chars[G.char.id], av, G.inst) : G.meStats && G.meStats.jl; // prisons: the place, and what only this one knows
+    if (!G.inst && G.ja && G.ja.o.join() !== G.doorsAt) { G.doorsAt = G.ja.o.join(); O.gaol.doors(G.map, G.ja.o); }
+    var fs = { ja: G.map.jail && G.ja, jl: G.jl, now: G.inst ? G.inst.time : 0, vo: vo, meId: G.char.id, mates: G.mates, me: meDraw, time: G.t, clock: clock, daylight: clock.light, nodes: around(), reveal: G.reveal, primers: G.primers, rhythm: G.rhythm, secretOk: G.char.secretOk, vision: env && env.vision ? env.vision : 0,
       npcs: G.map.npcs.map(function (n) { return { x: n.x, y: n.y, def: npcById[n.id], mark: markFor(n.id) }; }), nearLabel: uiOpen ? null : nearLabel(), lights: [] };
     if (G.inst) {
       fs.monsters = G.inst.monsters; fs.drops = G.inst.drops; fs.projectiles = G.inst.projectiles; fs.summons = G.inst.summons; fs.zones = G.inst.zones;
@@ -500,7 +508,7 @@ O.game = (function () {
     }
     R.draw(fs, O.pfx ? O.pfx.dt(dt) : dt);
     var avStats = av || (G.meStats ? { hp: G.meStats.hp, mp: G.meStats.mp, end: G.meStats.end } : { hp: sheet.maxHP, mp: sheet.maxMP, end: sheet.maxEND });
-    UI.hud(G.char, avStats, clock, G.map.sub, env); UI.boss(vo, G.char.id);
+    UI.hud(G.char, avStats, clock, G.map.sub, env); UI.boss(vo, G.char.id); UI.gaol(G.jl, G.map.jail && G.ja, G.map, me, G.pipesUntil > G.t);
   }
   // job family of another avatar (stance and signature moves)
   function avRaw(id) { return G.inst ? G.inst.avatars[id] : (G.mirror && (G.mirror.avs || []).find(function (v) { return v.id === id; })); } // another avatar, offline sim or online snapshot

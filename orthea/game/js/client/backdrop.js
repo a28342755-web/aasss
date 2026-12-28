@@ -50,7 +50,7 @@ O.backdrop = (function () {
     } catch (e) { worker = false; }
   }
   function lay(id) { // what the painter of the ground must know about a map; taken: what needs room around it
-    var m = O.mapgen.build(id); return { id: id, theme: m.sub.theme, safe: m.safe, sky: m.sky, w: m.w, h: m.h, tiles: m.tiles, islands: m.islands, taken: m.portals.concat(m.npcs, m.nodes, [m.entry]).map(function (p) { return p.x; }), stations: m.stations.map(function (p) { return [p.type, p.x, p.y]; }) };
+    var m = O.mapgen.build(id); return { id: id, theme: m.sub.theme, safe: m.safe, sky: m.sky, w: m.w, h: m.h, tiles: m.tiles, islands: m.islands, taken: m.portals.concat(m.npcs, m.nodes, [m.entry]).map(function (p) { return p.x; }), stations: m.stations.map(function (p) { return [p.type, p.x, p.y]; }), water: m.water, jail: m.jail && { rooms: m.jail.rooms, doors: m.jail.doors, covers: m.jail.covers, at: m.portals.concat(m.npcs, m.nodes).map(function (p) { return [p.x, p.y]; }), wall: m.nodes.filter(function (n) { return /window|drain|lever|keys|locker|vault|scrawl|shackle/.test(n.type); }).map(function (p) { return [p.x, p.y]; }) } }; // wall: what hangs where a bay would be furnished
   }
   function ask(id) { asked = id + E.key; var q = { id: id, E: E, job: ++job, map: put ? lay(id) : 0 }; if (worker) worker.postMessage(q); else steps.go(q); }
   function got(m) { // one coloured part; a new place only shows once all of it is there
@@ -62,7 +62,7 @@ O.backdrop = (function () {
     c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(m.px), m.w, m.h), 0, 0);
     if (next && m.i === s.parts.length - 1) { cur = next; next = null; motes = []; }
   }
-  var CLIM = { plains: 'open', forest: 'wood', mountain: 'alp', seaforest: 'seawood' };
+  var CLIM = { plains: 'open', forest: 'wood', mountain: 'alp', seaforest: 'seawood', gaol: 'coast', gaolmine: 'dwarf', gaolsky: 'city', gaolsea: 'seamount' };
   function open(sub, near, stage) { // enter a place; stage(part, picture) takes the ground and the props of its map. The places next to it are painted ahead
     if (worker === null) start();
     if (want !== sub.id || stage) { if (want !== sub.id) { cur = null; prop = {}; } next = null; asked = ''; job++; want = sub.id; put = stage || null; } // job++: a late picture of the last visit must not land on this one, so a half painted one starts again

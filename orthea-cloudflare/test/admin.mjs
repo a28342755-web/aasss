@@ -283,6 +283,14 @@ assert.equal((await act({ do: 'move', sub: to })).info.sub, to);
 await p.next('map', (m) => m.sub === to);
 assert.match((await act({ do: 'move', sub: 'nope' })).why, /없는 장소/);
 
+// prison: in and out by hand; sending a prisoner somewhere frees them first, with what was kept for them
+assert.match((await act({ do: 'free' })).why, /갇혀 있지 않아요/); assert.match((await act({ do: 'jail', grade: 'constructor' })).why, /등급/);
+const worn = r.info.bag; r = await act({ do: 'jail', grade: '2' });
+assert.ok(r.ok && r.info.jail.at === 'r7_p' && r.info.jail.grade === 2 && r.info.jail.left > 1490 && r.info.sub === 'r7_p' && !Object.keys(r.info.bag).length, r.msg);
+await p.next('map', (m) => m.sub === 'r7_p'); assert.match((await act({ do: 'jail', grade: 1 })).why, /이미 갇혀/);
+r = await act({ do: 'free' }); assert.ok(r.ok && !r.info.jail && r.info.sub === 'r7_1', r.msg); assert.deepEqual(r.info.bag, worn, 'everything back');
+await act({ do: 'jail', grade: 1 }); r = await act({ do: 'move', sub: to }); assert.ok(!r.info.jail && r.info.sub === to, 'moved: free'); assert.deepEqual(r.info.bag, worn);
+
 // a notice reaches everyone playing
 r = await act({ do: 'notice', text: '  서버 점검 예정  ' });
 assert.ok(r.ok && /공지를 \d+명에게/.test(r.msg), r.msg);

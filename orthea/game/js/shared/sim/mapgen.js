@@ -62,13 +62,21 @@ O.mapgen = (function () {
     var r = U.rng(U.hash(subId) ^ 0x9e3779b9);
     var safe = sub.kind === 'safe', arena = sub.kind === 'boss' || sub.kind === 'raid';
     var sky = sub.realm === 'aerion' && !safe, water = sub.realm === 'thalassia', cave = sub.realm === 'katabra';
-    var w = safe ? 96 : arena ? (sub.kind === 'raid' ? 84 : 72) : sub.kind === 'dungeon' ? 130 : 150 + Math.floor(r() * 50);
-    var h = safe || arena ? 30 : 38;
+    var jail = sub.kind === 'prison' && O.gaol.PLAN[subId]; // laid out by hand (shared/sim/prison.js)
+    if (jail) { sky = !!jail.sky; cave = false; }
+    var w = jail ? jail.w : safe ? 96 : arena ? (sub.kind === 'raid' ? 84 : 72) : sub.kind === 'dungeon' ? 130 : 150 + Math.floor(r() * 50);
+    var h = jail ? jail.h : safe || arena ? 30 : 38;
     var tiles = new Uint8Array(w * h);
     function set(x, y, v) { if (x >= 0 && y >= 0 && x < w && y < h) tiles[y * w + x] = v; }
     var map = null; // map.extra: tiles laid over it for a while (the last boss's footholds)
     function get(x, y) { return x < 0 || x >= w ? SOLID : y < 0 ? AIR : y >= h ? (sky ? AIR : SOLID) : map && map.extra && map.extra[y * w + x] || tiles[y * w + x]; }
-    var base = h - 5;
+    var base = jail ? jail.base : h - 5;
+    if (jail) {
+      map = { id: subId, sub: sub, region: reg, w: w, h: h, tiles: tiles, sky: sky, water: water, cave: false, safe: false, arena: false, spawns: [], npcs: [], stations: [], nodes: [], portals: [],
+        platforms: [], islands: [], hazards: [], base: base, get: get, surfAt: surfAt, surfBelow: surfBelow };
+      O.gaol.lay(map, set);
+      return (cache[subId] = map);
+    }
     var ground = new Int16Array(w);
     var g = 0;
     for (var x = 0; x < w; x++) {
@@ -212,6 +220,15 @@ O.mapgen = (function () {
     var hub = hubOf(reg), hi = chain.indexOf(hub), deep = chain.filter(function (id) { return !/boss|raid/.test(subById[id].kind) && id !== hub; }).pop();
     if (subId === hub && deep && Math.abs(chain.indexOf(deep) - hi) >= 2) { var sp = placeOnGround(w * 0.82); portals.push({ x: sp.x, y: sp.y, to: deep, side: 'gate', label: '비밀 통로 → ' + subById[deep].name, secret: true, gate: true }); }
     if (!safe && subId !== hub && hi >= 0 && Math.abs(idx - hi) >= 2) { var bp = placeOnGround(w * 0.62); portals.push({ x: bp.x, y: bp.y, to: hub, side: 'gate', label: '안전지대 숏컷 → ' + subById[hub].name, secret: true, back: true, gate: true }); }
+    Object.keys(O.DATA.prisons).forEach(function (id) { // the gate of this land's prison stands where there is most room for it
+      if (O.DATA.prisons[id].back !== subId) return;
+      var taken = portals.concat(npcs, stations, nodes), best = 0, far = -1;
+      for (var gx = 8.5; gx < w - 8; gx++) {
+        var gap = taken.reduce(function (m, o) { return Math.min(m, Math.abs(o.x - gx)); }, 99);
+        if (gap > far && get(Math.floor(gx), surfAt(gx)) !== HAZARD) { far = gap; best = gx; }
+      }
+      var gp = placeOnGround(best); portals.push({ x: gp.x, y: gp.y, to: id, side: 'gate', label: O.DATA.prisons[id].name, gate: true });
+    });
     var entry = { x: idx > 0 ? 5 : w * 0.3, y: surfAt(idx > 0 ? 5 : w * 0.3) };
     map = { id: subId, sub: sub, region: reg, w: w, h: h, tiles: tiles, sky: sky, water: water, cave: cave, safe: safe, arena: arena,
       spawns: spawns, npcs: npcs, stations: stations, nodes: nodes, portals: portals, entry: entry, platforms: platforms, islands: islands,

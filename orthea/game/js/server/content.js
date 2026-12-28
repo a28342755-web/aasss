@@ -83,6 +83,16 @@ O.content = (function () {
   def('cert_banker', { name: '뱅커 공인 자격증', cat: 'key', grade: 2, price: T.econ.certBanker, stack: 0 });
   def('license_trade', { name: '마차/잠수정 면허', cat: 'key', grade: 2, price: T.econ.licenseTrade, stack: 0 });
   def('letter_union', { name: '상단 연합 추천서', cat: 'key', grade: 3, price: 0, stack: 0 });
+  // the inside of a prison has things of its own (server/prison.js, breakout.js); outside they are gone
+  def('jail_token', { name: '노역 토큰', cat: 'key', grade: 1, price: 0, stack: 1, desc: '밤이 되면 부패한 교도관이 쓸 만한 물건과 바꿔 준다.' });
+  def('jail_spike', { name: '녹슨 쇠꼬챙이', cat: 'key', grade: 1, price: 0, stack: 1, desc: '해가 진 뒤 감방의 배수구 창살을 팔 수 있다. 창살 하나를 뜯으면 부러진다.' });
+  def('jail_shard', { name: '곡괭이 파편', cat: 'key', grade: 1, price: 0, stack: 1, desc: '해가 진 뒤 감방의 배수구 창살을 팔 수 있다. 창살 하나를 뜯으면 부러진다.' });
+  def('jail_food', { name: '숨긴 식량', cat: 'key', grade: 1, price: 0, stack: 1, desc: '일하다 몰래 챙긴 먹을거리. 배고픈 사람에게는 값진 물건이다.' });
+  def('jail_plan', { name: '영치실 순찰 시간표', cat: 'key', grade: 2, price: 0, stack: 1, desc: '가지고 있으면 영치실 문을 열고 20초가 지나야 적색 경보가 울린다.' });
+  def('jail_key', { name: '마스터키', cat: 'key', grade: 3, price: 0, stack: 1, desc: '감옥 안의 모든 문을 연다. 문 앞에서 쓴다.' });
+  def('jail_cloak', { name: '은신 망토', cat: 'con', grade: 3, price: 0, stack: 1, use: { jail: 'cloak' }, desc: '20초 동안 교도관의 눈에 띄지 않는다.' });
+  def('jail_smoke', { name: '연막탄', cat: 'con', grade: 2, price: 0, stack: 1, use: { jail: 'smoke' }, desc: '4m 안을 6초 동안 가려 추격을 끊는다. 감옥 안에서만 쓸 수 있다.' });
+  def('haul_crate', { name: '봉인된 밀수 화물', cat: 'key', grade: 4, price: 0, stack: 0, illegal: 1, desc: '다른 대륙의 브로커에게 넘길 화물. 나르는 동안 위치가 추적자들에게 알려진다.' });
   def('letter_chief', { name: '촌장/행정관 추천서', cat: 'key', grade: 3, price: 0, stack: 0 });
   def('book_knowledge', { name: '지식 서적', cat: 'book', grade: 2, price: 15, stack: 1, use: { read: 1, buff: [{ key: 'rep', v: 10, min: 60 }, { key: 'exp', v: 5, min: 60 }] }, desc: '읽으면 한 시간 동안 평판을 10%, 경험치를 5% 더 얻는다.' });
   def('mentor_coin', { name: '멘토 주화', cat: 'mat', grade: 3, price: 60, stack: 1, desc: '초보자의 길동무가 되어 준 사람에게 주어지는 주화.' });
@@ -233,6 +243,7 @@ O.content = (function () {
     { id: 'luna_recipe', npc: '루나', title: '루나의 레시피 시험', obj: { deliver: ['con_stew', 1] }, reward: { rep: 300 } },
     { id: 'license', npc: '항구 관리소장', title: '마차/잠수정 면허 시험', obj: { deliver: ['trade_erdeon', 1] }, reward: { item: 'license_trade', rep: 200 } },
     { id: 'smuggler_hidden', npc: '밀수업자 상인', title: '[히든] 검문 돌파 밀수 운송', obj: { deliver: ['mat_contraband', 2] }, reward: { or: 120, rep: -800, repFac: 'dwarmar_gov' }, hidden: true },
+    { id: 'exile_cargo', npc: '은신처 브로커', title: '[히든] 천공 망명자의 밀수 운송', obj: { deliver: ['mat_contraband', 3] }, reward: { or: 600, rep: 500, repFac: 'sky_exiles' }, flag: 'gaol_exile' }, // for whoever brings word from Arciel in the tower
     { id: 'observatory', npc: '메타트론', title: '대현자의 관측소: 성좌 기록', obj: { counter: ['night_observe', 10] }, reward: { rep: 500 } },
     { id: 'statue', npc: '고고학 스콜라', title: '고대 조각상 복원', obj: { deliver: ['mat_stone_2', 10] }, reward: { rep: 300 } },
     { id: 'cleanse_moras', npc: '실종자 수색대원', title: '모라스·카르케스 정화 활동', obj: { counter: ['cleanup', 20] }, reward: { rep: 300 } },
@@ -284,7 +295,7 @@ O.content = (function () {
       var dest = dests[Math.floor(r() * dests.length)] || region.subregions[0];
       q.title = W.subregions.find(function (s) { return s.id === dest; }).name + ' 정찰'; q.obj = { visit: dest };
     } else {
-      var others = W.npcs.filter(function (n2) { return n2.id !== npc.id; });
+      var others = W.npcs.filter(function (n2) { return n2.id !== npc.id && !n2.jail; });
       var cross = r() < 0.25;
       var pool = others.filter(function (n2) { var s2 = W.subregions.find(function (s) { return s.id === n2.sub; }); return cross ? s2.realm !== sub.realm : s2.region === sub.region || s2.realm === sub.realm; });
       var to = pool[Math.floor(r() * pool.length)] || others[0];
@@ -300,6 +311,9 @@ O.content = (function () {
     if (d.byp) { var g = inst && inst.grade || 1; return (d.rare ? [0, 6, 20, 80, 300, 900] : [0, 1, 3, 8, 25, 80])[g]; }
     return d.price || 0;
   }
-  return { items: items, recipes: recipes, SHOPS: SHOPS, shopFor: shopFor, roleOf: roleOf, SPECIAL_QUESTS: SPECIAL_QUESTS, makeRequest: makeRequest,
+  // two piles of one thing go together unless something tells them apart: made from scrap, stolen, or its trail wiped
+  var TAGS = ['recycled', 'hot', 'clean'];
+  function alike(a, b) { return TAGS.every(function (k) { return !a[k] === !(b && b[k]); }); }
+  return { items: items, TAGS: TAGS, alike: alike, recipes: recipes, SHOPS: SHOPS, shopFor: shopFor, roleOf: roleOf, SPECIAL_QUESTS: SPECIAL_QUESTS, makeRequest: makeRequest,
     priceOf: priceOf, MAT_NAMES: MAT_NAMES };
 })();

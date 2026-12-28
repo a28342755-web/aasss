@@ -8,7 +8,7 @@ function player(name) {
 }
 const A = player('수배자'), B = player('행인'), facOf = id => regions[W.subregions.find(s => s.id === id).region].faction, rep = (v, id) => { O.rep.ensure(A.ch).fac[facOf(id || HOME)] = v; };
 const guards = id => w.instances[id || HOME].monsters.filter(m => m.guard && !m.dead), WARN = /경비병이 당신을 노린다/;
-const run = (s, keep) => { for (let i = 0; i < s * 20; i++) { if (keep) Object.assign(A.av(), { hp: A.av().st.maxHP, undyingUntil: Infinity }); w.tick(0.05); } }; // keep: A stands it all
+const run = (s, keep) => { for (let i = 0; i < s * 20; i++) { if (keep) { A.av().st.maxHP = 1e6; Object.assign(A.av(), { hp: 1e6, undyingUntil: Infinity }); } w.tick(0.05); } }; // keep: A stands it all, and is not taken either
 const mayor = W.npcs.find(n => n.sub === HOME), talk = () => O.handlers._talk.call(w, A.ch, mayor), kill = () => guards().forEach(m => w.instances[HOME].killMonster(m, A.av()));
 
 // ---- every town, from both sides: text and guards together, on its ground, in view; they strike the wanted one, never the passer-by or the passer-by's hired hand

@@ -229,7 +229,9 @@ O.motion = (function () {
   var NODE = { farmplot: 'till', sapling: 'sow', herb: 'harvest', tree: 'harvest', livestock: 'tend', livestock_wild: 'tend', injured: 'rescue', ore: 'dig', crystal: 'dig', obsidian: 'dig',
     meteor: 'dig', stone: 'dig', debris: 'dig', voidshard: 'dig', fossil: 'dig', relic: 'dig', bone: 'dig', rune: 'inspect', clue: 'inspect', memory: 'inspect', shadow: 'inspect', anomaly: 'inspect',
     gate: 'inspect', scenic: 'paint', acro: 'survey', cloud: 'survey', docs: 'write', score: 'write', tradegoods: 'carry', gamble: 'trade', blackstall: 'trade', fire: 'stir', fish: 'fish', ice: 'dig', scrap: 'dig',
-    windcrystal: 'dig', mushroom: 'tend', shell: 'tend', pearl: 'tend', cactus: 'harvest', coral: 'harvest', seaweed: 'harvest', stage: 'play', telescope: 'inspect' };
+    windcrystal: 'dig', mushroom: 'tend', shell: 'tend', pearl: 'tend', cactus: 'harvest', coral: 'harvest', seaweed: 'harvest', stage: 'play', telescope: 'inspect',
+    gaolwork: 'carry', gaollock: 'inspect', gaolbars: 'dig', gaoldrain: 'dig', gaolhole: 'survey', gaolhatch: 'survey', gaolwindow: 'trade', gaollever: 'repair', gaolkeys: 'harvest', gaollocker: 'inspect', gaolvault: 'inspect', gaolwall: 'inspect',
+    gaolboat: 'survey', gaolscrawl: 'inspect', gaolsecret: 'inspect', gaolballoon: 'guide', gaolrail: 'survey', gaolshackle: 'repair', gaoltide: 'survey', gaolcache: 'dig' };
   function work(arch, weapon) { var base = R.base(weapon), key = 'wk:' + arch + ':' + base; return ANIM[key + ':r'] ? key : compose(key, arch, vOf(base, 0), 0, null, 1); }
   return { anims: anims, work: work, forNode: function (type) { return NODE[type] || 'harvest'; }, arch: function (id) { return ARCH[id]; }, NODE: NODE };
 })();

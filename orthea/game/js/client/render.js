@@ -127,7 +127,8 @@ O.render = (function () {
     cx.clearRect(0, 0, VW, VH);
     // world
     cx.drawImage(tileLayer, Math.round(cam.x), Math.round(cam.y), VW, VH, 0, 0, VW, VH);
-    var lend = st.vo && { sx: sx, sy: sy, toX: function (x) { return (x + cam.x) / PX; }, map: mapRef, spawn: spawn, W: VW, H: VH, PX: PX }; // the last boss's field
+    var lend = (st.vo || st.ja) && { sx: sx, sy: sy, toX: function (x) { return (x + cam.x) / PX; }, map: mapRef, spawn: spawn, art: sheet, camx: Math.round(cam.x), W: VW, H: VH, PX: PX }; // the last boss's field, a prison
+    if (st.ja) O.gaolfx.doors(cx, st, lend);
     O.backdrop.live(cx, moving, Math.round(cam.x), Math.round(cam.y), st.time, quality === 'low');
     mapRef.portals.forEach(function (p, i) {
       if (p.secret && !(st.secretOk || [])[i]) return;
@@ -155,10 +156,10 @@ O.render = (function () {
       if (d.or) { cx.fillStyle = '#b08020'; cx.fillRect(x - 3, y - 8 + bob, 7, 7); cx.fillStyle = '#ffd040'; cx.fillRect(x - 3, y - 8 + bob, 6, 6); cx.fillStyle = '#fff6c0'; cx.fillRect(x - 2, y - 7 + bob, 2, 2); }
       else { var def = O.content.items[d.item]; if (def) cx.drawImage(S.itemIcon(d.item), x - 12, y - 25 + bob); }
     });
-    if (lend) O.voidfx.back(cx, st, lend);
+    if (st.vo) O.voidfx.back(cx, st, lend);
     (st.monsters || []).forEach(function (m) { drawMonster(m, st); });
     corpses = corpses.filter(drawCorpse);
-    if (lend) O.voidfx.ground(cx, st, lend); // its footholds stand in front of it
+    if (st.vo) O.voidfx.ground(cx, st, lend); // its footholds stand in front of it
     (st.summons || []).forEach(function (s) {
       var kind = s.kind || s.k, f = mfx[s.id], x = sx(s.x), y = sy(s.y), nm = s.name || s.n || ''; // the server sends k and n
       if (DRAGONS[nm]) return drawDragon(s, DRAGONS[nm], st);
@@ -172,6 +173,7 @@ O.render = (function () {
     drawVines(true);
     if (!(O.skillfx && O.skillfx.on())) (st.projectiles || []).forEach(function (p) { drawProjectile(p, st); });
     if (O.pfx) O.pfx.mid(cx); // pixelfx: dust and smoke, lit with the world
+    if (st.ja) O.gaolfx.mid(cx, st, lend);
     updateParticles(st, dt, false);
     if (/swamp|necro|abyss|deep/.test(theme) || (ph0 !== 'day' && /forest|plains|mountain/.test(theme))) fogBand(st, hor - 18, 0.1, 1.1); // ground mist in front
     drawWeather(st, dt);
@@ -181,7 +183,8 @@ O.render = (function () {
     O.backdrop.front(cx, cam.x, hor);
     if (O.pfx) O.pfx.front(cx); // pixelfx: what shines
     if (O.skillfx) O.skillfx.front(cx, st); // skill effects: emissive layer, after the light map so they stay bright
-    if (lend) O.voidfx.front(cx, st, lend);
+    if (st.vo) O.voidfx.front(cx, st, lend);
+    if (st.ja) O.gaolfx.front(cx, st, lend);
     updateParticles(st, dt, true); // additive particles after lighting so they stay bright
     if (!usePost) cx.drawImage(S.vignette(VW, VH), 0, 0);
     else O.post.frame(cv, grading(st));
@@ -258,11 +261,12 @@ O.render = (function () {
   }
   // the guardians and the wild goat live and breathe: their pictures (client/bestiary.js) and how tall they stand, px
   var LIVE = { egg: ['에테르온의 알', 45], deer: ['드리아스의 방랑 사슴', 88], mole: ['크리스탈 몰러', 54], fox: ['클라우드 스프라이트 구름여우', 60], turtle: ['펄 쉘 거북', 54], livestock_wild: ['마운틴 고트', 50] };
+  function sheet(Y) { var c = document.createElement('canvas'), d = new ImageData(Y.w, Y.h); c.width = Y.w; c.height = Y.h; O.scenery.colour(Y, O.scenery.DAY, new Uint32Array(d.data.buffer)); c.getContext('2d').putImageData(d, 0, 0); return c; } // a painter's picture in plain daylight
   // gathering points and chests: painted once per kind, place and look (client/scenery.js)
   function nodeArt(n) {
-    var K = O.scenery, th = mapRef.sub.theme, t = n.type === 'guardian' ? 'guardian_' + n.gd : n.type, v = (O.util.hash(n.id || '') >>> 0) % 3, key = t + v, a = nodeCv[key], Y, c, d;
-    if (a) return a; Y = K.node(t, th, v); c = document.createElement('canvas'); c.width = Y.w; c.height = Y.h; d = new ImageData(Y.w, Y.h); K.colour(Y, K.DAY, new Uint32Array(d.data.buffer)); c.getContext('2d').putImageData(d, 0, 0);
-    return (nodeCv[key] = { cv: c, act: Y.act.filter(function (q) { return q.t !== 'glow'; }), glow: Y.act.filter(function (q) { return q.t === 'glow'; }) });
+    var t = n.type === 'guardian' ? 'guardian_' + n.gd : n.type === 'gaolhatch' && /2$/.test(n.id) ? 'gaolrungs' : n.type, v = (O.util.hash(n.id || '') >>> 0) % 3, key = t + v, a = nodeCv[key], Y;
+    if (a) return a; Y = O.scenery.node(t, mapRef.sub.theme, v);
+    return (nodeCv[key] = { cv: sheet(Y), act: Y.act.filter(function (q) { return q.t !== 'glow'; }), glow: Y.act.filter(function (q) { return q.t === 'glow'; }) });
   }
   function hueOf(m) { var D = O.scenery.MAT[m]; return D.e || D.n || D.c || D; }
   function nodeGlow(st, f) { (st.nodes || []).forEach(function (n) { var x = sx(n.x), y = sy(n.y); if (n.ready === false || n.type === 'corpse' || x < -200 || x > VW + 200) return; nodeArt(n).glow.forEach(function (a) { f(a, x + a.x - 66, y + a.y); }); }); }
@@ -747,7 +751,7 @@ O.render = (function () {
   var STATION_NAME = { inn: '여관', shop: '잡화점', bank: '은행', board: '공공 의뢰 게시판', altar: '전향 의식 제단', workbench: '작업대', forge: '대장간', auction: '경매장', house: '하우징', campfire: '야영 모닥불' };
   // ---------------- weather ----------------
   function drawWeather(st, dt) {
-    var sub = mapRef.sub, c = st.clock || {}, kind = null;
+    var sub = mapRef.sub, c = st.clock || {}, kind = null; if (mapRef.jail && !mapRef.water) return; // under a roof
     if (/volcano|inferno/.test(sub.theme)) kind = 'ember';
     else if (sub.theme === 'snow' || (c.season === 'winter' && sub.realm === 'erdeon' && sub.kind !== 'safe')) kind = 'snow';
     else if (sub.theme === 'desert' && c.phase === 'day') kind = 'sand';

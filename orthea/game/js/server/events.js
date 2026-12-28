@@ -48,6 +48,7 @@ O.worldEvents = (function () {
     W.guardians.forEach(function (g) { if (g.home === inst.id) { var x = inst.map.w * 0.55; inst.extraNodes.push({ id: inst.id + ':gd', type: 'guardian', gd: g.id, x: x, y: inst.map.surfAt(x) }); } });
     if (inst.sub.kind === 'field' && Math.random() < 0.5) { var ix = inst.map.w * (0.2 + Math.random() * 0.6); inst.extraNodes.push({ id: inst.id + ':inj', type: 'injured', x: ix, y: inst.map.surfAt(ix) }); }
     O.civic.onInstance(world, inst);
+    if (inst.sub.kind === 'prison') O.breakout.begin(inst);
     // locked chests: dungeons & bosses always, fields sometimes; ancient ruins carry rune-sealed cipher chests
     if (/dungeon|boss/.test(inst.sub.kind) || (inst.sub.kind === 'field' && Math.random() < 0.15)) {
       var cx = inst.map.w * (0.55 + Math.random() * 0.3), rune = /유적|고대|렐리아|아틀란|룬/.test(inst.sub.name);
@@ -57,7 +58,7 @@ O.worldEvents = (function () {
   function allNodes(inst) { return inst.map.nodes.concat(inst.extraNodes || [], inst.corpses || []); }
   function nodeState(world, inst) {
     var now = Date.now();
-    return allNodes(inst).map(function (n) { return { id: n.id, type: n.type, x: n.x, y: n.y, label: NODE_LABEL[n.type] || n.type, ready: !(inst.nodeCd[n.id] > now), oo: n.oo, gd: n.gd }; });
+    return allNodes(inst).map(function (n) { return { id: n.id, type: n.type, x: n.x, y: n.y, label: O.breakout.label(n) || NODE_LABEL[n.type] || n.type, ready: !(inst.nodeCd[n.id] > now), oo: n.oo, gd: n.gd }; });
   }
   function pushNodes(world, inst) {
     var ns = nodeState(world, inst);
@@ -98,6 +99,7 @@ O.worldEvents = (function () {
     var inst = world.instances[ch.sub]; if (!inst) return;
     var n = allNodes(inst).find(function (x) { return x.id === m.id; });
     if (!n || Math.abs(av.x - n.x) > 2.5 || Math.abs(av.y - n.y) > 3) return;
+    if (n.type.indexOf('gaol') === 0) return O.breakout.node(world, ch, av, inst, n);
     var now = Date.now(), sub = inst.sub, g = grade(sub);
     if (inst.nodeCd[n.id] > now && !/onlyone|guardian|stage|docs|telescope|gamble|tradegoods|farmplot|livestock/.test(n.type)) return world.toast(ch.id, '아직 다시 채집할 수 없다.', 'bad');
     var endCost = 6;
@@ -440,7 +442,7 @@ O.worldEvents = (function () {
       var x = av.x + dir * ((veiled ? 15 : 9) + i * 2), m = O.sim.spawnMonster(inst, { x: x, y: inst.map.surfAt(x), species: O.guards.KIND, grade: 2 }, { minion: true });
       if (!m) continue;
       m.name = '경비병'; m.guard = ch.id; m.threat[ch.id] = 100;
-      if (veiled) m.sees = 9; // 위장 신분: 15 m, 40 % less
+      if (veiled) m.sees = 9 * (O.prison.branded(ch) ? 1 + T.prison.brand.sight : 1); // 위장 신분: 15 m, 40 % less
       if (O.guards.has(av, 'master_prima_donna.p1')) m.holdUntil = inst.time + 4; // 절대적 카리스마
     }
   }
@@ -458,13 +460,13 @@ O.worldEvents = (function () {
     inst.corpses = (inst.corpses || []).filter(function (c) { return c.until > now; });
     var clock = world.clock, sub = inst.sub;
     var hot = /volcano|inferno/.test(sub.theme), dark = inst.map.cave && clock.isNight || sub.theme === 'deep';
-    var voidOn = clock.voidNight.active && sub.kind !== 'safe';
+    var voidOn = clock.voidNight.active && sub.kind !== 'safe' && sub.kind !== 'prison';
     for (var id in inst.avatars) {
       var av = inst.avatars[id]; if (av.companion || av.dead) continue;
       var ch = world.state.chars[id];
       var sought = sub.kind === 'safe' && !av.mimic && O.rep.wantedIn(ch, regById[sub.region].faction); // on coming in, or on falling this low while here
       if (sought && !av.sought) {
-        world.toast(id, O.guards.has(av, 'broker.p2') ? '현상수배 중! 위장 신분 덕에 경비병이 아직 알아보지 못했다. 9m 안으로 다가가면 들킨다.'
+        world.toast(id, O.guards.has(av, 'broker.p2') ? '현상수배 중! 위장 신분 덕에 경비병이 아직 알아보지 못했다. ' + (O.prison.branded(ch) ? 12 : 9) + 'm 안으로 다가가면 들킨다.'
           : '현상수배 중! 경비병이 당신을 노린다.' + (O.guards.has(av, 'master_prima_donna.p1') ? ' 당신의 카리스마에 눌려 4초 동안 머뭇거린다.' : ''), 'bad');
         callGuards(world, ch);
       }
@@ -523,6 +525,7 @@ O.worldEvents = (function () {
     if (sub.id === O.apeiron.LAIR) lair(world, inst, dt);
     raidTick(world, inst, dt);
     O.guards.tick(world, inst);
+    if (inst.gaol) O.breakout.tick(world, inst, dt);
   }
   // the last boss rises before someone who has felled the boss of every other Grade 5 lair
   function lair(world, inst, dt) {

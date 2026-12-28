@@ -33,7 +33,7 @@ O.dragon = (function () {
   function hatch(ch, died) { ch.dragon = { stage: 1, best: ch.dragon && ch.dragon.best || 1, died: died ? 1 : 0 }; if (ch.job === JOB) ch.inherited = []; }
 
   // its egg: about one day in twenty it lies somewhere in the five sea regions, until someone touches it or the day is over
-  var NESTS = O.DATA.world.subregions.filter(function (s) { return s.realm === 'thalassia' && s.kind !== 'safe' && s.kind !== 'raid'; }).map(function (s) { return s.id; });
+  var NESTS = O.DATA.world.subregions.filter(function (s) { return s.realm === 'thalassia' && s.kind !== 'safe' && s.kind !== 'raid' && s.kind !== 'prison'; }).map(function (s) { return s.id; });
   function nest(day) { var h = O.util.hash('egg' + day) >>> 0; return h % 1000 < 50 ? NESTS[Math.floor(h / 1000) % NESTS.length] : null; } // the map it lies in on that day (a day is 90 minutes)
 
   // ---------- in the fight ----------

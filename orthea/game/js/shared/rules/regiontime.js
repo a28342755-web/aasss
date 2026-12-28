@@ -62,7 +62,7 @@ O.regionTime = (function () {
     return out;
   }
   function blackMarket(sub, c) { return c && c.phase === 'night' && sub.realm === 'katabra' ? 0.85 : 1; } // 침묵기 밀거래 활발
-  function rockfall(sub, c) { return !!(c && sub.realm === 'katabra' && active(c) && sub.kind !== 'safe'); }
+  function rockfall(sub, c) { return !!(c && sub.realm === 'katabra' && active(c) && sub.kind !== 'safe' && sub.kind !== 'prison'); }
   function tideRelief(sub, c) { return !!(c && sub.realm === 'thalassia' && (c.phase === 'dawn' || c.phase === 'dusk')); } // 조류 전환기
   return { monster: monster, avatar: avatar, yieldMul: yieldMul, regrowMul: regrowMul, timedNodes: timedNodes, blackMarket: blackMarket, rockfall: rockfall, tideRelief: tideRelief };
 })();

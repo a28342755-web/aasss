@@ -168,7 +168,7 @@ O.combat = (function () {
   // ---------- player -> monster ----------
   // hit: {S, text, det:[...], explicit:[combo names], ignoreR, trueDmg, skill, statuses:[{key,dur,dot,boss}], sap:{mods,dur}, ownR, kb, launch, pierce, element, noCombo, posture}
   function hitMonster(inst, av, m, hit) {
-    if (m.dead || (m.invulnUntil && m.invulnUntil > inst.time)) return 0;
+    if (m.dead || (m.invulnUntil && m.invulnUntil > inst.time) || m.quarry && !(m.by[av.owner || av.id] > inst.time)) return 0; // a wanted player is hunted only by who snared them
     if (!hit.summon && inZone(inst, av, 'ward')) { inst.emit({ t: 'fx', k: 'mark', x: av.x, y: av.y - 1.9, txt: '전투 금지' }); return 0; }
     var now = inst.time, st = av.st;
     var A = st.A * (1 + modSum(av, 'atk', now) / 100 + modSum(av, 'dmgDealt', now) / 100);
@@ -248,8 +248,10 @@ O.combat = (function () {
 
   // ---------- monster -> player ----------
   // atk: {mult, kind:'basic'|'strong'|'aoe'|'wipe'|'proj', kb, status}
-  // a town's guards come for one person (m.guard); everybody else, and what they hired or called up, is left out of it
-  function foe(m, av) { return !m.guard || m.guard === (av.owner || av.id); }
+  // a town's guards come for one person (m.guard), a prison's warders for a few (m.foes); everybody else, and what they hired or called up, is left out of it
+  function foe(m, av) { var id = av.owner || av.id; return m.foes ? !!m.foes[id] : m.quarry ? m.by[id] > 0 : !m.guard || m.guard === id; }
+  // guards, warders and hunters take their man alive: at a tenth of a life the fight is over (server/prison.js)
+  function subdued(inst, m, a) { return (m.guard || m.warder) && a.hp <= a.st.maxHP * T.prison.subdued && inst.hooks.subdue && inst.hooks.subdue(inst, a, m); }
   // places with rules of their own (server/guards.js): calm: nobody inside is struck, lull: a monster inside lets go, hide: guards do not see in, ward: nobody inside strikes
   function inZone(inst, b, key) { return inst.zones.some(function (z) { return z[key] && Math.abs(b.x - z.x) <= z.r && Math.abs(b.y - z.y) <= z.r; }); }
   function hitPlayer(inst, m, av, atk) {
@@ -262,7 +264,7 @@ O.combat = (function () {
     // evasion (AGI) unless the attack is an unavoidable area pattern
     if (atk.kind !== 'wipe' && Math.random() < Math.min(0.6, st.evade + modSum(av, 'evade', now) / 100 - sway(m, 'acc', now))) { inst.emit({ t: 'fx', k: 'miss', x: av.x, y: av.y - 1.6, id: av.id }); return 0; }
     var Rp = st.R * (1 + modSum(av, 'Rpct', now) / 100);
-    var dmg = S.damage(m.atkNow || m.atk, atk.mult || 1, Rp);
+    var dmg = S.damage(m.atkNow || m.atk, atk.mult || 1, Rp * (1 - (atk.pen || 0)));
     note(m.took, av.id, Math.min(dmg, st.maxHP)); // the whole blow, whether it is guarded, shielded or borne
     // guard: frontal 120°; just guard (pressed within 200 ms) blocks fully, refunds END 10, double defense proficiency
     var front = (m.x - av.x) * av.facing >= 0;
@@ -290,7 +292,7 @@ O.combat = (function () {
       stun: guarded ? (just ? 0 : F.guard.stun) : F.hitstun });
     if (!guarded && atk.status) applyPlayerStatus(inst, av, atk.status.key, atk.status.dur);
     inst.onPlayerHurt && inst.onPlayerHurt(av, m, dmg, guarded, just);
-    if (av.hp <= 0) inst.killPlayer(av, m);
+    if (!subdued(inst, m, av) && av.hp <= 0) inst.killPlayer(av, m);
     return dmg;
   }
   // 결속의 성채: the part of a blow above half the target's life is a quarter smaller, and the linked party bears the rest in equal shares
@@ -303,7 +305,7 @@ O.combat = (function () {
       var d = part, ab = Math.min(a.shield || 0, d); note(m.took, a.id, d); a.shield -= ab; a.hp -= d - ab; a.combatUntil = now + 5;
       if (a.hp <= 0 && a.undyingUntil > now) a.hp = 1;
       inst.emit({ t: 'hurt', id: a.id, v: Math.round(part), guard: false, just: false, x: a.x, y: a.y - 1.7, kb: 0, dir: 1, stun: 0 });
-      if (a.hp <= 0) inst.killPlayer(a, m);
+      if (!subdued(inst, m, a) && a.hp <= 0) inst.killPlayer(a, m);
     });
     return part;
   }
@@ -316,7 +318,7 @@ O.combat = (function () {
   }
   function healAvatar(inst, a, v, src, silent) {
     if (a.dead || v <= 0) return 0;
-    var eff = (src && src.st ? 1 + (src.st.healEff || 0) : 1) * (1 + ((a.st.healRecv || 0) + modSum(a, 'healRecv', inst.time)) / 100) * (a.envFx && a.envFx.heal ? 1 + a.envFx.heal : 1); // 독기 2단계 치유 -25%
+    var eff = (src && src.st ? 1 + (src.st.healEff || 0) : 1) * (1 + ((a.st.healRecv || 0) + modSum(a, 'healRecv', inst.time)) / 100) * (a.envFx && a.envFx.heal ? 1 + a.envFx.heal : 1) * (inst.healMul || 1); // 독기 2단계 치유 -25%, 감옥 -30%
     var before = a.hp;
     a.hp = Math.min(a.st.maxHP, a.hp + v * eff);
     var real = a.hp - before;
@@ -329,6 +331,7 @@ O.combat = (function () {
   // target selection with switch thresholds (melee 110% within 4 m, ranged 130%)
   function pickTarget(inst, m) {
     var now = inst.time, w = m.guard && inst.avatars[m.guard];
+    if (m.warder) return m.hunt && inst.avatars[m.hunt] && !inst.avatars[m.hunt].dead ? m.hunt : null; // whom they saw (server/prison.js)
     if (m.guard) return w && !w.dead && !(w.stealthUntil > now) && !(m.holdUntil > now && !m.lastCombat) && Math.abs(w.x - m.x) <= (m.sees || Infinity) && !inZone(inst, w, 'hide') ? w.id : null;
     if (m.tauntUntil > now && m.target && inst.avatars[m.target] && !inst.avatars[m.target].dead) return m.target;
     var cur = m.target && inst.avatars[m.target] && !inst.avatars[m.target].dead ? m.target : null;

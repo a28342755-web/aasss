@@ -39,7 +39,7 @@ O.ui = (function () {
     var d = C.items[id] || {}, c = d.cat === 'oo' ? '#ffd36b' : d.rare ? T.gradeColors[4] : d.grade > 1 ? T.gradeColors[Math.min(5, d.grade)] : ''; return c ? ' style="--g:' + c + '"' : '';
   }
   function cell(id, n) { return '<div class="cell"' + rarity(id) + '>' + ico(id, 1) + (n > 1 ? '<b>' + n + '</b>' : '') + '</div>'; }
-  function itemName(it) { var d = C.items[it.id] || { name: it.id }; return (it.great ? '걸작 ' : '') + d.name + (d.byp ? ' G' + (it.grade || 1) : '') + (it.sealed ? ' (봉인)' : '') + (it.recycled ? ' (재활용)' : ''); }
+  function itemName(it) { var d = C.items[it.id] || { name: it.id }; return (it.great ? '걸작 ' : '') + d.name + (d.byp ? ' G' + (it.grade || 1) : '') + (it.sealed ? ' (봉인)' : '') + (it.recycled ? ' (재활용)' : '') + (it.hot ? ' (장물)' : ''); }
   var figs = {}, figN = 0;
   function fig(look, anim) { // a sprite frame as a picture; 'head' crops the 24 px around the face
     var k = anim + JSON.stringify(look), a = anim === 'head' ? 'idle' : anim, s, c, h;
@@ -142,6 +142,28 @@ O.ui = (function () {
     now = v.b ? '<b>무적 결계</b> ' + Math.ceil(v.b) + '초, 균열 반전으로 깨뜨려라' : v.f ? v.f[0] > 0 ? '<b>공허의 단층</b> 공중 발판으로 올라가라' : '<b>공허의 단층</b> 바닥에 닿지 마라' : v.env ? '<b>영역 침식</b> ' + T.env[v.env].name + ' 2단계' : '';
     if (v.c[me]) now += (now ? ', ' : '') + '<b>공허 잠식 ' + v.c[me] + '</b>' + (v.c[me] > 2 && !v.b && !v.f ? ' 받는 피해 +30%, 회복 -50%' : '');
     put(el.querySelector('.t span'), v.p + '페이즈, ' + PHASE[v.p][0]); put(el.querySelector('.now'), now); el.classList.toggle('shut', !!v.b); meter(el.querySelector('.bar'), v.hp, v.mh);
+  }
+  // prison: what is left to serve, what the hands are at, the alarm and the chase; the floor plan hangs under the clock
+  var planCv = null;
+  function gaol(j, v, map, me, sounded) {
+    var el = $('gaol'), hr = $('hud-right'), R = T.prison, span = O.prison.span, now = [], right, frac, text, G1, n;
+    if (v) { if (!planCv) { planCv = document.createElement('canvas'); planCv.id = 'plan'; planCv.width = 208; planCv.height = 92; } if (planCv.parentNode !== hr) hr.appendChild(planCv); O.gaolfx.floor(planCv, map, me, v, sounded); } else if (planCv && planCv.parentNode) planCv.remove();
+    if (!(j && (j.at || j.hunted || j.toil)) && !(v && v.al != null)) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'gaol'; el.innerHTML = '<div class="t"><b></b><span></span></div><div class="bar"><i></i><span></span></div><div class="now"></div><div class="two"><div class="bar end"><i></i><span></span></div><div class="bar hp"><i></i><span></span></div></div>'; $('hud').appendChild(el); }
+    j = j || {}; G1 = R.grades[j.grade];
+    right = !j.at ? '외부인' : j.run != null ? '긴급 수배' : j.out ? '탈옥 진행 중' : G1.name + (j.solo ? ', 독방' : '');
+    if (j.run != null) { frac = j.run / R.flight.sec; text = '추격이 끝날 때까지 ' + span(j.run); now.push('감옥에서 <b>' + j.m + 'm</b> 떨어졌다. ' + R.flight.m + 'm를 넘기거나 은신처에 닿으면 자유다'); }
+    else if (j.at) { frac = j.left / (G1.min * 60); text = (j.out ? '남겨 둔 형량 ' : '남은 형량 ') + span(j.left); }
+    if (v && v.al != null) now.push('<b>적색 경보</b> ' + (v.al < R.alarmSec ? '교도소장이 나서기까지 ' + span(R.alarmSec - v.al) : '교도소장이 직접 쫓는다'));
+    if (j.hunted) now.push('<b>발각</b> 교도관이 쫓아온다. 시야를 벗어나 숨어라');
+    if (j.run == null && j.solo) now.push('독방에서 나가기까지 <b>' + span(j.solo) + '</b>');
+    if (j.toil === 'work') now.push('노역 <b>' + j.work + ' / ' + R.labor.strokes + '</b>');
+    if (j.slow) now.push('<b>수압 족쇄</b> 이동 ' + T.env.pressure.L2.move * 100 + '%, 체력이 계속 준다');
+    put(el.querySelector('.t b'), esc(j.at ? O.DATA.prisons[j.at].name : map.sub.name)); put(el.querySelector('.t span'), right); put(el.querySelector('.now'), now.join('<br>'));
+    n = el.querySelector('.bar'); n.style.display = text ? '' : 'none'; if (text) { n.firstChild.style.width = Math.max(0, Math.min(1, frac)) * 100 + '%'; put(n.lastChild, text); }
+    n = el.querySelector('.two'); n.style.display = j.toil === 'dig' || j.noise ? '' : 'none';
+    [['.end', '굴착', j.dig], ['.hp', '소음', j.noise]].forEach(function (a) { var b = n.querySelector(a[0]); b.firstChild.style.width = (a[2] || 0) + '%'; put(b.lastChild, a[1] + ' ' + (a[2] || 0) + '%'); });
+    el.classList.toggle('red', !!(v && v.al != null || j.hunted));
   }
   function countPot(ch) { return ch.inv.filter(function (it) { return /con_potion_hp/.test(it.id); }).reduce(function (s, it) { return s + it.n; }, 0); }
   function toast(text, kind) {
@@ -260,7 +282,7 @@ O.ui = (function () {
       return '<div class="li">' + (p.item ? cell(p.item.id, p.item.n) : ic('mail')) + '<span>' + esc(p.from) + (p.text ? '<br><span class="dim">' + esc(p.text) + '</span>' : '') + '</span>' + (p.or ? coin(p.or) : '') + B('mail', '받기', { do: 'take', idx: n }) + '</div>';
     }).join('');
     h += '<h3>소지품 <small>' + ch.inv.length + ' / ' + ch.invMax + '</small></h3><div class="grid">';
-    ch.inv.forEach(function (it, n) { h += '<button class="cell' + (n === selInv ? ' sel' : '') + '"' + rarity(it.id) + ' data-cmd="selInv" data-arg="' + n + '" aria-label="' + esc(itemName(it)) + '">' + ico(it.id, 1) + (it.n > 1 ? '<b>' + it.n + '</b>' : '') + '</button>'; });
+    ch.inv.forEach(function (it, n) { h += '<button class="cell' + (n === selInv ? ' sel' : '') + (O.prison.hot(it) ? ' hot' : '') + '"' + rarity(it.id) + ' data-cmd="selInv" data-arg="' + n + '" aria-label="' + esc(itemName(it)) + '">' + ico(it.id, 1) + (it.n > 1 ? '<b>' + it.n + '</b>' : '') + '</button>'; });
     for (i = ch.inv.length; i < ch.invMax; i++) h += '<div class="cell no"></div>';
     h += '</div>';
     if (ch.job === 'postman') h += '<h3>편지 부치기</h3><div class="row"><input id="mailto" placeholder="받는 사람"><input id="mailor" type="number" min="0" placeholder="오르"></div><div class="row"><input id="mailtext" class="grow" maxlength="120" placeholder="편지 내용">' + B('mailSend', '보내기') + '</div><p class="dim">물건은 소지품에서 골라 부친다.</p>';
@@ -272,7 +294,7 @@ O.ui = (function () {
     var it = ch.inv[i], d = C.items[it.id] || {}, wt = d.wtype && T.weapons[d.wtype], oo = d.onlyOne && T.onlyOne.find(function (o) { return o.id === d.onlyOne; });
     var h = '<div class="item">' + cell(it.id, it.n) + '<div><div class="ttl">' + esc(itemName(it)) + '</div><div class="dim">' + (T.gradeShort[d.grade] || (d.cat === 'oo' ? '세상에 하나뿐인 물건' : '')) + '</div>' + (d.desc ? '<p' + (d.onlyOne ? ' class="gold"' : '') + '>' + esc(d.desc) + '</p>' : '') +
       (wt ? '<p>공격력 ' + (it.great ? wt.great : wt.atk)[d.grade - 1] + ', 내구도 ' + it.dur + '/' + it.maxDur + '<br>' + esc(wt.trait) + (d.grade >= 4 ? '<br>' + esc(wt.g4) : '') + '</p>' : '') +
-      (oo ? '<p>' + (oo.atk ? '공격력 ' + oo.atk * (it.sealed ? T.onlyOneSealed : 1) + (it.sealed ? ', 봉인을 풀면 ' + oo.atk : '') + '<br>' : '') + '무기와 함께 낀다. 둘 가운데 높은 공격력으로 싸운다.</p>' : coin(C.priceOf(it.id, it))) + '</div><div class="row">';
+      (oo ? '<p>' + (oo.atk ? '공격력 ' + oo.atk * (it.sealed ? T.onlyOneSealed : 1) + (it.sealed ? ', 봉인을 풀면 ' + oo.atk : '') + '<br>' : '') + '무기와 함께 낀다. 둘 가운데 높은 공격력으로 싸운다.</p>' : coin(C.priceOf(it.id, it))) + (O.prison.hot(it) ? '<p class="bad">경비병에게 붙잡히면 몰수된다.</p>' : '') + '</div><div class="row">';
     if (/wpn|shd|art|fas|oo/.test(d.cat)) { h += B('equip', '장착', { idx: i }); if (d.cat === 'wpn' && d.wtype === 'shield') h += B('equip', '주 무기로', { idx: i, main: true }); }
     if (d.use) h += B('use', '사용', { idx: i });
     if (d.cat === 'fas') h += B('modify', '염색', { idx: i });
@@ -502,6 +524,9 @@ O.ui = (function () {
         admRow('보내기 <small>지금 ' + esc(here.name) + '</small>', admSel('admreg', W.regions.map(function (r) { return opt(r.id, realmById[r.realm].name + ', ' + r.name, reg); }).join('')) +
           admSel('admsub', regById[reg].subregions.map(function (id) { return opt(id, subById[id].name + ' (' + (ADM_KIND[subById[id].kind] || subById[id].kind) + ')', f.admsub); }).join('')) +
           B('adm', '보내기', { do: 'move', sub: '#admsub' }), '내 캐릭터는 지도 탭에서 장소를 눌러도 바로 가요.') +
+        admRow('감옥 <small>지금 ' + (i.jail ? esc(O.DATA.prisons[i.jail.at].name) + ', ' + T.prison.grades[i.jail.grade].name + (i.jail.out ? ', 달아나는 중' : ', 남은 형량 ' + O.prison.span(i.jail.left)) : '갇혀 있지 않음') + '</small>',
+          (i.jail && !i.jail.out ? '' : admSel('admgrade', [1, 2, 3].map(function (g) { return opt('' + g, T.prison.grades[g].name + ' (' + T.prison.grades[g].min + '분)', f.admgrade); }).join('')) + B('adm', '가두기', { do: 'jail', grade: '#admgrade' })) +
+          (i.jail ? B('adm', '풀어 주기', { do: 'free' }) : ''), '지금 있는 대륙의 감옥에 가둬요. 갇힌 사람을 다른 곳으로 보내면 먼저 풀려나요.') +
         admRow('최종 보스 <small>지금 ' + (i.last ? '나타남' : '나타나지 않음') + '</small>', i.last ? '' : B('adm', '나타나게 하기', { do: 'raids' }), '다른 궁극 보스를 모두 쓰러뜨린 것으로 해요. 아페이론의 공허 구덩이로 가면 3초 뒤 절대공허 아페이론이 나와요.') +
         admRow('그 밖에', B('adm', i.dead ? '부활시키기' : 'HP·MP·지구력 채우기', { do: 'heal' }) + B('adm', '접속 끊기', { do: 'kick' }) +
           B('adm', '캐릭터 지우기', { do: 'delete', ask: i.name + ' 캐릭터를 정말 지울까요? 되돌릴 수 없어요.' }, 'warn'));
@@ -616,6 +641,8 @@ O.ui = (function () {
       if (d.election) h += '<h3>선거 <small>' + Math.ceil(d.election.endsIn / 60000) + '분 남음</small></h3><p>후보 <b class="gold">' + esc(d.election.name) + '</b>, 지금까지 ' + d.election.votes + '표</p>' +
         (d.election.mine ? '<p class="dim">표를 셀 때 마을 평판과 치안도 함께 본다.</p>' : d.election.voted ? '<p class="dim">이미 투표했다.</p>' : B('elect', '이 후보에게 투표', 'vote'));
       else h += d.canRun ? B('elect', '시장 선거에 나가기', 'run') : '<p class="dim">행정관이나 치안관 숙련 50을 쌓고 이 마을의 영웅이 되면 선거에 나갈 수 있다.</p>';
+      if (d.prison) h += '<h3>' + esc(d.prison.name) + '</h3><p>벌금은 기본의 <b class="gold">' + (100 + d.prison.fine) + '%</b>, 보석금은 ' + (d.prison.bail ? '받는다' : '받지 않는다') + '.</p>' + (d.prison.may ? '<div class="row">' +
+        admSel('jfine', [-20, -10, 0, 10, 20].map(function (v) { return opt('' + v, '벌금 ' + (100 + v) + '%', '' + d.prison.fine); }).join('')) + admSel('jbail', opt('1', '보석 허용') + opt('0', '보석 금지', d.prison.bail ? '1' : '0')) + B('bylaw', '조례로 정하기') + '</div>' : '');
       win('board', esc(d.region) + ' 게시판', h);
     },
     altar: function () {
@@ -719,6 +746,7 @@ O.ui = (function () {
       case 'sound': O.audio.setOn(!O.audio.isOn()); renderPanel(); break;
       case 'boardReq': send({ op: 'boardReq' }); break;
       case 'elect': send({ op: 'election', do: a }); break;
+      case 'bylaw': send({ op: 'election', do: 'prison', fine: +$('jfine').value, bail: $('jbail').value === '1' }); break;
       case 'partyFx': G.settings.partyFx = a; G.saveSettings(); renderPanel(); break;
       case 'gfx': if (!O.render.setQuality(a) && a === 'high') toast('이 기기에서는 WebGL 후처리를 쓸 수 없어 저사양으로 표시합니다.', 'bad'); renderPanel(); break;
       case 'shakeToggle': G.settings.shake = G.settings.shake === false; O.render.shk.on = G.settings.shake; G.saveSettings(); renderPanel(); break;
@@ -739,7 +767,7 @@ O.ui = (function () {
         send(am); break;
     }
   }
-  return { init: init, hud: hud, boss: boss, PHASE: PHASE, toast: toast, log: log, openPanel: openPanel, closePanel: closePanel, renderPanel: renderPanel, dialog: dialog, service: service,
+  return { init: init, hud: hud, boss: boss, gaol: gaol, PHASE: PHASE, toast: toast, log: log, openPanel: openPanel, closePanel: closePanel, renderPanel: renderPanel, dialog: dialog, service: service,
     offer: offer, unlock: unlock, dead: dead, modal: modal, closeModal: closeModal, isOpen: function () { return panelOpen || !!$('modal').className; }, cmd: cmd, ask: ask, answer: answer, esc: esc, ic: ic, stand: stand, look: lookOf, idle: idleOf,
     refresh: refresh };
 })();

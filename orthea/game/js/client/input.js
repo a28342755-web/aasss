@@ -89,7 +89,7 @@ O.audio = (function () {
     level: function () { [523, 659, 784, 1046].forEach(function (f, i) { setTimeout(function () { tone(f, 0.12, 'triangle', 0.05); }, i * 90); }); },
     combo: function () { tone(160, 0.25, 'sawtooth', 0.06, 3); tone(660, 0.2, 'square', 0.04); }, hurt: function () { tone(140, 0.12, 'sawtooth', 0.05, 0.6); },
     ui: function () { tone(660, 0.04, 'triangle', 0.025); }, dodge: function () { tone(500, 0.06, 'triangle', 0.02, 0.5); }, guard: function () { tone(900, 0.05, 'square', 0.03); },
-    kill: function () { tone(300, 0.1, 'triangle', 0.04, 0.3); }, rare: function () { [784, 988, 1175].forEach(function (f, i) { setTimeout(function () { tone(f, 0.1, 'triangle', 0.04); }, i * 70); }); }
+    kill: function () { tone(300, 0.1, 'triangle', 0.04, 0.3); }, chip: function () { tone(1300, 0.04, 'square', 0.02, 0.5); }, whistle: function () { tone(2300, 0.16, 'square', 0.03, 1.12); setTimeout(function () { tone(2500, 0.34, 'square', 0.03, 0.94); }, 190); }, rare: function () { [784, 988, 1175].forEach(function (f, i) { setTimeout(function () { tone(f, 0.1, 'triangle', 0.04); }, i * 70); }); }
   };
   return { play: function (n) { try { SFX[n] && SFX[n](); } catch (e) { /* audio blocked */ } }, setOn: function (v) { on = v; }, isOn: function () { return on; }, unlock: unlock };
 })();

@@ -27,7 +27,7 @@ O.sim = (function () {
     inst.onDodge = function (av, m) { proc(inst, av, 'dodge', { m: m }); hooks.onDodge && hooks.onDodge(inst, av, m); };
     inst.onCombo = function (av, m, c) { proc(inst, av, 'combo', { m: m }); hooks.onCombo && hooks.onCombo(inst, av, m, c); };
     inst.killMonster = function (m, av) { killMonster(inst, m, av); };
-    inst.killPlayer = function (av, m) { if (av.dead) return; av.dead = true; av.hp = 0; inst.emit({ t: 'died', id: av.id }); hooks.onDeath && hooks.onDeath(inst, av, m); };
+    inst.killPlayer = function (av, m) { if (av.dead || hooks.spare && hooks.spare(inst, av)) return; av.dead = true; av.hp = 0; inst.emit({ t: 'died', id: av.id }); hooks.onDeath && hooks.onDeath(inst, av, m); };
     map.spawns.forEach(function (s) { if (s.species !== O.apeiron.ID) spawnMonster(inst, s); }); // the last boss waits for its condition (worldEvents.lair)
     return inst;
   }
@@ -100,7 +100,8 @@ O.sim = (function () {
     if ((m.stunUntil || 0) > now || (m.groggyUntil || 0) > now) cc = true;
     var rt = O.regionTime.monster(inst.sub, inst.clock, m);
     m.atkNow = m.atk * (m.raidBuff || 1) * rt.atk * Math.max(0, 1 + C.sway(m, 'weaken', now));
-    var input = { move: (m.cls.flying ? 0.75 : 0.55 + m.grade * 0.05) * (1 - slow), gravMul: 1 };
+    if (m.quarry) { var q = inst.avatars[m.quarry]; if (q) { m.x = q.x; m.y = q.y; m.facing = q.facing; } return; } // a wanted player, for the one who hunts them (server/prison.js)
+    var input = { move: (m.warder ? O.gaol.pace(m) : m.cls.flying ? 0.75 : 0.55 + m.grade * 0.05) * (1 - slow), gravMul: 1 };
     var fly = (m.cls.flying || inst.map.water) && !(m.grounded > now);
     if (cc) { input.lock = true; m.windup = null; }
     if (O.onlyone && O.onlyone.charmedTick(inst, m)) { m.target = null; P.step(m, inst.map, dt, { lock: true }, now); return; }
@@ -109,7 +110,7 @@ O.sim = (function () {
     var lull = m.grade < 4 && C.inZone(inst, m, 'lull'); if (lull) m.windup = null;
     var t = cc || lull ? null : C.pickTarget(inst, m);
     // acquire (pre-emptive aggression: G2+, night beasts, species grudge)
-    if (!t && !cc && !lull && !m.guard && (m.aggressive || rt.aggressive || (m.cls.beast && inst.clock && (inst.clock.phase === 'night' || inst.clock.phase === 'dusk')) || (inst.grudge && inst.grudge[m.species] > 30))) {
+    if (!t && !cc && !lull && !m.guard && !m.warder && (m.aggressive || rt.aggressive || (m.cls.beast && inst.clock && (inst.clock.phase === 'night' || inst.clock.phase === 'dusk')) || (inst.grudge && inst.grudge[m.species] > 30))) {
       var sight = m.sight + rt.sight + (inst.clock && inst.clock.phase === 'dusk' ? 2 : 0) + Math.min(6, (inst.grudge && inst.grudge[m.species] || 0) / 20);
       for (var id in inst.avatars) {
         var a = inst.avatars[id];
@@ -119,7 +120,7 @@ O.sim = (function () {
     }
     m.target = t;
     // leash: 25 m from spawn or 10 s without combat -> reset, go home (guards follow all over the town, raiders have come to stay)
-    if (t && !last && !m.guard && !m.raid && (Math.abs(m.x - m.spawnX) > T.aggro.leashDist || (m.lastCombat && now - m.lastCombat > T.aggro.leashIdle && m.threat[t] > 1))) {
+    if (t && !last && !m.guard && !m.warder && !m.raid && (Math.abs(m.x - m.spawnX) > T.aggro.leashDist || (m.lastCombat && now - m.lastCombat > T.aggro.leashIdle && m.threat[t] > 1))) {
       m.threat = {}; m.target = null; t = null; m.returning = true; m.hp = m.maxHp; m.dmgBy = {}; m.took = {}; m.help = {};
     }
     if (m.returning && Math.abs(m.x - m.spawnX) < 1) m.returning = false;
@@ -127,7 +128,7 @@ O.sim = (function () {
       var av = inst.avatars[t], dx = av.x - m.x, dy = (av.y - av.h / 2) - (m.y - m.h / 2);
       if (!m.windup) m.facing = dx >= 0 ? 1 : -1;
       var reach = m.w / 2 + (m.boss ? 1.6 : 1.0);
-      var rangedReach = m.cls.ranged ? 8 : 0;
+      var rangedReach = m.warder ? [0, 0, 10, 8][m.warder] : m.cls.ranged ? 8 : 0;
       if (m.windup) {
         input.lock = true;
         if (now >= m.windup.at) { executeMonsterAttack(inst, m, m.windup); m.windup = null; m.atkCd = now + monsterCd(m) / (last && inst.vo.phase === 3 ? 1.2 : 1); }
@@ -141,6 +142,7 @@ O.sim = (function () {
     } else if (!m.cls.stationary) {
       var home = m.spawnX;
       if (m.returning) { input.right = m.x < home; input.left = m.x > home; input.move *= 1.4; }
+      else if (m.warder) O.gaol.walk(inst, m, input);
       else {
         if (Math.random() < 0.004) m.patrolDir *= -1;
         if (m.x > home + 6) m.patrolDir = -1; if (m.x < home - 6) m.patrolDir = 1;
@@ -160,6 +162,7 @@ O.sim = (function () {
   }
   function monsterCd(m) { return [0, 1.6, 1.4, 1.2, 1.0, 0.9][m.grade] * (0.8 + Math.random() * 0.4); }
   function choosePattern(inst, m, inMelee) {
+    if (m.warder) return O.gaol.choose(inst, m, inMelee);
     var now = inst.time, g = m.grade, last = m.species === O.apeiron.ID, q = last && inst.vo.phase === 3 ? 1.2 : 1; // q: the last phase strikes 20 % faster
     if (g >= 5 && !last && now - m.lastWipe > 55) { m.lastWipe = now; return { kind: 'wipe', at: now + 3.0, mult: m.wipeMul }; }
     if (g >= 4 && !last && now - m.lastSummon > 40) { m.lastSummon = now; return { kind: 'summon', at: now + 1.2 }; }
@@ -174,6 +177,7 @@ O.sim = (function () {
     return { kind: strong ? 'strong' : 'basic', at: now + (strong ? 0.9 : 0.45 + g * 0.05), mult: strong ? m.strongMul : 1 };
   }
   function executeMonsterAttack(inst, m, w) {
+    if (m.warder && O.gaol.run(inst, m, w)) return;
     var hitList = [];
     var range = m.w / 2 + (m.boss ? 1.8 : 1.2) * (w.kind === 'strong' ? 1.3 : 1);
     if (w.kind === 'basic' || w.kind === 'strong') {
@@ -182,7 +186,7 @@ O.sim = (function () {
         var dx = (a.x - m.x) * m.facing;
         if (dx >= -0.4 && dx <= range && Math.abs((a.y - 0.8) - (m.y - m.h / 2)) < m.h / 2 + 1.2) hitList.push(a);
       }
-      hitList.forEach(function (a) { C.hitPlayer(inst, m, a, { mult: w.mult, kind: w.kind, kb: w.kind === 'strong' ? 3 : m.grade >= 2 ? 1.5 : 0.8, status: monsterStatus(m) }); });
+      hitList.forEach(function (a) { C.hitPlayer(inst, m, a, { mult: w.mult, kind: w.kind, kb: w.kind === 'strong' ? 3 : m.grade >= 2 ? 1.5 : 0.8, status: w.status || monsterStatus(m), pen: w.pen }); });
     } else if (w.kind === 'aoe') {
       for (var id2 in inst.avatars) { var a2 = inst.avatars[id2]; if (!a2.dead && Math.abs(a2.x - m.x) <= w.r && Math.abs(a2.y - m.y) <= 3) C.hitPlayer(inst, m, a2, { mult: w.mult, kind: 'aoe', kb: 3 }); }
       inst.emit({ t: 'fx', k: 'slam', x: m.x, y: m.y, r: w.r, sp: m.species });
@@ -581,7 +585,8 @@ O.sim = (function () {
             return false;
           }
           var mon = inst.monsters.find(function (mm) { return mm.id === p.owner; }) || { atk: 50, atkNow: 50, x: p.x, grade: 1, cls: {} };
-          C.hitPlayer(inst, mon, a, { mult: p.mult || 1, kind: 'proj', kb: 1 });
+          if (!C.foe(mon, a)) continue; // flies past whoever it is not meant for
+          C.hitPlayer(inst, mon, a, { mult: p.mult || 1, kind: 'proj', kb: 1, status: p.status });
           return burst();
         }
       }

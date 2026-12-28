@@ -44,10 +44,12 @@ w.changeMap(B, A.sub);
 const fac = O.DATA.world.regions.find(r => r.id === 'r1').faction;
 O.rep.ensure(B).fac[fac] = -6000; B.or = 900;
 const ib = w.instances[A.sub].avatars[B.id]; ib.x = ia.x + 1; ib.y = ia.y;
-w.handle(sa, { op: 'arrest', target: B.id });
+w.handle(sa, { op: 'arrest', target: B.id }); assert(!(w.pendingArrests || []).length, 'too strong to be bound');
+ib.hp = ib.st.maxHP * 0.1; w.handle(sa, { op: 'arrest', target: B.id });
 const t0 = Date.now(); while (Date.now() - t0 < 3100) {} // wait out the 3 s window
-step(2);
+step(2); assert(ib.taken, 'bound'); step(62); // and two seconds later they are on their way
 assert.strictEqual(A.counters.arrest, 2, 'player arrest');
+assert(B.jail && B.sub === 'r7_p', 'in prison'); O.prison.free(w, B, 'served');
 assert.strictEqual(O.rep.stageOf(O.rep.fac(B, fac)), -2, 'wanted lifted to -2 boundary');
 console.log('player arrest OK, B or', B.or);
 // --- online mediation (B now at Stage -2)

@@ -71,12 +71,12 @@ O.guards = (function () {
     return l.filter(function (g) { return O.rep.stageOf(g[0][g[1]] || 0) < 0; });
   }
   function client(world, ch, inst, av) { // whose deeds are to be forgotten: a guilty party member within 6 m, else the caster
-    var l = inst.alliesNear(av, 6).filter(function (a) { var c = !a.companion && world.state.chars[a.id]; return c && (c.bounty > 0 || grudges(c, inst.sub).length); });
+    var l = inst.alliesNear(av, 6).filter(function (a) { var c = !a.companion && world.state.chars[a.id]; return c && (c.bounty > 0 || c.crime || O.prison.branded(c) || grudges(c, inst.sub).length); });
     return (l.filter(function (a) { return a !== av; })[0] || l[0] || {}).id;
   }
   function forget(world, ch, c, sub) {
     ch.flags['memory:' + sub.id] = day();
-    c.bounty = 0; grudges(c, sub).forEach(function (g) { g[0][g[1]] = O.rep.stageInfo(O.rep.stageOf(g[0][g[1]]) + 1).min; });
+    c.bounty = 0; c.crime = null; c.brand = 0; grudges(c, sub).forEach(function (g) { g[0][g[1]] = O.rep.stageInfo(O.rep.stageOf(g[0][g[1]]) + 1).min; });
     O.worldEvents.dropGuards(world, c);
     if (c !== ch) world.toast(ch.id, c.name + '의 죄를 ' + sub.name + ' 사람들의 기억에서 지웠다.', 'good');
     world.toast(c.id, sub.name + ' 사람들이 당신의 죄를 잊었다. 현상금이 사라지고 적대가 한 단계 풀렸다.', 'good');

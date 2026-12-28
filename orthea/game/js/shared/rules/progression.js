@@ -42,8 +42,10 @@ O.prog = (function () {
     var p = profLevel(ch, key); if (p >= T.profMax) return 1;
     var e = (ch.profs[key] || 0) - cum(p); return e / (cum(p + 1) - cum(p));
   }
+  function walled(ch) { var s = subById[ch.sub]; return !!s && s.kind === 'prison'; } // nobody grows behind those walls
   // ΔP = B_prof × M_grade × D_gap
   function addProf(ch, key, base, grade, mult) {
+    if (walled(ch)) return 0;
     ch.profs = ch.profs || {};
     grade = Math.max(1, Math.min(5, grade || 1));
     var before = profLevel(ch, key);
@@ -71,7 +73,7 @@ O.prog = (function () {
     }
   }
   function addSkillProf(ch, skillId, mult) {
-    ch.skillProf = ch.skillProf || {};
+    ch.skillProf = ch.skillProf || {}; if (walled(ch)) return ch.skillProf[skillId] || 0;
     var v = Math.min(100, (ch.skillProf[skillId] || 0) + T.skillProfPerUse * (mult || 1));
     ch.skillProf[skillId] = Math.round(v * 100) / 100;
     return v;
@@ -79,7 +81,7 @@ O.prog = (function () {
 
   // ---------- behaviour telemetry (AS) ----------
   function addAS(ch, tag, ev, now, targetKey) {
-    var t = T.tags[tag]; if (!t || !t.ev[ev]) return 0;
+    var t = T.tags[tag]; if (!t || !t.ev[ev] || walled(ch)) return 0;
     ch.as = ch.as || {}; ch.asLog = ch.asLog || {};
     // anti-abuse: repeated defence/dodge on the same target max 5 per 10 s
     if (targetKey && (tag === 'T01' || ev === 'iframeDodge' || ev === 'parry' || ev === 'justGuard')) {
@@ -287,7 +289,7 @@ O.prog = (function () {
       case 'visit': { var s = subByName[c[1]]; return !!(s && ch.visited && ch.visited[s.id]); }
       case 'realms': { var rs = {}; for (var v in (ch.visited || {})) if (subById[v]) rs[subById[v].realm] = 1; return Object.keys(rs).length >= c[1]; }
       case 'regions': { var rg = {}; for (var v2 in (ch.visited || {})) rg[v2.split('_')[0]] = 1; return Object.keys(rg).length >= c[1]; }
-      case 'allSubs': return W.subregions.every(function (s) { return ch.visited && ch.visited[s.id]; });
+      case 'allSubs': return W.subregions.every(function (s) { return s.kind === 'prison' || ch.visited && ch.visited[s.id]; });
       case 'allSafe': return W.subregions.filter(function (s) { return s.kind === 'safe'; }).every(function (s) { return ch.visited && ch.visited[s.id]; });
       case 'safePct': { var safe = W.subregions.filter(function (s) { return s.kind === 'safe'; }); return safe.filter(function (s) { return ch.visited && ch.visited[s.id]; }).length / safe.length >= c[1]; }
       case 'bank': return (ch.bank || 0) >= c[1];
@@ -328,7 +330,7 @@ O.prog = (function () {
   }
   function mpGroupFor(ch) { return O.stats.mpGroup(ch.job ? jobById[ch.job] : null); }
 
-  return { addExp: addExp, allocStat: allocStat, cum: cum, profLevel: profLevel, profProgress: profProgress, addProf: addProf,
+  return { walled: walled, addExp: addExp, allocStat: allocStat, cum: cum, profLevel: profLevel, profProgress: profProgress, addProf: addProf,
     addSkillProf: addSkillProf, addAS: addAS, tagScore: tagScore, familyFit: familyFit, evolveReady: evolveReady, offers: offers,
     inheritable: inheritable, applyDeath: applyDeath, recoveredActives: recoveredActives, evalCond: evalCond, phaseOf: phaseOf,
     phaseProgress: phaseProgress, countItem: countItem, assets: assets, holds: holds, mpGroupFor: mpGroupFor, rawAsSince: rawAsSince,

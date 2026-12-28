@@ -58,14 +58,16 @@ O.rep = (function () {
   }
   function wantedIn(ch, facId) { return stageOf(fac(ch, facId)) <= -3; }
   function anyStage(ch) { var r = ensure(ch), best = -3; for (var k in r.fac) best = Math.max(best, stageOf(r.fac[k])); return best; }
+  var LAWLESS = { outlaw: 1, black_market: 1, poachers: 1, sky_exiles: 1, apeiron: 1 }; // what these think of someone is no crime
+  function guilt(ch) { var r = ensure(ch), m = 0; for (var k in r.fac) if (!LAWLESS[k]) m = Math.min(m, r.fac[k]); return m; }
   function minValue(ch) { var r = ensure(ch), m = 0; for (var k in r.fac) m = Math.min(m, r.fac[k]); return m; }
   function raceBest(ch, race) {
     var best = -10000;
-    W.npcs.forEach(function (n) { if (n.race === race) best = Math.max(best, npc(ch, n.id), fac(ch, n.faction)); });
+    W.npcs.forEach(function (n) { if (n.race === race && !n.jail) best = Math.max(best, npc(ch, n.id), fac(ch, n.faction)); });
     return best;
   }
   return { stageOf: stageOf, stageInfo: stageInfo, change: change, fac: fac, npc: npc, buyMult: buyMult, wantedIn: wantedIn,
-    anyStage: anyStage, minValue: minValue, raceBest: raceBest, ensure: ensure };
+    anyStage: anyStage, minValue: minValue, guilt: guilt, LAWLESS: LAWLESS, raceBest: raceBest, ensure: ensure };
 })();
 
 // Environment penalties (v2.64 §3) with season escalation and resist.
@@ -95,7 +97,7 @@ O.env = (function () {
       out.push({ type: base, level: lvl, mult: mult, lava: type === 'heat_lava', fx: E[base]['L' + lvl], name: E[base].name });
     });
     // generic night darkness on surface fields
-    if (!opt.noNightDark && c.phase === 'night' && sub.realm !== 'katabra' && sub.kind !== 'safe' && !out.some(function (o) { return o.type === 'dark'; }))
+    if (!opt.noNightDark && c.phase === 'night' && sub.realm !== 'katabra' && sub.kind !== 'safe' && sub.kind !== 'prison' && !out.some(function (o) { return o.type === 'dark'; }))
       out.push({ type: 'dark', level: 1, mult: 1, fx: E.dark.L1, name: E.dark.name, night: true });
     return out;
   }

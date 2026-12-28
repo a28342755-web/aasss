@@ -35,7 +35,7 @@ O.serverHooks = function (world) {
 
   return {
     onKill: function (inst, m, killer) {
-      if (m.guard) return []; // worth nothing: they come again every time they are called
+      if (m.guard || m.warder || m.quarry) return []; // worth nothing: they come again every time they are called
       var g = m.grade, sub = inst.sub, clock = world.clock;
       var kch = killer ? world.state.chars[killer.companion ? killer.owner : killer.id] : null;
       if (kch && (m.wanted || m.poacher)) O.civic.onKill(world, kch, m, inst);
@@ -117,6 +117,7 @@ O.serverHooks = function (world) {
       return out;
     },
     onPlayerHit: function (inst, av, m, hit, dmg, crit) {
+      if (m.quarry) return O.prison.struck(world, inst, av, m, dmg);
       var ch = chOf(av); if (!ch) return;
       var g = m.grade, st = av.st;
       var wkey = st.wtype === 'unarmed' ? 'unarmed' : st.wtype;
@@ -172,6 +173,8 @@ O.serverHooks = function (world) {
       // AoE in a safe zone damages buildings / businesses (III vandalism)
       if (inst.sub.kind === 'safe' && fx.radius && fx.S > 0) O.handlers._vandal.call(world, ch, inst);
     },
+    subdue: function (inst, av, m) { return O.prison.subdue(world, inst, av, m); }, // guards and warders take people alive
+    spare: function (inst, av) { var ch = chOf(av); return !!ch && O.prison.spare(world, ch, inst, av); },
     onDeath: function (inst, av, m) {
       if (av.companion) { O.companions.died(world, inst, av); return; }
       var ch = chOf(av); if (!ch) return;
@@ -208,7 +211,7 @@ O.serverHooks = function (world) {
     onTrap: function (inst, av) { var ch = chOf(av); if (ch) O.prog.addAS(ch, 'T10', 'trap', inst.time); },
     // skills whose effect is on the world rather than in combat
     refuse: function (inst, av, skill) { // why this skill cannot be used here and now
-      var ch = chOf(av), no = ch && O.guards.refuse(world, ch, inst, av, skill); if (no) world.toast(ch.id, no, 'bad');
+      var ch = chOf(av), no = ch && (O.breakout.refuse(world, ch, inst, av, skill) || O.guards.refuse(world, ch, inst, av, skill)); if (no) world.toast(ch.id, no, 'bad');
       return no;
     },
     onSkillDone: function (inst, av, skill) {
@@ -221,7 +224,7 @@ O.serverHooks = function (world) {
         if (c) O.worldEvents.openChest(world, ch, inst, c, av, O.derive.sheet(ch), null);
       }
       if (skill.id === 'appraiser.a1') O.handlers._appraise.call(world, ch, null, true); // 직접 감정: 수수료 없음
-      O.guards.done(world, ch, inst, av, skill);
+      O.guards.done(world, ch, inst, av, skill); O.breakout.done(world, ch, inst, av, skill);
       if (skill.id === 'jongleur.a3' && inst.sub.kind === 'safe') { // 거리 기예: 팁 1~8 Or, 마을당 인게임 하루 3회, 치안 불만도 완화
         var tk = 'tips:' + inst.sub.id + '@' + Math.floor(now / T.time.dayMs);
         if ((ch.flags[tk] || 0) < 3) { ch.flags[tk] = (ch.flags[tk] || 0) + 1; var tip = 1 + Math.floor(Math.random() * 8); ch.or += tip; world.toast(ch.id, '관중이 팁 ' + tip + ' 오르를 던졌다!', 'good'); }

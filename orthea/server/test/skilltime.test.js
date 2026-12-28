@@ -1,6 +1,7 @@
 // What a skill does lasts as long as its text says: every one of them is cast in the real world, beside a party member and two monsters that cannot move, and what is really there is timed until it is over.
 const assert = require('assert'), O = require('../load'), real = Date.now; let shift = 0; Date.now = () => real() + shift;
 let seed = 7; Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+while (O.time.now().phase !== 'day') O.time.offset += 60000; const noon = O.time.now(); O.time.now = () => noon; // always the same hour: at night fear and blindness last longer
 const w = new O.World({ offline: false, persist: { load: () => null, save() {} } }), FIELD = 'r1_1', X = 67, map = O.mapgen.build(FIELD), skill = id => O.DATA.skills.find(s => s.id === id);
 const [A, B] = ['쓰는이', '곁의이'].map(name => { const sid = w.connect(() => {}); w.handle(sid, { op: 'hello', key: 'key-' + name }); w.handle(sid, { op: 'create', name, look: {} }); const c = w.state.chars[w.sessions[sid].charId];
   c.level = 300; c.stats.VIT = c.stats.STR = c.stats.INT = 300; c.or = 1e7; w.refresh(c); w.changeMap(c, FIELD, 'left'); return c; });

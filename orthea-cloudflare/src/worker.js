@@ -151,7 +151,7 @@ export class OrtheaWorld extends DurableObject {
   //   info · notice(text) · give/take(item: an item id, 'or', 'points', 'level', 'exp' or 'job:<id>'; n) · stat(stat, n) · rep(fac, n)
   //   prof(prof: a proficiency, 'job:<id>', 'skill:<id>' or 'all:<weapon|life|skill|job|all>'; n) · bot(job, n) · unbot(id, or none for all)
   //   botcfg(sync '1'|'0', skill often|some|boss|off, hp, mp: 0 30 50 70)
-  //   rename(name) · title/untitle(text) · guardian(g: a guardian id, or '' to take it away) · raids (counts as having felled the other Grade 5 bosses, so the last boss appears) · heal · move(sub) · kick · delete · pw(pw) · ban · unban
+  //   rename(name) · title/untitle(text) · guardian(g: a guardian id, or '' to take it away) · raids (counts as having felled the other Grade 5 bosses, so the last boss appears) · heal · move(sub) · jail(grade 1-3) · free · kick · delete · pw(pw) · ban · unban
   // Every reply carries the character list and one character in full (the named one, else the first), so the forms stay current.
   async admin(c, m, reply) {
     const w = this.world, T = O.DATA.T, sql = this.ctx.storage.sql;
@@ -323,8 +323,17 @@ export class OrtheaWorld extends DurableObject {
     } else if (m.do === 'move') {
       const sub = O.DATA.world.subregions.find((x) => x.id === m.sub);
       if (!sub) return fail('없는 장소예요');
+      if (ch.jail) O.prison.free(w, ch, 'admin'); // with everything the prison has kept for them
       if (w.avatarOf(ch)) w.changeMap(ch, sub.id); else { ch.sub = sub.id; ch.x = ch.y = null; } // offline: starts there next time
       what = '이동 → ' + sub.name;
+    } else if (m.do === 'jail') { // the prison of the land they are in; whoever is on the run counts as caught again
+      if (![1, 2, 3].includes(+m.grade)) return fail('죄의 등급을 골라 주세요');
+      if (ch.jail && !ch.jail.out) return fail(ch.name + '은(는) 이미 갇혀 있어요');
+      O.prison.jail(w, ch, { grade: +m.grade, why: '관리자' });
+      what = '수감 → ' + O.DATA.prisons[ch.jail.at].name + ', ' + O.DATA.T.prison.grades[ch.jail.grade].name + ' ' + O.prison.span(ch.jail.left);
+    } else if (m.do === 'free') {
+      if (!ch.jail) return fail(ch.name + '은(는) 갇혀 있지 않아요');
+      O.prison.free(w, ch, 'admin'); what = '석방';
     } else if (m.do === 'kick') {
       if (!this.adminKick((s) => s.charId === ch.id, '관리자가 접속을 끊었어요')) return fail(ch.name + '은(는) 지금 접속해 있지 않아요');
       what = '접속 끊음';
@@ -383,7 +392,7 @@ export class OrtheaWorld extends DurableObject {
     return { id: ch.id, name: ch.name, level: ch.level, exp: ch.exp, next: O.stats.expToNext(ch.level), job: ch.job, or: ch.or, points: ch.points,
       stats: ch.stats, rep: (ch.rep && ch.rep.fac) || {}, profs, sub: ch.sub, titles: ch.titles, bag, slots: ch.inv.length, invMax: ch.invMax,
       guardian: (O.DATA.world.guardians.find((g) => reg[g.id] === ch.id) || { id: '' }).id, gd,
-      skills: profSkills(ch), skillProf: ch.skillProf || {}, bots: (ch.companions || []).map((x) => ({ id: x.id, name: x.name, job: x.job, escort: !!x.escort })), botMax: O.companions.CAP, botCfg: ch.botCfg || null, last: !O.apeiron.missing(ch).length,
+      skills: profSkills(ch), skillProf: ch.skillProf || {}, bots: (ch.companions || []).map((x) => ({ id: x.id, name: x.name, job: x.job, escort: !!x.escort })), botMax: O.companions.CAP, botCfg: ch.botCfg || null, last: !O.apeiron.missing(ch).length, jail: O.prison.mine(ch) || null,
       on: !!w.sessionOf(ch.id), dead: !!(av && av.dead), acct: a ? a.id : '', ban: !!a && a.lock >= BANNED };
   }
 
