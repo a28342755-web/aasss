@@ -42,14 +42,15 @@ O.serverHooks = function (world) {
       if (kch) O.civic.onBeastKill(world, kch, m);
       // contributors: avatars that dealt damage, plus their party members in the same map. Players of one party share by contribution (server/party.js)
       var ids = Object.keys(m.dmgBy).filter(function (id) { return inst.avatars[id]; });
-      var party = {};
-      ids.forEach(function (id) { var a = inst.avatars[id]; var key = a.party || a.id; (party[key] = party[key] || []).push(id); });
+      var party = {}, group = function (a) { var w = a.guard && inst.avatars[a.owner] || a; return w.party || w.id; }; // what a guard does is whoever's called it
+      ids.forEach(function (id) { var key = group(inst.avatars[id]); (party[key] = party[key] || []).push(id); });
       var loot = [], last = m.species === O.apeiron.ID, team = [], mine = null;
       Object.keys(party).forEach(function (key) {
         var members = [];
         for (var aid in inst.avatars) { var a = inst.avatars[aid]; if ((a.party || a.id) === key && !a.dead) members.push(a); }
-        var men = members.filter(chOf), part = O.party.shares(inst, m, men), cut = O.party.cuts(part), many = men.length > 1; // hired adventurers make the party bigger, but what they did is their owner's
-        if (many && killer && (killer.party || killer.id) === key) mine = { men: men, cut: cut };
+        var men = members.filter(chOf); if (!men.length) return; // the guards at the walls
+        var part = O.party.shares(inst, m, men), cut = O.party.cuts(part), many = men.length > 1; // hired adventurers make the party bigger, but what they did is their owner's
+        if (many && killer && group(killer) === key) mine = { men: men, cut: cut };
         var said = many && g >= 3 && m.name + ' 기여도: ' + men.map(function (a, i) { return a.name + ' ' + Math.round(part[i] * 100) + '%'; }).join(', ');
         men.forEach(function (a, i) {
           var ch = chOf(a);
@@ -206,6 +207,10 @@ O.serverHooks = function (world) {
     },
     onTrap: function (inst, av) { var ch = chOf(av); if (ch) O.prog.addAS(ch, 'T10', 'trap', inst.time); },
     // skills whose effect is on the world rather than in combat
+    refuse: function (inst, av, skill) { // why this skill cannot be used here and now
+      var ch = chOf(av), no = ch && O.guards.refuse(world, ch, inst, av, skill); if (no) world.toast(ch.id, no, 'bad');
+      return no;
+    },
     onSkillDone: function (inst, av, skill) {
       var ch = chOf(av); if (!ch) return;
       var now = Date.now();
@@ -216,10 +221,7 @@ O.serverHooks = function (world) {
         if (c) O.worldEvents.openChest(world, ch, inst, c, av, O.derive.sheet(ch), null);
       }
       if (skill.id === 'appraiser.a1') O.handlers._appraise.call(world, ch, null, true); // 직접 감정: 수수료 없음
-      if (skill.id === 'broker.a1') { // 은닉 암시장: the broker and nearby Stage -3 outlaws get a black-market stall for 10 min
-        inst.blackStall = { by: ch.id, until: now + 600000 };
-        inst.alliesNear(av, 999).concat([av]).forEach(function (a) { var c3 = chOf(a); if (c3 && (c3 === ch || (O.civic.worstStage(c3) <= -3 && Math.abs(a.x - av.x) < 10))) O.handlers._shopOpen.call(world, c3, O.civic.broker()); });
-      }
+      O.guards.done(world, ch, inst, av, skill);
       if (skill.id === 'jongleur.a3' && inst.sub.kind === 'safe') { // 거리 기예: 팁 1~8 Or, 마을당 인게임 하루 3회, 치안 불만도 완화
         var tk = 'tips:' + inst.sub.id + '@' + Math.floor(now / T.time.dayMs);
         if ((ch.flags[tk] || 0) < 3) { ch.flags[tk] = (ch.flags[tk] || 0) + 1; var tip = 1 + Math.floor(Math.random() * 8); ch.or += tip; world.toast(ch.id, '관중이 팁 ' + tip + ' 오르를 던졌다!', 'good'); }
@@ -237,7 +239,7 @@ O.serverHooks = function (world) {
       if (skill.id === 'constable.a1') { // 수배범 추적망: wanted outlaws in this region + wanted players online
         var reg = inst.sub.region, seen = [];
         for (var id in world.instances) { var o = world.instances[id]; if (o.sub.region === reg) o.monsters.forEach(function (m) { if (m.wanted && !m.dead) seen.push(m.name + ' (' + o.sub.name + ')'); }); }
-        for (var k in world.state.chars) { var w = world.state.chars[k]; if (w !== ch && world.sessionOf(w.id) && O.civic.worstStage(w) <= -3) seen.push(w.name + ' (' + O.mapgen.build(w.sub).sub.name + ')'); }
+        for (var k in world.state.chars) { var w = world.state.chars[k]; if (w !== ch && world.sessionOf(w.id) && O.civic.worstStage(w) <= -3 && !(world.avatarOf(w) || {}).mimic) seen.push(w.name + ' (' + O.mapgen.build(w.sub).sub.name + ')'); }
         world.toast(ch.id, seen.length ? '수배범이 있는 곳: ' + seen.join(', ') : '이 고장에는 수배범이 없다.', 'rumor');
       }
     }

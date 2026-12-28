@@ -151,6 +151,7 @@ O.combat = (function () {
   // hit: {S, text, det:[...], explicit:[combo names], ignoreR, trueDmg, skill, statuses:[{key,dur,dot}], kb, launch, pierce, element, noCombo, posture}
   function hitMonster(inst, av, m, hit) {
     if (m.dead || (m.invulnUntil && m.invulnUntil > inst.time)) return 0;
+    if (!hit.summon && inZone(inst, av, 'ward')) { inst.emit({ t: 'fx', k: 'mark', x: av.x, y: av.y - 1.9, txt: '전투 금지' }); return 0; }
     var now = inst.time, st = av.st;
     var A = st.A * (1 + modSum(av, 'atk', now) / 100 + modSum(av, 'dmgDealt', now) / 100);
     if (hit.passiveMul) A *= hit.passiveMul;
@@ -229,9 +230,12 @@ O.combat = (function () {
   // atk: {mult, kind:'basic'|'strong'|'aoe'|'wipe'|'proj', kb, status}
   // a town's guards come for one person (m.guard); everybody else, and what they hired or called up, is left out of it
   function foe(m, av) { return !m.guard || m.guard === (av.owner || av.id); }
+  // places with rules of their own (server/guards.js): calm: nobody inside is struck, lull: a monster inside lets go, hide: guards do not see in, ward: nobody inside strikes
+  function inZone(inst, b, key) { return inst.zones.some(function (z) { return z[key] && Math.abs(b.x - z.x) <= z.r && Math.abs(b.y - z.y) <= z.r; }); }
   function hitPlayer(inst, m, av, atk) {
     var now = inst.time, st = av.st;
     if (av.dead || !foe(m, av)) return 0;
+    if (m.grade < 4 && inZone(inst, av, 'calm')) return 0;
     if (av.dodgeUntil > now || av.invulnUntil > now || av.hitInvulnUntil > now) { inst.emit({ t: 'fx', k: 'dodge', x: av.x, y: av.y - 1.6, id: av.id }); inst.onDodge && inst.onDodge(av, m); return 0; }
     if (av.stealthUntil > now && atk.kind !== 'aoe' && atk.kind !== 'wipe') return 0;
     if (av.airUntil > now && atk.kind === 'aoe') return 0; // blows that go through the ground pass under a flyer
@@ -252,6 +256,8 @@ O.combat = (function () {
     }
     dmg *= 1 + modSum(av, 'dmgTaken', now) / 100 + (st.dmgTaken || 0) / 100;
     if (/공허/.test(m.name)) dmg *= 1 - modSum(av, 'voidRes', now) / 100;
+    if (m.raid && inst.fortUntil > now) dmg /= 1.3; // 야간 방어 시설: a wall 30 % stronger between them
+    if (/aoe|wipe/.test(atk.kind) && inZone(inst, av, 'lull')) dmg *= 0.75; // 평화의 아리아: what the great ones feel of it
     dmg = link(inst, m, av, Math.max(0, dmg));
     if (av.shield > 0 && dmg > 0) { var ab = Math.min(av.shield, dmg); av.shield -= ab; dmg -= ab; if (strange(inst.avatars[av.shieldBy], av)) note(m.help, av.shieldBy, ab); }
     av.hp -= dmg;
@@ -303,7 +309,7 @@ O.combat = (function () {
   // target selection with switch thresholds (melee 110% within 4 m, ranged 130%)
   function pickTarget(inst, m) {
     var now = inst.time, w = m.guard && inst.avatars[m.guard];
-    if (m.guard) return w && !w.dead && !(w.stealthUntil > now) ? w.id : null;
+    if (m.guard) return w && !w.dead && !(w.stealthUntil > now) && !(m.holdUntil > now && !m.lastCombat) && Math.abs(w.x - m.x) <= (m.sees || Infinity) && !inZone(inst, w, 'hide') ? w.id : null;
     if (m.tauntUntil > now && m.target && inst.avatars[m.target] && !inst.avatars[m.target].dead) return m.target;
     var cur = m.target && inst.avatars[m.target] && !inst.avatars[m.target].dead ? m.target : null;
     var curV = cur ? m.threat[cur] || 0 : 0, best = cur, bestV = curV;
@@ -325,6 +331,6 @@ O.combat = (function () {
     m.target = av.id; m.tauntUntil = now + (m.grade >= 3 ? fix : 3);
   }
   return { hitMonster: hitMonster, dealRaw: dealRaw, hitPlayer: hitPlayer, applyStatus: applyStatus, applyPlayerStatus: applyPlayerStatus, healAvatar: healAvatar,
-    note: note, helped: helped, foe: foe, pickTarget: pickTarget, taunt: taunt, addThreat: addThreat, tryCombo: tryCombo, detAttrs: detAttrs, effR: effR, modSum: modSum,
+    note: note, helped: helped, foe: foe, inZone: inZone, pickTarget: pickTarget, taunt: taunt, addThreat: addThreat, tryCombo: tryCombo, detAttrs: detAttrs, effR: effR, modSum: modSum,
     PRIMERS: PRIMERS, CC: CC, DOT: DOT, COMBO_BY_NAME: COMBO_BY_NAME };
 })();

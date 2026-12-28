@@ -239,9 +239,10 @@ O.game = (function () {
           G.me.flashUntil = G.t + 0.4;
           R.shake(e.just ? 1 : e.guard ? 1.5 : 2.5, 0.18);
           O.audio.play(e.just || e.guard ? 'guard' : 'hurt');
-        } else { R.text(e.x, e.y, '-' + U.fmt(e.v), '#ff8080', 9); var sj = G.avState[e.id]; if (e.just && sj) sj.counterUntil = G.t + 0.6;
+        } else { R.text(e.x, e.y, '-' + U.fmt(e.v), '#ff8080', 9); R.hit(e.id); var sj = G.avState[e.id]; if (e.just && sj) sj.counterUntil = G.t + 0.6;
           var rd = e.just ? 0.3 : e.guard ? T.frames.guard.stun : e.kb ? 0.35 : T.frames.hitstun; G.avAnim[e.id] = { anim: e.just ? 'guard_parry' : e.guard ? 'guard_hit' : e.kb ? 'knockback' : 'hurt', t0: G.t, until: G.t + rd, dur: rd }; }
         break;
+      case 'died': R.kill(e.id); break; // a guard: people lie where they fell
       case 'kill': { var km = findMon(e.id); R.kill(e.id); R.burst(e.x, e.y - 0.6, '#ffe0a0', 8, 5); if (km && (km.boss || km.b)) { R.shake(4, 0.35); R.punch(0.05, 0.8, 0.25); R.ink(); G.hitstop = Math.max(G.hitstop, 0.25); } O.audio.play('kill'); break; }
       case 'combo': R.text(e.x, e.y - 0.6, e.name + '! ' + e.eng.toUpperCase() + ' ' + U.fmt(e.dmg), e.color, 16, 1.6); R.ring(e.x, e.y + 0.4, 4, e.color); R.shake(3, 0.25); R.punch(0.04, 0.7, 0.15); if (e.by === meId) { G.hitstop = Math.max(G.hitstop, e.hitstop || 0.075); R.ink(); } O.audio.play('combo'); break;
       case 'primer': var mon = findMon(e.id); if (mon) R.text(mon.x, mon.y - mon.h - 0.4, e.k, R.PRIMER_COL[e.k] || '#fff', 9, 1); G.primers[e.id] = { k: e.k, t0: G.t, win: e.win || 6 }; break;
@@ -428,7 +429,7 @@ O.game = (function () {
     var casting = (G.poses.cast || 0) > G.t;
     if (p.jump) G.buf.jump = G.t + 0.1; // a jump pressed just before touching down still counts
     var input = { left: st.left && !uiOpen, right: st.right && !uiOpen, up: st.up && !uiOpen, down: st.down && !uiOpen, jump: (G.buf.jump || 0) > G.t && !uiOpen, jumpHeld: st.jumpHeld,
-      move: (sheet.moveSpd || 1) * (1 + (env ? env.move : 0)) * (me.onGround ? 1 : 1 + (sheet.airSpd || 0)), jumpMul: (1 + (env ? env.jump : 0) + (G.rtJump || 0)) * (G.liftUntil > G.t ? 1.2247 : 1), lock: me.stunUntil > G.t || casting || (av && av.dead), fly: G.flyUntil > G.t };
+      move: (sheet.moveSpd || 1) * (1 + (av ? O.sim.haste(av, G.inst.time) : G.meStats && G.meStats.ms || 0)) * (1 + (env ? env.move : 0)) * (me.onGround ? 1 : 1 + (sheet.airSpd || 0)), jumpMul: (1 + (env ? env.jump : 0) + (G.rtJump || 0)) * (G.liftUntil > G.t ? 1.2247 : 1), lock: me.stunUntil > G.t || casting || (av && av.dead), fly: G.flyUntil > G.t };
     if (input.fly) input.move *= 2;
     if (p.jump && me.onGround && !input.lock) { O.audio.play('jump'); R.dust(me.x, me.y, 4); }
     var ev = O.physics.step(me, G.map, simDt, input, G.t);
@@ -473,7 +474,7 @@ O.game = (function () {
     }
     var meDraw = { x: me.x, y: me.y, vx: me.vx, vy: me.vy, facing: me.facing, name: G.char.name, look: G.char.look, job: G.char.job, fashion: G.char.equip.fashion && G.char.equip.fashion.id,
       weaponId: weaponId, wg: weaponId && G.char.equip.weapon.grade, off: G.char.equip.offhand ? G.char.equip.offhand.wtype : false, oo: G.char.equip.oo && G.char.equip.oo.onlyOne, anim: anim, animT: animT, animDur: animDur, guarding: guarding,
-      dashing: (me.dodgeUntil || 0) > G.t || me.dashTime > 0, flash: (me.flashUntil || 0) > G.t, shield: av ? av.shield : 0, dead: isDead };
+      dashing: (me.dodgeUntil || 0) > G.t || me.dashTime > 0, flash: (me.flashUntil || 0) > G.t, shield: av ? av.shield : 0, dead: isDead, mi: (av ? av.mimic : G.meStats && G.meStats.mi) && !isDead };
     var kit = [weaponId, meDraw.wg, meDraw.off, meDraw.job, meDraw.fashion].concat(G.char.skillsActive || []).join(); // new kit: its poses and skills are made ready before the first blow, one a frame
     if (kit !== G.kit) { G.kit = kit; G.ahead = [0, 1, 2, 3].map(function (n) { return O.rig.attackAnim(weaponId, fam, n, (O.prog.jobById[G.char.job] || {}).tier); }).concat('run', 'air', 'land', O.rig.dodgeAnim(fam), G.char.skillsActive || [], 'hurt', 'hurt_back', 'walk', 'skid', 'jump_prep', O.rig.guardAnim(weaponId, !!meDraw.off), 'guard_hit', 'climb'); }
     if (G.ahead.length) R.ready(meDraw, G.ahead.shift());
@@ -486,7 +487,7 @@ O.game = (function () {
       npcs: G.map.npcs.map(function (n) { return { x: n.x, y: n.y, def: npcById[n.id], mark: markFor(n.id) }; }), nearLabel: uiOpen ? null : nearLabel(), lights: [] };
     if (G.inst) {
       fs.monsters = G.inst.monsters; fs.drops = G.inst.drops; fs.projectiles = G.inst.projectiles; fs.summons = G.inst.summons; fs.zones = G.inst.zones;
-      fs.avatars = Object.keys(G.inst.avatars).filter(function (k) { return k !== G.char.id; }).map(function (k) { var a = G.inst.avatars[k]; return animate({ id: k, x: a.x, y: a.y, facing: a.facing, name: a.name, look: a.look, job: a.job, fashion: a.fashion, companion: a.companion, dead: a.dead, weaponId: a.weaponId || (a.st && a.st.wtype), wg: a.weaponGrade, oo: a.oo, title: a.title }, dt); });
+      fs.avatars = Object.keys(G.inst.avatars).filter(function (k) { return k !== G.char.id; }).map(function (k) { var a = G.inst.avatars[k]; return animate({ id: k, x: a.x, y: a.y, facing: a.facing, name: a.name, look: a.look, job: a.job, fashion: a.fashion, companion: a.companion, dead: a.dead, weaponId: a.weaponId || (a.st && a.st.wtype), wg: a.weaponGrade, oo: a.oo, title: a.title, gd: a.guard, hp: a.hp, mh: a.st.maxHP }, dt); });
     } else if (G.mirror) {
       var mm = G.mirror;
       fs.monsters = O.pfx ? O.pfx.glide(mm.mons) : mm.mons; fs.drops = mm.drops; fs.projectiles = O.pfx ? O.pfx.fly(mm.proj) : mm.proj; fs.summons = O.pfx ? O.pfx.glide(mm.sums) : mm.sums; fs.zones = mm.zones;

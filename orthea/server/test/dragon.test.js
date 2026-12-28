@@ -42,6 +42,7 @@ const mon = sp => { const m = O.sim.spawnMonster(inst(), { x: av().x + 3, y: av(
 const rnd = Math.random; Math.random = () => 0.999;
 const blow = (m, hit) => O.combat.hitMonster(inst(), av(), m, Object.assign({ S: 1, text: '', attrs: {}, noCombo: true }, hit));
 const same = (a, b, t) => assert(Math.abs(a / b - 1) < 0.005, t + ': ' + a / b);
+av().ire = 0; // something may have struck the tamer before
 const any = mon('m001'), own = blow(any, {}), arm = R => 1000 / (1000 + 10 * R);
 same(blow(any, { partner: 3, summon: true }) / own, arm(140) / arm(200), 'partner goes through 30 %');
 const breath = m => { O.dragon.begin(inst(), av(), { id: 'dragon_tamer3.a3' }, 0); return blow(m, { skill: 'dragon_tamer3.a3' }); };

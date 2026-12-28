@@ -7,7 +7,7 @@
 // Live pass: the game is started and every active skill is used by the player; its own cast or release motion must appear on
 // screen.
 //
-// Usage: node orthea/tools/verify_motions.js [--static]   (needs Playwright with Chromium)
+// Usage: node orthea/tools/verify_motions.js [--static] [i/n]   (needs Playwright with Chromium; i/n: that part of the skills, so that n can run at once)
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const GAME = path.join(__dirname, '..', 'game');
@@ -103,8 +103,10 @@ const server = http.createServer((req, res) => {
     await p.waitForSelector('#b-off'); await p.click('#b-off'); await p.waitForSelector('#cname'); await p.fill('#cname', '검증'); await p.click('#b-new');
     await p.waitForFunction(() => O.game.G.inst && O.game.G.me && O.game.G.char);
     await p.evaluate(() => { const G = O.game.G, d = O.render.draw; G.seen = []; O.render.draw = function (st) { if (st.me && G.seen.indexOf(st.me.anim) < 0) G.seen.push(st.me.anim); return d.apply(this, arguments); };
-      G.toasts = []; const t = O.ui.toast; O.ui.toast = function (m) { G.toasts.push(m); return t.apply(this, arguments); }; G.home = { x: G.me.x, y: G.me.y }; });
+      G.toasts = []; const t = O.ui.toast; O.ui.toast = function (m) { G.toasts.push(m); return t.apply(this, arguments); }; G.home = { x: G.me.x, y: G.me.y };
+      G.inst.hooks.refuse = null; }); // what can only be done in a town, or for somebody guilty, is shown here too
     const sets = await p.evaluate(() => O.DATA.skills.filter(s => /\.a1$/.test(s.id)).map(s => [s.job, s.id.slice(0, -3)])), fails = []; // one set of three to a job; the dragon tamer has one for each stage
+    const [part, parts] = (process.argv.find(a => /^\d+\/\d+$/.test(a)) || '0/1').split('/').map(Number); sets.splice(0, sets.length, ...sets.filter((s, k) => k % parts === part));
     let used = 0;
     for (const [job, pre] of sets) {
       for (const slot of ['a1', 'a2', 'a3']) {

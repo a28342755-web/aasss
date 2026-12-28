@@ -22,17 +22,19 @@ O.handlers = (function () {
     av.x = m.x; av.y = m.y; av.vx = m.vx || 0; av.vy = m.vy || 0; av.facing = m.f || av.facing; av.onGround = !!m.g;
     if (m.gd !== undefined && !!m.gd !== av.guarding) O.sim.act(this.instances[ch.sub], ch.id, { type: m.gd ? 'guardOn' : 'guardOff' });
     av.resting = false;
+    if (av.mimic && Math.abs(av.vx) > T.frames.moveSpeed * av.st.moveSpd * 1.1) O.guards.unveil(this, ch);
   };
   H.act = function (ch, m, s) {
     var inst = this.instances[ch.sub]; if (!inst) return;
     var r = O.sim.act(inst, ch.id, m.a);
     if (!r.ok && r.why) s.send({ t: 'msg', text: r.why, kind: 'bad', quiet: true });
-    if (m.a.type === 'skill' && r.ok) s.send({ t: 'cast', id: m.a.id, cd: r.cd, cast: r.cast });
+    if (m.a.type === 'skill' && (r.ok || r.refused)) s.send({ t: 'cast', id: m.a.id, cd: r.cd || 0, cast: r.cast }); // refused: the page gives its cooldown back
+    if (r.ok && /^(attack|skill|dodge)$/.test(m.a.type) && m.a.id !== 'mimic.a1') O.guards.unveil(this, ch);
     // III-3: killing livestock fixes the town at Stage -3 at once (domestic herds live in village farms/pastures, which count as town ground)
     if (r.ok && (m.a.type === 'attack' || m.a.type === 'skill') && inst.map.nodes.some(function (n) { return n.type === 'livestock'; })) {
       var av = inst.avatars[ch.id], now = Date.now(), reach = (av.st.range || 1.5) + 0.5;
       var lv = inst.map.nodes.find(function (n) { return n.type === 'livestock' && !(inst.nodeCd[n.id] > now) && (n.x - av.x) * av.facing >= -0.3 && Math.abs(n.x - av.x) <= reach && Math.abs(n.y - av.y) < 2; });
-      if (lv) {
+      if (lv && !O.guards.calm(this, ch)) {
         inst.nodeCd[lv.id] = now + 3600000; O.worldEvents.pushNodes(this, inst);
         this.addCounter(ch, 'livestock_kill', 1);
         H._crime.call(this, ch, 'crime', null);
@@ -403,7 +405,7 @@ O.handlers = (function () {
     this.pushChar(ch);
   };
   H.steal = function (ch, m) { // shoplifting: big reward, witness -> wanted (III)
-    var npc = npcById[m.npc]; if (!npc || !C.shopFor(npc)) return;
+    var npc = npcById[m.npc]; if (!npc || !C.shopFor(npc) || O.guards.calm(this, ch)) return;
     var e = O.stats.effStats(ch.stats);
     var night = this.clock.isNight;
     var chance = 0.25 + e.DEX * 0.006 + e.AGI * 0.004 + (night ? 0.2 : 0) + (ch.job === 'thief' || ch.job === 'phantom_thief' ? 0.2 : 0);
@@ -425,6 +427,7 @@ O.handlers = (function () {
     O.worldEvents.callGuards(this, ch);
   };
   H._vandal = function (ch, inst) {
+    if (O.guards.calm(this, ch)) return;
     ch.vandal = (ch.vandal || 0) + 1;
     if (ch.vandal % 3 === 1) this.toast(ch.id, '촌장: "마을 안에서 광역 마법을 난사하지 마시오! 건물이 부서지오!"', 'bad');
     if (ch.vandal % 3 === 0) this.repChange(ch, { fac: regById[inst.sub.region].faction }, T.repGain.vandal, '건물 파손·영업 방해');

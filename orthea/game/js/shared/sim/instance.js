@@ -106,9 +106,10 @@ O.sim = (function () {
     if (O.onlyone && O.onlyone.charmedTick(inst, m)) { m.target = null; P.step(m, inst.map, dt, { lock: true }, now); return; }
     var last = m.species === O.apeiron.ID;
     if (last && O.apeiron.tick(inst, m, dt, cc)) return;
-    var t = cc ? null : C.pickTarget(inst, m);
+    var lull = m.grade < 4 && C.inZone(inst, m, 'lull'); if (lull) m.windup = null;
+    var t = cc || lull ? null : C.pickTarget(inst, m);
     // acquire (pre-emptive aggression: G2+, night beasts, species grudge)
-    if (!t && !cc && !m.guard && (m.aggressive || rt.aggressive || (m.cls.beast && inst.clock && (inst.clock.phase === 'night' || inst.clock.phase === 'dusk')) || (inst.grudge && inst.grudge[m.species] > 30))) {
+    if (!t && !cc && !lull && !m.guard && (m.aggressive || rt.aggressive || (m.cls.beast && inst.clock && (inst.clock.phase === 'night' || inst.clock.phase === 'dusk')) || (inst.grudge && inst.grudge[m.species] > 30))) {
       var sight = m.sight + rt.sight + (inst.clock && inst.clock.phase === 'dusk' ? 2 : 0) + Math.min(6, (inst.grudge && inst.grudge[m.species] || 0) / 20);
       for (var id in inst.avatars) {
         var a = inst.avatars[id];
@@ -117,8 +118,8 @@ O.sim = (function () {
       }
     }
     m.target = t;
-    // leash: 25 m from spawn or 10 s without combat -> reset, go home (guards follow all over the town)
-    if (t && !last && !m.guard && (Math.abs(m.x - m.spawnX) > T.aggro.leashDist || (m.lastCombat && now - m.lastCombat > T.aggro.leashIdle && m.threat[t] > 1))) {
+    // leash: 25 m from spawn or 10 s without combat -> reset, go home (guards follow all over the town, raiders have come to stay)
+    if (t && !last && !m.guard && !m.raid && (Math.abs(m.x - m.spawnX) > T.aggro.leashDist || (m.lastCombat && now - m.lastCombat > T.aggro.leashIdle && m.threat[t] > 1))) {
       m.threat = {}; m.target = null; t = null; m.returning = true; m.hp = m.maxHp; m.dmgBy = {}; m.took = {}; m.help = {};
     }
     if (m.returning && Math.abs(m.x - m.spawnX) < 1) m.returning = false;
@@ -224,9 +225,12 @@ O.sim = (function () {
   }
   function removeAvatar(inst, id) {
     delete inst.avatars[id];
+    for (var k in inst.avatars) if (inst.avatars[k].owner === id) removeAvatar(inst, k); // whoever is with this one goes too
     inst.monsters = inst.monsters.filter(function (m) { delete m.threat[id]; if (m.target === id) m.target = null; return m.guard !== id; }); // the guards who came for this one leave too
     inst.summons = inst.summons.filter(function (s) { return s.owner !== id; });
   }
+  // how much faster boosts make someone just now, as a share: the strongest counts, they do not add up
+  function haste(av, now) { return av.buffs.reduce(function (v, b) { return b.key === 'moveSpd' && b.v / 100 > v && !(b.until <= now) ? b.v / 100 : v; }, 0); }
   function avatarTick(inst, av, dt, envFx) {
     var now = inst.time, st = av.st;
     if (av.dead) return;
@@ -379,6 +383,7 @@ O.sim = (function () {
     if (!fx.active) return { ok: false };
     if ((av.cds[skill.id] || 0) > now) return { ok: false, why: '쿨다운' };
     if (now < av.castUntil) return { ok: false };
+    var no = inst.hooks.refuse && inst.hooks.refuse(inst, av, skill); if (no) return { ok: false, why: no, refused: true }; // nothing is spent on what cannot be done here
     var endC = Math.round(fx.cost.END * (st.endCostMul || 1) * (1 + C.modSum(av, 'endCost', now) / 100));
     var mpC = Math.round(fx.cost.MP * (st.mpCostMul || 1) * (1 + C.modSum(av, 'mpCost', now) / 100));
     if (av.end < endC) return { ok: false, why: 'END 부족' };
@@ -601,7 +606,7 @@ O.sim = (function () {
   }
   function zoneTick(inst, z) {
     var now = inst.time, av = inst.avatars[z.owner];
-    if (!av || now > z.until) return true;
+    if (!av && !z.stay || now > z.until) return true; // stay: it does not need its owner
     if (now >= z.next) {
       z.next = now + 1;
       if (z.S > 0) inst.monsters.forEach(function (m) { if (!m.dead && Math.abs(m.x - z.x) <= z.r && Math.abs(m.y - z.y) <= z.r) C.hitMonster(inst, av, m, Object.assign({}, z.hit, { S: z.S })); });
@@ -689,5 +694,5 @@ O.sim = (function () {
   }
 
   return { createInstance: createInstance, tick: tick, act: act, addAvatar: addAvatar, removeAvatar: removeAvatar, spawnMonster: spawnMonster,
-    execSkill: execSkill, proc: proc };
+    execSkill: execSkill, proc: proc, haste: haste };
 })();

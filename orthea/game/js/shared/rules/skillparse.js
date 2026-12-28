@@ -114,7 +114,19 @@ O.skillparse = (function () {
     'dragon_tamer3.a1': { element: '신성', posture: 3 },
     'dragon_tamer3.a3': { element: '신성', party: true, cleanse: true, hits: 10, perHit: 0.68, beat: 0.3, tall: 2.25, shieldPct: 0, statuses: [], mods: [] }, // three seconds of it
     'dragon_tamer3.p1': { cond: [], mods: [{ key: 'envRes', v: 70, pct: true }, { key: 'fallRes', v: -100, pct: true }] },
-    'dragon_tamer3.p2': { mods: [] }
+    'dragon_tamer3.p2': { mods: [] },
+    // a share of one's speed, or a condition, not so much more of it
+    'blade_dancer.a1': { mods: [{ key: 'moveSpd', v: 10, pct: true, dur: 1.5 }] },
+    'phalanx.a2': { mods: [{ key: 'dmgTaken', v: -45, pct: true }] },
+    'charger.a3': { mods: [] },
+    // town guards; what these do beyond a number is in server/guards.js
+    'administrator.a1': { summon: false },
+    'administrator.a3': { radius: 12, statuses: [] },
+    'broker.a3': { dash: 6 },
+    'master_prima_donna.p1': { mods: [{ key: 'rep', v: 20, pct: true }] },
+    'mayor.a2': { party: true, dur: 60 },
+    'memory_eater.a2': { cost: { END: 0, MP: 45, HPpct: 0, Or: 200 } },
+    'mimic.a1': { stealth: 60 }
   };
 
   function parse(skill) {

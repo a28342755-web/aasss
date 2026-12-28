@@ -167,7 +167,7 @@ O.render = (function () {
       var cls = O.monsters.classify(kind === 'turret' ? '은신처 방어 봇' : petOf(nm));
       drawMonster({ id: s.id, x: s.x, y: s.y - (cls.flying ? 0.5 : 0), w: 0.8, h: 1, g: 1, f: f && f.way || 1, pet: 1, cls: cls }, st);
     });
-    (st.avatars || []).forEach(function (a) { drawAvatar(a, st, false); });
+    (st.avatars || []).forEach(function (a) { if (a.gd) drawGuard(a, st); else drawAvatar(a, st, false); });
     drawAvatar(st.me, st, true);
     drawVines(true);
     if (!(O.skillfx && O.skillfx.on())) (st.projectiles || []).forEach(function (p) { drawProjectile(p, st); });
@@ -458,6 +458,12 @@ O.render = (function () {
       var fw = Math.round(bw * Math.max(0, hp / mh)); cx.fillStyle = (m.grade || m.g) >= 3 ? '#ff4060' : '#e83a3a'; cx.fillRect(x - bw / 2, by, fw, 4); cx.fillStyle = 'rgba(255,255,255,0.35)'; cx.fillRect(x - bw / 2, by, fw, 1);
     }
   }
+  // a guard on the people's side (server/guards.js) looks like those who come for outlaws, with a summon's blue edge
+  function drawGuard(a, st) {
+    var cls = O.monsters.classify(O.monsters.byId[a.gd].name), z = O.monsters.size(2, cls), q = /^atk/.test(a.anim) ? a.animT / (a.animDur || 1) : -1;
+    drawMonster({ id: a.id, x: a.x, y: a.y, w: z.w, h: z.h, g: 2, f: a.facing, hp: a.hp, mh: a.mh, dead: a.dead, pet: 1, cls: cls, // its blow lands a quarter of the way into the swing
+      pose: q < 0 ? null : ['atk', q < 0.25 ? Math.floor(q * 20) : q < 0.45 ? 5 + Math.floor((q - 0.25) * 15) : Math.min(11, 8 + Math.floor((q - 0.45) * 7.3))] }, st);
+  }
   // one that has died: it goes down where it stood, out of the air first, and then comes apart
   function drawCorpse(c) {
     var f = c.f, T = rt - c.t0, len = f.boss ? 0.9 : 0.56, k = O.antics.NF.die, spr, low = mapRef.water ? f.y : mapRef.surfBelow(f.x, f.y - 0.1), y = Math.min(low, f.y + 11 * T * T), a;
@@ -486,6 +492,7 @@ O.render = (function () {
   function drawAvatar(a, st, me) {
     if (!a) return;
     var x = sx(a.x), y = sy(a.y); if (!me && (x < -60 || x > VW + 60)) return;
+    if (a.mi) { var box = nodeArt({ type: 'chest', id: 'mimic' }); cx.drawImage(box.cv, x - 66, y - 112); return O.backdrop.live(cx, box.act, 66 - x, -y, st.time, quality === 'low'); } // 완벽 의태: a chest like any other
     var look = lookOf(a);
     var anim = a.anim || (a.dead || a.d ? 'dead' : 'idle');
     var idx = RG.index(anim, a.animT != null ? a.animT : st.time + (a.seed || 0), a.animDur);
@@ -651,11 +658,11 @@ O.render = (function () {
   function drawText(st, dt) {
     tx.setTransform(1, 0, 0, 1, 0, 0); tx.clearRect(0, 0, tv.width, tv.height); tx.imageSmoothingEnabled = false; placed = [];
     var k = tv.width / VW;
-    function head(a) { return a.seat ? [a.seat[0], a.seat[1] + HIP - 52] : [sx(a.x), sy(a.y) - 52]; }
+    function head(a) { return a.seat ? [a.seat[0], a.seat[1] + HIP - 52] : [sx(a.x), sy(a.y) - (a.gd ? 71 : 52)]; }
     if (st.me) label(st.me.name, head(st.me)[0] * k, head(st.me)[1] * k, '#b8e89a');
     if (st.nearLabel) label(st.nearLabel, head(st.me)[0] * k, (head(st.me)[1] - 16) * k, '#ffd36b');
     (st.npcs || []).forEach(function (n) { var x = sx(n.x), y = sy(n.y) - 52; if (x < -40 || x > VW + 40) return; label(n.def.name, x * k, y * k, '#fff0a8'); });
-    (st.avatars || []).forEach(function (a) { var x = head(a)[0], y = head(a)[1]; if (x < -60 || x > VW + 60) return; label((a.title || a.tl ? '«' + (a.title || a.tl) + '» ' : '') + (a.name || a.n), x * k, y * k, a.companion || a.cp ? '#9fd0ff' : st.mates && st.mates[a.id] ? '#8fe08a' : '#f4f7fa'); });
+    (st.avatars || []).forEach(function (a) { var x = head(a)[0], y = head(a)[1]; if (x < -60 || x > VW + 60 || a.mi) return; label((a.title || a.tl ? '«' + (a.title || a.tl) + '» ' : '') + (a.name || a.n), x * k, y * k, a.companion || a.cp ? '#9fd0ff' : st.mates && st.mates[a.id] ? '#8fe08a' : '#f4f7fa'); });
     (st.monsters || []).forEach(function (m) { if (m.dead || m.d || st.vo && st.vo.id === m.id) return; var g = m.grade || m.g; if (g >= 3 || m.boss || m.b || (m.name || m.n) !== (O.monsters.byId[m.species || m.sp] || {}).name) label((m.title ? m.title + ' ' : '') + (m.name || m.n) + ' G' + g, sx(m.x) * k, (sy(m.y) - m.h * PX - 14) * k, g >= 4 ? '#ffb24a' : '#ff9a8a'); });
     mapRef.portals.forEach(function (p, i) { var x = sx(p.x); if (x < -60 || x > VW + 60 || (p.secret && !(st.secretOk || [])[i])) return; label('▲ ' + p.label, x * k, (sy(p.y) - 52) * k, p.transport ? '#ffd36b' : '#bff8ff'); });
     mapRef.stations.forEach(function (s) { var x = sx(s.x); if (x < -60 || x > VW + 60) return; label(STATION_NAME[s.type] || s.type, x * k, (sy(s.y) - (s.type === 'campfire' ? 46 : O.scenery.TRADE[s.type][1])) * k, '#d6dee7'); });

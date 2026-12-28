@@ -223,6 +223,7 @@ O.World = (function () {
     var av = this.buildAvatar(ch);
     av.x = ch.x; av.y = ch.y; av.facing = 1; av.dead = false;
     O.sim.addAvatar(inst, av);
+    var veil = ((ch.mimicUntil || 0) - Date.now()) / 1000; if (veil > 0) av.mimic = av.stealthUntil = inst.time + veil; // 완벽 의태 holds from one place to the next
     (ch.companions || []).forEach(function (cp) { O.companions.place(this, inst, ch, cp); }, this);
     var sub = subById[subId];
     for (var rq in ch.npcReq) { var q = ch.npcReq[rq]; if (q.accepted && q.obj.visit === subId && !q.visited) { q.visited = true; this.toast(ch.id, '정찰 완료: ' + sub.name + '. 의뢰인에게 알리자.', 'good'); } }
@@ -241,7 +242,6 @@ O.World = (function () {
       var av = inst.avatars[charId];
       ch.hp = av.hp; ch.mp = av.mp; ch.end = av.end; ch.x = av.x; ch.y = av.y;
       O.sim.removeAvatar(inst, charId);
-      (ch.companions || []).forEach(function (cp) { O.sim.removeAvatar(inst, cp.id); });
     }
   };
   P.changeMap = function (ch, subId, side) { this.leaveMap(ch.id); this.enterMap(ch, subId, null, side); };
@@ -254,7 +254,7 @@ O.World = (function () {
         mh: m.maxHp, d: m.dead, wu: m.windup ? m.windup.kind : 0, pr: Object.keys(m.primer), st: Object.keys(m.status), eco: m.eco, ng: m.night };
     });
     var avs = [];
-    for (var id in inst.avatars) { var a = inst.avatars[id]; avs.push({ id: a.id, n: a.name, x: a.x, y: a.y, f: a.facing, hp: a.hp, mh: a.st.maxHP, look: a.look, job: a.job, fa: a.fashion, w: a.weaponId, wg: a.weaponGrade || undefined, oo: a.oo, d: a.dead, cp: !!a.companion, tl: a.title, ws: a.companion || !this.state.chars[a.id] ? 0 : O.civic.worstStage(this.state.chars[a.id]) }); }
+    for (var id in inst.avatars) { var a = inst.avatars[id]; avs.push({ id: a.id, n: a.mimic ? '' : a.name, gd: a.guard, mi: a.mimic ? 1 : undefined, x: a.x, y: a.y, f: a.facing, hp: a.hp, mh: a.st.maxHP, look: a.look, job: a.job, fa: a.fashion, w: a.weaponId, wg: a.weaponGrade || undefined, oo: a.oo, d: a.dead, cp: !!a.companion, tl: a.title, ws: a.companion || a.mimic || !this.state.chars[a.id] ? 0 : O.civic.worstStage(this.state.chars[a.id]) }); }
     return { mons: mons, avs: avs, drops: inst.drops.map(function (d) { return { id: d.id, x: d.x, y: d.y, item: d.item, or: d.or }; }),
       proj: inst.projectiles.map(function (p) { return { x: p.x, y: p.y, vx: p.vx, vy: p.vy, tm: p.team, sk: p.hit && p.hit.skill, mg: p.hit && p.hit.text === '마력탄' ? 1 : undefined, sp: p.sp || undefined, big: p.big || undefined, ow: p.sp && p.traveled < 3 ? p.owner : undefined, tr: p.sp ? +p.traveled.toFixed(1) : undefined }; }), // sk, mg, sp ... tr: how the client draws it
       sums: inst.summons.map(function (s) { return { id: s.id, x: s.x, y: s.y, k: s.kind, n: s.name, o: s.owner }; }),
@@ -356,7 +356,7 @@ O.World = (function () {
         if (inst.snapTimer >= 0.08) {
           inst.snapTimer = 0;
           var snap = this.snapshot(inst, false);
-          for (var pid in inst.avatars) { var pa = inst.avatars[pid]; if (!pa.companion) this.send(pid, { t: 'snap', snap: snap, me: { hp: pa.hp, mp: pa.mp, end: pa.end, shield: pa.shield, dead: pa.dead, rs: pa.rs } }); }
+          for (var pid in inst.avatars) { var pa = inst.avatars[pid]; if (!pa.companion) this.send(pid, { t: 'snap', snap: snap, me: { hp: pa.hp, mp: pa.mp, end: pa.end, shield: pa.shield, dead: pa.dead, rs: pa.rs, ms: O.sim.haste(pa, inst.time) || undefined, mi: pa.mimic ? 1 : undefined } }); }
         }
       }
       O.worldEvents.instanceTick(this, inst, dt);

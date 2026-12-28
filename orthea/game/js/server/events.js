@@ -15,7 +15,7 @@ O.worldEvents = (function () {
     voidshard: '공허 파편 채굴', shell: '조개 채집', stone: '석재 가공', fossil: '화석 발굴', rune: '룬 석판 회수', relic: '고대 유적 조사', score: '고대 악보', clue: '아페이론 단서',
     memory: '기억의 결정', shadow: '그림자 이상 현상', anomaly: '공간 붕괴', scenic: '절경 스케치', docs: '서고 열람', stage: '무대 (연주·춤·공연)', telescope: '천체 관측',
     debris: '잔해 청소', spiritherb: '정령광 약초', fairy: '숲의 길잡이 요정', glowcoral: '발광 산호·심해 촉매', frozen: '결빙 히든 구역', chest: '잠긴 보물상자', runechest: '룬 결계 암호 상자', penitent: '속죄를 원하는 무법자 (중재)', fire: '화재 구조', acro: '곡예 이동', sapling: '묘목 복원', tradegoods: '무역품 거래', gamble: '도박판 (화투)', farmplot: '농경지',
-    livestock: '가축 (사육·유도)', livestock_wild: '비선공 야수', injured: '부상자 응급 처치', onlyone: '정체불명의 유물', guardian: '수호신', gate: '숨겨진 차원문', meteor: '운석 광맥', egg: '에테르온의 알' };
+    livestock: '가축 (사육·유도)', livestock_wild: '비선공 야수', injured: '부상자 응급 처치', onlyone: '정체불명의 유물', blackstall: '은닉 암시장', guardian: '수호신', gate: '숨겨진 차원문', meteor: '운석 광맥', egg: '에테르온의 알' };
   var FORBIDDEN = { '실바니아 고대 성소': 'erdeon', '아페이론의 공허 구덩이': 'katabra', '파괴신의 제단': 'katabra', '뒤틀린 시공간의 틈새': 'katabra', '천공의 끝 (타락한 천상룡 둥지)': 'aerion', '아비스의 심장 (폭주한 마력핵)': 'thalassia' };
   var NPC_STARS = ['광장의 음유시인 엘라', '떠돌이 곡예단장 피오', '천족 가수 세레나', '심해의 노래꾼 마리스', '드워프 북잡이 브론'];
 
@@ -193,6 +193,7 @@ O.worldEvents = (function () {
         inst.extraNodes = inst.extraNodes.filter(function (x) { return x !== n; }); pushNodes(world, inst); break;
       case 'tradegoods': world.send(ch.id, { t: 'ui', kind: 'shop', npc: 'trade:' + sub.realm, items: [tradeItem(sub)].map(function (id) { return { id: id, name: C.items[id].name, price: C.priceOf(id), grade: 2 }; }), mult: 1, sellMult: 0.5, trade: true }); return;
       case 'gamble': return world.send(ch.id, { t: 'ui', kind: 'gamble' });
+      case 'blackstall': return O.guards.shop(world, ch, n);
       case 'penitent': return O.civic.mediateNpc(world, ch, inst, n);
       case 'chest': case 'runechest': return openChest(world, ch, inst, n, av, st, null);
       case 'spiritherb': case 'glowcoral': { // night-only gathering (Sylvania spirit light / Thalassia glow period)
@@ -433,12 +434,14 @@ O.worldEvents = (function () {
   function callGuards(world, ch) { // two of them, for this one person
     var inst = world.instances[ch.sub]; if (!inst || inst.sub.kind !== 'safe') return;
     var av = world.avatarOf(ch); if (!av || inst.monsters.some(function (m) { return m.guard === ch.id && !m.dead; })) return;
-    var pool = W.monsters.filter(function (m) { return /친위대/.test(m.name); }); // people in armour: '가드' would pick a skeleton
-    var sp = pool[0] ? pool[0].id : inst.sub.raid[0] || W.monsters[0].id;
-    var dir = av.x < inst.map.w / 2 ? 1 : -1; // out of the town, in view: people arrive at its edges
+    O.guards.leave(inst, ch.id);
+    var dir = av.x < inst.map.w / 2 ? 1 : -1, veiled = O.guards.has(av, 'broker.p2'); // out of the town, in view: people arrive at its edges
     for (var i = 0; i < 2; i++) {
-      var x = av.x + dir * (9 + i * 2), m = O.sim.spawnMonster(inst, { x: x, y: inst.map.surfAt(x), species: sp, grade: 2 }, { minion: true });
-      if (m) { m.name = '경비병'; m.guard = ch.id; m.threat[ch.id] = 100; }
+      var x = av.x + dir * ((veiled ? 15 : 9) + i * 2), m = O.sim.spawnMonster(inst, { x: x, y: inst.map.surfAt(x), species: O.guards.KIND, grade: 2 }, { minion: true });
+      if (!m) continue;
+      m.name = '경비병'; m.guard = ch.id; m.threat[ch.id] = 100;
+      if (veiled) m.sees = 9; // 위장 신분: 15 m, 40 % less
+      if (O.guards.has(av, 'master_prima_donna.p1')) m.holdUntil = inst.time + 4; // 절대적 카리스마
     }
   }
   function dropGuards(world, ch) { var inst = world.instances[ch.sub]; if (inst) inst.monsters = inst.monsters.filter(function (m) { return m.guard !== ch.id; }); } // it is settled
@@ -459,8 +462,12 @@ O.worldEvents = (function () {
     for (var id in inst.avatars) {
       var av = inst.avatars[id]; if (av.companion || av.dead) continue;
       var ch = world.state.chars[id];
-      var sought = sub.kind === 'safe' && O.rep.wantedIn(ch, regById[sub.region].faction); // on coming in, or on falling this low while here
-      if (sought && !av.sought) { world.toast(id, '현상수배 중! 경비병이 당신을 노린다.', 'bad'); callGuards(world, ch); }
+      var sought = sub.kind === 'safe' && !av.mimic && O.rep.wantedIn(ch, regById[sub.region].faction); // on coming in, or on falling this low while here
+      if (sought && !av.sought) {
+        world.toast(id, O.guards.has(av, 'broker.p2') ? '현상수배 중! 위장 신분 덕에 경비병이 아직 알아보지 못했다. 9m 안으로 다가가면 들킨다.'
+          : '현상수배 중! 경비병이 당신을 노린다.' + (O.guards.has(av, 'master_prima_donna.p1') ? ' 당신의 카리스마에 눌려 4초 동안 머뭇거린다.' : ''), 'bad');
+        callGuards(world, ch);
+      }
       if (!sought && av.sought) dropGuards(world, ch);
       av.sought = sought;
       if (ch.equip.oo && ch.equip.oo.onlyOne === 'abyss_gauge') { // abyss gauge scales with pressure / heat / cold strength
@@ -515,6 +522,7 @@ O.worldEvents = (function () {
     if (O.regionTime.rockfall(sub, clock) && Math.random() < dt / 25) rockfall(world, inst);
     if (sub.id === O.apeiron.LAIR) lair(world, inst, dt);
     raidTick(world, inst, dt);
+    O.guards.tick(world, inst);
   }
   // the last boss rises before someone who has felled the boss of every other Grade 5 lair
   function lair(world, inst, dt) {
@@ -587,9 +595,10 @@ O.worldEvents = (function () {
     var due = now >= rs.next || (grudge > 300 && now >= rs.next - 3 * 86400000) || (clock.eclipse.active && now >= rs.next - 2 * 86400000) || rs.security < 40;
     if (due && clock.phase === 'dusk' && !rs.warned) { rs.warned = true; world.broadcast({ t: 'msg', text: '[경보] ' + sub.name + '에 마을 경보종이 울린다! 오늘 밤 습격이 온다. 초보자는 마을 중심부로 대피하라.', kind: 'bad' }); }
     if (rs.warned && clock.phase === 'night' && !inst.raid) {
-      var pool = sub.raid.length ? sub.raid : [];
+      var pool = sub.raid.slice();
       region.subregions.forEach(function (sid) { subById[sid].monsters.forEach(function (m) { if (subById[sid].grade <= 2) pool.push(m); }); });
-      inst.raid = { active: true, wave: 0, spawned: [], start: now, contributors: {} };
+      pool = pool.filter(function (id) { return !O.monsters.classify(O.monsters.byId[id].name).stationary; }); // whatever is rooted never gets to the wall
+      inst.raid = { active: true, wave: 0, spawned: [], start: now, contributors: {}, hp: 1 };
       inst.raidPool = pool.length ? pool : [W.monsters[0].id];
       world.broadcast({ t: 'msg', text: '[습격] ' + sub.name + '에 야간 습격이 시작됐다!', kind: 'bad' });
     }
@@ -601,17 +610,19 @@ O.worldEvents = (function () {
         for (var i = 0; i < 6; i++) {
           var left = i % 2 === 0, x = left ? 4 + Math.random() * 3 : inst.map.w - 5 - Math.random() * 3;
           var m = O.sim.spawnMonster(inst, { x: x, y: inst.map.surfAt(x), species: inst.raidPool[i % inst.raidPool.length], grade: Math.min(2, Math.max(1, (sub.depth || 1))) }, { raid: true, night: true });
-          if (m) { m.aggressive = true; m.raidLeft = left; }
+          if (m) { m.aggressive = true; m.raidLeft = left; R.hp = m.maxHp; }
         }
+        O.guards.muster(inst);
         world.broadcast({ t: 'msg', text: sub.name + ' 습격 ' + R.wave + '파!', kind: 'bad' }, function (s) { var c = world.state.chars[s.charId]; return c && c.sub === sub.id; });
       }
-      // raiders stop at the outer wall; village guards take the first aggro (safe centre)
+      // raiders stop at the outer wall, where the guards stand; the centre is safe
       inst.monsters.forEach(function (m) {
-        if (!m.raid || m.dead) return;
+        if (!m.raid) return;
+        for (var did in m.dmgBy) R.contributors[(inst.avatars[did] || {}).owner || did] = 1; // also of one that fell at a single blow
+        if (m.dead) return;
         var wallL = inst.map.w * 0.28, wallR = inst.map.w * 0.72;
         if (m.x > wallL && m.x < wallR) m.x = m.raidLeft ? wallL : wallR;
-        if (Math.random() < dt * 0.25) { m.hp -= m.maxHp * 0.04; if (m.hp <= 0) inst.killMonster(m, null); }
-        for (var did in m.dmgBy) R.contributors[did] = 1;
+        if (!m.target) O.guards.lure(inst, m);
       });
       for (var aid in inst.avatars) { var a = inst.avatars[aid]; a.safeAura = a.x > inst.map.w * 0.3 && a.x < inst.map.w * 0.7; }
       if (R.wave >= 3 && !inst.monsters.some(function (m) { return m.raid && !m.dead; })) endRaid(world, inst, true);
@@ -620,7 +631,7 @@ O.worldEvents = (function () {
   }
   function endRaid(world, inst, success) {
     var sub = inst.sub, rs = world.state.raids[sub.id], R = inst.raid;
-    inst.raid = null; rs.warned = false;
+    inst.raid = null; rs.warned = false; O.guards.leave(inst);
     rs.next = Date.now() + (T.time.raidDays[0] + Math.random() * (T.time.raidDays[1] - T.time.raidDays[0])) * 86400000;
     rs.security = success ? Math.min(100, rs.security + 30) : Math.max(0, rs.security - 30);
     for (var k in inst.grudge) inst.grudge[k] = Math.floor(inst.grudge[k] / 3);
@@ -762,6 +773,6 @@ O.worldEvents = (function () {
   }
   return { init: init, onInstance: onInstance, nodeState: nodeState, interactNode: interactNode, addCorpse: addCorpse, activity: activity,
     releaseOnlyOne: releaseOnlyOne, rumorLine: rumorLine, trialHint: trialHint, checkGuardian: checkGuardian, usePower: usePower,
-    callGuards: callGuards, dropGuards: dropGuards, onEnter: onEnter, instanceTick: instanceTick, tick: tick, popRank: popRank, auctionList: auctionList,
+    callGuards: callGuards, dropGuards: dropGuards, dropNode: dropNode, onEnter: onEnter, instanceTick: instanceTick, tick: tick, popRank: popRank, auctionList: auctionList,
     auctionOp: auctionOp, reveal: reveal, openLocked: openLocked, openChest: openChest, treasure: treasure, NODE_LABEL: NODE_LABEL, pushNodes: pushNodes };
 })();

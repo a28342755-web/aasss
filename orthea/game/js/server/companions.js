@@ -61,6 +61,7 @@ O.companions = (function () {
     O.sim.addAvatar(inst, av);
   }
   function died(world, inst, av) {
+    if (av.guard) return O.guards.fell(inst, av);
     var ch = world.state.chars[av.owner];
     if (ch && ch.escort && ch.escort.cp === av.id) return O.civic.escortFailed(world, ch);
     if (ch) world.toast(ch.id, av.name + '이(가) 쓰러졌다. 30초 뒤에 돌아온다.', 'bad');
@@ -88,13 +89,13 @@ O.companions = (function () {
     for (var id in inst.avatars) {
       var av = inst.avatars[id];
       if (!av.companion) continue;
-      var owner = inst.avatars[av.owner]; if (!owner) continue;
-      av.party = owner.party; if (av.dead) continue;
-      var ch = world.state.chars[av.owner], cfg = ch && ch.botCfg && !(ch.escort && ch.escort.cp === av.id) ? ch.botCfg : {}; // the escorted newbie stays a newbie
+      var post = av.post, owner = post || inst.avatars[av.owner]; if (!owner) continue; // post: where a guard stands in a raid (guards.js)
+      if (!av.guard) av.party = owner.party; if (av.dead) continue;
+      var ch = world.state.chars[av.owner], cfg = ch && ch.botCfg && !av.guard && !(ch.escort && ch.escort.cp === av.id) ? ch.botCfg : {}; // the escorted newbie stays a newbie
       sync(av, owner, cfg.sync);
       var tgt = null, best = 14;
-      inst.monsters.forEach(function (m) { if (!m.dead && O.combat.foe(m, av) && Math.abs(m.y - av.y) < 4) { var d = Math.abs(m.x - av.x); if (d < best) { best = d; tgt = m; } } });
-      var input = { move: av.st.moveSpd * 0.95 };
+      inst.monsters.forEach(function (m) { if (!m.dead && O.combat.foe(m, av) && !(av.guard && m.guard) && !(post && Math.abs(m.x - post.x) > 10) && Math.abs(m.y - av.y) < 4) { var d = Math.abs(m.x - av.x); if (d < best) { best = d; tgt = m; } } });
+      var input = { move: av.st.moveSpd * 0.95 * (1 + O.sim.haste(av, inst.time)) };
       var range = av.st.ranged ? Math.min(9, av.st.range) : Math.max(1.4, av.st.range * 0.8);
       var go = O.apeiron.refuge(inst, av);
       if (go != null) { // the last boss's void: onto the nearest foothold, or back inside the shrinking field
@@ -108,7 +109,7 @@ O.companions = (function () {
         av.combatUntil = inst.time + 3;
       } else {
         var fx = owner.x - av.x - owner.facing * (1.6 + (av.slot || 0) * 0.9); // each member keeps its own spot behind the owner, so a party does not stack into one
-        if (Math.abs(fx) > 1.2) { input.right = fx > 0; input.left = fx < 0; }
+        if (Math.abs(fx) > 1.2) { input.right = fx > 0; input.left = fx < 0; } else if (post) av.facing = post.side; // looks out
         if (owner.y < av.y - 1.5 && av.onGround && Math.random() < 0.05) input.jump = true;
         if (Math.abs(owner.x - av.x) > 25 || Math.abs(owner.y - av.y) > 12) { av.x = owner.x - owner.facing; av.y = owner.y; av.vx = av.vy = 0; }
       }
@@ -120,5 +121,5 @@ O.companions = (function () {
       drink(inst, av, cfg);
     }
   }
-  return { CAP: CAP, MODES: MODES, POT: POT, POT_CD: POT_CD, add: add, hire: hire, dismiss: dismiss, place: place, died: died, tick: tick };
+  return { CAP: CAP, MODES: MODES, POT: POT, POT_CD: POT_CD, add: add, hire: hire, dismiss: dismiss, place: place, sheet: sheetFor, died: died, tick: tick };
 })();

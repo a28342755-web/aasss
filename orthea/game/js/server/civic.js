@@ -75,7 +75,7 @@ O.civic = (function () {
     if (!t || t === ch || t.sub !== ch.sub || !inst) return;
     var a = inst.avatars[ch.id], b = inst.avatars[t.id]; if (!a || !b || a.dead) return;
     if (!near(a, b, 2.5)) return world.toast(ch.id, '포박하기엔 너무 멀다.', 'bad');
-    if (worstStage(t) > -3) return world.toast(ch.id, t.name + '은(는) 현상수배범이 아니다.', 'bad');
+    if (worstStage(t) > -3 || b.mimic) return world.toast(ch.id, t.name + '은(는) 현상수배범이 아니다.', 'bad');
     world.pendingArrests = world.pendingArrests || [];
     if (world.pendingArrests.some(function (p) { return p.target === t.id; })) return;
     world.pendingArrests.push({ by: ch.id, target: t.id, at: Date.now() + 3000 });

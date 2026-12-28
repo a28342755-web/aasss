@@ -42,7 +42,9 @@ status combos), v2.64 (formulas, frame data, aggro, errata). Rule from v2.64: **
   offer{offer}, unlock{job}, dead{protect,by,lostOO}, cast, craftres, tp, power{p:sky|updraft}, reveal, journal, chat,
   invite{id,from,lv,job,look,fa,n,left}, party{cap,list} (list null: no party any more), who{list} (players online);
   instance evt kinds add primer{win}, rhythm{ids,period,dur}, fx{k:mark|hwatu|power,txt}; ui kind board.
-- Snapshot avatars carry `ws` (worst faction stage) so online clients can offer 포박/중재 on Stage -3/-2 players, and `oo` (the only-one worn).
+- Snapshot avatars carry `ws` (worst faction stage) so online clients can offer 포박/중재 on Stage -3/-2 players, `oo` (the only-one worn), `gd` (a guard on
+  the people's side: the species it is drawn as) and `mi` (disguised as a chest: sent without a name and with `ws` 0). `me` carries `ms` (share of extra
+  speed from a skill, 0.18 = +18 %) and `mi`. A skill that cannot be done here and now (`O.guards.refuse`) costs nothing and is answered by cast{id,cd:0}.
 - Online the client starts its own swing or cast at the key press (`begin` in client/game.js); the server's `swing`/`cast` events then only correct
   the length. For that `char.sheet` carries mpCostMul and castMul, and the world takes a basic attack up to 0.1 s early, off the next one.
 - Node loader: orthea/server/load.js (FILES order). Browser loads the same files in index.html.
