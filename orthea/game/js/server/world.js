@@ -244,7 +244,11 @@ O.World = (function () {
       O.sim.removeAvatar(inst, charId);
     }
   };
-  P.changeMap = function (ch, subId, side) { this.leaveMap(ch.id); this.enterMap(ch, subId, null, side); };
+  P.changeMap = function (ch, subId, side) {
+    var from = this.instances[ch.sub], old = this.avatarOf(ch);
+    this.leaveMap(ch.id); this.enterMap(ch, subId, null, side);
+    if (old) O.sim.carry(old, this.avatarOf(ch), this.instances[ch.sub].time - from.time);
+  };
   P.avatarOf = function (ch) { var inst = this.instances[ch.sub]; return inst && inst.avatars[ch.id]; };
 
   // snapshot of an instance for the client (online). Offline clients read the instance directly.

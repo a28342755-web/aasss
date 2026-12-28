@@ -656,8 +656,9 @@ O.worldEvents = (function () {
     var now = Date.now(), reg = world.state.registry;
     for (var id in world.state.chars) {
       var ch = world.state.chars[id];
-      ch.buffs = (ch.buffs || []).filter(function (b) { return !b.until || b.until > now; });
-      ch.resists = (ch.resists || []).filter(function (r) { return !r.until || r.until > now; });
+      var ran = (ch.buffs || []).length + (ch.resists || []).length, left = function (b) { return !b.until || b.until > now; }, tuned = ch.resonanceUntil && ch.resonanceUntil <= now;
+      ch.buffs = (ch.buffs || []).filter(left); ch.resists = (ch.resists || []).filter(left); if (tuned) ch.resonanceUntil = 0;
+      if ((tuned || ran > ch.buffs.length + ch.resists.length) && !(world.avatarOf(ch) || {}).dead) world.refresh(ch); // the sheet counts them in until it is made anew
       (ch.loans || []).slice().forEach(function (l) {
         if (now >= l.due) {
           var profit = Math.round(l.amount * l.rate); ch.bank += l.amount + profit; ch.loans.splice(ch.loans.indexOf(l), 1);

@@ -82,10 +82,10 @@ O.sim = (function () {
     for (var k in m.status) {
       var s = m.status[k];
       if (s.until <= now) { delete m.status[k]; continue; }
-      if (C.DOT[k] != null && now >= s.next) {
+      if ((C.DOT[k] != null || s.dot) && now >= s.next) {
         s.next = now + F.dotTick;
         var src = inst.avatars[s.src];
-        var d = s.dot && s.A ? s.A * s.dot * F.dotTick : m.maxHp * C.DOT[k] * F.dotTick * (m.grade >= 3 ? 0.05 : 1);
+        var d = s.dot && s.A ? s.A * s.dot * F.dotTick : m.maxHp * (C.DOT[k] || 0) * F.dotTick * (m.grade >= 3 ? 0.05 : 1);
         if (inst.vo && inst.vo.id === m.id) d = O.apeiron.take(inst, m, d);
         C.note(m.dmgBy, s.src, Math.min(d, m.hp)); m.hp -= d;
         inst.emit({ t: 'dmg', id: m.id, v: Math.round(d), dot: k, x: m.x, y: m.y - m.h });
@@ -99,7 +99,7 @@ O.sim = (function () {
     for (var ck in m.status) if (C.CC[ck]) cc = true;
     if ((m.stunUntil || 0) > now || (m.groggyUntil || 0) > now) cc = true;
     var rt = O.regionTime.monster(inst.sub, inst.clock, m);
-    m.atkNow = m.atk * (m.raidBuff || 1) * rt.atk;
+    m.atkNow = m.atk * (m.raidBuff || 1) * rt.atk * Math.max(0, 1 + C.sway(m, 'weaken', now));
     var input = { move: (m.cls.flying ? 0.75 : 0.55 + m.grade * 0.05) * (1 - slow), gravMul: 1 };
     var fly = (m.cls.flying || inst.map.water) && !(m.grounded > now);
     if (cc) { input.lock = true; m.windup = null; }
@@ -229,6 +229,13 @@ O.sim = (function () {
     inst.monsters = inst.monsters.filter(function (m) { delete m.threat[id]; if (m.target === id) m.target = null; return m.guard !== id; }); // the guards who came for this one leave too
     inst.summons = inst.summons.filter(function (s) { return s.owner !== id; });
   }
+  // what someone has for a while goes along into the next map, whose clock reads differently
+  function carry(a, b, gap) {
+    b.buffs = a.buffs.map(function (x) { return x.until ? Object.assign({}, x, { until: x.until + gap }) : x; });
+    ['shieldUntil', 'undyingUntil', 'stealthUntil', 'briefUntil'].forEach(function (k) { if (a[k]) b[k] = a[k] + gap; });
+    b.shield = a.shield; b.shieldBy = a.shieldBy;
+    if (a.rhythm) b.rhythm = Object.assign({}, a.rhythm, { t0: a.rhythm.t0 + gap, until: a.rhythm.until + gap });
+  }
   // how much faster boosts make someone just now, as a share: the strongest counts, they do not add up
   function haste(av, now) { return av.buffs.reduce(function (v, b) { return b.key === 'moveSpd' && b.v / 100 > v && !(b.until <= now) ? b.v / 100 : v; }, 0); }
   function avatarTick(inst, av, dt, envFx) {
@@ -293,6 +300,7 @@ O.sim = (function () {
         if (trig === 'hit' && fx.cond && fx.cond.indexOf('stack') >= 0) stack(av, p, now);
         return;
       }
+      if (fx.after && !(ctx && ctx.skill && fx.after.test(ctx.skill.name))) return; // only after skills of that name, from the end of their cast
       if (fx.icd && (av.procCd[p.id] || 0) > now) return;
       if (fx.chance && Math.random() > fx.chance) return;
       av.procCd[p.id] = now + (fx.icd || 0.5);
@@ -305,7 +313,10 @@ O.sim = (function () {
       if (fx.endRestore) av.end = Math.min(av.st.maxEND, av.end + fx.endRestore);
       if (fx.healPct) C.healAvatar(inst, av, av.st.maxHP * fx.healPct / 100, av);
       if (fx.statuses && ctx && ctx.m) fx.statuses.forEach(function (s) { C.applyStatus(inst, ctx.m, s.key, s.dur, av); });
-      fx.mods.forEach(function (md) { if (md.v != null && md.dur) av.buffs.push({ key: md.key, v: md.v, until: now + md.dur, src: p.id }); });
+      (fx.after && fx.party ? inst.alliesNear(av, fx.radius) : [av]).forEach(function (a) {
+        if (fx.after) a.buffs = a.buffs.filter(function (b) { return b.src !== p.id; });
+        fx.mods.forEach(function (md) { if (md.v != null && md.dur) a.buffs.push({ key: md.key, v: md.v, until: now + (fx.after ? ctx.cast : 0) + md.dur, src: p.id }); });
+      });
       if (fx.cond && fx.cond.indexOf('stack') >= 0) stack(av, p, now);
     });
   }
@@ -408,7 +419,7 @@ O.sim = (function () {
     O.dragon.begin(inst, av, skill, cast);
     inst.emit({ t: 'cast', id: av.id, skill: skill.id, dur: cast, name: skill.name });
     inst.hooks.onCast && inst.hooks.onCast(inst, av, skill, fx);
-    proc(inst, av, 'cast', {});
+    proc(inst, av, 'cast', { skill: skill, cast: cast });
     return { ok: true, cast: cast, cd: cd, dash: fx.dash || 0, back: !!fx.back, teleport: !!fx.teleport };
   }
 
@@ -420,8 +431,8 @@ O.sim = (function () {
     var S = fx.S;
     if (fx.scaling) S = Math.min(fx.Smax || S * 2, S + (av.stackCount || 0) * fx.scaling.per);
     var hits = Math.max(1, Math.min(12, fx.hits || 1));
-    var perS = fx.perHit || S / hits;
-    var statuses = fx.statuses.map(function (s) { return { key: s.key, dur: s.dur, dot: s.dot, chance: fx.chance }; });
+    var perS = fx.drip ? fx.perSec : fx.perHit || S / hits;
+    var statuses = fx.statuses.map(function (s) { return { key: s.key, dur: s.dur, dot: s.dot, chance: fx.chance, boss: s.boss }; });
     var hit = { S: perS, text: text, attrs: attrs, explicit: skill.detonator, ignoreR: fx.ignoreR, trueDmg: fx.trueDmg, skill: skill.id, statuses: statuses,
       kb: fx.kb, launch: fx.launch, wallStun: fx.wallStun, element: fx.element, posture: fx.posture || (/자세|그로기|경직/.test(skill.detail) ? 1.5 : 1), critBonus: /확정\s*치명/.test(skill.detail) ? 1 : 0 };
     var range = fx.range || (st.ranged && !fx.radius ? st.range : Math.max(st.range, 2.5));
@@ -429,15 +440,17 @@ O.sim = (function () {
     var enemyDebuffs = [], selfBuffs = [];
     fx.mods.forEach(function (md) {
       if (md.v == null) return;
-      var isEnemyStat = md.v < 0 && ['Rpct', 'evade', 'atkSpd', 'moveSpd', 'acc', 'dmgDealt', 'atk'].indexOf(md.key) >= 0 && !/아군|파티원|자신|본인|시전자/.test(skill.detail.slice(Math.max(0, md.at - 12), md.at));
+      var isEnemyStat = md.foe || md.v < 0 && ['Rpct', 'evade', 'atkSpd', 'moveSpd', 'acc', 'dmgDealt', 'atk'].indexOf(md.key) >= 0 && !/아군|파티원|자신|본인|시전자/.test(skill.detail.slice(Math.max(0, md.at - 12), md.at));
       (isEnemyStat ? enemyDebuffs : selfBuffs).push(md);
     });
     var cat = CATALYST[skill.id];
     if (cat) { enemyDebuffs = []; selfBuffs = []; cat(inst, av, fx); } // numbers live in the combo hook, not as plain buffs
-    if (enemyDebuffs.length) hit.onHit = enemyDebuffs;
-    var targetsHit = 0;
+    if (enemyDebuffs.length) hit.sap = { mods: enemyDebuffs, dur: fx.dur || 5 };
+    hit.ownR = enemyDebuffs.some(function (d) { return d.key === 'Rpct' && !d.boss; });
+    var targetsHit = 0, spot = fx.beat && radius && !fx.dash && { x: av.x, y: av.y }; // blows that keep falling on one place
+    function here() { return inst.avatars[av.id] === av && !av.dead; }
     function strike(h) {
-      if (S <= 0 && !statuses.length && !enemyDebuffs.length && !fx.taunt) return;
+      if (!here() || S <= 0 && !statuses.length && !enemyDebuffs.length && !fx.taunt) return;
       if (fx.projectile) {
         var n = /발|화살|연사|산탄|부채꼴|투척/.test(skill.detail) ? hits : 1;
         var spread = fx.cone ? 0.6 : 0.12;
@@ -449,10 +462,10 @@ O.sim = (function () {
         }
         return;
       }
-      var cx = radius && fx.range ? av.x + dir * Math.min(range, radius + 2) : av.x;
+      var by = spot || av, cx = radius && fx.range ? by.x + dir * Math.min(range, radius + 2) : by.x;
       if (radius) {
-        inst.monsters.forEach(function (m) { if (!m.dead && Math.abs(m.x - cx) <= radius + m.w / 2 && Math.abs((m.y - m.h / 2) - (av.y - 0.9)) <= radius + m.h / 2) { C.hitMonster(inst, av, m, h); targetsHit++; applyDebuffs(m); } });
-        inst.emit({ t: 'fx', k: 'aoe', x: cx, y: av.y, r: radius, el: fx.element, id: av.id, sk: skill.id });
+        inst.monsters.forEach(function (m) { if (!m.dead && Math.abs(m.x - cx) <= radius + m.w / 2 && Math.abs((m.y - m.h / 2) - (by.y - 0.9)) <= radius + m.h / 2) land(m, h); });
+        inst.emit({ t: 'fx', k: 'aoe', x: cx, y: by.y, r: radius, el: fx.element, id: av.id, sk: skill.id });
       } else {
         var x0 = opt.startX != null && fx.dash ? Math.min(opt.startX, av.x) : av.x;
         var span = fx.dash ? Math.abs(av.x - (opt.startX != null ? opt.startX : av.x)) + 1.5 : range;
@@ -460,23 +473,25 @@ O.sim = (function () {
         inst.monsters.forEach(function (m) {
           if (m.dead) return;
           var dx = (m.x - start) * dir;
-          if (dx >= -m.w / 2 - 0.4 && dx <= span + m.w / 2 && Math.abs((m.y - m.h / 2) - (av.y - 0.9)) < (fx.tall || 1.6) + m.h / 2) { C.hitMonster(inst, av, m, h); targetsHit++; applyDebuffs(m); }
+          if (dx >= -m.w / 2 - 0.4 && dx <= span + m.w / 2 && Math.abs((m.y - m.h / 2) - (av.y - 0.9)) < (fx.tall || 1.6) + m.h / 2) land(m, h);
         });
         inst.emit({ t: 'fx', k: 'slash', x: av.x, y: av.y, dir: dir, r: span, el: fx.element, id: av.id, sk: skill.id });
       }
     }
-    function applyDebuffs(m) {
-      enemyDebuffs.forEach(function (md) {
-        var key = md.key === 'Rpct' ? 'R' : md.key === 'moveSpd' || md.key === 'atkSpd' ? 'slow' : md.key === 'dmgDealt' || md.key === 'atk' ? 'weaken' : md.key;
-        m.debuffs.push({ key: key, v: key === 'slow' ? Math.abs(md.v) / 100 : md.v / 100, until: now + (md.dur || fx.dur || 5) });
-      });
+    function land(m, h) {
+      C.hitMonster(inst, av, m, h); targetsHit++;
       if (S <= 0) C.note(m.help, av.id, st.maxHP * T.contrib.act); // a skill that only weakens is support
       if (fx.taunt) C.taunt(inst, m, av, fx.taunt);
-      if (fx.pull) { m.x += (av.x + dir * 1.2 - m.x) * 0.6; }
-      if (fx.guardBreak) m.debuffs.push({ key: 'R', v: -0.15, until: now + 3 });
+      if (fx.pull) { m.x += ((spot || av).x + (spot ? 0 : dir * 1.2) - m.x) * 0.6; }
+      if (fx.guardBreak && !hit.ownR) m.debuffs.push({ key: 'R', v: -0.15, until: now + 3 });
+      if (fx.drip) for (var k = 1; k < fx.dur; k++) inst.later(k, function () { if (here() && !m.dead) C.hitMonster(inst, av, m, { S: perS, text: text, attrs: attrs, skill: skill.id, noCombo: true, proc: true }); }); // a curse goes on working
     }
-    if (!fx.trap && !fx.zone) {
-      if (hits > 1 && !fx.projectile) { for (var k = 0; k < hits; k++) inst.later(k * (fx.beat || 0.09), function () { if (!av.dead) strike(hit); }); }
+    // what a place does to those inside ends when they leave it
+    function inside(len) { return Object.assign({}, hit, { statuses: statuses.map(function (x) { return Object.assign({}, x, { dur: Math.min(x.dur, len) }); }), sap: hit.sap && { mods: enemyDebuffs, dur: len } }); }
+    var struck = !fx.trap && !(fx.zone && (fx.drip || S <= 0)); // a place whose S is the sum of its seconds has no blow of its own
+    if (struck) {
+      var blow = fx.beat && fx.zone ? inside(fx.beat + 0.2) : hit, light = fx.holdAt ? Object.assign({}, blow, { statuses: [] }) : blow;
+      if (hits > 1 && !fx.projectile) for (var k = 0; k < hits; k++) inst.later(k * (fx.beat || 0.09), strike.bind(null, k === fx.holdAt ? blow : light));
       else strike(hit);
     }
     // taunt without damage (e.g. 전선 도발: radius 6 m)
@@ -486,11 +501,12 @@ O.sim = (function () {
     }
     var allies = fx.party ? inst.alliesNear(av, radius || 10) : [av];
     var dur = fx.dur || 8;
-    selfBuffs.forEach(function (md) { allies.forEach(function (a) { a.buffs.push({ key: md.key, v: md.v, until: now + (md.dur || dur), src: skill.id }); }); });
+    if (!fx.zone || !fx.party) selfBuffs.forEach(function (md) { allies.forEach(function (a) { a.buffs.push({ key: md.key, v: md.v, until: now + (md.dur || dur), src: skill.id }); }); });
     if (fx.healPct) allies.forEach(function (a) { C.healAvatar(inst, a, a.st.maxHP * fx.healPct / 100, av); });
+    if (fx.hot && !fx.zone) for (var t = 0; t < fx.dur; t += fx.hot.every) inst.later(t, function () { if (here()) inst.alliesNear(av, fx.hot.r || radius || 10).forEach(function (a) { mend(inst, av, a, fx.hot); }); });
     if (fx.healS) allies.forEach(function (a) { C.healAvatar(inst, a, st.A * fx.healS * (1 + (st.healEff || 0)), av); });
     if (fx.shieldPct || fx.shieldPctMP) allies.forEach(function (a) { a.shield = Math.max(a.shield, fx.shieldPctMP ? st.maxMP * fx.shieldPctMP / 100 : a.st.maxHP * fx.shieldPct / 100); a.shieldUntil = now + dur; a.shieldBy = av.id; });
-    else if (S <= 0 && fx.party && !fx.healPct && !fx.healS) allies.forEach(function (a) { C.helped(inst, av, a, st.maxHP * T.contrib.act / Math.max(1, allies.length - 1)); }); // healing and shields count by what they save
+    else if (S <= 0 && fx.party && !fx.healPct && !fx.healS && !fx.hot) allies.forEach(function (a) { C.helped(inst, av, a, st.maxHP * T.contrib.act / Math.max(1, allies.length - 1)); }); // healing and shields count by what they save
     if (fx.invuln && fx.party) allies.forEach(function (a) { a.invulnUntil = Math.max(a.invulnUntil, now + fx.invuln); });
     if (fx.undying) allies.forEach(function (a) { a.undyingUntil = now + fx.undying; });
     if (fx.mpRestore && S === 0) allies.forEach(function (a) { a.mp = Math.min(a.st.maxMP, a.mp + fx.mpRestore); });
@@ -504,22 +520,25 @@ O.sim = (function () {
     if (fx.summon) {
       inst.summons.push({ id: 's' + (inst.seq++), owner: av.id, kind: fx.deploy && !/동행|파트너|정령|맹수|소환수|망령/.test(skill.detail) ? 'turret' : 'pet', name: skill.name,
         x: av.x + dir * 1.2, y: av.y, w: 0.8, h: 1.0, vx: 0, vy: 0, until: now + (fx.dur && fx.dur > 4 ? fx.dur : 25), atkCd: 0,
-        S: fx.procS || Math.max(0.5, S > 0 ? S / 3 : 0.6), range: fx.range || 6, element: fx.element, text: text, statuses: statuses });
+        S: fx.procS || Math.max(0.5, S > 0 ? S / 3 : 0.6), range: fx.range || 6, element: fx.element, text: text, statuses: S > 0 ? [] : statuses }); // the skill's own blow gave its ills already: a companion does not renew them for as long as it stays
     }
     if (fx.trap) {
       inst.summons.push({ id: 's' + (inst.seq++), owner: av.id, kind: 'trap', name: skill.name, x: av.x + dir * 1.5, y: av.y, w: 1.2, h: 0.5, vx: 0, vy: 0,
         until: now + Math.max(15, fx.dur || 20), S: Math.max(S, 0.8), r: radius || 2.5, statuses: statuses, text: text, hit: hit });
     }
     if (fx.zone) {
-      var zx = fx.range && radius ? av.x + dir * Math.min(fx.range, radius + 2) : av.x;
-      inst.zones.push({ id: 'z' + (inst.seq++), owner: av.id, x: zx, y: av.y, r: radius || 4, until: now + (fx.dur || 6), next: now, S: S > 0 ? S / Math.max(1, fx.dur || 6) : 0,
-        hit: hit, buffs: fx.party ? selfBuffs : [], el: fx.element, name: skill.name });
-      if (S > 0) inst.emit({ t: 'fx', k: 'zone', x: zx, y: av.y, r: radius || 4, dur: fx.dur || 6, el: fx.element, id: av.id, sk: skill.id });
+      var x0 = opt.startX != null ? opt.startX : av.x, trail = fx.dash && fx.perSec; // left burning along the way of a rush
+      var zx = trail ? (x0 + av.x) / 2 : fx.range && radius ? av.x + dir * Math.min(fx.range, radius + 2) : av.x, zr = trail ? Math.abs(av.x - x0) / 2 + 1.5 : radius || 4;
+      inst.zones.push({ id: 'z' + (inst.seq++), owner: av.id, x: zx, y: av.y, r: zr, until: now + fx.dur, next: now, S: fx.perSec || 0,
+        hit: Object.assign(inside(1.2), { kb: 0, launch: 0 }), weak: !struck, buffs: fx.party ? selfBuffs : [], hot: fx.hot, el: fx.element, name: skill.name });
+      if (S > 0) inst.emit({ t: 'fx', k: 'zone', x: zx, y: av.y, r: zr, dur: fx.dur, el: fx.element, id: av.id, sk: skill.id });
     }
     if (fx.utility && inst.hooks.onUtility) inst.hooks.onUtility(inst, av, skill, fx);
     if (inst.hooks.onSkillDone) inst.hooks.onSkillDone(inst, av, skill, fx, targetsHit);
   }
 
+  // one step of a healing that goes on for a while; own: a share of the healer's life
+  function mend(inst, av, a, hot) { C.healAvatar(inst, a, (hot.own ? av : a).st.maxHP * hot.pct / 100, av); if (hot.mp) a.mp = Math.min(a.st.maxMP, a.mp + hot.mp); }
   function relieve(inst, a) { // one ill only: a status, else a weakening, else one void mark
     var k = Object.keys(a.status)[0], b = a.buffs.filter(function (x) { return x.v < 0 && !LESS[x.key]; })[0];
     if (k) delete a.status[k]; else if (b) a.buffs.splice(a.buffs.indexOf(b), 1); else O.apeiron.cleanse(inst, a, false);
@@ -547,7 +566,6 @@ O.sim = (function () {
             return true;
           }
           for (var k = 0; k < (p.multi || 1); k++) C.hitMonster(inst, av, m, p.hit);
-          if (p.hit.onHit) p.hit.onHit.forEach(function (md) { m.debuffs.push({ key: md.key === 'Rpct' ? 'R' : 'slow', v: md.key === 'Rpct' ? md.v / 100 : Math.abs(md.v) / 100, until: inst.time + (md.dur || 5) }); });
           if (p.pierce-- <= 0) return true;
         }
       }
@@ -607,10 +625,18 @@ O.sim = (function () {
   function zoneTick(inst, z) {
     var now = inst.time, av = inst.avatars[z.owner];
     if (!av && !z.stay || now > z.until) return true; // stay: it does not need its owner
-    if (now >= z.next) {
-      z.next = now + 1;
-      if (z.S > 0) inst.monsters.forEach(function (m) { if (!m.dead && Math.abs(m.x - z.x) <= z.r && Math.abs(m.y - z.y) <= z.r) C.hitMonster(inst, av, m, Object.assign({}, z.hit, { S: z.S })); });
-      if (z.buffs.length) inst.alliesNear(av, 40).forEach(function (a) { if (Math.abs(a.x - z.x) <= z.r) z.buffs.forEach(function (md) { a.buffs.push({ key: md.key, v: md.v, until: now + 1.2, src: z.id }); }); });
+    if (now >= z.next && !(z.next >= z.until - 0.01)) { // once a second: as many times as it has seconds
+      z.next += 1;
+      if (z.S > 0 || z.weak && z.hit.sap) inst.monsters.forEach(function (m) {
+        if (m.dead || Math.abs(m.x - z.x) > z.r || Math.abs(m.y - z.y) > z.r) return;
+        if (z.S > 0) C.hitMonster(inst, av, m, Object.assign({}, z.hit, { S: z.S })); else C.sap(inst, m, z.hit.sap.mods, z.hit.sap.dur, z.id);
+      });
+      if (z.buffs.length || z.hot) inst.alliesNear(av, 40).forEach(function (a) {
+        if (Math.abs(a.x - z.x) > z.r) return;
+        a.buffs = a.buffs.filter(function (b) { return b.src !== z.id; }); // the last second's give way, they do not add up
+        z.buffs.forEach(function (md) { a.buffs.push({ key: md.key, v: md.v, until: now + 1.2, src: z.id }); });
+        if (z.hot) mend(inst, av, a, z.hot);
+      });
     }
     return false;
   }
@@ -646,10 +672,10 @@ O.sim = (function () {
       best.analyzed = { until: now + (fx.dur || 12), by: av.id };
       inst.emit({ t: 'fx', k: 'mark', x: best.x, y: best.y - best.h, txt: '약점: ' + ((T.ecology[best.eco] || {}).weak || best.eco) });
     },
-    'librarian.a3': function (inst, av) { var now = inst.time; inst.alliesNear(av, 10).forEach(function (a) { a.briefUntil = now + 20; }); },
-    'bard.a3': function (inst, av) { rhythm(inst, av, 10, 1.2, 20, 'bard'); },
+    'librarian.a3': function (inst, av, fx) { var now = inst.time; inst.alliesNear(av, 10).forEach(function (a) { a.briefUntil = now + fx.dur; }); },
+    'bard.a3': function (inst, av, fx) { rhythm(inst, av, 10, 1.2, fx.dur, 'bard'); },
     // cooldown recovery speed +22% -> cooldown x1/1.22 (-18%)
-    'music_master.a1': function (inst, av) { var now = inst.time; inst.alliesNear(av, 14).forEach(function (a) { a.buffs.push({ key: 'cd', v: -18, until: now + 20, src: 'music_master.a1' }); }); rhythm(inst, av, 14, 1.0, 20, 'joint'); }
+    'music_master.a1': function (inst, av, fx) { var now = inst.time; inst.alliesNear(av, 14).forEach(function (a) { a.buffs.push({ key: 'cd', v: -18, until: now + fx.dur, src: 'music_master.a1' }); }); rhythm(inst, av, 14, 1.0, fx.dur, 'joint'); }
   };
 
   function tick(inst, dt, clock) {
@@ -694,5 +720,5 @@ O.sim = (function () {
   }
 
   return { createInstance: createInstance, tick: tick, act: act, addAvatar: addAvatar, removeAvatar: removeAvatar, spawnMonster: spawnMonster,
-    execSkill: execSkill, proc: proc, haste: haste };
+    execSkill: execSkill, proc: proc, haste: haste, carry: carry };
 })();

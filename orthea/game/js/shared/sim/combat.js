@@ -37,21 +37,39 @@ O.combat = (function () {
       if (g >= 3) { // bosses: no full stop, only slow (XVI §4) – primer marks still activate
         m.debuffs.push({ key: 'slow', v: 0.4, until: now + dur });
       } else {
-        m.status[key] = { until: now + dur, src: src && src.id };
+        m.status[key] = { until: Math.max(now + dur, m.status[key] ? m.status[key].until : 0), src: src && src.id }; // a short hold never cuts a longer one
         if (key === '에어본') { O.physics.knock(m, src && src.x < m.x ? 1 : -1, 0.5, opt.launch || 2); m.airborne = true; }
       }
-    } else if (DOT[key] != null) {
-      m.status[key] = { until: now + dur, src: src && src.id, dot: opt.dot || 0, A: src && src.st ? src.st.A : 0, next: now + F.dotTick };
     } else {
-      m.status[key] = { until: now + dur, src: src && src.id };
+      var on = m.status[key]; // one that is renewed goes on working at its own pace
+      m.status[key] = { until: now + dur, src: src && src.id, dot: opt.dot || 0, A: src && src.st ? src.st.A : 0, next: on && on.next > now ? on.next : now + F.dotTick };
       if (key === '둔화') m.debuffs.push({ key: 'slow', v: 0.3, until: now + dur });
-      if (key === '부식') m.debuffs.push({ key: 'R', v: -0.15, until: now + dur });
-      if (key === '골절') m.debuffs.push({ key: 'R', v: -0.10, until: now + dur });
+      if (key === '부식' && !opt.ownR) m.debuffs.push({ key: 'R', v: -0.15, until: now + dur }); // ownR: the skill says itself how much armour goes
+      if (key === '골절' && !opt.ownR) m.debuffs.push({ key: 'R', v: -0.10, until: now + dur });
       if (key === '저주' || key === '역병' || key === '암흑') m.debuffs.push({ key: 'taken', v: 0.10, until: now + dur });
       if (key === '약점 스캔') m.debuffs.push({ key: 'critTaken', v: 0.10, until: now + dur });
     }
     if (PRIMERS[key]) buildPrimer(inst, m, key, src, opt.build);
     return true;
+  }
+  // what a skill takes from a monster for a while: R, slow, weaken (its blows), acc (its aim), taken (what blows do to it). The same skill renews its own and does not add up,
+  // unless max says how far it grows; dur: for those with no time of their own
+  var SIDE = { Rpct: 'R', moveSpd: 'slow', atkSpd: 'slow', dmgDealt: 'weaken', atk: 'weaken', dmgTaken: 'taken' };
+  function sap(inst, m, mods, dur, src) {
+    var now = inst.time;
+    mods.forEach(function (md) {
+      if (md.boss && m.grade < 3) return;
+      var key = SIDE[md.key] || md.key, id = src + ':' + md.key, v = md.v / 100, old = m.debuffs.filter(function (d) { return d.src === id && d.until > now; })[0];
+      if (md.max && old) v = Math.max(md.max / 100, old.v + v);
+      m.debuffs = m.debuffs.filter(function (d) { return d.src !== id; });
+      m.debuffs.push({ key: key, v: key === 'slow' ? Math.abs(v) : v, until: now + (md.dur || dur), src: id });
+    });
+  }
+  // by how much a monster's blows or its aim differ just now, as a share: the strongest loss and the strongest gain count
+  function sway(m, key, now) {
+    var lo = 0, hi = 0;
+    (m.debuffs || []).forEach(function (d) { if (d.key === key && d.until > now) { lo = Math.min(lo, d.v); hi = Math.max(hi, d.v); } });
+    return lo + hi;
   }
   // status build-up thresholds per grade (G1 instant 100, G2 150, G3 300, G4 500, G5 800) + resist stacking on re-trigger
   function buildPrimer(inst, m, key, src, amount) {
@@ -148,7 +166,7 @@ O.combat = (function () {
   function addThreat(m, id, v) { m.threat[id] = (m.threat[id] || 0) + v; }
 
   // ---------- player -> monster ----------
-  // hit: {S, text, det:[...], explicit:[combo names], ignoreR, trueDmg, skill, statuses:[{key,dur,dot}], kb, launch, pierce, element, noCombo, posture}
+  // hit: {S, text, det:[...], explicit:[combo names], ignoreR, trueDmg, skill, statuses:[{key,dur,dot,boss}], sap:{mods,dur}, ownR, kb, launch, pierce, element, noCombo, posture}
   function hitMonster(inst, av, m, hit) {
     if (m.dead || (m.invulnUntil && m.invulnUntil > inst.time)) return 0;
     if (!hit.summon && inZone(inst, av, 'ward')) { inst.emit({ t: 'fx', k: 'mark', x: av.x, y: av.y - 1.9, txt: '전투 금지' }); return 0; }
@@ -196,12 +214,14 @@ O.combat = (function () {
     if (hit.kb && m.grade <= 2 && !m.dead) { O.physics.knock(m, av.x < m.x ? 1 : -1, hit.kb); m.kbBy = av.id; m.kbWall = hit.wallStun || 0; }
     if (hit.launch && m.grade <= 2 && !m.dead) applyStatus(inst, m, '에어본', 1.2, av, { launch: hit.launch });
     (hit.statuses || []).forEach(function (s) {
-      if (Math.random() <= (s.chance == null ? 1 : s.chance)) applyStatus(inst, m, s.key, s.dur || 3, av, { dot: s.dot });
+      if (s.boss && m.grade < 3) return;
+      if (Math.random() <= (s.chance == null ? 1 : s.chance)) applyStatus(inst, m, s.key, s.dur || 3, av, { dot: s.dot, ownR: hit.ownR });
     });
     addThreat(m, av.id, dmg * (st.aggroMul || 1) * (1 + modSum(av, 'aggro', now) / 100));
     if (!m.target) m.target = av.id;
     if (!hit.noCombo && !m.dead) tryCombo(inst, av, m, hit.attrs || detAttrs(hit.text || ''), hit.skill, hit.explicit);
     if (O.apeiron.CUT[hit.skill]) O.apeiron.lift(inst, m, false); // after the combo, which does more
+    if (hit.sap && !m.dead) sap(inst, m, hit.sap.mods, hit.sap.dur, av.id + hit.skill);
     inst.onPlayerHit && inst.onPlayerHit(av, m, hit, dmg, isCrit);
     return dmg;
   }
@@ -240,7 +260,7 @@ O.combat = (function () {
     if (av.stealthUntil > now && atk.kind !== 'aoe' && atk.kind !== 'wipe') return 0;
     if (av.airUntil > now && atk.kind === 'aoe') return 0; // blows that go through the ground pass under a flyer
     // evasion (AGI) unless the attack is an unavoidable area pattern
-    if (atk.kind !== 'wipe' && Math.random() < Math.min(0.6, st.evade + modSum(av, 'evade', now) / 100)) { inst.emit({ t: 'fx', k: 'miss', x: av.x, y: av.y - 1.6, id: av.id }); return 0; }
+    if (atk.kind !== 'wipe' && Math.random() < Math.min(0.6, st.evade + modSum(av, 'evade', now) / 100 - sway(m, 'acc', now))) { inst.emit({ t: 'fx', k: 'miss', x: av.x, y: av.y - 1.6, id: av.id }); return 0; }
     var Rp = st.R * (1 + modSum(av, 'Rpct', now) / 100);
     var dmg = S.damage(m.atkNow || m.atk, atk.mult || 1, Rp);
     note(m.took, av.id, Math.min(dmg, st.maxHP)); // the whole blow, whether it is guarded, shielded or borne
@@ -331,6 +351,6 @@ O.combat = (function () {
     m.target = av.id; m.tauntUntil = now + (m.grade >= 3 ? fix : 3);
   }
   return { hitMonster: hitMonster, dealRaw: dealRaw, hitPlayer: hitPlayer, applyStatus: applyStatus, applyPlayerStatus: applyPlayerStatus, healAvatar: healAvatar,
-    note: note, helped: helped, foe: foe, inZone: inZone, pickTarget: pickTarget, taunt: taunt, addThreat: addThreat, tryCombo: tryCombo, detAttrs: detAttrs, effR: effR, modSum: modSum,
+    note: note, helped: helped, foe: foe, inZone: inZone, pickTarget: pickTarget, taunt: taunt, addThreat: addThreat, tryCombo: tryCombo, detAttrs: detAttrs, effR: effR, modSum: modSum, sap: sap, sway: sway,
     PRIMERS: PRIMERS, CC: CC, DOT: DOT, COMBO_BY_NAME: COMBO_BY_NAME };
 })();

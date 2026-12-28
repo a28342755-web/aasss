@@ -81,7 +81,7 @@ O.serverHooks = function (world) {
       // species grudge (III-4): mass slaughter remembered by the pack leader
       inst.grudge[m.species] = (inst.grudge[m.species] || 0) + 1;
       // loot: Or (G1 0~1 suppressed), by-products, materials, rare drops; night/void drop rate x2
-      var luck = killer && killer.st ? 1 + killer.st.drop : 1;
+      var luck = killer && killer.st ? 1 + killer.st.drop + O.combat.modSum(killer, 'drop', inst.time) / 100 : 1;
       var dropMul = (m.night || (clock.voidNight && clock.voidNight.active) ? 2 : 1) * luck;
       var r = Math.random;
       var or = last ? 0 : O.econ.monsterOr(g, r);
@@ -162,7 +162,7 @@ O.serverHooks = function (world) {
       world.addProf(ch, 'job:' + ch.job, T.profGain.jobCast, grade(inst));
       O.prog.addSkillProf(ch, skill.id, 1);
       if (fx.summon) O.prog.addAS(ch, 'T07', 'multiCommand', inst.time);
-      if (fx.healPct || fx.healS) O.prog.addAS(ch, 'T08', 'heal', inst.time);
+      if (fx.healPct || fx.healS || fx.hot) O.prog.addAS(ch, 'T08', 'heal', inst.time);
       if (fx.cleanse) O.prog.addAS(ch, 'T08', 'cleanse', inst.time);
       if (fx.deploy || fx.trap) O.prog.addAS(ch, fx.trap ? 'T10' : 'T12', fx.trap ? 'trap' : 'deploy', inst.time);
       if (/스캔|분석|약점|간파/.test(skill.detail)) O.prog.addAS(ch, 'T12', 'scan', inst.time);

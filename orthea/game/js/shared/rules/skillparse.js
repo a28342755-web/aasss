@@ -41,54 +41,78 @@ O.skillparse = (function () {
     ['둔화', /둔화|이동\s*속도\s*[^+]{0,8}-\s*\d|감속/], ['침묵', /침묵|봉인|시전\s*방해|시전을?\s*방해/], ['매혹', /매혹/], ['혼란', /혼란/]
   ];
 
+  // the lasting times a text names: {v: seconds, a, b: where it stands, span: it says "N초간", kept: "N초 유지", boss: only a boss's}.
+  // Left out are 3초마다, 내부 쿨 5초, 2초 내, 3초 이상, 2 초과, 1.5초 단축, 0.5초 뒤, a stagger and an invulnerable step
+  function times(t) {
+    var out = [], r, before, after, re = /(\d[\d,]*(?:\.\d+)?)\s*(초|분)(?!당|과)(\s*(?:\([^)]*\))?\s*(?:간|동안|유지))?/g;
+    while ((r = re.exec(t))) {
+      before = t.slice(0, r.index); after = t.slice(re.lastIndex);
+      if (/(?:쿨|쿨다운|경직|무적|최근|주기)\s*$/.test(before) || /^\s*(?:마다|이내|내(?![가-힣])|이상|단축|연장|확장|뒤|후(?!방|퇴)|전\s|(?:추가\s*|무방비\s*)?경직|선행|조기|쿨|내부|재진입|경과)/.test(after) || !r[3] && /^\s*무적/.test(after)) continue;
+      out.push({ v: parseFloat(r[1].replace(/,/g, '')) * (r[2] === '분' ? 60 : 1), a: r.index, b: re.lastIndex, span: !!r[3], kept: /유지/.test(r[3]), boss: /보스는?\s*$/.test(before) });
+    }
+    return out;
+  }
+  // how long the thing said at t[a..b] lasts: the time in it, right behind it (기절 2초, -30%(3초)) or right before it (2초 기절); else, unless near, the last time before it in its clause, else how long the clause says it is kept.
+  // What a boss gets instead, "2초 수면(보스 이동 속도 -25%)", lasts as long as what it replaces
+  function timeOf(t, a, b, near) {
+    var from = Math.max(0, t.lastIndexOf(' · ', a)), to = t.indexOf(' · ', b), p = t.lastIndexOf('(보스', a), inB = p >= from && t.slice(p, a).indexOf(')') < 0, best = null;
+    var l = times(t).filter(function (o) { return !o.boss || inB && o.a > p || o.a >= a && o.b <= b; });
+    function gap(o) { return o.a >= a && o.b <= b || o.a >= b && /^(?:\s*·\s*[가-힣]{2})?\s*(?:시\s*)?\(?\s*$/.test(t.slice(b, o.a)) || o.b <= a && o.a >= from && /^\s*(?:[가-힣]{1,3}\s*·?\s*)?$/.test(t.slice(o.b, a)); }
+    var own = l.filter(gap)[0]; if (own) return own.v;
+    if (near && !inB) return null;
+    l.forEach(function (o) { if (o.b <= a && o.a >= from) best = o.v; });
+    if (best == null) l.forEach(function (o) { if (o.kept && o.a >= b && (to < 0 || o.a < to) && best == null) best = o.v; });
+    return best;
+  }
+  // a passive's time is mostly its condition (3초 내 연계할 때마다): the nearest one within 18 characters
   function durNear(t, idx) {
-    // nearest "N초" within 18 chars before or after idx
-    var before = t.slice(Math.max(0, idx - 18), idx), after = t.slice(idx, idx + 22);
-    var m = after.match(/(\d+(?:\.\d+)?)\s*초/) || before.match(/(\d+(?:\.\d+)?)\s*초(?:간)?[^초]*$/);
+    var m = t.slice(idx, idx + 22).match(/(\d+(?:\.\d+)?)\s*초/) || t.slice(Math.max(0, idx - 18), idx).match(/(\d+(?:\.\d+)?)\s*초(?:간)?[^초]*$/);
     return m ? parseFloat(m[1]) : null;
   }
 
-  function parseMods(t) {
+  function parseMods(t, timeOf) {
     var out = [];
     MODS.forEach(function (m) {
-      var key = m[0], re = new RegExp('(?:' + m[1].source + ')\\s*(?:을|를|이|가)?\\s*(?:최대\\s*)?' + NUM + '\\s*(%p|%)?', 'g');
+      var key = m[0], re = new RegExp('(?:' + m[1].source + ')\\s*(?:을|를|이|가)?\\s*(?:\\d+(?:\\.\\d+)?\\s*초간?\\s*)?(?:최대\\s*)?' + NUM + (key === 'iframe' || key === 'parryWin' ? '' : '(?![\\d.]|\\s*[초분])') + '\\s*(%p|%)?', 'g');
       var r;
       while ((r = re.exec(t))) {
         var v = parseFloat(r[1]);
         var pct = !!r[2];
         // "피해 40% 경감" / "X% 감소" phrasing -> negative
         var tail = t.slice(re.lastIndex, re.lastIndex + 6);
-        if (/^\s*(경감|감소|완화|단축|무효)/.test(tail) && v > 0) v = -v;
+        if (/^\s*(즉시\s*)?(경감|감소|완화|단축|무효|상쇄)/.test(tail) && v > 0) v = -v;
         if (key === 'dmgTaken' && v > 0 && /경감/.test(r[0])) v = -v;
-        out.push({ key: key, v: v, pct: pct || key === 'craftGreat', at: r.index, dur: durNear(t, r.index) });
+        out.push({ key: key, v: v, pct: pct || key === 'craftGreat', at: r.index, dur: timeOf(t, r.index, re.lastIndex) });
       }
       // "X% 무시"(armor ignore) handled separately; "피해 X% 경감" written before the keyword:
     });
     var r3, re3 = /(?:^|[\s·,(])피해\s*(?:최대\s*)?([+]\d+(?:\.\d+)?)\s*%/g;
-    while ((r3 = re3.exec(t))) out.push({ key: 'dmgDealt', v: parseFloat(r3[1]), pct: true, at: r3.index, dur: durNear(t, r3.index) });
+    while ((r3 = re3.exec(t))) if (timeOf === durNear || !/받는\s$/.test(t.slice(0, r3.index + 1))) out.push({ key: 'dmgDealt', v: parseFloat(r3[1]), pct: true, at: r3.index, dur: timeOf(t, r3.index, re3.lastIndex) });
     var r4, re4 = /(?:페널티|저하|방해|피해|기믹)[^0-9%]{0,10}(\d+(?:\.\d+)?)\s*%\s*완화/g;
-    while ((r4 = re4.exec(t))) out.push({ key: 'envRes', v: parseFloat(r4[1]), pct: true, at: r4.index, dur: durNear(t, r4.index) });
+    while ((r4 = re4.exec(t))) out.push({ key: 'envRes', v: parseFloat(r4[1]), pct: true, at: r4.index, dur: timeOf(t, r4.index, re4.lastIndex) });
     var r2, re2 = /(\d+(?:\.\d+)?)\s*%\s*(?:피해\s*)?경감/g;
     while ((r2 = re2.exec(t))) {
       if (!out.some(function (o) { return o.key === 'dmgTaken' && Math.abs(o.at - r2.index) < 12; }))
-        out.push({ key: 'dmgTaken', v: -parseFloat(r2[1]), pct: true, at: r2.index, dur: durNear(t, r2.index) });
+        out.push({ key: 'dmgTaken', v: -parseFloat(r2[1]), pct: true, at: r2.index, dur: timeOf(t, r2.index, re2.lastIndex) });
     }
     // relief from the environment is always a plus, counts once, and is no relief from blows
     function near(o, i) { return out.some(function (p, j) { return p.key === 'envRes' && (i == null ? 1 : j < i) && Math.abs(p.at - o.at) < 12; }); }
     return out.filter(function (o, i) { if (o.key === 'envRes') { o.v = Math.abs(o.v); return !near(o, i); } return o.key !== 'dmgTaken' || !near(o); });
   }
 
-  function parseStatuses(t) {
+  var HOLD = /^(?:기절|빙결|수면|속박|공포|에어본|시간 정지|매혹|혼란|침묵)$/; // who suffers it cannot act: never for longer than is said of itself
+  var DOT = /^\s*(?:\d+\s*초)?\s*[,(]?\s*초당\s*S\s*=\s*(\d+(?:\.\d+)?)/; // what an ill does per second, said right behind it
+  function parseStatuses(t, cc) { // cc: the seconds of such a hold in the cast column
     var out = [];
     STATUS.forEach(function (s) {
-      var m = t.match(s[1]);
-      if (m) {
-        var idx = m.index;
-        var d = durNear(t, idx);
-        var dot = null, dm = t.slice(idx, idx + 30).match(/초당\s*S\s*=\s*(\d+(?:\.\d+)?)/);
-        if (dm) dot = parseFloat(dm[1]);
-        out.push({ key: s[0], dur: d || 3, dot: dot });
+      var re = new RegExp(s[1].source, 'g'), hold = HOLD.test(s[0]), r, m, seen = false, boss = true, own = null, far = null, dot = null;
+      while ((r = re.exec(t))) {
+        if (/^[^,+(]{0,30}?(?:저항|면역|무시|정화|해제|소멸|해독)/.test(t.slice(re.lastIndex))) continue; // what it guards from or cures
+        seen = true; boss = boss && /\(보스[^)]*$/.test(t.slice(0, r.index));
+        own = own || timeOf(t, r.index, re.lastIndex, true); far = far || !hold && timeOf(t, r.index, re.lastIndex);
+        if (dot == null && (m = t.slice(re.lastIndex).match(DOT))) dot = parseFloat(m[1]);
       }
+      if (seen) out.push({ key: s[0], dur: own || far || hold && cc || 3, dot: dot, boss: boss }); // boss: only they suffer it
     });
     return out;
   }
@@ -112,7 +136,7 @@ O.skillparse = (function () {
     'dragon_tamer2.a3': { shieldPct: 25, mods: [{ key: 'envRes', v: 50, pct: true, dur: 6 }] },
     'dragon_tamer2.p1': { cond: [], mods: [{ key: 'airSpd', v: 20, pct: true }] },
     'dragon_tamer3.a1': { element: '신성', posture: 3 },
-    'dragon_tamer3.a3': { element: '신성', party: true, cleanse: true, hits: 10, perHit: 0.68, beat: 0.3, tall: 2.25, shieldPct: 0, statuses: [], mods: [] }, // three seconds of it
+    'dragon_tamer3.a3': { zone: false, element: '신성', party: true, cleanse: true, hits: 10, perHit: 0.68, beat: 0.3, tall: 2.25, shieldPct: 0, statuses: [], mods: [] }, // three seconds of it
     'dragon_tamer3.p1': { cond: [], mods: [{ key: 'envRes', v: 70, pct: true }, { key: 'fallRes', v: -100, pct: true }] },
     'dragon_tamer3.p2': { mods: [] },
     // a share of one's speed, or a condition, not so much more of it
@@ -126,7 +150,29 @@ O.skillparse = (function () {
     'master_prima_donna.p1': { mods: [{ key: 'rep', v: 20, pct: true }] },
     'mayor.a2': { party: true, dur: 60 },
     'memory_eater.a2': { cost: { END: 0, MP: 45, HPpct: 0, Or: 200 } },
-    'mimic.a1': { stealth: 60 }
+    'mimic.a1': { stealth: 60 },
+    // said of this very blow, of a wall, of a clone or of a place it cleans, not of the caster for a while
+    'holy_knight.a1': { mods: [] }, 'lanceman.a3': { mods: [] }, 'dragoon.a2': { mods: [] }, 'guard_spear.a3': { mods: [] }, 'counter_puncher.a3': { mods: [] }, 'fencing_master.a3': { mods: [] },
+    'master_architect.a2': { mods: [], shieldPct: 130, utility: false }, 'sculptor.a1': { mods: [], shieldPct: 100, utility: false },
+    'phantom.a3': { stealth: 3 }, 'echo_locator.a1': { zone: false, stealth: 0 }, 'shadow_puppeteer.a1': { zone: false }, 'purifier.a1': { zone: false },
+    'asura.a2': { statuses: [{ key: '속박', dur: 1.2, dot: null }] },
+    'menagerie.a1': { statuses: ['빙결', '출혈', '맹독', '기절'].map(function (k) { return { key: k, dur: 3, dot: null }; }) }, // the beasts' ills: 30 s is how long the beasts stay
+    'survivalist.a1': { mods: [{ key: 'envRes', v: 50, pct: true }, { key: 'endRegen', v: 30, pct: true }] },
+    'hotelier.a2': { mods: [] }, // eases death, not the weather (server/handlers.js)
+    'counter_puncher.a2': { dur: 2.5 }, // the stance waits no longer
+    'chronomancer.a1': { mods: [{ key: 'moveSpd', v: -60, pct: true, at: 0, dur: 4, boss: 1 }] },
+    'plague_lord.a1': { statuses: [{ key: '역병', dur: 8, dot: null }, { key: '맹독', dur: 8, dot: null }] },
+    'archmage.a2': { holdAt: 2 }, // the third of its blows freezes, once
+    'plague_lord.a2': { mods: [{ key: 'moveSpd', v: -30, pct: true, at: 0 }, { key: 'Rpct', v: -5, pct: true, at: 0, max: -25 }] }, // -5 % for every second one stays in it
+    'gardener.a2': { party: true }, 'saint.p2': { mods: [] },
+    'chaos_waker.a1': { party: true, mods: [{ key: 'atk', v: 25, pct: true, foe: 1 }, { key: 'drop', v: 100, pct: true }] }, // the beasts hit harder, everyone there finds twice as much
+    'saint.a1': { hot: { pct: 3, every: 1, r: 999 } }, // however far away
+    'nature_guardian.a1': { mods: [], hot: { pct: 4, every: 2, own: true } }, // of the caster's life
+    // passives that last a while after certain skills
+    'assassin.p2': { mods: [{ key: 'moveSpd', v: 20, pct: true, dur: 2.5 }] },
+    'sword_saint.p2': { trigger: 'cast', after: /간파|발도/, mods: [{ key: 'critDmg', v: 25, pct: true, dur: 5 }, { key: 'crit', v: 15, pct: true, dur: 5 }] },
+    'weapon_master.p1': { trigger: 'cast', after: /병기/, mods: [{ key: 'atkSpd', v: 15, pct: true, dur: 4 }] },
+    'master_prima_donna.p2': { trigger: 'cast', after: /아리아|앙코르|독무/, party: true, radius: 12, mods: [{ key: 'moveSpd', v: 20, pct: true, dur: 8 }, { key: 'statusRes', v: 30, pct: true, dur: 8 }] }
   };
 
   function parse(skill) {
@@ -134,6 +180,7 @@ O.skillparse = (function () {
     var c = skill.desc || '';
     var all = d + ' ' + c;
     var fx = { active: skill.slot[0] === 'a', S: 0, hits: 1, mods: [], statuses: [], tags: [] };
+    if (fx.active) d = d.replace('방 어', '방어').replace('방어 력', '방어력').replace('보 스', '보스'); // words the source broke in two
     // resource cost
     var res = skill.resource || '';
     var mEnd = res.match(/END\s*(\d+)/), mMp = res.match(/MP\s*(\d+)/), mHp = res.match(/HP\s*(\d+)\s*%/), mOr = res.match(/(\d+)\s*Or/);
@@ -161,8 +208,8 @@ O.skillparse = (function () {
     if (mChan) fx.channel = parseFloat(mChan[1]);
     var mInv = cast.match(/무적\s*(\d+(?:\.\d+)?)/);
     if (mInv) fx.invuln = parseFloat(mInv[1]);
-    var selfCC = cast.match(/(속박|기절|구속|공포|행동불능|빙결|에어본)\s*(\d+(?:\.\d+)?)/);
-    if (selfCC) fx.castCC = { key: selfCC[1], v: parseFloat(selfCC[2]) };
+    var mCC = cast.match(/(?:속박|구속|봉쇄|제한|기절|불능|마비|공포|빙결|수면|둔화|침묵|방해|매혹|혼란|시간정지|부유·\s*경직)\s*(\d+(?:\.\d+)?)\s*초/);
+    if (mCC) fx.castCC = parseFloat(mCC[1]);
     if (/차징/.test(cast)) fx.charge = true;
 
     // coefficient
@@ -178,6 +225,8 @@ O.skillparse = (function () {
       var mH2 = d.match(/(\d+)\s*(?:연타|연속\s*타격|연격|발\s*합산|타\s*합산|회\s*타격|발)/);
       if (mH2) fx.hits = Math.min(12, parseInt(mH2[1], 10));
     }
+    // 시전 0.5초(지속 4 초), 0.7 × 8회: a blow every half second. shortcut: a flurry of one's own body (지속 2.5초(10타)) stays quick, until its motion lasts as long
+    if (fx.hits > 1 && /시전\s*[\d.]+\s*초\s*\((?:지속|유지)/.test(cast)) fx.beat = fx.channel / fx.hits;
     var mRange = d.match(/사거리\s*(\d+(?:\.\d+)?)\s*m/) || d.match(/(?:전방|직선|정면)\s*(\d+(?:\.\d+)?)\s*m/) || d.match(/(\d+(?:\.\d+)?)\s*m\s*(?:내|이내|앞)/);
     if (mRange) fx.range = parseFloat(mRange[1]);
     var mRad = d.match(/반경\s*(\d+(?:\.\d+)?)\s*m/) || d.match(/사방\s*(\d+(?:\.\d+)?)\s*m/);
@@ -195,8 +244,8 @@ O.skillparse = (function () {
     if (mIgn) fx.ignoreR = parseFloat(mIgn[1]) / 100;
     if (/방어력\s*공식\s*(?:을\s*)?(?:완전\s*)?(?:무시|무력화|붕괴)|고정\s*피해|순수\s*고정/.test(d)) fx.trueDmg = /고정\s*피해/.test(d) ? true : fx.trueDmg, fx.ignoreR = Math.max(fx.ignoreR || 0, /완전|순수/.test(d) ? 1 : 0.5);
     // main duration
-    var mDur = d.match(/(\d+(?:\.\d+)?)\s*초간/);
-    if (mDur) fx.dur = parseFloat(mDur[1]);
+    var mDur = times(d).filter(function (o) { return o.span && !o.boss; })[0];
+    if (mDur || fx.channel) fx.dur = mDur ? mDur.v : fx.channel;
     // element
     var el = d.match(/\((화염|빙결|번개|뇌전|암흑|신성|대지|바람|물|독|공허|마력|빛|화염·물리|물리)[,·)\s]/);
     fx.element = el ? el[1].replace('·물리', '') : (/화염|불꽃/.test(d) ? '화염' : /빙결|냉기|서리/.test(d) ? '빙결' : /번개|전격|뇌전|낙뢰/.test(d) ? '번개'
@@ -205,28 +254,39 @@ O.skillparse = (function () {
     if (/관통/.test(d)) fx.pierce = true;
     if (/투척|발사|사격|화살|투창|탄|검파|검기|파동|구체|볼트|광선|저격|연사|던져|날려|투사/.test(all) && (fx.range || 0) >= 5) fx.projectile = true;
     if (/공중\s*전용/.test(d)) fx.airOnly = true;
-    if (/장판|영역|지대|구역|진법|꽃밭|결계|필드/.test(d) && fx.dur && (fx.radius || fx.range)) fx.zone = true;
+    // S per second of a place or a curse, not of an ill. drip: S is the sum of those seconds, else they come on top of the blow
+    d.replace(/초당\s*(?:S\s*=\s*)?(\d+(?:\.\d+)?)(?![\d.]|\s*[%×])/g, function (w, v, i) { if (!fx.perSec && fx.active && fx.dur && !STATUS.some(function (s) { return new RegExp('(?:' + s[1].source + ')' + /\s*(?:\d+\s*초)?\s*[,(]?\s*$/.source).test(d.slice(0, i)); })) fx.perSec = +v; });
+    if (fx.perSec) fx.drip = Math.abs(fx.perSec * fx.dur - fx.S) < 0.05;
+    var mHot = fx.active && d.match(/초당\s*(?:최대\s*)?HP\s*(\d+(?:\.\d+)?)\s*%\s*(?:(?:지속\s*)?(?:회복|치유)|·\s*MP\s*(\d+))/);
+    if (mHot) fx.hot = { pct: +mHot[1], every: 1, mp: +mHot[2] || 0 };
+    if (/장판|영역|지대|구역|진법|꽃밭|결계|필드/.test(d) && fx.dur && (fx.radius || fx.range || fx.perSec)) fx.zone = true;
     if (/소환|불러내|강림|동행|일으켜|되살|골렘|정령왕|포탑|발리스타|자동인형|오토마톤|맹수|파트너|분신|망령\s*군단|소환수/.test(all) && fx.active) fx.summon = true;
     if (/덫|지뢰|함정\s*설치|올가미/.test(all) && fx.active) fx.trap = true;
     if (/설치|배치|건설|축조/.test(d) && fx.active) fx.deploy = true;
     // statuses & tags
-    fx.statuses = fx.active ? parseStatuses(d) : [];
-    (skill.primer || []).forEach(function (p) { if (!fx.statuses.some(function (s) { return s.key === p; })) fx.statuses.push({ key: p, dur: fx.dur || 4, dot: null }); });
+    fx.statuses = fx.active ? parseStatuses(d, fx.castCC) : [];
+    (skill.primer || []).forEach(function (p) { if (!fx.statuses.some(function (s) { return s.key === p; })) fx.statuses.push({ key: p, dur: HOLD.test(p) ? fx.castCC || 4 : fx.dur || 4, dot: null }); });
     var mStun = d.match(/(?:기절|행동\s*불능|스턴)\s*(\d+(?:\.\d+)?)\s*초/) || d.match(/(\d+(?:\.\d+)?)\s*초\s*(?:간\s*)?(?:기절|행동\s*불능)/);
     if (mStun) fx.stun = parseFloat(mStun[1]);
     if (/벽면?\s*충돌/.test(d)) fx.wallStun = fx.stun || 1.2;
     // allied effects
     fx.party = /아군|파티원|파티\s*전체|동료|8인|6인/.test(d);
-    fx.mods = parseMods(d);
+    fx.mods = parseMods(d, fx.active ? timeOf : durNear);
+    if (fx.active) fx.mods.forEach(function (m) {
+      var p = d.lastIndexOf('(보스', m.at);
+      if (m.key === 'dmgTaken' && m.v > 0 && /적|대상/.test(d)) m.foe = 1; // 받는 피해 +10%: what the enemy suffers
+      if (p >= 0 && d.slice(p, m.at).indexOf(')') < 0) m.boss = 1; // 2초 수면(보스 이동 속도 -25%): only they suffer it
+    });
     var mHeal = d.match(/(?:최대\s*)?HP\s*(\d+(?:\.\d+)?)\s*%\s*(?:즉시\s*)?(?:회복|치유)/) || d.match(/(\d+(?:\.\d+)?)\s*%\s*(?:즉시\s*)?(?:회복|치유)/);
     if (mHeal && /회복|치유/.test(d)) fx.healPct = parseFloat(mHeal[1]);
     var mHealS = d.match(/(?:회복|치유)[^S]{0,10}S\s*=\s*(\d+(?:\.\d+)?)/);
     if (mHealS) fx.healS = parseFloat(mHealS[1]);
+    if (fx.hot) { fx.healPct = 0; fx.mods = fx.mods.filter(function (m) { return m.key !== 'hpMax'; }); }
     if (/전원의\s*체력을\s*즉시\s*100%|100%\s*회복/.test(d)) fx.healPct = 100;
     var mLs = d.match(/(?:가한|준)\s*피해의\s*(\d+(?:\.\d+)?)\s*%\s*(?:만큼\s*)?(?:HP\s*)?(?:회복|흡혈)/) || d.match(/흡혈\s*(\d+(?:\.\d+)?)\s*%/);
     if (mLs) fx.lifesteal = parseFloat(mLs[1]) / 100;
     var mMpR = d.match(/MP\s*(\d+)\s*(?:즉시\s*)?(?:회복|반환|흡수)/);
-    if (mMpR) fx.mpRestore = +mMpR[1];
+    if (mMpR && !(fx.hot && fx.hot.mp)) fx.mpRestore = +mMpR[1];
     var mEndR = d.match(/END\s*(\d+)\s*(?:즉시\s*)?(?:회복|반환)/);
     if (mEndR) fx.endRestore = +mEndR[1];
     var mShield = d.match(/(?:최대\s*HP|최대\s*체력)\s*(\d+(?:\.\d+)?)\s*%\s*(?:상당의?|의|만큼)?\s*(?:보호막|내구도|방벽|실드)/) || d.match(/보호막[^0-9]{0,10}(\d+(?:\.\d+)?)\s*%/);

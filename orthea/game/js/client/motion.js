@@ -39,7 +39,7 @@ O.motion = (function () {
       if (/도약|뛰어올라|점프|낙하하|공중으로|솟구쳐/.test(t)) add('leap');
       if (fx.summon || /소환/.test(t)) add('summon');
       if (fx.trap || fx.deploy || fx.zone || /덫|설치|장판|함정|토템|포탑|결계를/.test(t)) add('place');
-      if (fx.healS || fx.healPct || fx.revive || fx.cleanse || /치유|회복시|부활|정화/.test(t)) add('heal');
+      if (fx.healS || fx.healPct || fx.hot || fx.revive || fx.cleanse || /치유|회복시|부활|정화/.test(t)) add('heal');
       if (fx.taunt || /도발|포효|함성|위협/.test(t)) add('roar');
       if (fx.stealth || /은신|연막|모습을 감/.test(t)) add('vanish');
       if (fx.pull || /끌어당|갈고리|사슬로/.test(t)) add('hook');

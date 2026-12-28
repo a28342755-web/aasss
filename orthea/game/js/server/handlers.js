@@ -7,6 +7,7 @@ O.handlers = (function () {
   var T = O.DATA.T, W = O.DATA.world, U = O.util, C = O.content;
   var subById = U.byId(W.subregions), regById = U.byId(W.regions), npcById = U.byId(W.npcs), jobById = U.byId(O.DATA.jobs.jobs);
   var skillById = U.byId(O.DATA.skills), recById = U.byId(C.recipes), facById = U.byId(W.factions);
+  var BLESSED = 86400000; // 안식의 가호 of an inn or a hotelier: for a real day the next death costs 5% less, once
   var H = {};
   function inv(ch, i) { return ch.inv[i]; }
   function near(av, x, y, r) { return av && Math.abs(av.x - x) <= (r || 3) && Math.abs(av.y - y) <= 3; }
@@ -484,7 +485,7 @@ O.handlers = (function () {
     ch.respawnSub = ch.sub;
     this.addCounter(ch, 'inn_use', 1);
     ch.innStreak = (ch.innStreak || 0) + 1;
-    ch.innBuffUntil = Date.now() + 3600000; // 5% death-penalty mitigation (호텔리어 숙박 패키지)
+    ch.innBuffUntil = Date.now() + BLESSED;
     if (ch.innStreak === 7) this.toast(ch.id, '꿈속에서 누군가의 목소리가 들린다… "심연에서 기다리마." 모르페우스였다.', 'rumor');
     if (ch.job === 'dreamwalker') { this.give(ch, 'mat_dream', 1 + Math.floor(Math.random() * 2)); this.lifeAction(ch, { base: 200, grade: 3, prof: 'research', remote: true, why: '몽환 자원 채집' }); }
     this.toast(ch.id, '푹 쉬었다. (연속 숙박 ' + ch.innStreak + '회)', 'good');
@@ -688,7 +689,7 @@ O.handlers = (function () {
       ch.or = keptOr;
       if (ch.dragon) O.dragon.hatch(ch, true); // it starts over with its tamer
       if (mailbox) ch.mailbox = mailbox;
-      ch.innStreak = 0;
+      ch.innStreak = 0; ch.innBuffUntil = 0;
       ch.npcReq = Object.keys(ch.npcReq).reduce(function (o, k) { if (!ch.npcReq[k].parcel) o[k] = ch.npcReq[k]; return o; }, {});
       lostOO.forEach(function (id) { O.worldEvents.releaseOnlyOne(self, id); });
       this.log(ch, '쓰러졌다. Lv ' + lost.level + '에서 1로 돌아가고, 가진 물건과 오르를 모두 잃고, 숙련도가 10% 줄었다.' + (lostOO.length ? ' 온리원 유물도 잃었다.' : ''));
@@ -701,8 +702,11 @@ O.handlers = (function () {
 
   // ---------------- non-combat skill effects ----------------
   H._utility = function (ch, inst, av, skill, fx) {
-    var now = Date.now(), self = this, dur = (fx.dur || 600) * 1000;
-    if (!fx.party) fx.mods.forEach(function (md) { if (md.v != null) ch.buffs.push({ key: md.key, v: md.v, until: now + Math.max(dur, 60000), src: skill.id }); });
+    var now = Date.now(), self = this;
+    if (!fx.party) { // the character carries these, for exactly as long as the skill says, and the avatar only what the sheet does not know; a second use renews them
+      ch.buffs = ch.buffs.filter(function (b) { return b.src !== skill.id; }); av.buffs = av.buffs.filter(function (b) { return b.src !== skill.id || b.key === 'aggro'; });
+      fx.mods.forEach(function (md) { if (md.v != null) ch.buffs.push({ key: md.key, v: md.v, until: now + (md.dur || fx.dur || 600) * 1000, src: skill.id }); });
+    }
     var kind = fx.utilKind;
     var prof = { craft: 'smithing', gather: 'harvest', econ: null, research: 'research', art: 'performance', social: 'firstaid', misc: null }[kind];
     if (kind === 'research') { O.worldEvents.reveal(this, ch, inst); }
@@ -715,6 +719,7 @@ O.handlers = (function () {
       inst.alliesNear(av, 12).forEach(function (a) { var c = self.state.chars[a.id]; if (c && c.equip.weapon && c.equip.weapon.maxDur) { c.equip.weapon.dur = Math.min(c.equip.weapon.maxDur * 1.2, c.equip.weapon.dur + c.equip.weapon.maxDur * pct); self.refresh(c); } });
     }
     if (skill.id === 'guide.a1') { ch.protectGiveUntil = now + 1800000; inst.alliesNear(av, 10).forEach(function (a) { var c = self.state.chars[a.id]; if (c && c !== ch) c.protectUntil = now + 1800000; }); ch.protectUntil = ch.protectUntil || 0; }
+    if (skill.id === 'hotelier.a2') inst.alliesNear(av, 10).forEach(function (a) { var c = self.state.chars[a.id]; if (c) c.innBuffUntil = now + BLESSED; });
     if (skill.id === 'sharpener.a1' || /한계\s*돌파/.test(skill.detail)) { var w = ch.equip.weapon; if (w && w.maxDur) { w.dur = Math.round(w.maxDur * 1.2); this.refresh(ch); } }
     if (/공명\s*개방/.test(skill.detail) || /공명 개방/.test(skill.name)) ch.resonanceUntil = now + (fx.dur || 20) * 1000;
     if (prof) this.lifeAction(ch, { base: 80, grade: Math.max(1, inst.sub.depth), prof: prof, pro: true, why: skill.name });

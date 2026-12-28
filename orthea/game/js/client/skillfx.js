@@ -1214,7 +1214,8 @@ O.skillfx = (function () {
     if (x + rx < -10 || x - rx > W + 10) return;
     AL = 1; SA = 1; CH = ly ? 1 : -1; CY = gy;
     var ix = Math.ceil(rx), iy = Math.ceil(ry), ph = Math.round(now * 12); dirty(x - ix, gy - iy, x + ix, gy + iy);
-    for (var j = -iy + (gy - iy & 1); j <= iy; j += 2) { var wi = Math.round(rx * Math.sqrt(Math.max(0, 1 - j * j / (ry * ry)))); for (i = -wi + (-(x - wi + gy + j + ph) & 3); i <= wi; i += 4) pp(x + i, gy + j, ru[4], 0.8); } // every other row, every fourth pixel
+    var g = z.r > 10 ? 8 : 4; // one that fills the whole view, and for minutes, is only hinted at
+    for (var j = -iy + (iy - gy & g / 2 - 1); j <= iy; j += g / 2) { var wi = Math.round(rx * Math.sqrt(Math.max(0, 1 - j * j / (ry * ry)))); for (i = -wi + (-(x - wi + gy + j + ph) & g - 1); i <= wi; i += g) pp(x + i, gy + j, ru[4], 0.8); } // every other row, every fourth pixel
     ring(x, gy, rx, ry, 2, acc(I, 0)[1], 0.9); ring(x, gy, rx * 0.86, ry * 0.86, 1, ru[3], 0.7);
     for (i = 0; i < 16; i++) { var an = now * 0.8 + i * 0.3927, c = Math.cos(an), sn = Math.sin(an); line(x + c * rx * 0.88, gy + sn * ry * 0.88, x + c * rx * 0.96, gy + sn * ry * 0.96, ru[0], 0.8); }
     CH = 0;
