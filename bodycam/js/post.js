@@ -26,11 +26,12 @@ const LENS = `uniform sampler2D tHDR, tDepth, tVol; uniform mat4 uReproj; unifor
 void main(){
   vec2 p=(uv0*2.-1.)*vec2(uAspect,1.); p+=uRoll*(uv0.y-.5); float r=length(p); vec2 q=r>1e-4?p/r*tan(min(r*uK,1.45)):p*uK; vec2 s=q/uTan*.5+.5;
   vec4 c=uReproj*vec4(s*2.-1.,texture(tDepth,s).r*2.-1.,1.); vec2 v=(s-(c.xy/c.w*.5+.5))*uShutter; float me=texture(tHDR,s).a; v*=me; v*=min(1.,.07/max(length(v),1e-5));
+  vec2 ca=(s-.5)*r*r*.0042; float f=length(ca)/max(length(ca)+length(v),1e-6);          // the lens parts the colours by this much and no more, however fast the picture moves
   float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uSeed)-.5; vec3 a=vec3(0), w=vec3(0);
-  for(int i=0;i<TAPS;i++){ float t=(float(i)+.5+j*.9)/float(TAPS)-.5; vec4 h=texture(tHDR,s+v*t+(s-.5)*r*r*.0042*t); h.rgb/=max(1.-max(h.r,max(h.g,h.b)),.02);
-    vec3 k=(.08+max(vec3(0),1.-abs(t-vec3(.33,0,-.33))*2.2))*mix(1.,h.a+.02,me); a+=h.rgb*k; w+=k; }
-  vec2 z=1.3/vec2(textureSize(tVol,0)); vec3 f=texture(tVol,s).rgb*2.; for(int i=0;i<4;i++){ vec2 d=vec2(i&1,i>>1)*2.-1.; f+=texture(tVol,s+d*z).rgb+texture(tVol,s+vec2(i<2?d.x:0.,i<2?0.:d.x)*z*1.4).rgb*.5; }
-  o=vec4(a/w+f*.125,1);
+  for(int i=0;i<TAPS;i++){ float t=(float(i)+.5+j*.9)/float(TAPS)-.5; vec4 h=texture(tHDR,s+(v+ca)*t); h.rgb/=max(1.-max(h.r,max(h.g,h.b)),.02);
+    vec3 k=(.08+max(vec3(0),1.-abs(t-f*vec3(.33,0,-.33))*2.2*f))*mix(1.,h.a+.02,me); a+=h.rgb*k; w+=k; }
+  vec2 z=1.3/vec2(textureSize(tVol,0)); vec3 fog=texture(tVol,s).rgb*2.; for(int i=0;i<4;i++){ vec2 d=vec2(i&1,i>>1)*2.-1.; fog+=texture(tVol,s+d*z).rgb+texture(tVol,s+vec2(i<2?d.x:0.,i<2?0.:d.x)*z*1.4).rgb*.5; }
+  o=vec4(a/w+fog*.125,1);
 }`;
 
 // centre-weighted average metering with a slow, slightly asymmetric servo; yz track the colour cast for white balance

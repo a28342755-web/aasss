@@ -74,7 +74,7 @@ const AROUND = Array.from({ length: 64 }, (_, i) => { const y = 1 - (i + .5) / 3
 /** The wearer's chest and head stand between his arms and whatever shines from behind him: takes that part out of the nine light coefficients. */
 export function inFront(sh, yaw) {
   const out = sh.map(() => [0, 0, 0]), bx = Math.sin(yaw) * .98, bz = Math.cos(yaw) * .98;
-  for (const [x, y, z, B] of AROUND) { const t = Math.min(1, Math.max(0, (x * bx + z * bz - y * .2 - .3) / .45)), v = (1 - .94 * t * t * (3 - 2 * t)) / 64; for (const c of [0, 1, 2]) { let l = 0; for (let k = 0; k < 9; k++) l += sh[k].getComponent(c) * BAND[k] * B[k]; l = Math.max(0, l) * v; for (let k = 0; k < 9; k++) out[k][c] += l * B[k] * NORM[k] / BAND[k]; } }
+  for (const [x, y, z, B] of AROUND) { const t = Math.min(1, Math.max(0, (x * bx + z * bz - y * .2 - .3) / .45)), v = (1 - .8 * t * t * (3 - 2 * t)) / 64; for (const c of [0, 1, 2]) { let l = 0; for (let k = 0; k < 9; k++) l += sh[k].getComponent(c) * BAND[k] * B[k]; l = Math.max(0, l) * v; for (let k = 0; k < 9; k++) out[k][c] += l * B[k] * NORM[k] / BAND[k]; } }
   sh.forEach((s, k) => s.fromArray(out[k]));
 }
 
