@@ -22,10 +22,10 @@ export class Mind {
   /** A noise: `kind` is step, shot, mag, friend, body or light. */
   hear(at, kind, reach) {
     const { who, space } = this, d = gap(at, who.p) * (space.look(at, who.p) ? 1 : 1.35); if (who.dead || d > reach || who.mode === 'fight' && this.lost < 1.2 && kind !== 'mag') return;
-    if (kind === 'mag') { if (this.lost < 6 && this.nerve > .35 && who.rounds > 3 && who.hp > 50) { this.left = min(this.left, rnd(.15, .5)); this.rush = 2.2; } if (this.mem && this.lost < 2) return; }          // his gun is empty: now
+    if (kind === 'mag') { if (this.lost < 6 && this.nerve > .35 && who.rounds > 3 && who.hp > 50) { this.left = min(this.left, rnd(.15, .5)); this.rush = 2.2; this.game.call?.(who, 'rush'); } if (this.mem && this.lost < 2) return; }          // his gun is empty: now
     const slack = kind === 'shot' ? .5 + d * .09 : kind === 'friend' ? 5 : .8 + d * .12, off = slack * .5; if (this.mem && who.mode !== 'calm' && this.lost < 5 && kind === 'friend') return;
     this.learn({ x: at.x + rnd(-off, off), z: at.z + rnd(-off, off) }, slack);
-    if (who.mode === 'calm' && (kind === 'step' || kind === 'light')) { if (this.plan !== 'listen') { this.plan = 'listen'; this.left = rnd(1.4, 3.2); who.path = []; this.doubt = rnd(.5, 1.2) / this.wit; } else this.doubt -= .35; }          // was that something?
+    if (who.mode === 'calm' && (kind === 'step' || kind === 'light')) { if (this.plan !== 'listen') { if (random() < .6) this.game.call?.(who, 'listen'); this.plan = 'listen'; this.left = rnd(1.4, 3.2); who.path = []; this.doubt = rnd(.5, 1.2) / this.wit; } else this.doubt -= .35; }          // was that something?
     else if (who.mode === 'calm') { who.mode = 'alert'; this.left = rnd(.35, .9) + d * .015; this.plan = 'start'; who.path = []; }
     else if (this.plan === 'hold' && this.hide && this.lurk && d < 7) { Object.assign(this, { plan: 'cover', out: false, wait: rnd(.3, 1.3), left: rnd(5, 8), peeks: 0 }); }
     else if (this.plan !== 'cover' && this.plan !== 'hold') this.left = min(this.left, rnd(.4, 1.2));
@@ -76,7 +76,7 @@ export class Mind {
 
   // --- plans. Each says where to go; `left` is how long until he thinks again.
   cover() { const r = this.who.lame ? 4 : 7.5, c = random() < .3 && this.nest(r, this.mem) || this.corner(r) || this.nest(r, this.mem); if (!c) return false; Object.assign(this, { plan: 'cover', hide: c.hide, peek: c.peek, peeks: 0, out: false, left: rnd(4, 7) }); this.go(c.hide); this.wait = rnd(.2, .9); return true; }
-  flank() { const by = this.others().find(s => s.mode === 'fight' && s.mind.lost < 4); if (!by) return false; const c = this.corner(30, { side: by.p }); if (!c || c.cost > 26) return false; Object.assign(this, { plan: 'flank', hide: c.hide, peek: c.peek, peeks: 0, out: false, left: 14 }); const seen = this.space.view(this.mem); this.who.path = this.space.path(this.who.p.x, this.who.p.z, this.space.field(c.hide.x, c.hide.z, 1e8, seen, 5)); this.goal = c.hide; this.wait = rnd(.1, .5); return true; }
+  flank() { const by = this.others().find(s => s.mode === 'fight' && s.mind.lost < 4); if (!by) return false; const c = this.corner(30, { side: by.p }); if (!c || c.cost > 26) return false; Object.assign(this, { plan: 'flank', hide: c.hide, peek: c.peek, peeks: 0, out: false, left: 14 }); const seen = this.space.view(this.mem); this.who.path = this.space.path(this.who.p.x, this.who.p.z, this.space.field(c.hide.x, c.hide.z, 1e8, seen, 5)); this.goal = c.hide; this.wait = rnd(.1, .5); this.game.call?.(this.who, 'flank'); return true; }
   /** Wait beside a corner with the gun on the place where he has to show himself, or out of sight until he can be heard. */
   hold(reach = 8) {
     const { space, who } = this, at = this.likely(), w = at && this.bend(who.p, space.field(at.x, at.z)); this.plan = 'hold'; this.left = rnd(6, 14) * (1.5 - this.nerve * .6); this.low = random() > .35 + this.nerve * .5; this.hide = null; if (!w) return true;
@@ -119,12 +119,12 @@ export class Mind {
     const { who, space, game } = this, pl = game.player; this.left -= dt; this.next -= dt; this.fear = max(0, this.fear - dt * .22); this.rush = max(0, (this.rush ?? 0) - dt);
     for (const t of this.told) if ((t.in -= dt) < 0 && !(this.lost < 1)) { const e = 1; this.learn({ x: t.mem.x + rnd(-e, e), z: t.mem.z + rnd(-e, e) }, 1.4); this.close = gap(who.p, t.mem) < 13; if (who.mode === 'calm') { who.mode = 'alert'; this.plan = 'start'; who.path = []; } this.left = min(this.left, rnd(.1, .5)); } this.told = this.told.filter(t => t.in >= 0);
     if (vis && who.see >= 1) {
-      const fresh = this.lost > 3 || who.mode !== 'fight', waiting = this.plan === 'hold' && this.hide && gap(who.p, this.peek) < .6; this.learn(pl.feet, .4, pl.vel.x, pl.vel.z); this.lost = 0; this.seenFor += dt; this.close = true;
+      const fresh = this.lost > 3 || who.mode !== 'fight', waiting = this.plan === 'hold' && this.hide && gap(who.p, this.peek) < .6; this.learn(pl.feet, .4, pl.vel.x, pl.vel.z); this.lost = 0; this.asked = false; this.seenFor += dt; this.close = true;
       if (fresh) { this.seenFor = waiting ? .7 : 0; who.cool = (who.mode === 'calm' ? rnd(.5, .95) : waiting ? rnd(.1, .3) : rnd(.28, .6)) / this.wit; who.mode = 'fight'; game.shout?.(who, 'see'); }
       if (waiting) Object.assign(this, { plan: 'cover', out: true, wait: rnd(.8, 2), peeks: 0, left: rnd(5, 8) });          // he shows himself where I was waiting for him: shoot, then duck
       else if (fresh) { this.left = rnd(.5, 1.3); this.plan = 'stand'; who.path = []; }
       else if (this.plan === 'search' || this.plan === 'hold' || this.plan === 'back' && this.peeks++ > 40) { this.left = min(this.left, rnd(.3, .9)); if (this.plan === 'search') { this.plan = 'stand'; who.path = []; } }
-    } else { this.lost += dt; this.seenFor = max(0, this.seenFor - dt * .7); if (this.mem && this.lost < .6) { this.mem.x += this.mem.vx * dt; this.mem.z += this.mem.vz * dt; } }
+    } else { this.lost += dt; if (who.mode === 'fight' && this.lost > 2.4 && !this.asked) { this.asked = true; if (random() < .5) game.call?.(who, 'lost'); } this.seenFor = max(0, this.seenFor - dt * .7); if (this.mem && this.lost < .6) { this.mem.x += this.mem.vx * dt; this.mem.z += this.mem.vz * dt; } }
     if (who.mode === 'fight' && this.lost > 14) who.mode = 'alert';
     if ((this.tick -= dt) < 0) { this.tick = .2; if (who.mode !== 'calm') { if (this.lost > .5) this.spread(); } else this.notice(); }
     if (this.left <= 0) this.decide(); return who.mode === 'calm' ? this.rest(dt) : this.act(dt, vis, d);

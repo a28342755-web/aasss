@@ -35,6 +35,8 @@
 
 소리 (모두 CC0 1.0)
   Kenney (https://kenney.nl), OpenGameArt (https://opengameart.org), Freesound (https://freesound.org) 녹음, npm game-sound-effects를 거쳐 받음
+  상대가 외치는 말은 Qwen3-TTS-12Hz-1.7B-VoiceDesign (Alibaba Qwen, Apache-2.0)으로 만든 합성 음성이며 실제 인물의 목소리가 아니다
+    https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign
 
 글꼴 (SIL Open Font License 1.1, 표지판 그림을 그리는 데만 사용)
   나눔고딕, 나눔명조, 나눔손글씨 펜, 검은고딕

@@ -20,12 +20,22 @@ def ragged(items, k, cover):                           # the foot of a tree ends
     for q in items:
         if q['sheet'] != k or not q['tree']: continue
         x, y, w, h = q['rect']; px = h / q['high']; b = np.interp(np.arange(w), np.linspace(0, w - 1, max(4, int(w / px / .035))), r.random(max(4, int(w / px / .035)))) * .16 + .16; rows = np.arange(h)[::-1, None] / px; cover[len(cover) - y - h:len(cover) - y, x:x + w] *= np.clip((rows - b) * px + .5, 0, 1)
+def mend(items, rgb):                                  # no light reached the ground a trunk stands on: put the leaves next to it there
+    from scipy import ndimage as nd
+    for q in items:
+        P, F = q['P'], np.asarray(q['F']); n = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]).sum(0)
+        if q['sheet'] or n[2] < .5 * np.linalg.norm(n): continue
+        x, y, w, h = q['rect']; a = rgb[len(rgb) - y - h:len(rgb) - y, x:x + w]; spots, _ = nd.label(nd.binary_dilation(nd.binary_opening(a @ day.LUM < .022, iterations=1), iterations=3))          # ordinary shade is .05 and more
+        for i, (r, c) in enumerate(nd.find_objects(spots), 1):
+            d = r.stop - r.start + 1; d = d if r.stop + d <= h else -d
+            if abs(d) < 40 and c.stop - c.start < 60 and r.start + d >= 0: a[r, c] = np.where((spots[r, c] == i)[..., None], a[r.start + d:r.stop + d, c], a[r, c])
 def export(mode):
     """assets/outside.json, the sky, and two pictures: walls and ground (JPEG), cut-outs (WebP). `draft pack` or `final pack` repeats this step alone."""
     from scipy import ndimage as nd
     items, ribbons = (pickle.load(open(f'{TMP}/{mode}_{n}.pkl', 'rb')) for n in ('items', 'ribbons')); size = []
     for k, name in enumerate(('outside.jpg', 'outside_cut.webp')):
         a = np.load(f'{TMP}/{mode}_{k}.npy').astype('f4'); cover = np.clip(a[..., 3], 0, 1); ragged(items, k, cover); rgb = a[..., :3] / np.maximum(cover, .02)[..., None]; i = nd.distance_transform_edt(cover < (.97 if k == 0 else .5), return_distances=False, return_indices=True); rgb = np.where((cover < (.97 if k == 0 else .12))[..., None], rgb[i[0], i[1]], rgb)
+        if not k: mend(items, rgb)
         v = np.clip(rgb / GAIN, 0, 1); v = np.where(v < .0031308, v * 12.92, 1.055 * np.maximum(v, 1e-9) ** (1 / 2.4) - .055); v = (v * 255 + .5).astype('u1'); size.append(v.shape[1::-1])
         if k: Image.fromarray(np.dstack([v, (cover * 255 + .5).astype('u1')])).save(f'{ROOT}/tex/{name}', quality=84, alpha_quality=88, method=6)
         else: Image.fromarray(v).save(f'{ROOT}/tex/{name}', quality=87)

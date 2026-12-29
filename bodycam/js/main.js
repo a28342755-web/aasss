@@ -32,7 +32,7 @@ function populate() {
   for (const s of game.suspects) s.remove(); const { spawn } = game.world.meta, spots = spawn.suspects.slice().sort(() => Math.random() - .5).slice(0, ENEMIES); game.suspects = spots.map(([x, y], i) => new Suspect(game, i, x, y));
 }
 function begin() {
-  const { player, fx, physics, world, sound } = game; physics.clear(); fx.clear(); if (game.played) populate(); game.played = true; player.spawn(world.meta.spawn.player); Object.assign(game, { time: 0, hits: 0, taken: 0, quiet: 0, over: 0, mode: 'play', dead: 0 }); view.cut = 3; say(''); sound.play('beep', { gain: .35, wet: 0, delay: .25 }); sound.play('beep', { gain: .35, wet: 0, delay: .47 });
+  const { player, fx, physics, world, sound } = game; physics.clear(); fx.clear(); if (game.played) populate(); game.played = true; player.spawn(world.meta.spawn.player); Object.assign(game, { time: 0, talk: 0, calls: 0, hits: 0, taken: 0, quiet: 0, over: 0, mode: 'play', dead: 0 }); view.cut = 3; say(''); sound.play('beep', { gain: .35, wet: 0, delay: .25 }); sound.play('beep', { gain: .35, wet: 0, delay: .47 });
 }
 const near = p => Math.hypot(p.x - cam.position.x, p.z - cam.position.z), behind = p => !game.space.sees(p, cam.position), left = () => game.suspects.filter(s => !s.dead).length;
 const heard = (name, p, o = {}) => game.sound.play(name, { at: p, blocked: behind(p), ...o });
@@ -49,7 +49,9 @@ game.enemyShot = (s, muzzle, aim, dist) => {
   for (const s2 of game.suspects) if (s2 !== s && !s2.dead) s2.mind.hear(s.p, 'friend', 45);
   if (best) { best.who.hit(best, d, o.clone().addScaledVector(d, best.t)); return; } if (hit) wall(hit, o, d); if (!pl.dead && t > 0 && t < end && miss < 1.1) { game.sound.play('near', { gain: .55, wet: .2 }); pl.jolt = Math.max(pl.jolt, .7); }
 };
-game.shout = (s, what) => { for (const o of game.suspects) if (o !== s && !o.dead && Math.hypot(o.p.x - s.p.x, o.p.z - s.p.z) * (game.space.look(o.p, s.p) ? 1 : 1.35) < 15) what === 'body' ? o.mind.hear(s.p, 'friend', 99) : o.mind.tell(s, s.mind.mem); };
+/** Out loud: one voice at a time, and nobody goes on and on. */
+game.call = (s, what, now) => { if (s.dead || game.time < s.talk || !now && game.time < game.talk || what !== 'listen' && left() < 2) return; game.talk = game.time + 1.3; s.talk = game.time + rnd(3, 7); game.calls++; s.cry = heard(what + s.voice, s.eye, { gain: what === 'listen' ? .4 : .9, wet: .5, muffle: 2200, rate: s.tone, delay: now ? .1 : rnd(.05, .3) }); };
+game.shout = (s, what) => { game.call(s, what); for (const o of game.suspects) if (o !== s && !o.dead && Math.hypot(o.p.x - s.p.x, o.p.z - s.p.z) * (game.space.look(o.p, s.p) ? 1 : 1.35) < 15) what === 'body' ? o.mind.hear(s.p, 'friend', 99) : o.mind.tell(s, s.mind.mem); };
 game.noise = (s, name) => heard(name, s.muzzle, { gain: .45, wet: .3 });
 game.step = (s, sp) => { const r = near(s.p); if (r < 16) heard('step', { x: s.p.x, y: .1, z: s.p.z }, { gain: sp > 2 ? .5 : .28, wet: .25 }); };
 function die() { const { player: pl, physics, sound } = game, g = pl.gun.g; pl.collapse(); game.over = 1e-3; g.updateMatrixWorld(true); const v = pl.dir.clone().multiplyScalar(1.2); physics.drop(g, [.014, .058, .092], .85, g.position.clone(), g.quaternion.clone(), v, new V(rnd(-3, 3), rnd(-3, 3), rnd(-3, 3)), new V(0, -.03, .075)); sound.play('fall', { gain: .9, wet: .2, delay: .45 }); }

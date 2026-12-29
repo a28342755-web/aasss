@@ -7,7 +7,7 @@ import { Mind } from './mind.js';
 const V = THREE.Vector3, Q = THREE.Quaternion, X = new V(1, 0, 0), Y = new V(0, 1, 0), Z = new V(0, 0, 1), { clamp, lerp } = THREE.MathUtils, rnd = (a, b) => a + Math.random() * (b - a), any = a => a[Math.random() * a.length | 0], soft = t => t * t * (3 - 2 * t), RAD = Math.PI / 180;
 const ROUNDS = 15, OUT = .3, HOME = 1.24, LOOKS = [
   [['hoodie'], ['jeans'], ['knit'], ['face0'], ['hands']], [['worn', [.72, .88, 1.05]], ['cargo'], ['boots'], ['slit'], ['face0'], ['hands']], [['army'], ['denim'], ['boots'], ['knit'], ['face1'], ['hands']],
-  [['camo'], ['vest'], ['camopants'], ['boots'], ['slit'], ['hood'], ['face0'], ['hands']], [['hoodie', [.21, .22, .24]], ['cargo'], ['boots'], ['slit'], ['face1'], ['hands']],
+  [['camo'], ['vest'], ['camopants'], ['boots'], ['slit'], ['hood'], ['face0'], ['hands']], [['hoodie', [.17, .175, .19]], ['cargo'], ['boots'], ['slit'], ['face1'], ['hands']],
   [['army', [.32, .32, .36]], ['jeans', [.5, .5, .55]], ['knit'], ['face0'], ['hands']], [['worn', [.3, .32, .38]], ['denim'], ['boots'], ['slit'], ['face1'], ['hands']],
 ];
 const WAY = { calm: ['calm'], ready: ['ready'], aim: ['aim'], run: ['run'], brake: ['run', 'aim'], limp: ['limp'], low: ['crouch'] }, HANGS = ['calm', 'run'];          // kinds of clip; where the pistol hangs in one hand
@@ -19,10 +19,10 @@ export class Suspect {
   constructor(game, look, x, y) {
     this.game = game; const { P, scene } = game; look %= LOOKS.length; this.rig = new Rig(P).wear(LOOKS[look]); this.root = this.rig.root; scene.add(this.root); this.gun = makeGun(P, this.rig.sh); this.rig.mats.push(this.gun.m); this.gun.g.matrixAutoUpdate = false; this.gun.g.matrix.copy(P.gunInHand); this.rig.bone('R Hand').add(this.gun.g);
     this.p = this.root.position.set(x, 0, -y); this.mover = new Mover(P.M, this.rig); this.vel = this.mover.vel; this.two = this.off = this.trig = this.heed = 0; this.turning = this.nod = 0; this.relaxed = true; this.low = false; this.mean = new V(0, 0, .5); this.hp = 100; this.mode = 'calm'; this.up = 0; this.see = 0; this.pitch = 0; this.kick = { x: 0, v: 0 }; this.jerk = new V(); this.jerkV = new V(); this.muzzle = new V(); this.path = []; this.cool = 0; this.burst = 0; this.stun = 0; this.lame = 0; this.eye = new V(); this.beat = Math.random() * 3 | 0;
-    this.rounds = ROUNDS; this.changing = -1; this.aimAt = new V(); this.spare = new THREE.Mesh(P.geo.mag, this.gun.m); this.spare.visible = this.spare.frustumCulled = this.spare.matrixAutoUpdate = false; scene.add(this.spare); this.hand = { p: new V(), q: new Q() }; this.mind = new Mind(this); this.face = this.gaze = this.mind.wide(this.p); this.mover.place(this.face, WAY.calm);
+    this.rounds = ROUNDS; this.changing = -1; this.voice = 'ABC'[look % 3]; this.tone = rnd(.94, 1.05); this.talk = 0; this.aimAt = new V(); this.spare = new THREE.Mesh(P.geo.mag, this.gun.m); this.spare.visible = this.spare.frustumCulled = this.spare.matrixAutoUpdate = false; scene.add(this.spare); this.hand = { p: new V(), q: new Q() }; this.mind = new Mind(this); this.face = this.gaze = this.mind.wide(this.p); this.mover.place(this.face, WAY.calm);
   }
   /** Start on a fresh magazine, if he is not at it already. */
-  change() { if (this.changing < 0 && this.rounds < ROUNDS && this.two > .9) this.changing = 0; }
+  change() { if (this.changing < 0 && this.rounds < ROUNDS && this.two > .9) { this.changing = 0; if (Math.random() < .5) this.game.call?.(this, 'reload'); } }
   update(dt) {
     if (this.dead) return; const { game, rig, p, mover, mind } = this, { player: pl, space } = game, e = pl.eye, dx = e.x - p.x, dz = e.z - p.z, dist = Math.hypot(dx, dz), to = Math.atan2(dx, dz), chest = new V(e.x, e.y - .15, e.z), calm = this.mode === 'calm';
     // --- eyes: sharp where the head points, slower at the edges, slower still for somebody who crouches, keeps still or stands in the dark
@@ -98,11 +98,11 @@ export class Suspect {
   }
   hit(h, d, point) {
     if (this.dead) { this.doll?.push(h.part, d.clone().multiplyScalar(5), point); return false; }
-    this.hp -= h.dmg * rnd(.85, 1.2); const s = wrap(Math.atan2(d.x, d.z) - this.face), trunk = h.zone < 4; this.jerkV.x -= Math.cos(s) * (trunk ? 3 : 1.4) * rnd(.8, 1.2); this.jerkV.y += Math.sin(s) * 2.2 + rnd(-1.2, 1.2); if (h.zone > 7) this.lame = 1; if (this.hp > 0) this.mind.struck();
+    this.hp -= h.dmg * rnd(.85, 1.2); const s = wrap(Math.atan2(d.x, d.z) - this.face), trunk = h.zone < 4; this.jerkV.x -= Math.cos(s) * (trunk ? 3 : 1.4) * rnd(.8, 1.2); this.jerkV.y += Math.sin(s) * 2.2 + rnd(-1.2, 1.2); if (h.zone > 7) this.lame = 1; if (this.hp > 0) { this.mind.struck(); if (Math.random() < .6) this.game.call?.(this, 'hurt', true); }
     if (this.hp <= 0) this.die(h, d); else if (this.stun < .25) { this.relaxed = this.low = false; this.path = []; if (this.changing >= 0 && this.changing < HOME) { this.changing = -1; this.spare.visible = false; this.gun.part.mag.visible = true; this.gun.part.mag.position.set(0, 0, 0); } this.stun = Math.min(1.1, this.mover.play(trunk || h.zone > 7 ? REEL[h.zone] : any([REEL[h.zone], 'flinch']), 1.25) * .62); } return this.dead;
   }
   die(h, d) {
-    const { game, gun, rig, mover } = this, g = gun.g, behind = Math.cos(Math.atan2(d.x, d.z) - this.face) > .25, sp = this.vel.length(); this.dead = true; if (this.changing >= 0) this.whole(); g.updateWorldMatrix(true, false); const p = new V(), q = new Q(); g.matrixWorld.decompose(p, q, new V()); game.scene.add(g); g.matrixAutoUpdate = true; g.position.copy(p); g.quaternion.copy(q); this.weapon = game.physics.drop(g, [.014, .058, .092], .85, p, q, this.vel.clone().add(new V(rnd(-.7, .7), .5, rnd(-.7, .7))), new V(rnd(-5, 5), rnd(-4, 4), rnd(-5, 5)), new V(0, -.03, .075));
+    const { game, gun, rig, mover } = this, g = gun.g, behind = Math.cos(Math.atan2(d.x, d.z) - this.face) > .25, sp = this.vel.length(); this.dead = true; this.cry?.stop(); if (this.changing >= 0) this.whole(); g.updateWorldMatrix(true, false); const p = new V(), q = new Q(); g.matrixWorld.decompose(p, q, new V()); game.scene.add(g); g.matrixAutoUpdate = true; g.position.copy(p); g.quaternion.copy(q); this.weapon = game.physics.drop(g, [.014, .058, .092], .85, p, q, this.vel.clone().add(new V(rnd(-.7, .7), .5, rnd(-.7, .7))), new V(rnd(-5, 5), rnd(-4, 4), rnd(-5, 5)), new V(0, -.03, .075));
     this.doll = new game.physics.Doll(rig, this.vel); const act = any(sp > 1.9 ? ['die_run'] : h.zone === 0 ? ['die_drop'] : this.low ? ['die_side', 'die_drop'] : behind ? ['die_fwd', 'die_knees'] : h.zone === 1 ? ['die_back', 'die_stagger', 'die_spin', 'die_knees'] : h.zone < 4 ? ['die_knees', 'die_fwd', 'die_side'] : ['die_side', 'die_spin']); mover.play(act, 1.12);
     const down = h => { let f = Math.ceil(mover.f); while (f < mover.last && mover.M.hip[f * 3 + 2] > h * 8000) f++; return f; }; if (this.low) mover.jump(down(mover.h[2]), mover.last, act); const flat = down(.24); this.ride = ((flat < mover.last ? flat : down(.46)) - mover.f) / 30 / 1.12; this.given = 1; for (const s of 'LR') rig.fingers(s, rig.P.a['hand.relaxed']); rig.grip.set(0, 0);
   }

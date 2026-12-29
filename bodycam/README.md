@@ -39,6 +39,7 @@ node test/smoke.cjs
 ## 구조
 
 - `js/main.js` 규칙과 입력, `player.js` 경찰, `suspects.js` 상대, `physics.js` 쓰러지는 몸, `effects.js` 탄흔과 연기, `sound.js` 소리
+- `js/mind.js` 상대가 아는 것과 판단, `space.js` 시야와 길과 총알
 - `js/people.js` 옷과 뼈대와 총을 쥔 손, `motion.js` 상황에 맞는 동작을 골라 잇는 부분
 - `js/world.js` 건물, `shade.js` 조명 셰이더, `post.js` 몸 카메라의 렌즈와 센서와 영상 압축
 - `assets/` 아래 파일은 모두 `tools/`가 만든 결과물이다
@@ -85,6 +86,16 @@ python motion.py <동작 npz 폴더>
 python sounds.py <game-sound-effects 폴더>/public/sounds
 ```
 
+상대가 외치는 말은 말투를 글로 적어 Qwen3-TTS로 만든다. 실제 사람의 목소리를 흉내 내지 않는다.
+
+```bash
+python voices.py <Qwen3-TTS-12Hz-1.7B-VoiceDesign 폴더> <작업 폴더>
+```
+
+```bash
+python drape.py
+```
+
 ```bash
 python bake.py <하늘.hdr> <임시 폴더> 0.02 128
 ```
@@ -93,4 +104,4 @@ python bake.py <하늘.hdr> <임시 폴더> 0.02 128
 python outside.py <Poly Haven 폴더> <글꼴 폴더> <하늘.hdr> <작업 폴더> final
 ```
 
-건물 배치는 `tools/level.py`에 있다. 배치를 바꾸면 `bake.py`로 빛을 다시 구워야 하며 CPU로 40분쯤 걸린다. `0.06 8`을 주면 시험용으로 1분 안에 끝난다. 창밖 동네는 `outside.py`에 있고 한 시간쯤 걸린다. 도중에 멈췄으면 끝에 `resume`을 붙여 이어 간다. 두 명령은 `daylight.py`의 해와 하늘을 같이 쓴다.
+건물 배치는 `tools/level.py`에 있다. 병실 커튼은 `drape.py`가 천 시뮬레이션으로 늘어뜨린 모양이다. 배치를 바꾸면 `bake.py`로 빛을 다시 구워야 하며 CPU로 40분쯤 걸린다. `0.06 8`을 주면 시험용으로 1분 안에 끝난다. 창밖 동네는 `outside.py`에 있고 한 시간쯤 걸린다. 도중에 멈췄으면 끝에 `resume`을 붙여 이어 간다. 두 명령은 `daylight.py`의 해와 하늘을 같이 쓴다.

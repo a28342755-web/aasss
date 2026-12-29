@@ -1,5 +1,5 @@
 """The third floor of a closed hospital, 28 x 16 m. South is -Y (sun side), the corridor runs west to east."""
-import math
+import math, os
 import numpy as np
 from geo import *
 from decals import RECT, SIZE
@@ -140,7 +140,7 @@ def ceiling(x0, x1, y0, y1, miss=.3, seed=0, clear=()):
                 with at(cx, cy, CEIL - .02, r.integers(4) * 90): 
                     with at(-.29, 0, .02, 0, 0, 14 + r.random() * 30): box(tile, (.297, 0, 0), (.297, .297, .007), .001, .3)
             elif k < .13: w = .1 + r.random() * .13; box(tile, (cx - .297 + w, cy, CEIL + .012), (w, .297, .007), .001, .3); empty.append((cx, cy))
-            else: box(tile, (cx, cy, CEIL + .012 - (.012 * r.random() if r.random() < .3 else 0)), (.297, .297, .007), .001, .3, skip=('+z',))
+            else: box(tile, (cx, cy, CEIL + .012 - (.012 * r.random() if r.random() < .3 else 0)), (.297, .297, .007), .001, .3, skip=('+z',), uv0=(0, 0) if tile == 'ceiling_stain' else None)
     return empty
 
 def paper(x, y, z=.004, seed=0, mat='paper'):
@@ -202,7 +202,7 @@ def bed(x, y, yaw=0, mattress=True, tip=0):
         z = .48
         for s in (-1, 1):
             tube('steel_cream', [(-.98, s * .42, z), (.98, s * .42, z)], .019, 8); [bar('steel_cream', (e * .9, s * .42, z), (e * .9, s * .42, .09), .016, 8) for e in (-1, 1)]
-            for e in (-1, 1): tube('rubber', [(e * .9 + .055 * math.cos(a), s * .42, .062 + .055 * math.sin(a)) for a in np.linspace(0, 6.283, 21)[:-1]], .013, 8, closed=True); bar('steel_dark', (e * .9, s * .42 - .008, .062), (e * .9, s * .42 + .008, .062), .046, 16); box('steel', (e * .9, s * .42, .085), (.018, .02, .03), .004)
+            for e in (-1, 1): tube('rubber', [(e * .9 + .055 * math.cos(a), s * .42, .062 + .055 * math.sin(a)) for a in np.linspace(0, 6.283, 21)[:-1]], .013, 8, closed=True); bar('steel_grey', (e * .9, s * .42 - .006, .062), (e * .9, s * .42 + .006, .062), .046, 20); bar('steel_dark', (e * .9, s * .42 - .019, .062), (e * .9, s * .42 + .019, .062), .009, 8); [box('steel', (e * .9, s * .42 + q * .017, .092), (.013, .0015, .034), .001) for q in (-1, 1)]; box('steel', (e * .9, s * .42, .127), (.016, .0185, .004), .002)          # fork and axle
             tube('steel', [(-.42, s * .47, z + .04), (-.42, s * .47, z + .36), (.42, s * .47, z + .36), (.42, s * .47, z + .04)], .011, 8, bend=.06); [bar('steel', (q, s * .47, z + .05), (q, s * .47, z + .35), .007, 6) for q in (-.21, 0, .21)]
         for q in np.linspace(-.85, .85, 9): box('steel_cream', (q, 0, z + .012), (.03, .41, .004), .002, .4)
         for e in (-1, 1):
@@ -215,12 +215,13 @@ def chairs(x, y, yaw=0, n=4, mat='seat', missing=()):
         L = n * .52; box('steel_dark', (0, .02, .36), (L / 2, .025, .02), .003, .3)
         for s in (-1, 1): q = s * (L / 2 - .25); box('steel_dark', (q, .02, .19), (.02, .02, .16), .003); tube('steel_dark', [(q, -.27, .02), (q, 0, .045), (q, .3, .02)], .016, 8)
         def seat(u, v):                                              # one moulded shell: seat pan flowing into the back
-            w = (u - .5) * .46; t = v * 1.0; e = (abs(u - .5) * 2) ** 3
+            t = .5 - .5 * math.cos(math.pi * v); r = .075; q = max(0, r - .95 * min(t, 1 - t)); q = r - math.sqrt(max(0, r * r - q * q))      # rounded corners, rim rolled outwards
+            w = (u - .5) * (.46 - 2 * q); c = max((abs(u - .5) * 2) ** 9, max(0, 1 - 30 * min(t, 1 - t)) ** 2); e = (abs(u - .5) * 2) ** 3 - 1.5 * c
             if t < .46: k = t / .46; return (w, -.24 + k * .42, .43 - .028 * math.sin(k * 3.0) + .018 * e - .03 * max(0, .18 - k) * 4)
             k = (t - .46) / .54; a = min(1, k * 3); return (w * (1 - .12 * k), .18 + .055 * math.sin(a * 1.57) + .075 * k, .43 + .02 * a + .42 * k * a + .010 * e)
         for i in range(n):
             if i in missing: continue
-            with at(-L / 2 + (i + .5) * .52, 0, 0): sheet(mat, seat, 8, 18, (.46, .95), thick=.006); box('steel_dark', (0, .0, .395), (.09, .1, .012), .003)
+            with at(-L / 2 + (i + .5) * .52, 0, 0): sheet(mat, seat, 14, 26, (.46, .95), thick=.005); box('steel_dark', (0, .0, .384), (.09, .1, .006), .002)
         solid((0, 0, .3), (L / 2, .27, .3), 'metal'); solid((0, .24, .65), (L / 2, .05, .22), 'metal')
 
 def cabinet(x, y, yaw, w, d, h, mat='steel_cream', doors=2, open_=(), z=0, drawers=0):
@@ -260,12 +261,11 @@ def rail(x0, x1, y, side):                                           # wooden bu
     if L < .5: return
     box('rail_wood', ((x0 + x1) / 2, y + side * .062, .86), (L / 2, .017, .065), .014, .25, grain=0); [box('steel', (q, y + side * .025, .85), (.018, .026, .03), .004) for q in np.arange(x0 + .2, x1 - .1, 1.2)]
 
-def curtain(x0, x1, y, seed, mat='curtain', z0=.42, z1=2.34, open_=.55, along='x'):
-    r = np.random.default_rng(seed); W = (x1 - x0) * open_; n = max(4, int(W / .085)); ph = r.random(4) * 6.28; torn = r.random()
-    def f(u, v):
-        s = u * n * 6.283 + ph[0] + .9 * math.sin(u * 5 + ph[1]); a = .036 * (.55 + .45 * v) * (1 + .35 * math.sin(u * 9 + ph[2])); z = z1 - (z1 - z0) * v - .16 * math.exp(-((u - torn) * 7) ** 2) * (1 - v) ** 2 * (torn > .3)
-        p = (x0 + W * u + .012 * math.cos(s * 2) * v, y + a * math.sin(s) + .05 * v * v * math.sin(u * 3 + ph[3]), z); return p if along == 'x' else (p[1], p[0], p[2])
-    sheet(mat, f, n * 9, 16, (W * 1.9, z1 - z0)); q = [(x0 - .1, y, z1 + .02), (x1 + .1, y, z1 + .02)]; q = q if along == 'x' else [(b, a, c) for a, b, c in q]; bar('alu', *q, .011, 8)
+CURTAINS = [(4.5, 7.6, 3.95, .55), (.2, 2.7, 12.85, .55), (4.4, 6.9, 12.9, .4), (11.4, 13.8, 12.7, .55), (15.3, 17.9, 13.2, .7)]          # from, to, y, how much of the rail is covered
+def curtain(i, z1=2.34):                                             # hanging as drape.py let it settle
+    x0, x1, y, _ = CURTAINS[i]; G = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'curtains.npz'))[f'c{i}'].astype(float); nu, nv = len(G) - 1, G.shape[1] - 1
+    sheet('curtain', lambda u, v: G[round(u * nu), round(v * nv)] + (x0, y, z1), nu, nv, ((nu / 12) * .21, 1.92)); bar('alu', (x0 - .1, y, z1 + .02), (x1 + .1, y, z1 + .02), .011, 8)
+    for p in G[::12, 0]: abs(p[2]) < .01 and bar('steel', (x0 + p[0], y, z1 + .02), (x0 + p[0], y + p[1], z1 - .012), .0022, 5)
 
 def surgical_lamp(x, y):
     with at(x, y, 0):
@@ -409,19 +409,19 @@ def build():
     for w in (11.8, 14.6, 17.4): fcu(w + 1, .13, 180, 1.5)
     chairs(13.2, 2.55, 0, 4); chairs(13.0, 4.25, 4, 4, missing=(0,)); chairs(16.9, 3.7, 97, 3); 
     with at(18.2, 2.8, 0, -90):                                                                                         # reception counter
-        box('laminate_wood', (-1.2, 0, .5), (1.7, .02, .5), .004, .2, grain=0); box('laminate_wood', (-1.2, .24, 1.02), (1.78, .3, .02), .006, .2, grain=0); box('laminate', (-1.2, .46, .73), (1.7, .24, .012), .004, .2); [box('laminate', (q, .34, .5), (.01, .34, .5), .003, .2) for q in (-2.88, -1.2, .48)]; box('steel', (-1.2, -.022, .08), (1.7, .002, .08), .001, .3); solid((-1.2, .2, .52), (1.75, .32, .53), 'wood')
+        box('steel_dark', (-1.2, .012, .5), (1.69, .01, .49), .001, .4); [box('laminate_wood', (-2.9 + .68 * (i + .5), 0, .5), (.337, .018, .5), .002, .2, grain=0, uv0=(i * 1.7, .3)) for i in range(5)]; box('marble', (-1.2, .24, 1.02), (1.78, .3, .02), .008, .2); box('laminate', (-1.2, .46, .73), (1.7, .24, .012), .004, .2); [box('laminate', (q, .34, .5), (.01, .34, .5), .003, .2) for q in (-2.88, -1.2, .48)]; box('steel', (-1.2, -.022, .08), (1.7, .002, .08), .001, .3); solid((-1.2, .2, .52), (1.75, .32, .53), 'wood')
     cabinet(19.7, 1.9, -90, .9, .42, 1.8, open_=(1,)); rubble(11.35, 2.95, .85, 330, ('rubble', 'block', 'gypsum'), .012, .17, 5, .16); rubble(10.75, 2.9, .55, 170, ('rubble', 'block', 'gypsum'), .012, .15, 6, .09)
     # --- exam room
     for w in (5.0, 8.2): fcu(w + .95, .13, 180, 1.4)
-    desk(9.9, 5.6, 180, 1.4); cabinet(6.9, 6.2, 0, 1.2, .42, 1.8, 'steel_grey', open_=(0,)); bed(6.2, 2.7, 84); curtain(4.5, 7.6, 3.95, 4); trolley(8.1, 4.4, 40); cabinet(4.62, 1.2, 90, .8, .45, .85, 'steel_cream', drawers=3, open_=(1, 2))
+    desk(9.9, 5.6, 180, 1.4); cabinet(6.9, 6.2, 0, 1.2, .42, 1.8, 'steel_grey', open_=(0,)); bed(6.2, 2.7, 84); curtain(0); trolley(8.1, 4.4, 40); cabinet(4.62, 1.2, 90, .8, .45, .85, 'steel_cream', drawers=3, open_=(1, 2))
     # --- office
     for w in (21.3, 24.8): fcu(w + 1, .13, 180, 1.5)
     desk(22.6, 2.4, 4, 1.4); desk(24.3, 2.5, 176, 1.4); desk(26.6, 4.6, 92, 1.2); [cabinet(20.6 + i * .42, 6.2, 0, .4, .45, 1.8, 'steel_grey', doors=1, open_=(0,) if i in (1, 4) else ()) for i in range(7)]; cabinet(27.7, 1.6, -90, .9, .42, 1.8, open_=(0,))
     # --- wards
     for w in (.9, 4.1): fcu(w + .95, 15.87, 0, 1.4)
     for w in (12.0, 15.2): fcu(w + .95, 15.87, 0, 1.4)
-    bed(1.2, 14.0, 2); bed(1.25, 11.7, -4, mattress=False); bed(5.6, 14.1, 181); bed(4.2, 11.6, 60, tip=86); curtain(.2, 2.7, 12.85, 1); curtain(4.4, 6.9, 12.9, 2, open_=.4); cabinet(6.7, 12.3, -90, .45, .42, .85, 'steel_cream', drawers=2, open_=(1,))
-    bed(12.4, 14.2, 1); bed(12.45, 11.65, 176, mattress=False); bed(16.8, 14.4, 175); curtain(11.4, 13.8, 12.7, 3); curtain(15.3, 17.9, 13.2, 6, open_=.7); chairs(16.4, 9.75, 180, 3, missing=(1,)); rubble(18.0, 12.4, .8, 300, ('rubble', 'block', 'gypsum'), .012, .16, 9, .13)
+    bed(1.2, 14.0, 2); bed(1.25, 11.7, -4, mattress=False); bed(5.6, 14.1, 181); bed(4.2, 11.6, 60, tip=86); curtain(1); curtain(2); cabinet(6.7, 12.3, -90, .45, .42, .85, 'steel_cream', drawers=2, open_=(1,))
+    bed(12.4, 14.2, 1); bed(12.45, 11.65, 176, mattress=False); bed(16.8, 14.4, 175); curtain(3); curtain(4); chairs(16.4, 9.75, 180, 3, missing=(1,)); rubble(18.0, 12.4, .8, 300, ('rubble', 'block', 'gypsum'), .012, .16, 9, .13)
     # --- wash room
     for i in range(3): basin(10.73, 10.75 + i * .95, -90)
     box('mirror', (10.988, 11.7, 1.5), (.004, 1.35, .42), .002, .3)

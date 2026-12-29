@@ -13,7 +13,7 @@ uniform sampler2D tDepth, tExpo; uniform mat4 uInv; uniform vec3 uCam, uSunDir, 
 void main(){
   vec4 q=uInv*vec4(uv0*2.-1.,texture(tDepth,uv0).r*2.-1.,1.); vec3 d=q.xyz/q.w-uCam; float L=length(d); d/=L;
   vec3 e0=(vec3(0,0,-16)+step(0.,d)*vec3(28,1,16)-uCam)/(d+1e-5); L=min(L,max(0.,min(e0.x,e0.z)));      // only the air indoors: bright haze past a window would bleed over its frame
-  float j=fract(ign(gl_FragCoord.xy)+uSeed), s=L/float(STEPS), cs=dot(d,uSunDir), ph=.045+.16*pow(max(0.,cs),6.)+.05*cs*cs; vec3 a=vec3(0);
+  float j=fract(ign(gl_FragCoord.xy)+uSeed), s=L/float(STEPS), cs=dot(d,uSunDir), ph=.030+.16*pow(max(0.,cs),6.)+.032*cs*cs; vec3 a=vec3(0);
   for(int i=0;i<STEPS;i++){ vec3 p=uCam+d*(float(i)+j)*s;
     vec3 m=uSunMat[3].xyz; a+=uSunCol*ph*texture(tSun,clamp((uSunMat*vec4(p,1)).xyz,0.,1.));
     if(uSpotCol.x>0.){ vec3 l=p-uSpotPos; float e=dot(l,l); l*=inversesqrt(e); a+=uSpotCol*cone(l)/(e+.3)*.055*spotAt(p,j*6.28); }
@@ -60,7 +60,7 @@ void main(){
   float g=clamp(sqrt(e.r/uIso),.35,2.5); ivec2 x=ivec2(gl_FragCoord.xy); float l=lum(c);
   c+=(gauss(x,0u).x*.8+gauss(x,3u)*.3)*(sqrt(l*.0022)+.0026*g)*g*.62+soft(gl_FragCoord.xy/3.7,6u)*vec3(.9,.45,1.1)*(.0034*g*g+sqrt(l)*.0016*g)*.55;
   c=max(c-.0035,0.); vec3 y=1.099*pow(c,vec3(.45))-.099*step(.018,c)-(1.-step(.018,c))*(1.099*pow(c,vec3(.45))-4.5*c);
-  y=mix(y,.56+.44*(1.-exp(-(y-.56)*1.75)),step(.56,y)); y=mix(y,y*y*(3.-2.*y),.24); float s=lum(y); y=mix(vec3(s),y,.74+.20*smoothstep(.04,.35,s)); y=y*.98+.010;
+  y=mix(y,.56+.44*(1.-exp(-(y-.56)*1.25)),step(.56,y)); y=mix(y,y*y*(3.-2.*y),.24); float s=lum(y); y=mix(vec3(s),y,.74+.20*smoothstep(.04,.35,s)); y=y*.98+.010;
   vec2 q=(uv0-uOverBox.xy)/uOverBox.zw; if(all(greaterThan(q,vec2(0)))&&all(lessThan(q,vec2(1)))){ vec4 t=texture(tOver,q); y=mix(y,t.rgb,t.a); }
   o=vec4(clamp(y,0.,1.),1);
 }`;
