@@ -16,7 +16,7 @@ void main(){
   float j=fract(ign(gl_FragCoord.xy)+uSeed), s=L/float(STEPS), cs=dot(d,uSunDir), ph=.045+.16*pow(max(0.,cs),6.)+.05*cs*cs; vec3 a=vec3(0);
   for(int i=0;i<STEPS;i++){ vec3 p=uCam+d*(float(i)+j)*s;
     vec3 m=uSunMat[3].xyz; a+=uSunCol*ph*texture(tSun,clamp((uSunMat*vec4(p,1)).xyz,0.,1.));
-    if(uSpotCol.x>0.){ vec3 l=p-uSpotPos; float e=dot(l,l); l*=inversesqrt(e); a+=uSpotCol*cone(l)/(e+.12)*.10*spotAt(p,j*6.28); }
+    if(uSpotCol.x>0.){ vec3 l=p-uSpotPos; float e=dot(l,l); l*=inversesqrt(e); a+=uSpotCol*cone(l)/(e+.3)*.055*spotAt(p,j*6.28); }
     for(int k=0;k<2;k++) if(uFlash[k].w>0.){ vec3 l=uFlash[k].xyz-p; a+=uFlashCol*uFlash[k].w*.05/(dot(l,l)+.1); }
     a+=uHaze; }
   o=vec4(a*s*.055*texelFetch(tExpo,ivec2(0),0).r,1);
@@ -36,7 +36,7 @@ void main(){
 // centre-weighted average metering with a slow, slightly asymmetric servo; yz track the colour cast for white balance
 const METER = `uniform sampler2D tIn, tExpo; uniform float uDt, uKey, uCut; uniform vec2 uLim; ${LUM}
 void main(){ vec3 s=vec3(0); float w=0.;
-  for(int y=0;y<9;y++) for(int x=0;x<16;x++){ vec2 p=(vec2(x,y)+.5)/vec2(16,9); vec2 d=p-vec2(.5,.45); float k=.25+exp(-dot(d,d)*7.); s+=min(textureLod(tIn,p,4.).rgb,vec3(1.3))*k; w+=k; }
+  for(int y=0;y<9;y++) for(int x=0;x<16;x++){ vec2 p=(vec2(x,y)+.5)/vec2(16,9); vec2 d=p-vec2(.5,.45); float k=.25+exp(-dot(d,d)*7.); s+=min(textureLod(tIn,p,4.).rgb,vec3(.75))*k; w+=k; }
   s/=w; vec4 e=texelFetch(tExpo,ivec2(0),0); float want=clamp(e.r*uKey/max(lum(s),1e-4),uLim.x,uLim.y), sp=want<e.r?3.6:1.5;
   float n=uCut>.5?want:e.r*exp2(clamp(log2(want/e.r),-4.,4.)*(1.-exp(-uDt*sp))); vec2 c=clamp(vec2(s.g/max(s.r,1e-4),s.g/max(s.b,1e-4)),.5,2.);
   o=vec4(n,mix(e.yz,c,uCut>.5?1.:1.-exp(-uDt*.7)),1); }`;
@@ -54,13 +54,13 @@ void main(){
   c=max(c+clamp(c-n*.25,-.12*c,.16*c)*.6,0.);                                        // in-camera sharpening halo
   vec3 b=texture(tBloom,uv0).rgb; vec4 d=texture(tDirt,uv0); c=mix(c,b,.10*uGlow)+b*d.r*.10*uGlow;
   c=mix(c,vec3(.30,.012,.006)*(b*.7+.02),clamp(uHurt*1.6-d.g*1.6,0.,.93));            // out-of-focus drops on the housing
-  c*=clamp(pow((lum(texture(tWide,uv0).rgb)+.03)/.21,-.16),.75,1.45);               // local tone mapping, as every current camera chip does
+  c*=clamp(pow((lum(texture(tWide,uv0).rgb)+.03)/.21,-.27),.62,1.7);               // local tone mapping, as every current camera chip does
   vec2 p=(uv0*2.-1.)*vec2(uAspect,1.); float r=dot(p,p)/(1.+uAspect*uAspect); c*=mix(1.,.58,smoothstep(.22,1.15,r))*(1.-.45*smoothstep(.88,1.02,r));
   c*=mix(vec3(1),vec3(e.y,1.,e.z),.72);
   float g=clamp(sqrt(e.r/uIso),.35,2.5); ivec2 x=ivec2(gl_FragCoord.xy); float l=lum(c);
   c+=(gauss(x,0u).x*.8+gauss(x,3u)*.3)*(sqrt(l*.0022)+.0026*g)*g*.62+soft(gl_FragCoord.xy/3.7,6u)*vec3(.9,.45,1.1)*(.0034*g*g+sqrt(l)*.0016*g)*.55;
   c=max(c-.0035,0.); vec3 y=1.099*pow(c,vec3(.45))-.099*step(.018,c)-(1.-step(.018,c))*(1.099*pow(c,vec3(.45))-4.5*c);
-  y=mix(y,.66+.34*(1.-exp(-(y-.66)*2.2)),step(.66,y)); y=mix(y,y*y*(3.-2.*y),.26); float s=lum(y); y=mix(vec3(s),y,.74+.20*smoothstep(.04,.35,s)); y=y*.98+.010;
+  y=mix(y,.56+.44*(1.-exp(-(y-.56)*1.75)),step(.56,y)); y=mix(y,y*y*(3.-2.*y),.24); float s=lum(y); y=mix(vec3(s),y,.74+.20*smoothstep(.04,.35,s)); y=y*.98+.010;
   vec2 q=(uv0-uOverBox.xy)/uOverBox.zw; if(all(greaterThan(q,vec2(0)))&&all(lessThan(q,vec2(1)))){ vec4 t=texture(tOver,q); y=mix(y,t.rgb,t.a); }
   o=vec4(clamp(y,0.,1.),1);
 }`;
@@ -106,7 +106,7 @@ export class BodyCam {
     this.m = {
       vol: mat(VOLUME, { ...U, tDepth: u(null), uInv: u(new THREE.Matrix4()), uHaze: u(new THREE.Vector3(.007, .008, .0095)) }, d),
       lens: mat(LENS, { tHDR: u(null), tDepth: u(null), tVol: u(null), uReproj: u(new THREE.Matrix4()), uTan: u(new THREE.Vector2()), uRoll: u(new THREE.Vector2()), uK: u(.5), uAspect: u(1), uShutter: u(.6), uSeed: u(0) }, t),
-      meter: mat(METER, { tIn: u(null), tExpo: u(null), uDt: u(0), uKey: u(.21), uCut: u(1), uLim: u(new THREE.Vector2(.04, 9)) }),
+      meter: mat(METER, { tIn: u(null), tExpo: u(null), uDt: u(0), uKey: u(.235), uCut: u(1), uLim: u(new THREE.Vector2(.04, 15)) }),
       down: mat(DOWN, { tIn: u(null), uPx: u(new THREE.Vector2()) }), up: mat(UP, { tIn: u(null), tAdd: u(null), uPx: u(new THREE.Vector2()), uW: u(.6) }),
       sensor: mat(SENSOR, { tIn: u(null), tBloom: u(null), tWide: u(null), tExpo: u(null), tDirt: u(smudges()), tOver: u(this.overTex), uPx: u(new THREE.Vector2()), uFrame: u(0), uAspect: u(1), uIso: u(1.1), uHurt: u(0), uGlow: u(1), uOverBox: u(new THREE.Vector4()) }),
       resid: mat(RESID, { tIn: u(null), tPrev: u(null) }),

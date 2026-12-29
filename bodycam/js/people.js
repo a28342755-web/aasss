@@ -3,9 +3,11 @@ import * as THREE from '../vendor/three.min.js';
 import { loadPack } from './pack.js';
 import { loadMotion, wrap } from './motion.js';
 import { lit, setProbe } from './shade.js';
+import { layers } from './world.js';
 
 const V = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4, Z_UP = new Q(-Math.SQRT1_2, 0, 0, Math.SQRT1_2), RAD = Math.PI / 180;
 const POLE = { R: new V(-.6, -1, -.1), L: new V(.65, -1, -.1) }, v0 = new V(), v1 = new V(), v2 = new V(), q0 = new Q(), q1 = new Q(), q2 = new Q(), m0 = new M4();
+const WEAVE = { hands: [1, 3.1], hoodie: [2, 10.6], worn: [1, 10.2], army: [0, 10.9], camo: [0, 9.2], vest: [0, 8.7], jeans: [3, 11], camopants: [0, 10.1], cargo: [0, 10.4], denim: [3, 10.5], boots: [1, 3.3], slit: [2, 5.3], knit: [2, 4.9], hood: [0, 6.6], face0: [1, 3.6, .15], face1: [1, 4, .15] };          // which cloth, repeats per picture, strength
 const CLOTH = ['arms', 'gun', 'hoodie', 'worn', 'army', 'camo', 'vest', 'jeans', 'camopants', 'cargo', 'denim', 'boots', 'slit', 'knit', 'hood', 'face0', 'face1'];
 
 /** Row `f` of a table `w` numbers wide, on a smooth curve through its neighbours. */
@@ -21,7 +23,7 @@ export async function loadPeople(tick, lite) {
     c.colorSpace = THREE.SRGBColorSpace; c.anisotropy = d.anisotropy = 8; T[n] = { a: c, b: d }; tick(++done / CLOTH.length); })); T.hands = T.arms;
   const geo = {}, build = (src, n, skin) => { const g = new THREE.BufferGeometry(), A = (k, s, f, norm) => g.setAttribute(k, new THREE.BufferAttribute(src[`${n}.${f}`], s, norm)); A('position', 3, 'p'); A('normal', 3, 'n', true); A('uv', 2, 'uv'); if (skin) { A('skinIndex', 4, 'j'); A('skinWeight', 4, 'w', true); A('aCol', src[n + '.o'].length * 3 / src[n + '.p'].length, 'o', true); } g.setIndex(new THREE.BufferAttribute(src[`${n}.i`], 1)); return geo[n] = g; };
   for (const n in meta.mesh) build(a, n, true); for (const n of gun.meta.parts) build(gun.a, n);
-  const P = { meta, a, T, geo, gun: gun.meta, M, hand: {}, finger: {} }; P.at = Object.fromEntries(meta.bones.map((n, i) => [n, i]));
+  const P = { meta, a, T, geo, gun: gun.meta, M, hand: {}, finger: {}, weave: lite ? null : { value: await layers(['cloth0', 'cloth1', 'cloth2', 'cloth3'], 'w', 512, false, 8, () => {}) } }; P.at = Object.fromEntries(meta.bones.map((n, i) => [n, i]));
   for (const s of 'RL') { P.hand[s] = { p: new V().fromArray(a['grip.' + s]), q: new Q().fromArray(a['grip.' + s], 3) }; P.finger[s] = [0, 1, 2, 3, 4].flatMap(f => ['', 1, 2].map(k => P.at[`${s} Finger${f}${k}`])); }
   P.gunInHand = new M4().compose(P.hand.R.p, P.hand.R.q, new V(1, 1, 1)).invert(); const rig = new Rig(P); rig.root.updateMatrixWorld(true); P.inverse = rig.bones.map(b => b.matrixWorld.clone().invert()); P.rest = Object.fromEntries(meta.bones.map((n, i) => [n, rig.bones[i].getWorldQuaternion(new Q())])); P.ankle = rig.bone('L Foot').matrixWorld.elements[13]; return P;
 }
@@ -36,7 +38,8 @@ export class Rig {
   /** Clothes as [name, tint]; all of them share one set of light probes. */
   wear(clothes, opt = {}) {
     const sh = { value: Array.from({ length: 9 }, () => new V()) }; this.sh = sh.value; this.grip = new THREE.Vector2(1, 1);          // how closed the right and the left hand are
-    for (const [n, tint] of clothes) { const m = lit('SH', { ...this.P.T[n], tint, side: THREE.DoubleSide, ...opt, extra: { uSH: sh, uGrip: { value: this.grip } } }), k = new THREE.SkinnedMesh(this.P.geo[n], m); k.frustumCulled = false; this.root.add(k); k.bind(this.skeleton, new M4()); this.mats.push(m); }
+    const near = n => !this.P.weave ? '' : n === 'arms' ? 'if(A.b>A.r) weave(0.,6.4,.4) else weave(1.,3.1,mix(.45,.2,smoothstep(1.3,1.8,A.r/max(A.b,.001))))' : `weave(${WEAVE[n][0].toFixed(1)},${WEAVE[n][1].toFixed(2)},${(WEAVE[n][2] ?? .4).toFixed(2)})`;
+    for (const [n, tint] of clothes) { const m = lit('SH', { ...this.P.T[n], tint, side: THREE.DoubleSide, code: near(n), ...opt, extra: { uSH: sh, uGrip: { value: this.grip }, ...this.P.weave && { tWeave: this.P.weave } } }), k = new THREE.SkinnedMesh(this.P.geo[n], m); k.frustumCulled = false; this.root.add(k); k.bind(this.skeleton, new M4()); this.mats.push(m); }
     return this;
   }
   /** Give a bone a world orientation. */
@@ -68,7 +71,7 @@ export class Rig {
 }
 
 export function makeGun(P, sh, fade = 1) {
-  const g = new THREE.Group(), m = lit('SH', { ...P.T.gun, metal: 0, spec: 1.3, rough: .78, code: 'alb=max(alb*mix(.62,1.,smoothstep(.12,.35,lum(alb))),vec3(.036,.0355,.034));', fade, extra: { uSH: { value: sh } } }), part = {};
+  const g = new THREE.Group(), m = lit('SH', { ...P.T.gun, code: 'alb=max(alb,vec3(.028)); sk=mix(2.4,1.1,smoothstep(.44,.50,rough));', fade, extra: { uSH: { value: sh } } }), part = {};
   for (const n of P.gun.parts) { part[n] = new THREE.Mesh(P.geo[n], m); part[n].frustumCulled = false; g.add(part[n]); }
   return { g, m, part };
 }

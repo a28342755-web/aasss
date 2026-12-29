@@ -86,8 +86,8 @@ for name, sub in (('arms', 1), ('hands', 0)):
     emit(name, V, F, uv, J, W)
 # black cloth in the picture is darker than any real cloth: navy sleeves, dark grey gloves
 g = meshes['arms']; parts = fit.islands(g['i']); sleeve = np.isin(parts, np.unique(parts[np.abs(g['p'][:, 0]) < .35])); im = Image.new('L', (1024, 1024)); d = ImageDraw.Draw(im); [d.polygon([(u * 1024, (1 - v) * 1024) for u, v in t], fill=255) for t in g['uv'][g['i'][sleeve[g['i']].all(1)]]]
-c = pics['arms', 'c'].copy(); k = np.asarray(im.filter(ImageFilter.MaxFilter(9)).resize(c.shape[1::-1]), 'f4')[..., None] / 255; lin = c ** 2.2; L = lin.mean(-1, keepdims=True); skin = np.clip((c[..., :1] - c[..., 2:] - .06) / .06, 0, 1) * (1 - k); cloth = k * (.055 + 3 * L) * [.70, .92, 1.45] + (1 - k) * (.14 + 4 * L) * [1.12, 1, .80]
-nx, ny = pics['arms', 'n'][..., 0], pics['arms', 'n'][..., 1]; bulge = lambda s: (lambda x: x / x.std())(np.gradient(gaussian_filter(nx, s), axis=1) - np.gradient(gaussian_filter(ny, s), axis=0)); s = c.shape[0] / 1024; cloth = cloth * np.clip(1 + .3 * (.55 * bulge(5 * s) + .45 * bulge(1.6 * s)), .45, 1.75)[..., None]          # folds and seams wear light on top and stay dark below
+c = pics['arms', 'c'].copy(); k = np.asarray(im.filter(ImageFilter.MaxFilter(9)).resize(c.shape[1::-1]), 'f4')[..., None] / 255; lin = c ** 2.2; L = lin.mean(-1, keepdims=True); skin = np.clip((c[..., :1] - c[..., 2:] - .06) / .06, 0, 1) * (1 - k); cloth = k * (.060 + 3 * L) * [.78, .93, 1.30] + (1 - k) * (.085 + 3 * L) * [1.03, 1, .95]
+nx, ny = pics['arms', 'n'][..., 0], pics['arms', 'n'][..., 1]; bulge = lambda s: (lambda x: x / x.std())(np.gradient(gaussian_filter(nx, s), axis=1) - np.gradient(gaussian_filter(ny, s), axis=0)); s = c.shape[0] / 1024; cloth = cloth * np.exp(.5 * np.tanh(.42 * bulge(5 * s) + .34 * bulge(1.6 * s)))[..., None]          # folds and seams wear light on top and stay dark below
 texs['arms'] = ((lin * [1.5, 1.72, 1.85] * skin + cloth * (1 - skin)) ** (1 / 2.2), pics['arms', 'n'], pics['arms', 'r'][..., 1])
 
 # --- garments: scale and shift into metres on the floor, then the wearer's joints on the left side
@@ -170,7 +170,7 @@ def woodland(name, k=1024):
 for n in ('camo', 'camopants', 'hood'): texs[n] = (woodland(n), *texs[n][1:])
 c = texs['vest'][0]; texs['vest'] = (c * np.minimum(1, .25 / np.maximum(c.max(-1, keepdims=True), .01)), *texs['vest'][1:])          # white net and white patches on the vest sink into its dark cloth
 HOLES = dict(hoodie=[((196, 222, 404, 434), (440, -143))], army=[((636, 402, 718, 458), (-576, -154)), ((712, 482, 780, 522), (-640, -220)), ((484, 874, 558, 952), (76, 0))], worn=[((10, 326, 84, 372), (240, -206))], knit=[((60, 884, 138, 1000), (82, 0))])
-SIZE = dict(slit=512, hood=512, face0=512, face1=512)
+SIZE = dict(arms=2048, slit=512, hood=512, face0=512, face1=512)
 for name, (c, n, r) in texs.items():
     for box, off in HOLES.get(name, ()): clone(c, box, off); clone(n, box, off)
     k = SIZE.get(name, 1024); n = n.copy(); fitted = lambda a: np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype('u1')).resize((k, k), Image.LANCZOS)); n[..., 2] = np.clip(r, .25, 1) if r is not None else .92

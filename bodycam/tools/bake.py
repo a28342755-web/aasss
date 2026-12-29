@@ -1,17 +1,16 @@
-"""Builds the floor, path-traces its light with Cycles and writes assets/world.json, lightmaps, wear masks and the sky.
+"""Builds the floor, path-traces its light with Cycles and writes assets/world.json, lightmaps and wear masks.
 python bake.py <sky.hdr> <scratch dir> [texel metres] [samples]       final: 0.02 128, draft: 0.05 16"""
 import math, os, sys, time
 import bpy
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
-import level, materials, pack
+import daylight as day, level, materials, pack
 from geo import parts, charts, colliders
 from materials import T, FLAT, noise, step
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets'); SKY, TMP = sys.argv[1:3]; TEXEL = float((sys.argv + [.02] * 3)[3]); SPP = int((sys.argv + [128] * 4)[4] if len(sys.argv) > 4 else 128); t0 = time.time()
-AZ, EL = math.radians(28), math.radians(17); SUN_DIR = np.array([-math.sin(AZ) * math.cos(EL), -math.cos(AZ) * math.cos(EL), math.sin(EL)]); SUN = np.array([1., .79, .56]); SUN *= 6 / (SUN @ [.2126, .7152, .0722])   # irradiance over pi; the sky averages 1
-LAMP = np.array([1., .70, .42]) * 34
+SUN_DIR, SUN = day.SUN_DIR, day.SUN; LAMP = np.array([1., .70, .42]) * 34
 log = lambda *a: print(f'[{time.time() - t0:6.0f}s]', *a, flush=True)
 lin = lambda c: np.asarray(c, float) ** 2.2
 sc = bpy.context.scene
@@ -60,13 +59,7 @@ em = [p for p in parts if p[0] == 'EM']; a = [np.concatenate([p[2] for p in em])
 q = [p for p in parts if p[0] == 'SC']; mesh('core', np.concatenate([p[2] for p in q]), np.concatenate([p[5] + 4 * i for i, p in enumerate(q)]), [mat('dark', (.05, .05, .05))])
 
 # ---------------------------------------------------------------- light
-im = bpy.data.images.load(SKY); w, h = im.size; a = np.empty(w * h * 4, 'f4'); im.pixels.foreach_get(a); sky = a.reshape(h, w, 4)[::-1, :, :3]; sky = sky[:h // 2 * 2].reshape(h // 2, 2, w // 2, 2, 3).mean((1, 3)); sky = np.roll(sky, int(sky.shape[1] * .52), 1)
-l = sky @ [.2126, .7152, .0722]; cap = 6 * np.median(l[:l.shape[0] // 2]); sky *= np.minimum(1, cap / np.maximum(l, 1e-6))[..., None]; l = sky @ [.2126, .7152, .0722]; sky = l[..., None] * .55 + sky * .45; el = (np.arange(l.shape[0]) + .5) / l.shape[0]; ww = np.cos((el - .5) * math.pi) * (el < .5); sky /= (l.mean(1) * ww).sum() / ww.sum(); sky *= np.array([.93, 1., 1.10]); sky[el > .5] *= .8
-Image.fromarray((np.clip(sky / 2.2, 0, 1) ** (1 / 2.2) * 255 + .5).astype('u1')).save(f'{ROOT}/tex/sky.jpg', quality=86)
-si = bpy.data.images.new('sky', sky.shape[1], sky.shape[0], float_buffer=True); si.colorspace_settings.name = 'Non-Color'; a = np.ones((*sky.shape[:2], 4), 'f4'); a[..., :3] = sky[::-1]; si.pixels.foreach_set(a.ravel()); si.update()
-wd = bpy.data.worlds.new('w'); sc.world = wd; n = wd.node_tree if wd.node_tree else (setattr(wd, 'use_nodes', True) or wd.node_tree); e = n.nodes.new('ShaderNodeTexEnvironment'); e.image = si; n.links.new(e.outputs[0], n.nodes['Background'].inputs[0])
-from mathutils import Vector
-s = bpy.data.lights.new('sun', 'SUN'); s.energy = float(SUN.max() * math.pi); s.color = SUN / SUN.max(); s.angle = .0093; sun = bpy.data.objects.new('sun', s); sun.rotation_euler = Vector(SUN_DIR).to_track_quat('Z', 'Y').to_euler(); sc.collection.objects.link(sun)
+sun = day.light(sc, day.picture(SKY))
 def portal(c, wx, hz, yaw): q = bpy.data.lights.new('portal', 'AREA'); q.shape = 'RECTANGLE'; q.size, q.size_y = wx, hz; q.cycles.is_portal = True; o = bpy.data.objects.new('portal', q); o.location = c; o.rotation_euler = (math.radians(90), 0, math.radians(yaw)); sc.collection.objects.link(o)      # lights shine along local -Z
 zc, zh = (level.SILL + level.HEAD) / 2, level.HEAD - level.SILL
 for a, b in level.WIN_S: portal(((a + b) / 2, -.27, zc), b - a, zh, 180)

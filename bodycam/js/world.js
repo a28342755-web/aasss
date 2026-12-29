@@ -9,14 +9,15 @@ const pixels = async (url, size) => {
   const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), c = new OffscreenCanvas(size, size), g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(b, 0, 0, size, size); b.close(); return g.getImageData(0, 0, size, size).data;
 };
-async function layers(names, suffix, size, srgb, aniso, tick) {           // one texture array for many surfaces
+export async function layers(names, suffix, size, srgb, aniso, tick) {           // one texture array for many surfaces
   const data = new Uint8Array(names.length * size * size * 4);
   await Promise.all(names.map(async (n, i) => { const p = await pixels(`${T}${n}_${suffix}.jpg`, size), row = size * 4; for (let y = 0; y < size; y++) data.set(p.subarray((size - 1 - y) * row, (size - y) * row), (i * size + y) * row); tick(); }));
   const t = new THREE.DataArrayTexture(data, size, size, names.length); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = aniso;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; return t;
 }
-const single = async (url, { srgb = false, mip = true, repeat = false } = {}) => {
-  const t = await new THREE.TextureLoader().loadAsync(url); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.generateMipmaps = mip; if (!mip) t.minFilter = THREE.LinearFilter; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+const single = async (url, { srgb = false, mip = true, repeat = false, half = false } = {}) => {
+  const t = await new THREE.TextureLoader().loadAsync(url); if (half) { const c = Object.assign(document.createElement('canvas'), { width: t.image.width >> 1, height: t.image.height >> 1 }); c.getContext('2d').drawImage(t.image, 0, 0, c.width, c.height); t.image = c; }          // phones have little memory for pictures
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.generateMipmaps = mip; if (!mip) t.minFilter = THREE.LinearFilter; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 };
 
 export const SKY = { GAIN: 2.2 };
@@ -29,7 +30,7 @@ const skyMat = tex => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side:
 // The neighbourhood: pictures on simple shapes (tools/outside.py), drawn before the building with depth of their own, which is wiped afterwards.
 const FAR = 'vec4 far(vec3 p){ vec4 q=projectionMatrix*viewMatrix*vec4(p,1.); q.z=q.w*1.0025-3.0; return q; }', OVER = { depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
 async function outside(renderer, lite, tick) {
-  const [{ meta, a }, walls, cut] = await Promise.all([loadPack('assets/outside.json'), single(T + 'outside.jpg', { srgb: true }), single(T + 'outside_cut.webp', { srgb: true })]), g = new THREE.Group(), an = Math.min(lite ? 2 : 8, renderer.capabilities.getMaxAnisotropy()), uTime = { value: 0 }; tick();
+  const [{ meta, a }, walls, cut] = await Promise.all([loadPack('assets/outside.json'), single(T + 'outside.jpg', { srgb: true, half: lite }), single(T + 'outside_cut.webp', { srgb: true, half: lite })]), g = new THREE.Group(), an = Math.min(lite ? 2 : 8, renderer.capabilities.getMaxAnisotropy()), uTime = { value: 0 }; tick();
   const add = (k, order, extra, uniforms, vertexShader, fragmentShader, attrs) => { const b = new THREE.BufferGeometry(); for (const [n, key, size, norm] of attrs) b.setAttribute(n, new THREE.BufferAttribute(a[`${k}.${key}`], size, norm)); b.setIndex(new THREE.BufferAttribute(a[k + '.i'], 1)); const m = new THREE.Mesh(b, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { tExpo: U.tExpo, ...uniforms }, vertexShader: FAR + vertexShader, fragmentShader: `precision highp float; uniform sampler2D tExpo; layout(location=0) out highp vec4 o; ${FIT} ${fragmentShader}`, ...extra })); m.frustumCulled = false; m.renderOrder = order; g.add(m); return m; };
   for (const [k, t, order, extra, out] of [['s', walls, -3, {}, 'vec4(fit(c.rgb*G),1)'], ['c', cut, -2, OVER, 'vec4(fit(c.rgb*G)*c.a,c.a)']]) { t.anisotropy = an; add(k, order, extra, { tMap: { value: t }, uTime }, `${k === 'c' ? 'in float s;' : 'const float s=0.;'} out vec2 q; uniform float uTime; void main(){ q=uv; vec3 p=position; float g=uTime*.9+p.x*.13; p.xz+=s*vec2(.0045,.0025)*(sin(g)+.6*sin(g*2.7+p.z)); gl_Position=far(p); }`, `in vec2 q; uniform sampler2D tMap; void main(){ vec4 c=texture(tMap,q); float G=${meta.gain.toFixed(1)}*texelFetch(tExpo,ivec2(0),0).r; o=${out}; }`, [['position', 'p', 3], ['uv', 't', 2, true], ...k === 'c' ? [['s', 's', 1]] : []]); }
   const size = new THREE.Vector2(), wire = add('w', -1, OVER, { uSize: { value: size } }, `in vec3 along, tone; in float r; out vec3 c; out vec2 s; uniform vec2 uSize;
@@ -51,7 +52,7 @@ export async function loadWorld(renderer, scene, { lite, onProgress }) {
   const { meta, a } = await loadPack('assets/world.json'); let done = 0; const total = 2 * (meta.big.length + meta.small.length) + 9, tick = () => onProgress(++done / total); tick();
   const an = Math.min(lite ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), S = lite ? 512 : 1024, s = lite ? 256 : 512, get = async p => { const t = await p; tick(); return t; };
   const [bigA, bigB, smA, smB, lm, lg, mask, noise, peel, decals, sky, town] = await Promise.all([layers(meta.big, 'c', S, true, an, tick), layers(meta.big, 'n', S, false, an, tick), layers(meta.small, 'c', s, true, an, tick), layers(meta.small, 'n', s, false, an, tick),
-    get(single(T + 'lm.jpg', { mip: false })), get(single(T + 'lg.jpg', { mip: false })), get(single(T + 'wear.jpg', { mip: false })), get(single(T + 'noise.png', { repeat: true })), get(single(T + 'peel.webp', { repeat: true })), get(single(T + 'decals.webp', { srgb: true })), get(single(T + 'sky.jpg', { srgb: true })), outside(renderer, lite, tick)]);
+    get(single(T + 'lm.jpg', { mip: false })), get(single(T + 'lg.jpg', { mip: false })), get(single(T + 'wear.jpg', { mip: false })), get(single(T + 'noise.png', { repeat: true })), get(single(T + 'peel.webp', { repeat: true, half: lite })), get(single(T + 'decals.webp', { srgb: true })), get(single(T + 'sky.jpg', { srgb: true })), outside(renderer, lite, tick)]);
   decals.anisotropy = peel.anisotropy = an; decals.premultiplyAlpha = false; const nM = meta.mats.length, tb = new Float32Array(nM * 16); meta.mats.forEach((m, i) => tb.set(m, i * 16)); const table = new THREE.DataTexture(tb, 4, nM, THREE.RGBAFormat, THREE.FloatType); table.needsUpdate = true;
 
   U.uEnvLod.value = lite ? 5.2 : 7.2; U.uSunDir.value.set(...meta.sunDir); U.uSunCol.value.set(...meta.sun);

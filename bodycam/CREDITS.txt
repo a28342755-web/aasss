@@ -20,13 +20,18 @@
 표면 사진 (모두 CC0 1.0)
   Poly Haven과 Texture Haven (https://polyhaven.com), npm fitout-assets와 aframe-enviropacks를 거쳐 받음
   ambientCG (https://ambientcg.com), npm aframe-enviropacks를 거쳐 받음
+  옷감 결: Poly Haven의 terlenka, scuba_suede, jogging_melange, denim_fabric_05
 소품과 돌, 잔해 (CC0 1.0), Poly Haven에서 받아 면 수를 줄이고 사진을 한 장으로 모음
   휠체어 Garreth Dean, 공중전화와 소화기 UM JOORIN, 쓰레기봉투와 텔레비전 Benny Weimer, 종이 상자 Rahul Chaudhary,
   플라스틱 의자 Kuutti Siitonen, 금속 의자와 구급상자 Ulan Cabanilla, 목발 James Ray Cock, 벽시계 PierreB3D,
   감시 카메라 Alexander Otterbeck과 Yann Kervran, 배전함 Rico Cilliers와 Yann Kervran,
   부서진 돌 Greg Zaal, Rico Cilliers, Jenelle van Heerden, Dario Barresi, 콘크리트 잔해 표면 Amal Kumar
-하늘 (CC0 1.0)
-  Poly Haven "Sunset (JHB Central)" (https://polyhaven.com/a/sunset_jhbcentral)
+창밖 풍경은 이 저장소에서 직접 만들었고, 아래 자료를 썼다
+  하늘 (CC0 1.0): Poly Haven "Scythian Tombs (Pure Sky)" Sergej Majboroda, 하늘 손질 Jarod Guest (https://polyhaven.com/a/scythian_tombs_puresky)
+  나무와 물건 (CC0 1.0): Poly Haven shrub_04, dry_branches_medium_01, exterior_aircon_unit, covered_car
+  벽과 땅 표면 (CC0 1.0): Poly Haven red_brick_03, brick_wall_006, beige_wall_001, concrete_floor_worn_001, painted_plaster_wall, painted_concrete, asphalt_02,
+  grey_roof_tiles, corrugated_iron_02, concrete_block_wall, brick_pavement_02, leaves_forest_ground, brown_mud_leaves_01, rocky_trail
+  덮개를 씌운 차 (CC BY 4.0): "Car Covered With Gray Cloth 2" albentan2012, https://sketchfab.com/3d-models/a6663b2e7d264f6898738706901914cc
 
 소리 (모두 CC0 1.0)
   Kenney (https://kenney.nl), OpenGameArt (https://opengameart.org), Freesound (https://freesound.org) 녹음, npm game-sound-effects를 거쳐 받음

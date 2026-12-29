@@ -44,7 +44,7 @@ in vec2 uv1; in vec4 aCol;
 uniform vec2 uGrip; uniform sampler2D tExpo; uniform highp sampler2D tTable;
 out vec3 vW; centroid out vec3 vN; out vec2 vUv; centroid out vec2 vUv1; centroid out vec4 vC; flat out float vExpo;   // centroid: slivers must not extrapolate light
 #ifdef TABLE
-  flat out vec4 vM0, vM1, vM2, vM3;      // layer, repeats per metre, relief, roughness | tint, metal | layer below, flaking, wetting | width and height of a tile, layers at all
+  flat out vec4 vM0, vM1, vM2, vM3;      // layer, repeats per metre, relief, roughness | tint, metal | layer below, flaking, wetting | width and height of a tile, whether water came through
 #endif
 void main(){
   vec3 transformed=position, objectNormal=normal;
@@ -89,6 +89,10 @@ uniform sampler2D tLM, tLG, tMask, tNoise;
 #else
   uniform sampler2D tA, tB;
 #endif
+#ifdef WEAVE                                                  // cloth from close by: layer, repeats per picture, strength
+  uniform mediump sampler2DArray tWeave;
+  #define weave(l,r,s) { vec3 k=texture(tWeave,vec3(vUv*(r),l)).xyz; nx+=(k.xy*2.-1.)*(s); alb*=mix(1.,k.z*2.,min(1.,(s)*1.6)); }
+#endif
 uniform samplerCube tEnv; uniform vec4 uEnvPos; uniform vec3 uEnvMin, uEnvMax; uniform float uEnvLod;
 uniform vec3 uCam, uTint, uSunDir, uSunCol, uBouncePos, uBounceCol, uFlashCol, uSH[9];
 uniform vec4 uFlash[2], uOcc[${OCC}]; uniform int uOccN;
@@ -110,7 +114,7 @@ void light(vec3 L, vec3 c){                                   // Lambert + GGX; 
   float d=nh*nh*(a2-1.)+1., D=a2/(d*d), G=.25/((nl*(1.-kg)+kg)*(NoV*(1.-kg)+kg));
   diff+=c*nl; spec+=c*nl*D*G*(F0+(1.-F0)*pow(1.-vh,5.)); }
 void main(){
-  vec3 Ng=normalize(gl_FrontFacing?vN:-vN); gV=normalize(uCam-vW); float ao=1.; mat3 TB=basis(Ng,vW,vUv);
+  vec3 Ng=normalize(gl_FrontFacing?vN:-vN); gV=normalize(uCam-vW); float ao=1., sk=uSpecK; mat3 TB=basis(Ng,vW,vUv);
   #ifdef LM
     vec3 lean=(texture(tLG,vUv1).rgb*2.-1.)*uGradScale;          // where most of the baked light comes from
   #endif
@@ -130,10 +134,13 @@ void main(){
       float dirt=clamp(M.r*(.35+1.3*det),0.,1.), run=smoothstep(.50,.74,texture(tNoise,vUv*vec2(1.9,.09)+.13).r*.7+n1.g*.3)*(1.-flr);
       alb=mix(alb,mix(alb*vec3(.44,.39,.31),vec3(.235,.215,.185),flr),dirt*mix(.62,.62,flr)); alb*=1.-run*vec3(.20,.24,.30)*clamp(M.r+M.g+.15,0.,1.); rough=mix(rough,mix(.90,.62,flr),dirt*mix(.6,.8,flr)); rough*=1.-flr*.45*smoothstep(.62,.30,n2.g*.6+n1.b*.4)*(1.-loss);
       float damp=smoothstep(.22,.62,M.g+(n1.r-.5)*.5)*vM2.z, pool=smoothstep(.70,.78,M.g+(n1.r-.5)*.22+(n2.b-.5)*.2)*flr*vM2.z; alb*=mix(vec3(1),vec3(.56,.52,.46),damp); rough=mix(rough,rough*.55,damp); rough=mix(rough,.045,pool); nx*=1.-pool*.96; alb*=1.-pool*.25;
-      float mould=smoothstep(.56,.74,M.g*.55+n1.g*.36+n2.g*.22)*(1.-flr)*vM2.z; alb=mix(alb,alb*vec3(.26,.27,.23),mould*.85);
+      float mould=smoothstep(.57,.80,M.g*.55+n1.g*.36+n2.g*.22)*(1.-flr)*vM2.z; alb=mix(alb,alb*vec3(.30,.31,.26),mould*.72);
     #else                                                     // dust settles on whatever faces up
       if(vM2.y>0.){ vec3 P=texture(tPeel,vUv*.9).rgb; float px=length(fwidth(vUv)), w=vM2.y*(.10+.9*smoothstep(.50,.80,n2.b*.55+n1.r*.45)), e=mix(.010,.20,clamp(log2(max(px,1e-5)/.0004)/6.,0.,1.)), loss=smoothstep(P.r-e,P.r+e,w), halo=smoothstep(P.r-.10,P.r,w+.02)*(1.-loss);
         vec3 qu=vec3(vUv*3.,vM2.x); alb=mix(alb*(1.-halo*vec3(.18,.30,.42)),texture(tA,qu).rgb*vec3(.80,.78,.76),loss); rough=mix(rough,.88,loss); nx=mix(nx,texture(tB,qu).xy*2.-1.,loss); metal*=1.-loss; }
+      if(vM3.z>0.){ float s=texture(tNoise,vW.xz*.55+.13).r*.66+texture(tNoise,vW.zx*1.7).r*.24+n1.g*.10, in1=smoothstep(.445,.47,s);      // stains end in brown rims where the water dried
+        alb*=1.-in1*vec3(.10,.17,.30)*(.6+.8*n1.r)-(exp(-pow((s-.455)/.010,2.))+.55*exp(-pow((s-.53)/.012,2.)))*vec3(.24,.35,.46); }
+      float grime=smoothstep(.40,.70,n1.g*.5+n2.b*.5); alb*=1.-grime*vec3(.22,.27,.34); rough=mix(rough,.85,grime*.45*(1.-metal));                             // hands and years
       float dust=smoothstep(.55,.95,Ng.y)*(.20+.46*smoothstep(.25,.75,n2.g*.65+n1.g*.35)); alb=mix(alb,vec3(.25,.225,.19),dust); rough=mix(rough,.96,dust); metal*=1.-dust; nx*=1.-dust*.5;
     #endif
     rough=clamp(rough,.045,1.);
@@ -157,7 +164,7 @@ void main(){
     E=sh(gN); ao*=(1.-vC.r)*(gl_FrontFacing?1.:.45);          // creases, and the inside of a sleeve or a hood
   #endif
   for(int i=0;i<uOccN;i++){ vec3 d=uOcc[i].xyz-vW; float l=dot(d,d); ao*=1.-clamp(dot(Ng,d)*inversesqrt(l)*uOcc[i].w*uOcc[i].w/l,0.,.85); }
-  F0=mix(vec3(.04*uSpecK),alb,metal); a2=rough*rough; kg=a2*.5; a2*=a2; diff=E*ao; spec=vec3(0);
+  F0=mix(vec3(.04*sk),alb,metal); a2=rough*rough; kg=a2*.5; a2*=a2; diff=E*ao; spec=vec3(0);
   float bend=length(fwidth(Ng)), fine=1.-smoothstep(.5,1.5,bend), graze=1.;      // chamfers thinner than a pixel would glint as dashes
   #ifdef TABLE
     graze-=smoothstep(.1,.5,bend);                              // and so would the last pixel of a rail or cable at a grazing angle
@@ -171,7 +178,10 @@ void main(){
   vec3 Q=textureLod(tEnv,mix(R,vW+R*max(k,0.)-uEnvPos.xyz,step(.001,uEnvMax.x-uEnvMin.x)),sqrt(rough)*uEnvLod).rgb;
   Q*=mix(ao,clamp(lum(diff)/max(uEnvPos.w,1e-4),.05,1.6)*.7+.3*ao,smoothstep(.15,.7,rough));     // broad reflections fade where the baked light says it is dark
   vec4 r=rough*vec4(-1,-.0275,-.572,.022)+vec4(1,.0425,1.04,-.04); float a4=min(r.x*r.x,exp2(-9.28*NoV))*r.x+r.y;
-  spec+=Q*(F0*(-1.04*a4+r.z)+(1.04*a4+r.w)*min(1.,uSpecK)*graze);
+  spec+=Q*(F0*(-1.04*a4+r.z)+(1.04*a4+r.w)*min(1.,sk)*graze);
+  #ifdef WEAVE
+    spec+=diff*.05*pow(1.-NoV,3.);                               // the fuzz of cloth catches light at its outline
+  #endif
   vec3 c=alb*(1.-metal)*diff+spec;
   #ifdef DECAL
     oCol=vec4(fit(c*vExpo),A.a);
@@ -184,10 +194,10 @@ const white = (() => { const t = new THREE.DataTexture(new Uint8Array([255, 255,
 const flat = (() => { const t = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); t.needsUpdate = true; return t; })();
 
 /** kind: LM (lightmap), VX (light baked per vertex) or SH (probe grid). `table` picks the surface per vertex from texture arrays.
- *  `fade` is 1 for the world and 0 for things carried with the camera; `code` may edit alb, rough, metal, nx before lighting. */
+ *  `fade` is 1 for the world and 0 for things carried with the camera; `code` may edit alb, rough, metal, nx, sk (how strongly it mirrors) before lighting. */
 export function lit(kind, { a = white, b = flat, table = null, noise = null, peel = null, tint = [1, 1, 1], norm = 1, metal = 0, rough = 1, spec = 1, lm = null, lg = null, mask = null, code = '', fade = 1, cutout = false, decal = false, uvk = 0, side = THREE.FrontSide, extra = {} } = {}) {
   const defines = { [kind]: '' };
-  if (uvk) { defines.WORLD = ''; defines.UVK = uvk; } if (table) defines.TABLE = ''; if (cutout) defines.CUTOUT = ''; if (decal) defines.DECAL = '';
+  if (extra.tWeave) defines.WEAVE = ''; if (uvk) { defines.WORLD = ''; defines.UVK = uvk; } if (table) defines.TABLE = ''; if (cutout) defines.CUTOUT = ''; if (decal) defines.DECAL = '';
   const m = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG.replace('CODE', code), defines, side,
     uniforms: {

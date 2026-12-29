@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image
 import pack
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets'); SIZE = 1024
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets'); SIZE = 2048
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 col = bpy.context.scene.collection
 def new(name, bm):
@@ -62,17 +62,17 @@ mg = [bevel(box('mbody', (0, -.0085, -.0560), (.0092, .0135, .0490), 18), .0015,
 GROUP = {'slide': [SL, rear, front, extr, plate, *dots], 'frame': [FR, gd, *bits, hood, tubeo, rod, *LT, ring], 'trigger': [trig], 'mag': mg, 'lens': [lens]}
 LOOK = {**{o.name: 'steel' for o in (SL, rear, front, extr)}, plate.name: 'poly', **{o.name: 'dot' for o in dots}, **{o.name: 'poly' for o in (FR, gd, trig)}, **{o.name: 'steel' for o in bits}, hood.name: 'bright', tubeo.name: 'bright', rod.name: 'bright', **{o.name: 'anod' for o in (*LT, ring)}, mg[0].name: 'steel', mg[1].name: 'poly', mg[2].name: 'brass', lens.name: 'lens'}
 #        colour, roughness, worn colour, worn roughness, how much the edges wear, fine relief
-KIND = dict(steel=((.030, .031, .034), .36, (.33, .32, .31), .30, .75, .10), poly=((.026, .026, .027), .56, (.050, .050, .050), .42, .5, .45), dot=((.72, .74, .66), .5, (.6, .6, .55), .5, 0, 0), bright=((.30, .295, .285), .27, (.45, .44, .42), .22, .5, .05), anod=((.024, .024, .026), .40, (.34, .34, .34), .34, .6, .10), brass=((.55, .38, .16), .28, (.6, .45, .2), .25, .3, 0), lens=((.35, .36, .38), .06, (.35, .36, .38), .06, 0, 0))
+KIND = dict(steel=((.030, .031, .034), .34, (.15, .147, .142), .27, .60, .04), poly=((.026, .026, .027), .56, (.050, .050, .050), .42, .5, .45), dot=((.72, .74, .66), .5, (.6, .6, .55), .5, 0, 0), bright=((.30, .295, .285), .27, (.45, .44, .42), .22, .5, .05), anod=((.024, .024, .026), .42, (.16, .16, .16), .36, .5, .05), brass=((.55, .38, .16), .28, (.6, .45, .2), .25, .3, 0), lens=((.35, .36, .38), .06, (.35, .36, .38), .06, 0, 0))
 mats = {}
 for k, (c, r, wc, wr, wk, fn) in KIND.items():          # colour, roughness and relief leave through one emission socket each, so a plain EMIT bake can fetch them
     m = bpy.data.materials.new(k); n = m.node_tree if m.node_tree else (setattr(m, 'use_nodes', True) or m.node_tree); n.nodes.clear(); N, K = n.nodes.new, n.links.new
-    geo = N('ShaderNodeNewGeometry'); bv = N('ShaderNodeBevel'); bv.samples = 8; bv.inputs['Radius'].default_value = .0011; dt = N('ShaderNodeVectorMath'); dt.operation = 'DOT_PRODUCT'; K(bv.outputs[0], dt.inputs[0]); K(geo.outputs['Normal'], dt.inputs[1]); tc = N('ShaderNodeTexCoord'); ns = N('ShaderNodeTexNoise'); ns.inputs['Scale'].default_value = 190; ns.inputs['Detail'].default_value = 7; ns.inputs['Roughness'].default_value = .68; K(tc.outputs['Object'], ns.inputs['Vector'])
+    geo = N('ShaderNodeNewGeometry'); bv = N('ShaderNodeBevel'); bv.samples = 8; bv.inputs['Radius'].default_value = .0009; dt = N('ShaderNodeVectorMath'); dt.operation = 'DOT_PRODUCT'; K(bv.outputs[0], dt.inputs[0]); K(geo.outputs['Normal'], dt.inputs[1]); tc = N('ShaderNodeTexCoord'); ns = N('ShaderNodeTexNoise'); ns.inputs['Scale'].default_value = 120; ns.inputs['Detail'].default_value = 9; ns.inputs['Roughness'].default_value = .62; K(tc.outputs['Object'], ns.inputs['Vector'])
     def mth(op, a, b=None, cl=False): q = N('ShaderNodeMath'); q.operation = op; q.use_clamp = cl; [K(v, q.inputs[i]) if hasattr(v, 'links') or not isinstance(v, (int, float)) else setattr(q.inputs[i], 'default_value', v) for i, v in enumerate((a, b)) if v is not None]; return q.outputs[0]
-    edge = mth('SUBTRACT', 1., dt.outputs['Value']); worn = mth('MULTIPLY', mth('MULTIPLY_ADD', edge, 9., True) if False else mth('MULTIPLY', edge, 12.), mth('MULTIPLY', mth('SUBTRACT', ns.outputs[0], .40), 5., True), True); worn = mth('MULTIPLY', worn, wk, True)
+    edge = mth('SUBTRACT', 1., dt.outputs['Value']); worn = mth('MULTIPLY', mth('MULTIPLY', edge, 7., True), mth('MULTIPLY', mth('SUBTRACT', ns.outputs[0], .30), 2.6, True), True); worn = mth('MULTIPLY', worn, wk, True)
     big = N('ShaderNodeTexNoise'); big.inputs['Scale'].default_value = 46; big.inputs['Detail'].default_value = 5; K(tc.outputs['Object'], big.inputs['Vector']); ao = N('ShaderNodeAmbientOcclusion'); ao.inputs['Distance'].default_value = .006; ao.samples = 8
     mx = N('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.inputs['A'].default_value = (*c, 1); mx.inputs['B'].default_value = (*wc, 1); K(worn, mx.inputs['Factor']); sh = N('ShaderNodeMix'); sh.data_type = 'RGBA'; sh.blend_type = 'MULTIPLY'; sh.inputs['Factor'].default_value = 1; K(mx.outputs['Result'], sh.inputs['A']); gy = N('ShaderNodeCombineColor'); v = mth('MULTIPLY', mth('ADD', mth('MULTIPLY', ao.outputs['AO'], .55), .45), mth('ADD', mth('MULTIPLY', big.outputs[0], .5), .75)); [K(v, s) for s in gy.inputs[:3]]; K(gy.outputs[0], sh.inputs['B'])
     rg = mth('ADD', mth('ADD', mth('MULTIPLY', worn, wr - r), r), mth('MULTIPLY', mth('SUBTRACT', big.outputs[0], .5), .42)); hN = N('ShaderNodeBump'); hN.inputs['Strength'].default_value = min(1, fn * 2); hN.inputs['Distance'].default_value = .0004; K(bv.outputs[0], hN.inputs['Normal'])
-    if k == 'poly': vo = N('ShaderNodeTexVoronoi'); vo.inputs['Scale'].default_value = 820; K(tc.outputs['Object'], vo.inputs['Vector']); sx = N('ShaderNodeSeparateXYZ'); K(tc.outputs['Object'], sx.inputs[0]); low = mth('MULTIPLY', mth('SUBTRACT', -.012, sx.outputs['Z']), 300., True); K(mth('ADD', mth('MULTIPLY', mth('MULTIPLY', vo.outputs['Distance'], low), 2.2), mth('MULTIPLY', ns.outputs[0], .25)), hN.inputs['Height'])
+    if k == 'poly': vo = N('ShaderNodeTexVoronoi'); vo.inputs['Scale'].default_value = 1300; K(tc.outputs['Object'], vo.inputs['Vector']); sx = N('ShaderNodeSeparateXYZ'); K(tc.outputs['Object'], sx.inputs[0]); low = mth('MULTIPLY', mth('SUBTRACT', -.012, sx.outputs['Z']), 300., True); K(mth('ADD', mth('MULTIPLY', mth('MULTIPLY', vo.outputs['Distance'], low), 2.2), mth('MULTIPLY', ns.outputs[0], .25)), hN.inputs['Height'])
     else: K(ns.outputs[0], hN.inputs['Height'])
     df = N('ShaderNodeBsdfDiffuse'); K(hN.outputs[0], df.inputs['Normal']); e1, e2 = N('ShaderNodeEmission'), N('ShaderNodeEmission'); K(sh.outputs['Result'], e1.inputs[0]); gg = N('ShaderNodeCombineColor'); [K(rg, s) for s in gg.inputs[:3]]; K(gg.outputs[0], e2.inputs[0]); out = N('ShaderNodeOutputMaterial'); im = N('ShaderNodeTexImage'); im.name = 'target'; mats[k] = (m, dict(c=e1, r=e2, n=df), out)
 objs = []
@@ -82,7 +82,7 @@ allo = [o for L in GROUP.values() for o in L]; bpy.ops.object.select_all(action=
 for o in allo: a = o.data.attributes.new('part', 'INT', 'FACE'); a.data.foreach_set('value', [list(GROUP).index(o['g'])] * len(o.data.polygons)); o.select_set(True); [setattr(p, 'use_smooth', True) for p in o.data.polygons]
 bpy.context.view_layer.objects.active = allo[0]; bpy.ops.object.join(); G = bpy.context.object; bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); t = G.modifiers.new('t', 'TRIANGULATE'); bake(G); G.data.set_sharp_from_angle(angle=math.radians(38))
 while G.data.uv_layers: G.data.uv_layers.remove(G.data.uv_layers[0])
-G.data.uv_layers.new(name='uv'); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(50), island_margin=.004, scale_to_bounds=False); bpy.ops.object.mode_set(mode='OBJECT')
+G.data.uv_layers.new(name='uv'); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=.003, scale_to_bounds=False); bpy.ops.object.mode_set(mode='OBJECT')
 sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.render.bake.margin = 6; sc.cycles.use_denoising = False
 def run(kind, spp, typ):
     im = bpy.data.images.new(kind, SIZE, SIZE, float_buffer=True); im.colorspace_settings.name = 'Non-Color'

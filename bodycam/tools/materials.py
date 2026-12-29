@@ -8,7 +8,7 @@ from scipy.spatial import cKDTree
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'tex')
 BIG = ['paint', 'plaster', 'concrete', 'terrazzo', 'ptile', 'ceramic', 'mosaic', 'walltile', 'greentile', 'slab', 'debris', *(f'scan{i}' for i in range(1, 7))]     # 1024 px, architecture and scans
-SMALL = ['enamel', 'bare', 'alu', 'galv', 'wood', 'veneer', 'plank', 'laminate', 'rubber', 'fabric', 'plastic', 'vinyl', 'porcelain', 'marble', 'ceiling', 'stained', 'gypsum', 'block', 'dust', 'rust', 'paper', 'paper2', 'card', 'plain']
+SMALL = ['enamel', 'bare', 'alu', 'galv', 'wood', 'veneer', 'plank', 'laminate', 'rubber', 'fabric', 'plastic', 'vinyl', 'porcelain', 'marble', 'ceiling', 'gypsum', 'block', 'dust', 'rust', 'paper', 'paper2', 'card', 'plain']
 
 #  name: layer, metres per repeat, tint, normal strength, roughness factor, metalness, [layer under the paint, how easily it flakes, how it takes water]
 T = {
@@ -20,8 +20,8 @@ T = {
     'frame': ('enamel', 1, (.70, .71, .66), 1, 1, 0), 'steel_door': ('enamel', 1.3, (.58, .63, .62), 1, 1, 0), 'steel': ('bare', .5, (1, 1, 1), 1, 1, 1), 'alu': ('alu', .6, (1, 1, 1), 1, 1, .9), 'tbar': ('enamel', 1, (.88, .88, .85), .5, 1, 0), 'duct': ('galv', .8, (1, 1, 1), 1, 1, .8), 'pipe_white': ('enamel', .8, (.85, .84, .78), 1, 1, 0),
     'rail_wood': ('wood', .8, (.62, .42, .28), 1, .75, 0), 'door': ('veneer', 1, (.86, .74, .58), 1, .9, 0), 'laminate_wood': ('veneer', 1, (.78, .62, .44), 1, .8, 0), 'plank': ('plank', .9, (1, .93, .85), 1, 1, 0), 'laminate': ('laminate', 1, (.88, .88, .84), 1, 1, 0),
     'rubber': ('rubber', .5, (.16, .16, .16), 1, 1, 0), 'cable': ('rubber', .3, (.10, .10, .10), .5, .8, 0), 'cable_white': ('rubber', .3, (.72, .70, .64), .5, .8, 0), 'hose': ('fabric', .25, (.86, .80, .66), 1, 1, 0), 'curtain': ('fabric', .5, (.72, .86, .80), 1, 1, 0),
-    'seat': ('plastic', .7, (.13, .27, .47), 1, 1, 0), 'mattress': ('vinyl', .8, (.42, .55, .56), 1, 1, 0), 'vinyl_black': ('vinyl', .6, (.13, .13, .14), 1, .9, 0), 'ceramic': ('porcelain', .8, (.95, .95, .93), 1, 1, 0), 'marble': ('marble', .9, (.92, .90, .85), 1, 1, 0),
-    'render': ('gypsum', 1.2, (.92, .91, .86), .7, .9, 0), 'skirting': ('rubber', .6, (.24, .22, .20), 1, .8, 0), 'ceiling_tile': ('ceiling', .6, (1, 1, 1), 1, 1, 0), 'ceiling_stain': ('stained', .6, (1, 1, 1), 1, 1, 0), 'gypsum': ('gypsum', .5, (.97, .96, .92), 1, 1, 0),
+    'seat': ('plastic', .7, (.16, .26, .41), 1, 1, 0), 'mattress': ('vinyl', .8, (.42, .55, .56), 1, 1, 0), 'vinyl_black': ('vinyl', .6, (.13, .13, .14), 1, .9, 0), 'ceramic': ('porcelain', .8, (.95, .95, .93), 1, 1, 0), 'marble': ('marble', .9, (.92, .90, .85), 1, 1, 0),
+    'render': ('gypsum', 1.2, (.92, .91, .86), .7, .9, 0), 'skirting': ('rubber', .6, (.24, .22, .20), 1, .8, 0), 'ceiling_tile': ('ceiling', .6, (1, 1, 1), 1, 1, 0), 'ceiling_stain': ('ceiling', .6, (1, 1, 1), 1, 1, 0), 'gypsum': ('gypsum', .5, (.97, .96, .92), 1, 1, 0),
     'block': ('block', .5, (1, 1, 1), 1, 1, 0), 'rubble': ('block', .6, (1.08, 1.05, 1), 1, 1, 0), 'dust': ('dust', .5, (1, 1, 1), 1, 1, 0), 'rebar': ('rust', .2, (1, 1, 1), 1, 1, 0), 'paper': ('paper', 1, (1, 1, 1), .6, 1, 0), 'paper2': ('paper2', 1, (1, 1, 1), .6, 1, 0), 'cardboard': ('card', .5, (1, 1, 1), 1, 1, 0),
     'flake_white': ('gypsum', .3, (.96, .95, .90), .5, .7, 0), 'flake_green': ('gypsum', .3, (.52, .67, .57), .5, .6, 0), 'mirror': ('plain', 1, (.86, .88, .87), 0, .16, 1), 'lamp_tube': ('plain', 1, (.93, .94, .92), 0, .3, 0), 'lamp_glass': ('plain', 1, (.7, .7, .66), 0, .15, 0), 'shard': ('plain', 1, (.50, .55, .53), 0, .13, 0),
     'debris': ('debris', 2, (.90, .92, .93), 1, 1, 0), **{f'scan{i}{m}': (f'scan{i}', 4, (1, 1, 1), 1, 1, int(m == 'm')) for i in range(1, 7) for m in ('', 'm')},      # drawn by scans.py
@@ -29,10 +29,12 @@ T = {
 TILE = {'ptile': (.3, .3), 'ceramic': (.2, .2), 'mosaic': (.05, .05), 'walltile': (.2, .24), 'greentile': (.15, .15)}      # metres; these come off as a whole
 RUST = {'steel_cream': .10, 'steel_grey': .08, 'steel_white': .05, 'steel_dark': .05, 'red_steel': .06, 'frame': .10, 'steel_door': .09, 'pipe_white': .12}      # share of the paint gone from steel
 for k, v in RUST.items(): T[k] = (*T[k], 'rust', v, 0)
+for k, v in {'door': .055, 'laminate_wood': .06, 'laminate': .05}.items(): T[k] = (*T[k], 'card', v, 0)      # veneer chipped off its board
 def rows(T=T):                                               # one line of the shader's table per surface
     lay = {n: i for L in (BIG, SMALL) for i, n in enumerate(L)}
-    return [[lay[t[0]], round(1 / t[1], 4), t[3], t[4], *(round(x ** 2.2, 4) for x in t[2]), t[5], *((lay[t[6]], t[7], t[8]) if len(t) > 6 else (0, 0, 0)), float(t[0] in BIG), *TILE.get(t[0], (0, 0)), 0, 0] for t in T.values()]
+    return [[lay[t[0]], round(1 / t[1], 4), t[3], t[4], *(round(x ** 2.2, 4) for x in t[2]), t[5], *((lay[t[6]], t[7], t[8]) if len(t) > 6 else (0, 0, 0)), float(t[0] in BIG), *TILE.get(t[0], (0, 0)), float(k == 'ceiling_stain'), 0] for k, t in T.items()]
 FLAT = {'glass': (.02, .02, .02)}
+CLOTH = ['terlenka', 'scuba_suede', 'jogging_melange', 'denim_fabric_05']      # twill of uniforms and jackets, gloves, sweatshirts, jeans: Poly Haven scans
 
 def noise(n, lo=1, hi=None, beta=2., seed=0, sx=1., sy=1.):
     """Tileable noise with zero mean and unit deviation, limited to lo..hi cycles per tile; sx, sy stretch it."""
@@ -78,6 +80,19 @@ def glazed(name, n, size, nu, nv, col, grout_px, seed, wav=.35, rgh=.13, crack=.
     tx, ty = r.normal(size=(2, nu * nv)) * .006; h = m * .55 - cr * .3 + noise(n, 3, 40, 2.4, seed + 4) * wav * .06; h = h + (step(6, 0, d) * -.10 if not flat else 0)
     save(name, c, h, size, np.where(m > .5, rgh + .05 * np.clip(g + .5, 0, 3) + .2 * cr, .85), np.stack([tx[t], ty[t]], -1) * m[..., None])
 
+def weave(src, i, n=512, w=64):                              # cloth seen from close by, 13 cm per repeat: relief in r and g, light and dark yarn in b
+    c, g = (scan(f'{src}/cloth/{CLOTH[i]}_{k}.jpg', 1024) for k in ('Diffuse', 'nor_gl')); L = lum(c ** 2.2); g = g[..., :2] - g[..., :2].mean((0, 1)); a = np.dstack([.5 + g * .15 / g.std(), .5 * L / blur(L, 70)])[:n + w, :n + w]; t = step(0, 1, np.arange(w) / w)
+    for _ in range(2): a = a.swapaxes(0, 1); a[:w] = a[:w] * t[:, None, None] + a[n:] * (1 - t[:, None, None]); a = a[:n]      # its rim fades into itself
+    Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype('u1')).save(f'{OUT}/cloth{i}_w.jpg', quality=88, subsampling=0)
+
+def chips(n, count, seed, warp):
+    r = np.random.default_rng(seed); p = r.random((count, 2)) * n; q = np.concatenate([p + [i * n, j * n] for i in (-1, 0, 1) for j in (-1, 0, 1)])
+    g = np.stack(np.meshgrid(np.arange(n) + .5, np.arange(n) + .5), -1) + np.stack([noise(n, 3, 200, 2.3, seed + k) for k in (5, 6)], -1) * warp; d, i = cKDTree(q).query(g.reshape(-1, 2), k=2, workers=4); return ((d[:, 1] - d[:, 0]) / 2).reshape(n, n), r.random(count).astype('f4')[(i[:, 0] % count).reshape(n, n)]
+def peel(n=2048):                                            # paint comes off in chips of three sizes. r: the order they go in (uniform), g: distance to the crack round the chip, b: how far it has lifted
+    rank = lambda x: (lambda o: (o.__setitem__(np.argsort(x, axis=None), np.linspace(0, 1, x.size, dtype='f4')), o.reshape(x.shape))[1])(np.empty(x.size, 'f4')); A, B, C = chips(n, 150, 11, n * .016), chips(n, 1700, 21, n * .006), chips(n, 17000, 31, n * .0022)
+    o = rank(.34 * rank(noise(n, 1, 9, 2.6, 1)) + .30 * A[1] + .22 * B[1] + .14 * C[1] + noise(n, 40, None, .8, 3) * .004); edge = np.minimum(np.minimum(A[0], B[0] / .8), C[0] / .55) / (14 * n / 2048)
+    Image.fromarray((np.dstack([o, np.clip(edge, 0, 1), .5 * A[1] + .5 * B[1]]) * 255 + .5).astype('u1')).save(f'{OUT}/peel.webp', quality=92, method=6)
+
 def main(src):
     fit, aen = f'{src}/fitout', f'{src}/aenv'; B, M = 1024, 512
     # --- architecture
@@ -115,9 +130,6 @@ def main(src):
     g = noise(M, 1, 60, 1.8, 111); save('porcelain', mix(rgb(.92 + g * .008), (.52, .42, .28), step(1.1, 2.6, noise(M, 1, 90, 1.9, 112)) * .6), None, 1, .10 + .08 * step(0, 2, g)); a = scan(f'{fit}/wall.stone_0.png', M); a = a / a.mean((0, 1)); save('marble', np.clip(.80 * a, 0, 1) * (1 + noise(M, 1, 50, 2, 113)[..., None] * .02), None, 1, .24 + .10 * step(-.5, 1.5, noise(M, 1, 40, 2, 114)))
     # --- ceiling board, plaster, masonry
     y, x = np.mgrid[:M, :M] / M; f1 = noise(M, 16, 60, .8, 121, 1, .55); worm = step(.16, .04, np.abs(f1)) * step(.35, .9, noise(M, 24, 70, .8, 122)); pin = step(2.35, 2.7, noise(M, 110, 250, 0, 123)); hole = np.maximum(worm, pin); g = noise(M, 1, 40, 2.2, 124); c0 = mix(rgb(.86 + g * .014, (1, .985, .94)), (.33, .31, .28), hole * .72); h = -hole * .9 + noise(M, 60, None, .8, 125) * .02; save('ceiling', c0, h, .6, .95)
-    q = np.zeros((M, M)); ring = np.zeros((M, M))
-    for cx, cy, rad, k in ((.30, .36, .30, 131), (.62, .66, .20, 132), (.55, .25, .12, 133)): dd = np.hypot(x - cx, y - cy) / rad + noise(M, 1, 40, 2.6, k) * .10; q = np.maximum(q, step(1.0, .93, dd) * (.35 + .65 * step(.3, 1, dd))); ring = np.maximum(ring, np.exp(-((dd - .97) / .035) ** 2) + .5 * np.exp(-((dd - .80) / .03) ** 2))
-    save('stained', c0 * (1 - q[..., None] * np.array([.22, .36, .58])) * (1 - np.clip(ring, 0, 1)[..., None] * np.array([.26, .42, .60])), h, .6, .95)
     g = noise(M, 1, None, 1.7, 141); save('gypsum', rgb(.88 + g * .022 + noise(M, 80, None, .2, 142) * .012, (1, .985, .95)), noise(M, 10, None, 1.7, 143) * .12, .5, .93)
     d, i = cells(M, 2600, 145); z = r.random(2600)[i[..., 0]]; ag = step(.6, 1.4, (d[..., 1] - d[..., 0]) / 2) * (z > .55); g = noise(M, 1, None, 1.5, 146); c = rgb(.47 + g * .035 + noise(M, 70, None, .3, 147) * .03, (1, .975, .93)); c = mix(c, rgb(.30 + z * .35, (1, .96, .90)), ag * .6); pt = step(1.5, 2.3, noise(M, 30, 120, .8, 148)); save('block', c * (1 - pt[..., None] * .35), g * .4 + ag * .15 - pt * .9, .5, .95)
     g = noise(M, 2, None, 1.2, 151); save('dust', rgb(.50 + g * .05, (1, .955, .89)), noise(M, 12, None, 1.2, 152) * .5, .5, 1); g = noise(M, 3, None, 1.3, 153); save('rust', mix(rgb(.26 + g * .05, (1, .60, .38)), (.52, .29, .14), step(.2, 1.8, g) * .7), g * .15, .2, .85)
@@ -135,7 +147,9 @@ def main(src):
         a = np.asarray(im.resize((M, M), Image.LANCZOS), 'f4') / 255; st = step(.7, 1.5, noise(M, 1, 30, 2.3, 160 + k)); fold = np.exp(-np.abs(np.mgrid[:M, :M][0] / M - .5) * 160) + np.exp(-np.abs(np.mgrid[:M, :M][1] / M - .5) * 160); foot = step(.3, .9, noise(M, 20, None, .8, 165 + k)) * step(.1, .8, noise(M, 1, 7, 2, 167 + k))
         a = mix(a, a * np.array([.80, .70, .52]), st * .7); a = mix(a, a * .68, np.clip(fold, 0, 1) * .5); a = mix(a, (.30, .27, .23), foot * .55); save(nm, a * .94, noise(M, 1, 30, 2.4, 170 + k) * .8 + fold * .4, .3, .85)
     g = noise(M, 1, 80, 1.8, 181); y, x = np.mgrid[:M, :M]; fl = np.sin(x * math.tau * 70 / M); save('card', rgb(.66 + g * .03 + fl * .010, (1, .80, .58)), fl * .06, .5, .9); save('plain', np.ones((8, 8, 3)), None, 1, 1.)
-    # --- noise shared by the shader (tint, chipped edges, dust, water)
+    # --- cloth from close by, flaking paint, and noise shared by the shader (tint, chipped edges, dust, water)
+    for i in range(len(CLOTH)): weave(src, i)
+    peel()
     nz = lambda *a: np.clip(noise(256, *a) * .17 + .5, 0, 1); Image.fromarray((np.dstack([nz(1, 128, 2.1, 201), nz(6, 128, 1.1, 202), nz(1, 20, 1.6, 203)]) * 255).astype('u1')).save(f'{OUT}/noise.png')
 
 if __name__ == '__main__': main(sys.argv[1])

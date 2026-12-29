@@ -588,7 +588,8 @@ for o in objs['none']: o.visible_camera = False
 sky = day.picture(SKY); day.light(sc, sky); r = sc.render; r.engine = 'CYCLES'; c = sc.cycles; c.max_bounces = 5; c.diffuse_bounces = 3; c.glossy_bounces = 3; c.transparent_max_bounces = 64; c.sample_clamp_indirect = 8; c.use_denoising = True; r.threads_mode = 'FIXED'; r.threads = 4; r.use_persistent_data = True; r.film_transparent = True; sc.view_settings.view_transform = 'Raw'; r.image_settings.file_format = 'OPEN_EXR'; r.image_settings.color_depth = '16'; r.image_settings.color_mode = 'RGBA'
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam; cam.data.clip_end = 60000; log('scene', {k: len(v) for k, v in objs.items()})
 def take(f):
-    r.filepath = f; bpy.ops.render.render(write_still=True); im = bpy.data.images.load(f); im.colorspace_settings.name = 'Non-Color'; w, h = im.size; a = np.empty(w * h * 4, 'f4'); im.pixels.foreach_get(a); bpy.data.images.remove(im); return a.reshape(h, w, 4)[::-1]
+    if sys.argv[-1] != 'resume' or not os.path.exists(f): r.filepath = f; bpy.ops.render.render(write_still=True)
+    im = bpy.data.images.load(f); im.colorspace_settings.name = 'Non-Color'; w, h = im.size; a = np.empty(w * h * 4, 'f4'); im.pixels.foreach_get(a); bpy.data.images.remove(im); return a.reshape(h, w, 4)[::-1]
 
 if MODE == 'look':                                     # ordinary pictures from given places, to judge the model
     for pts, rad, tone in ribbons:
@@ -601,7 +602,7 @@ if MODE == 'look':                                     # ordinary pictures from 
     sys.exit()
 
 # ---------------------------------------------------------------- flattening: each shape gets the picture it shows from the window that sees it best
-SEE = [((a + b) / 2, .7, 1.55) for a, b in level.WIN_S], [((a + b) / 2, 15.3, 1.55) for a, b in level.WIN_N], [(.7, 7.9, 1.55)], [(27.3, 7.9, 1.55)]; EYES = np.concatenate(SEE); OUT = np.repeat([[0, -1], [0, 1], [-1, 0], [1, 0]], [len(q) for q in SEE], 0); PX = 1146 * dict(draft=.4, final=1.).get(MODE, 1.)
+SEE = [((a + b) / 2, .7, 1.55) for a, b in level.WIN_S], [((a + b) / 2, 15.3, 1.55) for a, b in level.WIN_N], [(.7, 7.9, 1.55)], [(27.3, 7.9, 1.55)]; EYES = np.concatenate(SEE); OUT = np.repeat([[0, -1], [0, 1], [-1, 0], [1, 0]], [len(q) for q in SEE], 0); PX = 1146 * dict(draft=.4, final=.75).get(MODE, 1.)
 def best(c, n=None):                                   # the window from which a spot looks largest, None if no window shows it
     d = EYES - c; l = np.linalg.norm(d, axis=1); s = np.where(((c[None, :2] - EYES[:, :2]) * OUT).sum(1) > .9, 1 / l ** 2, 0) * (1 if n is None else np.maximum(d @ n / l - .02, 0)); return EYES[s.argmax()] if s.max() > 0 else None
 def tris(nu, nv): return geo.grid(nu, nv)
@@ -632,9 +633,9 @@ def pack_sheet(k, W):                                  # tallest first, each as 
             w, h = min(W - 8, max(4, round(q['size'][0] * f))), max(4, round(q['size'][1] * f)); n = -(-(w + 8) // 4); room = np.lib.stride_tricks.sliding_window_view(top, n).max(1); x = int(room.argmin()); q['rect'] = x * 4 + 4, int(room[x]) + 4, w, h; top[x:x + n] = room[x] + h + 8
         if top.max() <= W: log('packed at', round(f, 2), 'of full size'); return int(top.max())
         f *= .98
-SIDE = 4096 if MODE == 'final' else 2048; sheets = []
+SIDE = 3072 if MODE == 'final' else 2048; sheets = []
 Zp = -40000.; pm = bpy.data.materials.new('portal'); g = Nodes(day.tree(pm)); pa, ea, ma = (g.t.nodes.new('ShaderNodeAttribute') for _ in range(3)); pa.attribute_name, ea.attribute_name, ma.attribute_name = 'at', 'eye', 'gap'; d = g('VectorMath', g('VectorMath', pa.outputs['Vector'], ea.outputs['Vector'], operation='SUBTRACT'), operation='NORMALIZE'); g.t.links.new(g('BsdfRayPortal', Color=(1, 1, 1, 1), Position=g('VectorMath', pa.outputs['Vector'], g('VectorMath', d, None, None, ma.outputs['Fac'], operation='SCALE'), operation='SUBTRACT'), Direction=d), g.t.nodes.new('ShaderNodeOutputMaterial').inputs[0])
-cam.data.type = 'ORTHO'; cam.rotation_euler = 0, 0, 0; c.pixel_filter_type = 'BOX'; c.filter_width = 1.; c.samples = 96 if MODE == 'final' else 24; c.use_adaptive_sampling = True; c.adaptive_threshold = .02; c.adaptive_min_samples = 12
+cam.data.type = 'ORTHO'; cam.rotation_euler = 0, 0, 0; c.pixel_filter_type = 'BOX'; c.filter_width = 1.; c.samples = 64 if MODE == 'final' else 24; c.use_adaptive_sampling = True; c.adaptive_threshold = .025; c.adaptive_min_samples = 12
 for k in (0, 1):
     H = -(-pack_sheet(k, SIDE) // 4) * 4; total = np.zeros((H, SIDE, 4), 'f4'); L = [q for q in items if q['sheet'] == k]; log('sheet', k, SIDE, H, len(L), 'shapes'); r.resolution_x, r.resolution_y = SIDE, H; cam.data.ortho_scale = max(SIDE, H); cam.location = SIDE / 2, H / 2, Zp + 10
     for pic in sorted({q['pic'] for q in L}):
@@ -643,6 +644,8 @@ for k in (0, 1):
         me.attributes.new('gap', 'FLOAT', 'POINT').data.foreach_set('value', np.concatenate([np.full(len(q['P']), q['m'], 'f4') for q in Q])); o = bpy.data.objects.new('sheet', me); sc.collection.objects.link(o); o.visible_shadow = o.visible_diffuse = o.visible_glossy = o.visible_transmission = False
         for p, b in objs.items():
             for w in b: w.visible_camera = p == pic
-        total += take(f'{TMP}/{MODE}_{k}_{pic}.exr'); bpy.data.objects.remove(o); log('  ', pic, len(Q))
+        r.use_border = r.use_crop_to_border = True
+        for i, j in ((0, 0), (1, 0), (0, 1), (1, 1)): r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = i / 2, i / 2 + .5, j / 2, j / 2 + .5; total[H - H // 2 * (j + 1):H - H // 2 * j, SIDE // 2 * i:SIDE // 2 * (i + 1)] += take(f'{TMP}/{MODE}_{k}_{pic}_{i}{j}.exr'); log('  ', pic, len(Q), i, j)          # in quarters: less memory, and `resume` goes on after a stop
+        bpy.data.objects.remove(o)
     np.save(f'{TMP}/{MODE}_{k}.npy', total.astype('f2')); sheets.append(total)
 pickle.dump([{**q, 'F': np.asarray(q['F'])} for q in items], open(f'{TMP}/{MODE}_items.pkl', 'wb')); pickle.dump(ribbons, open(f'{TMP}/{MODE}_ribbons.pkl', 'wb')); export(MODE)

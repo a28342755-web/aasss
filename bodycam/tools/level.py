@@ -140,11 +140,8 @@ def ceiling(x0, x1, y0, y1, miss=.3, seed=0, clear=()):
                 with at(cx, cy, CEIL - .02, r.integers(4) * 90): 
                     with at(-.29, 0, .02, 0, 0, 14 + r.random() * 30): box(tile, (.297, 0, 0), (.297, .297, .007), .001, .3)
             elif k < .13: w = .1 + r.random() * .13; box(tile, (cx - .297 + w, cy, CEIL + .012), (w, .297, .007), .001, .3); empty.append((cx, cy))
-            else: box(tile, (cx, cy, CEIL + .012 - (.012 * r.random() if r.random() < .3 else 0)), (.297, .297, .007), .001, .3, skip=('+z',), uv0=(-cx, -cy) if tile == 'ceiling_stain' else None); stain(cx, cy) if tile == 'ceiling_stain' else None
+            else: box(tile, (cx, cy, CEIL + .012 - (.012 * r.random() if r.random() < .3 else 0)), (.297, .297, .007), .001, .3, skip=('+z',))
     return empty
-
-def stain(cx, cy):                                                   # the same picture shifted, turned, flipped and enlarged for the tile just laid, so that no two leaks look alike
-    r = np.random.default_rng([round(cx * 100), round(cy * 100)]); a = r.integers(4) * math.pi / 2; k = .55 + .45 * r.random(); M = k * np.array([[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]]) * [r.choice([-1, 1]), 1]; p = parts[-1]; parts[-1] = (*p[:4], p[4] @ M.T + r.random(2) * .6, *p[5:])
 
 def paper(x, y, z=.004, seed=0, mat='paper'):
     r = np.random.default_rng(seed); a, b, c = r.normal(size=3) * .02; k = r.random() * .05

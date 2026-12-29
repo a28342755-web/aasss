@@ -7,7 +7,7 @@ import { Mind } from './mind.js';
 const V = THREE.Vector3, Q = THREE.Quaternion, X = new V(1, 0, 0), Y = new V(0, 1, 0), Z = new V(0, 0, 1), { clamp, lerp } = THREE.MathUtils, rnd = (a, b) => a + Math.random() * (b - a), any = a => a[Math.random() * a.length | 0], soft = t => t * t * (3 - 2 * t), RAD = Math.PI / 180;
 const ROUNDS = 15, OUT = .3, HOME = 1.24, LOOKS = [
   [['hoodie'], ['jeans'], ['knit'], ['face0'], ['hands']], [['worn', [.72, .88, 1.05]], ['cargo'], ['boots'], ['slit'], ['face0'], ['hands']], [['army'], ['denim'], ['boots'], ['knit'], ['face1'], ['hands']],
-  [['camo'], ['vest'], ['camopants'], ['boots'], ['slit'], ['hood'], ['face0'], ['hands']], [['hoodie', [.13, .14, .16]], ['cargo'], ['boots'], ['slit'], ['face1'], ['hands']],
+  [['camo'], ['vest'], ['camopants'], ['boots'], ['slit'], ['hood'], ['face0'], ['hands']], [['hoodie', [.21, .22, .24]], ['cargo'], ['boots'], ['slit'], ['face1'], ['hands']],
   [['army', [.32, .32, .36]], ['jeans', [.5, .5, .55]], ['knit'], ['face0'], ['hands']], [['worn', [.3, .32, .38]], ['denim'], ['boots'], ['slit'], ['face1'], ['hands']],
 ];
 const WAY = { calm: ['calm'], ready: ['ready'], aim: ['aim'], run: ['run'], brake: ['run', 'aim'], limp: ['limp'], low: ['crouch'] }, HANGS = ['calm', 'run'];          // kinds of clip; where the pistol hangs in one hand
