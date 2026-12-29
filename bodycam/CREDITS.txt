@@ -2,8 +2,20 @@
 
 게임 코드, 건물, 권총 모델, 벽보와 표지판 그림은 이 저장소에서 직접 만들었다. 병원, 전화번호, 인물은 모두 지어낸 것이다.
 
-인물과 동작
-  Microsoft Rocketbox (https://github.com/microsoft/Microsoft-Rocketbox), MIT. 전문은 아래에 있다.
+사람
+  얼굴과 뼈대: Microsoft Rocketbox (https://github.com/microsoft/Microsoft-Rocketbox), MIT. 전문은 아래에 있다.
+  동작: NVIDIA Kimodo (https://github.com/nv-tlabs/kimodo)로 만들어 이 게임의 뼈대에 옮겼다.
+  옷과 손은 아래 Sketchfab 모델을 고쳐 썼다. 모두 CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)이다.
+  필요한 부분만 떼어 한 뼈대에 맞게 줄이고 늘렸고, 상표와 글자를 지웠고, 색을 바꿨다.
+    "Hoodie and Jeans" lizhiqiang89, https://sketchfab.com/3d-models/4fc7bc06a5b94568b1923268f4a6e825
+    "Heavy Worn Jacket" Cortes_Angel, https://sketchfab.com/3d-models/7abd885594bc4b18ad1ea5828c7a45ee
+    "Game Res US Army Jacket" brand_onart, https://sketchfab.com/3d-models/5645433aa729429f9b60aa33bb921bdd
+    "Clothing set with body armor" VALIDOLOVICH, https://sketchfab.com/3d-models/004c68337c6c462aae23238fa2ae5aa4
+    "Male apparel pack" assetfactory, https://sketchfab.com/3d-models/e98b41c617ea4cb9a2b30ce93c31bda9
+    "MIlitary Shoes Scan - Remeshed PBR" petar.gachev, https://sketchfab.com/3d-models/bf94969c3cbd4a828c06771ca523dcea
+    "Balaclava" shedmon, https://sketchfab.com/3d-models/01ba582bfa254779af71baac65bb1a72
+    "Balaclava" VALIDOLOVICH, https://sketchfab.com/3d-models/5d27468e8cbd4b3caef07492d2f8c494
+    "First Person arms" bumstrum, https://sketchfab.com/3d-models/e3c42c05b22944e5839deb8e003f0987
 
 표면 사진 (모두 CC0 1.0)
   Poly Haven과 Texture Haven (https://polyhaven.com), npm fitout-assets와 aframe-enviropacks를 거쳐 받음

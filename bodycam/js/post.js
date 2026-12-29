@@ -55,10 +55,10 @@ void main(){
   vec3 b=texture(tBloom,uv0).rgb; vec4 d=texture(tDirt,uv0); c=mix(c,b,.075*uGlow)+b*d.r*.10*uGlow;
   c=mix(c,vec3(.30,.012,.006)*(b*.7+.02),clamp(uHurt*1.6-d.g*1.6,0.,.93));            // out-of-focus drops on the housing
   c*=clamp(pow((lum(texture(tWide,uv0).rgb)+.03)/.21,-.34),.62,2.1);               // local tone mapping, as every current camera chip does
-  vec2 p=(uv0*2.-1.)*vec2(uAspect,1.); float r=dot(p,p)/(1.+uAspect*uAspect); c*=mix(1.,.30,smoothstep(.18,1.12,r))*(1.-.55*smoothstep(.86,1.02,r));
+  vec2 p=(uv0*2.-1.)*vec2(uAspect,1.); float r=dot(p,p)/(1.+uAspect*uAspect); c*=mix(1.,.42,smoothstep(.22,1.15,r))*(1.-.55*smoothstep(.86,1.02,r));
   c*=mix(vec3(1),vec3(e.y,1.,e.z),.42)*vec3(1.01,1.,.965);
-  float g=clamp(sqrt(e.r/uIso),.35,3.2); ivec2 x=ivec2(gl_FragCoord.xy); float l=lum(c);
-  c+=(gauss(x,0u).x*.8+gauss(x,3u)*.3)*(sqrt(l*.0022)+.0026*g)*g*.95+soft(gl_FragCoord.xy/3.7,6u)*vec3(.9,.45,1.1)*(.0034*g*g+sqrt(l)*.0016*g);
+  float g=clamp(sqrt(e.r/uIso),.35,2.5); ivec2 x=ivec2(gl_FragCoord.xy); float l=lum(c);
+  c+=(gauss(x,0u).x*.8+gauss(x,3u)*.3)*(sqrt(l*.0022)+.0026*g)*g*.62+soft(gl_FragCoord.xy/3.7,6u)*vec3(.9,.45,1.1)*(.0034*g*g+sqrt(l)*.0016*g)*.55;
   c=max(c-.0035,0.); vec3 y=1.099*pow(c,vec3(.45))-.099*step(.018,c)-(1.-step(.018,c))*(1.099*pow(c,vec3(.45))-4.5*c);
   y=mix(y,.66+.34*(1.-exp(-(y-.66)*2.2)),step(.66,y)); y=mix(y,y*y*(3.-2.*y),.26); float s=lum(y); y=mix(vec3(s),y,.60+.26*smoothstep(.04,.35,s)); y=y*.965+.018;
   vec2 q=(uv0-uOverBox.xy)/uOverBox.zw; if(all(greaterThan(q,vec2(0)))&&all(lessThan(q,vec2(1)))){ vec4 t=texture(tOver,q); y=mix(y,t.rgb,t.a); }

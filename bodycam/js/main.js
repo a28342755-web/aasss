@@ -2,7 +2,7 @@ import * as THREE from '../vendor/three.min.js';
 import { U, OCC } from './shade.js';
 import { loadWorld } from './world.js';
 import { BodyCam } from './post.js';
-import { loadPeople } from './people.js';
+import { loadPeople, makeGun } from './people.js';
 import { Space } from './space.js';
 import { loadPhysics } from './physics.js';
 import { Player } from './player.js';
@@ -19,8 +19,8 @@ let renderer, view, cam = new THREE.PerspectiveCamera(90, 1, .03, 90), scene = g
 async function load() {
   if (!canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' })) throw new Error('이 브라우저는 WebGL 2를 지원하지 않는다.');
   renderer = new THREE.WebGLRenderer({ canvas, context: canvas.getContext('webgl2'), antialias: false }); renderer.setPixelRatio(1); renderer.autoClear = false; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; view = game.view = new BodyCam(renderer, { lite }); U.uFlashCol.value.set(.65, .39, .175);
-  const bar = [0, 0], show = () => $('bar').style.width = (bar[0] * 82 + bar[1] * 18) + '%'; let n = 0;
-  const [world, P, sound] = await Promise.all([loadWorld(renderer, scene, { lite, onProgress: f => { bar[0] = f; show(); } }), loadPeople(() => { bar[1] = ++n / 10; show(); }), loadSound()]);
+  const bar = [0, 0], show = () => $('bar').style.width = (bar[0] * 82 + bar[1] * 18) + '%';
+  const [world, P, sound] = await Promise.all([loadWorld(renderer, scene, { lite, onProgress: f => { bar[0] = f; show(); } }), loadPeople(f => { bar[1] = f; show(); }), loadSound()]);
   const space = new Space(world.meta, [...world.solid.children, ...world.seeThrough.children.filter(m => m.userData.glass)]), physics = await loadPhysics(space.boxes), player = new Player(P, world, space, scene, cam);
   Object.assign(game, { P, world, space, physics, player, sound }); game.fx = new Effects({ P, scene, world, space, physics, player, noise: world.noise }); wire(); size(); populate(); player.spawn(world.meta.spawn.player); player.arms.root.visible = false; player.gun.g.removeFromParent();
   await Promise.all([renderer.compileAsync(scene, cam), view.ready()]); game.mode = 'menu'; requestAnimationFrame(frame); for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);      // the exposure settles before the picture is shown
@@ -29,7 +29,7 @@ async function load() {
 
 // --- rules
 function populate() {
-  for (const s of game.suspects) s.remove(); const { spawn } = game.world.meta, spots = spawn.suspects.slice().sort(() => Math.random() - .5).slice(0, ENEMIES); game.suspects = spots.map(([x, y], i) => new Suspect(game, i % 4, x, y));
+  for (const s of game.suspects) s.remove(); const { spawn } = game.world.meta, spots = spawn.suspects.slice().sort(() => Math.random() - .5).slice(0, ENEMIES); game.suspects = spots.map(([x, y], i) => new Suspect(game, i, x, y));
 }
 function begin() {
   const { player, fx, physics, world, sound } = game; physics.clear(); fx.clear(); if (game.played) populate(); game.played = true; player.spawn(world.meta.spawn.player); Object.assign(game, { time: 0, hits: 0, taken: 0, quiet: 0, over: 0, mode: 'play', dead: 0 }); view.cut = 3; say(''); sound.play('beep', { gain: .35, wet: 0, delay: .25 }); sound.play('beep', { gain: .35, wet: 0, delay: .47 });
@@ -54,12 +54,16 @@ function die() { const { player: pl, physics, sound } = game, g = pl.gun.g; pl.c
 function wire() {
   const { player: pl, sound, fx } = game; pl.on = {
     step: (sp, low) => { sound.play('step', { gain: low ? .10 : .13 + sp * .05, wet: .22 }); if (Math.random() < .4) sound.play('cloth', { gain: .07 + sp * .02, wet: .05 }); for (const s of game.suspects) if (!low) s.hear(pl.feet, sp > 3 ? 9 : 3.2); },
-    magOut: () => sound.play('magout', { gain: .4, wet: .12 }), magIn: () => sound.play('magin', { gain: .5, wet: .12 }), slide: () => sound.play('slide', { gain: .5, wet: .15 }), dry: () => sound.play('dry', { gain: .45, wet: .1 }), cloth: () => sound.play('cloth', { gain: .2, wet: .05 }),
+    magOut: (mag, vel) => { sound.play('magout', { gain: .4, wet: .12 }); drop(mag, vel); }, magIn: () => sound.play('magin', { gain: .5, wet: .12 }), slide: () => sound.play('slide', { gain: .5, wet: .15 }), dry: () => sound.play('dry', { gain: .45, wet: .1 }), cloth: () => sound.play('cloth', { gain: .2, wet: .05 }),
     shot: (muzzle, dir) => {
       const d = dir.clone(), o = muzzle.clone(); if (touch) { let best = 2.6 * D; for (const s of game.suspects) if (!s.dead && !behind(s.eye)) { const c = s.rig.bone('Spine2').getWorldPosition(new V()).sub(o).normalize(), a = c.angleTo(dir); if (a < best) { best = a; d.copy(c); } } }          // thumbs get a little help
       fx.shot(o, dir, pl.gun, pl.vel); sound.play('shot', { gain: 1.5, wet: .8 }); game.quiet = 0; for (const s of game.suspects) s.hear(pl.feet, 45);
-      const back = cam.position.clone().lerp(o, .35), { hit, best } = strike(back, o.clone().addScaledVector(d, 12).sub(back).normalize()); const q = o.clone().addScaledVector(d, 12).sub(back).normalize(); if (!best) return hit && wall(hit, back, q); game.hits++; const p = back.clone().addScaledVector(q, best.t); fx.blood(p, q); heard('flesh', p, { gain: .5 }); if (best.who.hit(best, q, p)) { heard('fall', best.who.p, { gain: .7, delay: .55 }); setTimeout(() => best.who.doll && game.suspects.includes(best.who) && fx.pool(best.who), 1700); const n = left(); say(n ? `남은 인원 ${n}명` : '모두 제압했다'); }
+      const back = cam.position.clone().lerp(o, .35), { hit, best } = strike(back, o.clone().addScaledVector(d, 12).sub(back).normalize()); const q = o.clone().addScaledVector(d, 12).sub(back).normalize(); if (!best) return hit && wall(hit, back, q); game.hits++; const p = back.clone().addScaledVector(q, best.t); fx.blood(p, q); heard('flesh', p, { gain: .5 }); if (best.who.hit(best, q, p)) { heard('fall', best.who.p, { gain: .7, delay: .55 }); setTimeout(() => best.who.doll && game.suspects.includes(best.who) && fx.pool(best.who), 2600); const n = left(); say(n ? `남은 인원 ${n}명` : '모두 제압했다'); }
     } };
+}
+function drop(mag, vel) {                                 // the empty magazine falls out of the grip
+  const { P, player: pl, physics, scene } = game, o = new THREE.Mesh(mag.geometry, game.steel ??= makeGun(P, pl.arms.sh).m), g = pl.gun.g, b = mag.geometry.boundingBox ?? (mag.geometry.computeBoundingBox(), mag.geometry.boundingBox), mid = b.getCenter(new V()); scene.add(o);
+  physics.drop(o, b.getSize(new V()).multiplyScalar(.5).toArray(), .09, g.position.clone(), g.quaternion.clone(), new V(P.gun.magAxis[0], P.gun.magAxis[1], P.gun.magAxis[2]).applyQuaternion(g.quaternion).multiplyScalar(1.3).add(vel), new V(rnd(-3, 3), rnd(-2, 2), rnd(-3, 3)), mid);
 }
 let hush; function say(t) { $('say').textContent = t; clearTimeout(hush); if (t) hush = setTimeout(() => $('say').textContent = '', 2600); }
 
@@ -85,7 +89,7 @@ function size() { view.resize(innerWidth, innerHeight); renderer.setSize(view.w,
 game.tick = (dt, inp) => {
   const { player: pl, fx, physics, sound, world } = game; game.time += dt; game.quiet += dt;
   if (pl.dead) pl.fall(dt); else { pl.update(dt, inp); if (game.quiet > 5 && pl.hp < 70) pl.hp = Math.min(70, pl.hp + dt * 5); pl.blood = Math.max(pl.hp < 40 ? .3 : 0, pl.blood - dt * .035); }
-  for (const s of game.suspects) s.dead ? s.settle() : s.update(dt); physics.step(dt, (k, v) => k.brass ? v > 1 && (k.rang = (k.rang ?? 0) + 1) < 4 && heard('case', k.obj.position, { gain: Math.min(.3, v * .07), wet: .3 }) : heard('metal', k.obj.position, { gain: Math.min(.4, v * .1), rate: .8 })); fx.update(dt);
+  for (const s of game.suspects) s.dead ? s.settle(dt) : s.update(dt); physics.step(dt, (k, v) => k.brass ? v > 1 && (k.rang = (k.rang ?? 0) + 1) < 4 && heard('case', k.obj.position, { gain: Math.min(.3, v * .07), wet: .3 }) : heard('metal', k.obj.position, { gain: Math.min(.4, v * .1), rate: .8 })); fx.update(dt);
   if (game.quiet > 30 && !game.over) { game.quiet = 12; const s = game.suspects.filter(s => !s.dead).sort((a, b) => near(a.p) - near(b.p))[0]; if (s) { s.nerve = 1; s.hear(pl.feet, 99); } }          // nobody waits in a corner forever
   game.air = (game.air ?? 0) - dt * (1 + pl.breath * 1.2 + (pl.hp < 60 ? .5 : 0)); if (game.air < 0 && !pl.dead) { game.air = 2.3; const g = Math.max(pl.breath * .5, pl.hp < 60 ? .28 : 0); if (g > .06) sound.play('breath', { gain: g, wet: .04, rate: .95 + pl.breath * .25 }); } game.drip = (game.drip ?? 3) - dt; if (game.drip < 0) { game.drip = rnd(1.5, 7); heard('drip', { x: 9, y: .4, z: -12.6 }, { gain: .3, wet: .8 }); }
   if (!game.over && !left()) game.over = 1e-3; if (game.over) game.over += dt;
@@ -99,7 +103,7 @@ function draw(dt) {
 game.draw = draw; let last = 0, idle = 0; const pace = [];
 function frame(t) {
   requestAnimationFrame(frame); const dt = clamp((t - last) / 1000, .001, .05); last = t; if (game.mode === 'pause' || game.mode === 'end' || game.manual) return;
-  if (game.mode === 'menu') { idle += dt; cam.position.set(1.55, 1.46 + Math.sin(idle * 1.4) * .004, -7.95); cam.rotation.set((-4 + Math.sin(idle * 1.1) * .35) * D, (-88 + Math.sin(idle * .7) * .6) * D, Math.sin(idle * .9) * .3 * D, 'YXZ'); game.time = 0; game.player.speed = 0; for (const s of game.suspects) s.animate(dt, 0, false, false); }
+  if (game.mode === 'menu') { idle += dt; cam.position.set(1.55, 1.46 + Math.sin(idle * 1.4) * .004, -7.95); cam.rotation.set((-4 + Math.sin(idle * 1.1) * .35) * D, (-88 + Math.sin(idle * .7) * .6) * D, Math.sin(idle * .9) * .3 * D, 'YXZ'); game.time = 0; game.player.speed = 0; for (const s of game.suspects) s.idle(dt); }
   else {
     trigger -= dt; if (pad.held && game.player.cool < -.09) trigger = .1; const f = touch ? pad.z : key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown'), s = touch ? pad.x : key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft'), shots = game.player.shots; game.tick(dt, { x: s, z: f, yaw: look.x, pitch: look.y, fire: trigger > 0, aim: pad.aim, sprint: touch ? pad.run : key('ShiftLeft') > 0, crouch: pad.low, lean: key('KeyE') - key('KeyQ'), reload }); look.x = look.y = 0; reload = false; if (game.player.shots !== shots || game.player.reload >= 0) trigger = 0;
     if (game.player.dead) { game.dead = clamp((game.over - 2.3) / 1.1, 0, 1); if (game.over > 3.6) finish(false); } else if (game.over > 3.2) finish(true);

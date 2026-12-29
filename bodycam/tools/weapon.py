@@ -1,4 +1,4 @@
-"""An original service pistol with a rail light, modelled to the grip in rig.py and textured by baking procedural wear.
+"""An original service pistol with a rail light, modelled to fit a hand and textured by baking procedural wear.
 python weapon.py  ->  assets/gun.json, assets/p_gun_c.jpg, assets/p_gun_n.jpg      gun space: web of the shooting hand at 0, -Y muzzle, +Z up, +X left"""
 import math, os, sys
 import bpy, bmesh

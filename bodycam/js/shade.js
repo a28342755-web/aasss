@@ -41,7 +41,7 @@ const VERT = /* glsl */`
 #include <common>
 #include <skinning_pars_vertex>
 in vec2 uv1; in vec4 aCol;
-uniform sampler2D tExpo; uniform highp sampler2D tTable;
+uniform vec2 uGrip; uniform sampler2D tExpo; uniform highp sampler2D tTable;
 out vec3 vW; centroid out vec3 vN; out vec2 vUv; centroid out vec2 vUv1; centroid out vec4 vC; flat out float vExpo;   // centroid: slivers must not extrapolate light
 #ifdef TABLE
   flat out vec4 vM0, vM1, vM2;           // layer, repeats per metre, relief, roughness | tint, metal | layer below, flaking, wetting
@@ -70,7 +70,11 @@ void main(){
   #ifdef TABLE
     int id=int(aCol.a*255.+.5); vM0=texelFetch(tTable,ivec2(0,id),0); vM1=texelFetch(tTable,ivec2(1,id),0); vM2=texelFetch(tTable,ivec2(2,id),0);
   #endif
-  vUv1=uv1; vC=aCol; vExpo=texelFetch(tExpo,ivec2(0),0).r;
+  vUv1=uv1; vC=aCol;
+  #ifdef SH
+    vC.r+=aCol.g*(position.x>0.?uGrip.y:uGrip.x);          // a hand round the pistol is darker inside than an open one
+  #endif
+  vExpo=texelFetch(tExpo,ivec2(0),0).r;
   gl_Position=projectionMatrix*viewMatrix*w;
 }`;
 
@@ -133,7 +137,7 @@ void main(){
   #elif defined(VX)
     E=exp2(vC.rgb*14.-10.)*(.7+.3*dot(gN,Ng));
   #else
-    E=sh(gN); ao*=vC.a;
+    E=sh(gN); ao*=(1.-vC.r)*(gl_FrontFacing?1.:.45);          // creases, and the inside of a sleeve or a hood
   #endif
   for(int i=0;i<uOccN;i++){ vec3 d=uOcc[i].xyz-vW; float l=dot(d,d); ao*=1.-clamp(dot(Ng,d)*inversesqrt(l)*uOcc[i].w*uOcc[i].w/l,0.,.85); }
   F0=mix(vec3(.04*uSpecK),alb,metal); a2=rough*rough; kg=a2*.5; a2*=a2; diff=E*ao; spec=vec3(0);
@@ -173,7 +177,7 @@ export function lit(kind, { a = white, b = flat, table = null, noise = null, tin
       ...U, tA: { value: a }, tB: { value: b }, tTable: { value: table }, tNoise: { value: noise }, tLM: { value: lm }, tLG: { value: lg }, tMask: { value: mask },
       tEnv: tx(), uEnvPos: { value: new THREE.Vector4(0, 0, 0, 1) }, uEnvMin: v3(), uEnvMax: v3(),
       uTint: { value: new THREE.Vector3(...tint) }, uNorm: { value: norm }, uMetal: { value: metal }, uRough: { value: rough }, uSpecK: { value: spec },
-      uFade: { value: fade }, uOccN: { value: 0 }, uSH: { value: Array.from({ length: 9 }, () => new THREE.Vector3()) }, ...extra,
+      uFade: { value: fade }, uOccN: { value: 0 }, uSH: { value: Array.from({ length: 9 }, () => new THREE.Vector3()) }, uGrip: { value: new THREE.Vector2() }, ...extra,
     },
   });
   if (decal) Object.assign(m, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });

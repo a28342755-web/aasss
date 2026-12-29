@@ -23,6 +23,7 @@ export async function loadPhysics(boxes) {
   for (const b of boxes) if (b.m !== 'glass') add(box(Math.max(b.hx, .01), Math.max(b.hy, .01), Math.max(b.hz, .01)), b, new Q().setFromAxisAngle(new V(0, 1, 0), b.a), false);
   const dolls = new Set(), props = new Set(), get = (b, p, q) => { const a = b.GetPosition(), c = b.GetRotation(); p.set(a.GetX(), a.GetY(), a.GetZ()); q.set(c.GetX(), c.GetY(), c.GetZ(), c.GetW()); };
 
+  const lin = new J.Vec3(), ang = new J.Vec3(), va = new V(), vb = new V(), vc = new V(), qa = new Q(); const spin = (from, to, out) => { qa.copy(from).invert().premultiply(to); if (qa.w < 0) qa.set(-qa.x, -qa.y, -qa.z, -qa.w); const s = Math.hypot(qa.x, qa.y, qa.z); return out.set(qa.x, qa.y, qa.z).multiplyScalar(s < 1e-6 ? 2 : 2 * Math.atan2(s, qa.w) / s); };
   class Doll {
     /** Take over a posed rig. `vel` is how it was moving. */
     constructor(rig, vel) {
@@ -41,9 +42,15 @@ export async function loadPhysics(boxes) {
         c.mNormalHalfConeAngle = bend * D; c.mPlaneHalfConeAngle = side * D; c.mTwistMinAngle = -twist * D; c.mTwistMaxAngle = twist * D; c.mMaxFrictionTorque = nm; const k = J.castObject(c.Create(a.body, b.body), J.SwingTwistConstraint); sys.AddConstraint(k); J.destroy(c); return { k, nm };
       }); dolls.add(this);
     }
+    /** Pull the body along with the posed rig: k = 1 goes wherever the clip goes unless something is in the way, 0 lets it fall. */
+    follow(k, dt) { this.k = k; for (const h of this.parts) { const p = h.bone.getWorldPosition(new V()), q = h.bone.getWorldQuaternion(new Q()); h.tv = h.tp ? p.clone().sub(h.tp).divideScalar(dt) : new V(); h.tw = h.tq ? spin(h.tq, q, new V()).divideScalar(dt) : new V(); h.tp = p; h.tq = q; } }
+    before() {
+      this.behind = 0; if (!(this.k > 0)) return; for (const h of this.parts) { get(h.body, h.p, h.q); const m = h.body.GetCenterOfMassPosition(), v = h.body.GetLinearVelocity(), w = h.body.GetAngularVelocity(), k = this.k; va.subVectors(h.tp, h.p); this.behind = Math.max(this.behind, va.length()); va.multiplyScalar(18).add(h.tv); spin(h.q, h.tq, vb).multiplyScalar(18).add(h.tw).clampLength(0, 22);
+        vc.set(m.GetX() - h.p.x, m.GetY() - h.p.y, m.GetZ() - h.p.z); va.add(vc.crossVectors(vb, vc)).clampLength(0, 7); lin.Set(v.GetX() + (va.x - v.GetX()) * k, v.GetY() + (va.y - v.GetY()) * k, v.GetZ() + (va.z - v.GetZ()) * k); ang.Set(w.GetX() + (vb.x - w.GetX()) * k, w.GetY() + (vb.y - w.GetY()) * k, w.GetZ() + (vb.z - w.GetZ()) * k); h.body.SetLinearVelocity(lin); h.body.SetAngularVelocity(ang); }
+    }
     push(part, impulse, point) { const b = this.parts[part].body; bi.ActivateBody(b.GetID()); b.AddImpulse(v3(impulse), r3(point)); }
     after(dt) {
-      this.t += dt; if (this.t < 1.2) { const w = Math.max(.06, 1 - this.t / .7); for (const j of this.joints) j?.k.SetMaxFrictionTorque(j.nm * w); }      // the muscles let go
+      this.t = this.k > .5 ? 0 : this.t + dt; if (this.t < 1.2) { const w = Math.max(.06, 1 - this.t / .7); for (const j of this.joints) j?.k.SetMaxFrictionTorque(j.nm * w); }      // the muscles let go
       if (this.t > .3 && this.t < 2.4 && this.parts[0].p.y > .22) { const f = this.side ??= new V(Math.random() - .5, 0, Math.random() - .5).normalize().multiplyScalar(8.5); for (const i of [0, 1]) this.parts[i].body.AddForce(v3(f.clone().multiplyScalar(PARTS[i][3]))); }          // nobody stays balanced on their knees
       if (!this.parts[0].body.IsActive()) return; const { rig } = this, h = this.parts[0], par = h.bone.parent; get(h.body, h.p, h.q); par.updateWorldMatrix(true, false); const m = par.matrixWorld.clone().invert().multiply(new THREE.Matrix4().compose(h.p, h.q, one)); m.decompose(h.bone.position, h.bone.quaternion, new V()); h.bone.updateWorldMatrix(false, false);
       for (let i = 1; i < this.parts.length; i++) { const k = this.parts[i]; get(k.body, k.p, k.q); k.bone.parent.updateWorldMatrix(true, false); rig.world(k.bone, k.q); }
@@ -55,7 +62,7 @@ export async function loadPhysics(boxes) {
   function lose(k) { if (!props.delete(k)) return; bi.RemoveBody(k.body.GetID()); bi.DestroyBody(k.body.GetID()); k.obj.removeFromParent(); }
   let rest = 0;
   function step(dt, onKnock) {
-    rest = Math.min(rest + dt, .1); let busy = props.size + dolls.size; while (rest >= 1 / 60) { rest -= 1 / 60; if (busy) jolt.Step(1 / 60, 1); }
+    rest = Math.min(rest + dt, .1); let busy = props.size + dolls.size; while (rest >= 1 / 60) { rest -= 1 / 60; if (busy) { for (const d of dolls) d.before(); jolt.Step(1 / 60, 1); } }
     for (const d of dolls) d.after(dt); for (const k of props) { if (!k.body.IsActive()) continue; get(k.body, k.obj.position, k.obj.quaternion); const v = k.body.GetLinearVelocity(), s = Math.hypot(v.GetX(), v.GetY(), v.GetZ()); if (k.loud - s > .8) onKnock?.(k, k.loud - s); k.loud = s; }
   }
   function clear() { for (const d of [...dolls]) d.remove(); for (const k of [...props]) lose(k); }

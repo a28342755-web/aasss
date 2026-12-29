@@ -39,12 +39,13 @@ node test/smoke.cjs
 ## 구조
 
 - `js/main.js` 규칙과 입력, `player.js` 경찰, `suspects.js` 상대, `physics.js` 쓰러지는 몸, `effects.js` 탄흔과 연기, `sound.js` 소리
+- `js/people.js` 옷과 뼈대와 총을 쥔 손, `motion.js` 상황에 맞는 동작을 골라 잇는 부분
 - `js/world.js` 건물, `shade.js` 조명 셰이더, `post.js` 몸 카메라의 렌즈와 센서와 영상 압축
 - `assets/` 아래 파일은 모두 `tools/`가 만든 결과물이다
 
 ## 자료를 다시 만들 때
 
-Python 3.13과 `pip install bpy numpy scipy pillow soundfile`이 필요하다. 원본 자료는 저장소에 넣지 않았고 출처는 `CREDITS.txt`에 있다. `tools` 폴더에서 실행한다.
+Python 3.13과 `pip install bpy numpy scipy pillow soundfile torch`가 필요하다. 원본 자료는 저장소에 넣지 않았고 출처는 `CREDITS.txt`에 있다. `tools` 폴더에서 실행한다.
 
 ```bash
 python materials.py <표면 사진 폴더>
@@ -59,11 +60,25 @@ python decals.py <글꼴 폴더>
 ```
 
 ```bash
-python characters.py <Microsoft-Rocketbox 폴더>
+python weapon.py
+```
+
+사람은 아래 네 단계를 순서대로 거친다. 옷을 뼈대에 입히고, 손가락이 총에 닿기만 하게 쥐는 자세를 풀고, 옷 주름의 그늘을 굽고, 동작을 옮긴다. 동작 원본은 `clips.json`에 적힌 문장과 경로로 NVIDIA Kimodo에서 만든 `.npz`다.
+
+```bash
+python characters.py <Microsoft-Rocketbox 폴더> <Sketchfab 모델을 uid.glb로 모은 폴더>
 ```
 
 ```bash
-python weapon.py
+python grips.py
+```
+
+```bash
+python creases.py
+```
+
+```bash
+python motion.py <동작 npz 폴더>
 ```
 
 ```bash
