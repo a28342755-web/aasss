@@ -126,14 +126,60 @@ kbd{font-family:var(--f-disp);font-weight:600;font-size:11px;display:inline-bloc
 .g-help{position:absolute;right:calc(var(--gut) + env(safe-area-inset-right,0px));bottom:calc(var(--gut) + env(safe-area-inset-bottom,0px));margin:0;font-size:12px;color:var(--dim);background:rgba(12,13,11,.6);padding:6px 10px;border-radius:4px;}
 .g-note{margin:0;font-size:11.5px;line-height:1.5;color:var(--dim);}
 
-.touch{position:absolute;inset:auto 0 0 0;z-index:3;display:flex;justify-content:space-between;align-items:flex-end;padding:0 var(--gut) calc(var(--gut) + env(safe-area-inset-bottom,0px));pointer-events:none;}
-.touch .pad{display:flex;gap:10px;pointer-events:auto;}
-.touch button{font-family:var(--f-disp);font-weight:700;color:var(--ink);background:rgba(15,16,11,.62);border:1px solid rgba(236,230,210,.25);border-radius:8px;width:72px;height:72px;font-size:16px;touch-action:none;}
-.touch button.on{background:rgba(240,165,49,.4);}
-.touch .gas{height:96px;}
-.tbar{position:absolute;right:var(--gut);bottom:calc(var(--gut) + 110px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:6px;pointer-events:auto;}
-.tbar button{width:64px;height:36px;font-size:12px;border-radius:5px;}
+.touch{position:absolute;inset:0;z-index:3;display:flex;justify-content:space-between;align-items:flex-end;padding:0 calc(var(--gut) + 6px + env(safe-area-inset-right,0px)) calc(var(--gut) + env(safe-area-inset-bottom,0px)) calc(var(--gut) + 22px + env(safe-area-inset-left,0px));pointer-events:none;-webkit-tap-highlight-color:transparent;}
+.touch .pad{display:flex;gap:10px;align-items:flex-end;}
+.touch button{pointer-events:auto;touch-action:none;font-family:var(--f-disp);font-weight:700;color:var(--ink);background:rgba(15,16,11,.5);border:1px solid rgba(236,230,210,.28);border-radius:12px;}
+.touch .pad button{width:clamp(72px,10vw,94px);height:clamp(78px,27vh,104px);font-size:15px;--v:0;background:linear-gradient(to top,rgba(240,165,49,.55) calc(var(--v)*100%),rgba(15,16,11,.45) 0);}
+.touch .pad .gas{height:clamp(104px,38vh,150px);}
+.tsteer{position:relative;flex:none;width:clamp(160px,28vw,280px);height:clamp(84px,30vh,124px);box-sizing:border-box;border:1px solid rgba(236,230,210,.28);border-radius:16px;background:rgba(15,16,11,.4);pointer-events:auto;touch-action:none;}
+.tsteer::before,.tsteer::after{content:"";position:absolute;top:50%;margin-top:-10px;border:10px solid transparent;}
+.tsteer::before{left:0;border-right-color:rgba(236,230,210,.6);}.tsteer::after{right:0;border-left-color:rgba(236,230,210,.6);}
+.tsteer i{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px;box-sizing:border-box;border-radius:50%;border:2px solid rgba(236,230,210,.55);background:rgba(236,230,210,.16);}
+.tsteer.on i{border-color:var(--amber);background:rgba(240,165,49,.45);}
+.tbar{position:absolute;left:calc(var(--gut) + env(safe-area-inset-left,0px));top:calc(var(--gut) + env(safe-area-inset-top,0px));display:flex;flex-wrap:wrap;gap:5px;}
+.tbar button{min-width:46px;height:40px;padding:0 7px;font-size:12px;white-space:nowrap;}
+.touch [aria-pressed="true"]{background:rgba(240,165,49,.5);border-color:var(--amber);}
 
+/* touch screens (.mob): the thumbs' controls fill the bottom corners, so the speed goes between them, the map stays top right
+   (a tap opens the places to go) and what only informs is left out. No blur behind the panels and no darkening layer over
+   the picture: the phone would pay for both in every frame */
+#app.mob{--gut:10px;}
+#app.mob::after,.mob #instr,.mob #tele,.mob #help,.mob .modes,.mob .pedals,.mob #bcv,.mob #brain .dns,.mob #brain .bin,.mob #status .brand,.mob #status dt,.mob #status dl div,.mob #lapHud .lbl,.mob .veh small,.mob .eyebrow,.mob #rpmTxt,.mob:has(#intro:not([hidden])) .hud{display:none!important;}
+.mob:has(#intro:not([hidden])) .touch{visibility:hidden;}
+.mob .panel,.mob .g-card,.mob .np-card{-webkit-backdrop-filter:none;backdrop-filter:none;}
+.mob #status{display:block;top:calc(var(--gut) + 46px + env(safe-area-inset-top,0px));width:auto;padding:2px 8px;border:0;background:rgba(15,16,11,.42);}
+.mob #status dl{display:flex;gap:10px;}
+.mob #status dl div:has(#zone,#surf,#gfx){display:block!important;font-size:11px;white-space:nowrap;}
+.mob #mapbox{padding:4px;pointer-events:auto;cursor:pointer;}
+.mob #map{width:96px;height:96px;}
+.mob #cluster{left:auto;right:calc(var(--gut) + 6px + 2*clamp(72px,10vw,94px) + 24px + env(safe-area-inset-right,0px));bottom:calc(var(--gut) + env(safe-area-inset-bottom,0px));top:auto;width:124px;box-sizing:border-box;padding:4px 6px 6px;}
+.mob .spd{top:20%;}
+.mob .spd #spd{font-size:32px;}
+.mob .gearline{bottom:-4px;}
+.mob .np-go{position:sticky;bottom:-16px;margin:0 -4px;padding:8px 4px 14px;background:#0c0d0b;}
+.mob .spd small{font-size:9px;}
+.mob #gear{font-size:16px;min-width:26px;}
+.mob #hint{top:auto;bottom:calc(136px + env(safe-area-inset-bottom,0px));max-width:min(440px,calc(100% - 32px));font-size:12px;padding:6px 10px;}
+.mob #toast{top:calc(var(--gut) + 74px + env(safe-area-inset-top,0px));max-width:min(460px,calc(100% - 32px));box-sizing:border-box;font-size:12.5px;white-space:normal;text-align:center;text-wrap:balance;}
+.mob #lapHud{left:auto;right:calc(var(--gut) + 114px + env(safe-area-inset-right,0px));transform:none;min-width:0;padding:4px 10px 5px;}
+.mob #lapHud b{font-size:18px;}
+.mob #brain{left:calc(var(--gut) + env(safe-area-inset-left,0px));right:auto;top:calc(var(--gut) + 72px + env(safe-area-inset-top,0px));bottom:auto;width:200px;padding:6px 10px;gap:4px;}
+.mob .intro-card{padding:calc(14px + env(safe-area-inset-top,0px)) 20px 0 calc(20px + env(safe-area-inset-left,0px));gap:10px;}
+.mob .intro-card h1{font-size:28px;}
+.mob .veh button{padding:11px 12px;}
+.mob .veh button b{font-size:14px;}
+.mob .go{padding:0;order:0;}
+.mob .go~*,.mob .lede,.mob .spec{order:1;}
+.mob .credit{padding-bottom:16px;}
+@media (orientation:portrait){
+  .mob #status{top:calc(var(--gut) + 91px + env(safe-area-inset-top,0px));}
+  .mob #mapbox,.mob #cluster{top:calc(var(--gut) + 118px + env(safe-area-inset-top,0px));bottom:auto;}
+  .mob #cluster{right:auto;left:var(--gut);}
+  .mob #lapHud{top:calc(var(--gut) + 118px + env(safe-area-inset-top,0px));right:auto;left:50%;transform:translateX(-50%);}
+  .mob #brain{top:calc(var(--gut) + 226px + env(safe-area-inset-top,0px));}
+  .mob #toast{top:calc(var(--gut) + 232px + env(safe-area-inset-top,0px));}
+  .mob #hint{bottom:calc(170px + env(safe-area-inset-bottom,0px));}
+}
 
 /* suspension set-up (garage) and telemetry (J) */
 .g-tune{display:grid;gap:9px;padding-top:12px;border-top:1px solid var(--faint);}
@@ -283,22 +329,20 @@ kbd{font-family:var(--f-disp);font-weight:600;font-size:11px;display:inline-bloc
     <dl class="tele-dl" id="teleDl"></dl>
   </div>
   <div id="touch" class="touch" hidden>
+    <div id="tSteer" class="tsteer" aria-label="조향: 엄지를 좌우로 밀기"><i></i></div>
     <div class="pad">
-      <button id="tLeft" aria-label="왼쪽 조향">◀</button>
-      <button id="tRight" aria-label="오른쪽 조향">▶</button>
-    </div>
-    <div class="pad">
-      <button id="tBrake" aria-label="브레이크, 정지 후 후진">제동</button>
-      <button id="tGas" class="gas" aria-label="가속">가속</button>
+      <button id="tBrake" type="button" aria-label="브레이크, 정지 후 후진">제동</button>
+      <button id="tGas" type="button" class="gas" aria-label="가속, 위쪽을 누를수록 세게">가속</button>
     </div>
     <div class="tbar">
-      <button id="tRange">구동</button>
-      <button id="tLock">LOCK</button>
-      <button id="tCam">카메라</button>
-      <button id="tView">3D 뷰</button>
-      <button id="tReset">복구</button>
-      <button id="tFly">초파리</button>
-      <button id="tNav">목적지</button>
+      <button id="tCam" type="button">카메라</button>
+      <button id="tReset" type="button">복구</button>
+      <button id="tRange" type="button" aria-label="구동 방식">4H</button>
+      <button id="tLock" type="button" aria-pressed="false">LOCK</button>
+      <button id="tPsi" type="button" aria-pressed="false">공기압</button>
+      <button id="tGrid" type="button">그리드</button>
+      <button id="tFly" type="button" aria-pressed="false">초파리</button>
+      <button id="tFull" type="button">전체화면</button>
     </div>
   </div>
 
@@ -376,6 +420,7 @@ kbd{font-family:var(--f-disp);font-weight:600;font-size:11px;display:inline-bloc
 <script>
 // single-file build: the game's data files are embedded at the end of this page (base64). Fetches of their paths (and
 // the textures' image loads, via __vtAssetURL) are answered from them, so the page runs straight from disk
+window.__vtPhone=(h=>h==='m'||(h!=='pc'&&!!window.matchMedia&&matchMedia('(pointer: coarse)').matches))((location.hash||'').split('~')[2]);   // (see PHONE below)
 (()=>{const cache=new Map(),urls=new Map(),MIME={png:'image/png',jpg:'image/jpeg',json:'application/json',js:'text/javascript',glb:'model/gltf-binary'};
   let keys=null;const keyOf=u=>{if(typeof u!=='string')return null;u=u.split('#')[0].split('?')[0];
     if(!keys)keys=[...document.querySelectorAll('script[data-vt-asset]')].map(e=>e.dataset.vtAsset);
@@ -416,6 +461,9 @@ let SEASON='base';try{const p=(location.hash||'').slice(1).split('~');SEASON=p[0
 if(window.__vtSeason)SEASON=window.__vtSeason;
 if(SEASON!=='winter'&&SEASON!=='desert')SEASON='base';
 const WINTER=SEASON==='winter',DESERT=SEASON==='desert';
+// a phone or tablet gets the same game drawn another way (see PHONE further down): told by its touch screen, or by a third
+// word on the link's #: 'm' the phone's way, 'pc' the full one
+const HASH3=(location.hash||'').split('~')[2]||'',PHONE=window.__vtPhone;
 // the harsh winter is a night: clear and still after the snowfall, a bright moon low in the south-west where the sun
 // stands by day (so the shadows baked into the ground still fall right), stars, and the truck's headlights
 const NIGHT=WINTER;
@@ -513,8 +561,10 @@ const SKYP=fetch('veg/sky'+(DESERT?'d':NIGHT?'n':'')+'.jpg').then(r=>{if(!r.ok)t
 const DRACO_PATH='https://www.gstatic.com/draco/versioned/decoders/1.5.7/';
 // (a Draco decoder from those files; where the page may not compile WebAssembly, the decoder's JS build)
 const newDraco=D=>{const dr=new D();dr.setDecoderPath(DRACO_PATH);try{new WebAssembly.Module(new Uint8Array([0,97,115,109,1,0,0,0]));}catch(_){dr.setDecoderConfig({type:'js'});}return dr;};
-const EARLYGL=(()=>{const f=GTP1?'p1.glb':HC?'revuelto.glb':!SC?'offroad.glb':null;if(!f)return null;
-  for(const u of HC?[f,'brake-ccb.glb']:[f])fetch(u).catch(e=>console.warn(u,e));
+// (a phone loads each model's light version: a fifth of the triangles, within 2 mm of the full one, and smaller textures)
+const GLB=f=>PHONE?f+'-m.glb':f+'.glb';
+const EARLYGL=(()=>{const f=GTP1?GLB('p1'):HC?GLB('revuelto'):!SC?GLB('offroad'):null;if(!f)return null;
+  for(const u of HC?[f,GLB('brake-ccb')]:[f])fetch(u).catch(e=>console.warn(u,e));
   return Promise.all([import('three/addons/loaders/GLTFLoader.js'),import('three/addons/loaders/DRACOLoader.js')]).then(([G,D])=>{
     const dr=newDraco(D.DRACOLoader);dr.preload();return{GLTFLoader:G.GLTFLoader,dr};}).catch(e=>{console.warn('model loaders',e);return null;});})();
 const EARLYJ=window.__vtNoJolt?null:import('https://cdn.jsdelivr.net/npm/jolt-physics@1.1.0/dist/jolt-physics.wasm-compat.js').catch(e=>{console.warn('jolt',e);return null;});
@@ -754,7 +804,7 @@ const CIRC=(()=>{
     const mGrav=mat({roughness:0.95},2);{const t=PHOTO.at('gravel',positionGeometry.xz.mul(0.5)).rgb.div(vec3(GMn[0],GMn[1],GMn[2]));mGrav.colorNode=vec3(0.22,0.19,0.15).mul(mix(vec3(1),t,PHOTO.on));}
     const mConc=mat({color:C('#a9a69c'),roughness:0.9}),mWRed=mat({color:C('#a8261d'),roughness:0.7});
     const LIFT=0.03;
-    const Acc=()=>({P:[],U:[],G:[],n:0});
+    const Acc=()=>({P:[],U:[],G:[],C:[],n:0});
     const runsOf=m=>{if(!m)return[null];let all=true;for(let i=0;i<M;i++)if(!m[i]){all=false;break;}if(all)return[null];
       let k0=0;while(m[k0])k0++;const out=[];let cur=null;for(let t=1;t<=M;t++){const i=(k0+t)%M;if(m[i])(cur||(cur=[])).push(i);else if(cur){if(cur.length>1)out.push(cur);cur=null;}}
       if(cur&&cur.length>1)out.push(cur);return out;};
@@ -763,7 +813,8 @@ const CIRC=(()=>{
       for(let q=0;q<idx.length;q++){const i=idx[q];if(q)s+=ds;let u=0;
         for(let p=0;p<np;p++){const lat=prof[p][0],v=prof[p][1];if(p)u+=Math.hypot(lat-prof[p-1][0],v-prof[p-1][1]);
           toW(X[i]+NX[i]*lat,Y[i]+NY[i]*lat,_w);acc.P.push(_w[0]-OX,Z[i]+clamp(lat,-11,11)*TB[i]+v+LIFT,_w[1]-OZ);acc.U.push(u,s);}
-        if(q)for(let p=0;p<np-1;p++){const a=base+(q-1)*np+p,b=a+np,g=mfn?mfn(idx[q-1]):0;(acc.G[g]||(acc.G[g]=[])).push(a,b,b+1,a,b+1,a+1);}}
+        if(q)for(let p=0;p<np-1;p++){const a=base+(q-1)*np+p,b=a+np,g=mfn?mfn(idx[q-1]):0;(acc.G[g]||(acc.G[g]=[])).push(a,b,b+1,a,b+1,a+1);}
+        if(PHONE&&q&&(q%4===0||q===idx.length-1)){const q0=q%4?q-q%4:q-4,g=mfn?mfn(idx[q0]):0,Lc=acc.C[g]||(acc.C[g]=[]);for(let p=0;p<np-1;p++){const a=base+q0*np+p,b=base+q*np+p;Lc.push(a,b,b+1,a,b+1,a+1);}}}
       acc.n+=idx.length*np;}};
     const ribbon=(acc,pts,half,yf)=>{const n=pts.length,base=acc.n;let s=0;
       for(let q=0;q<n;q++){const p=pts[q],pp=pts[Math.max(0,q-1)],pn=pts[Math.min(n-1,q+1)];let tx=pn[0]-pp[0],ty=pn[1]-pp[1];const l=Math.hypot(tx,ty)||1;tx/=l;ty/=l;
@@ -775,8 +826,8 @@ const CIRC=(()=>{
       (acc.G[g]||(acc.G[g]=[])).push(b,b+1,b+2,b,b+2,b+3);acc.n+=4;};
     const add=(acc,mats,cast)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(acc.P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(acc.U,2));
       const I=[];acc.G.forEach((Lg,k)=>{if(!Lg)return;g.addGroup(I.length,Lg.length,k);for(const v of Lg)I.push(v);});g.setIndex(I);g.computeVertexNormals();
-      const m=new THREE.Mesh(g,mats.length>1?mats:mats[0]);m.receiveShadow=true;m.castShadow=!!cast;m.frustumCulled=false;grp.add(m);return m;};
-    {const a=Acc();strip(a,[[-8,0],[-6,0],[-4,0],[-2,0],[0,0],[2,0],[4,0],[6,0],[8,0]]);add(a,[mAsph]);}
+      const m=new THREE.Mesh(g,mats.length>1?mats:mats[0]);m.receiveShadow=true;m.castShadow=!!cast;m.frustumCulled=false;m.userData.lod=acc.C;grp.add(m);return m;};
+    {const a=Acc();strip(a,PHONE?[[-8,0],[0,0],[8,0]]:[[-8,0],[-6,0],[-4,0],[-2,0],[0,0],[2,0],[4,0],[6,0],[8,0]]);add(a,[mAsph]);}
     {const a=Acc();strip(a,[[8,0],[11,0],[11,-0.6]]);strip(a,[[-11,-0.6],[-11,0],[-8,0]]);add(a,[mRun]);}
     {const a=Acc();strip(a,[[7.3,0.012],[7.6,0.012]]);strip(a,[[-7.6,0.012],[-7.3,0.012]]);add(a,[mPaint]);}
     {const a=Acc(),st=i=>Math.floor(i*ds/3)%2;strip(a,[[8,0.012],[9,0.05],[9.6,0.035],[9.6,-0.1]],KM,st);strip(a,[[-9.6,-0.1],[-9.6,0.035],[-9,0.05],[-8,0.012]],KM,st);add(a,[mKR,mKW]);}
@@ -1690,47 +1741,93 @@ const joltP=window.__vtNoJolt?Promise.resolve(null):(async()=>{
   catch(e){console.warn('Jolt',e);if(wasm)try{return await load('jolt-physics.js');}catch(e2){console.warn('Jolt asm.js',e2);}}
   return null;})();
 const GPU_OK=await(async()=>{try{return !!(navigator.gpu&&await navigator.gpu.requestAdapter());}catch(_){return false;}})();
-// (the WebGL2 path keeps the logarithmic depth of before: its multisampled float depth cannot be resolved)
-const renderer=new THREE.WebGPURenderer({antialias:false,powerPreference:'high-performance',forceWebGL:!GPU_OK,reversedDepthBuffer:GPU_OK,logarithmicDepthBuffer:!GPU_OK});
+// (the WebGL2 path keeps the logarithmic depth of before: its multisampled float depth cannot be resolved.) A phone draws
+// single-sampled, so there the float depth works on WebGL2 too - and must: a logarithmic one is written by the fragment
+// shader, which keeps the GPU from dropping hidden pixels before it shades them
+const renderer=new THREE.WebGPURenderer({antialias:false,powerPreference:'high-performance',forceWebGL:!GPU_OK,reversedDepthBuffer:GPU_OK||PHONE,logarithmicDepthBuffer:!GPU_OK&&!PHONE});
 await renderer.init();
+const uJit=TSL.uniform(0);   // (counts frames for the noise below, in a cycle of its own: tied to the 32 sub-pixel offsets it left the same dots every time)
 const RENDER_API=renderer.backend&&renderer.backend.isWebGPUBackend?'WebGPU':'WebGL2';
+// on WebGL2 three works out whether a texture is stored upside down again for every texture of every object, every frame: 39,000
+// times a frame in the forest, a sixth of the main thread's time. Once a frame for each is enough (TEXN, updated in frame()),
+// but for the few that a material's own slot points at another texture from one object to the next
+const TEXN=new Set();
+if(RENDER_API==='WebGL2'){const N=renderer._nodes,mk=N._createNodeBuilderState;N._createNodeBuilderState=function(b){const D=new Set(b.updateNodes.map(n=>n.node));
+  b.updateNodes=b.updateNodes.filter(n=>{if(n.constructor!==THREE.TextureNode||D.has(n)||D.has(n.getBase()))return true;n.update();TEXN.add(n);return false;});return mk.call(this,b);};}
 // ray-traced global illumination (ThreeRT converted, see PFX): on WebGPU (the WebGL2 fallback goes without)
-const RTGI=RENDER_API==='WebGPU';
+const RTGI=RENDER_API==='WebGPU'&&!PHONE;
+// A phone's driver takes its time over a shader, and the first frame needs about eighty. From that frame on (LINK.on) they are
+// handed over all at once, for it to work on several together, and what is not ready yet is left out of the picture instead of
+// being waited for; the start button waits for the first lot
+const LINK={can:PHONE&&RENDER_API==='WebGL2'&&!!renderer.backend.parallel,on:false,n:0,all:0};
+if(LINK.can){const B=renderer.backend,c=B.createRenderPipeline,f=B._completeCompile;B._completeCompile=function(o,l){if(this.get(l).programGPU)f.call(this,o,l);};   // (not one dropped before it was ready)
+  B.createRenderPipeline=function(o,p){if(!LINK.on||p)return c.call(this,o,p);const q=[];c.call(this,o,q);LINK.n++;LINK.all++;q[0].then(()=>{LINK.n--;});};}
 // instance matrices go through instanced vertex attributes, which follow every setMatrixAt(); the uniform-buffer path
 // r186 picks for small instance counts does not see later updates (tiles refilled as the camera moves, moving parts)
 (()=>{try{renderer.backend.capabilities.getUniformBufferLimit=()=>0;}catch(_){}})();
+// ---- PHONE: what a phone's GPU does differently. It has a tenth of a desktop card's power and gives half of that back once
+// it is warm, so: the scene is drawn at about two thirds of the screen's resolution each way, without multisampling, and the
+// temporal pass (VTTAAU, see PFX) puts it back together at the full one from the last frames, each drawn with the camera
+// moved by a part of a pixel; the land, far mountains, grass and stones take fewer triangles where they were smaller than its
+// pixels; the vehicles have light models; the scale follows the frame rate. Nothing is left out of the picture.
+if(PHONE)(()=>{const c=renderer.backend.capabilities;if(c&&c.getMaxAnisotropy){const f=c.getMaxAnisotropy.bind(c);c.getMaxAnisotropy=()=>Math.min(4,f());}
+  // cut-out edges and fades, which the multisampling blended (alpha to coverage): dropped pixel by pixel against a noise that
+  // changes with every frame, for the temporal pass to average
+  const P=THREE.NodeMaterial.prototype,sd=P.setupDiffuseColor,{float,vec2,fract,dot,screenCoordinate,diffuseColor}=TSL;
+  P.setupDiffuseColor=function(b){const r=sd.call(this,b);
+    if(this.alphaToCoverage){const n=fract(float(52.9829189).mul(fract(dot(screenCoordinate.xy.add(uJit.mul(5.588238)),vec2(0.06711056,0.00583715)))));
+      // (cov: the share of its pixels a fading thing keeps. The far half of a cross-fade keeps those the near one drops, so that
+      // nothing shows between; what is left of the noise then tests the texture's own alpha)
+      const o=this.opacityNode,c=o&&o.cov,t=(c?(o.far?n:n.sub(c.oneMinus())).div(c.max(1e-4)):n).toVar();
+      diffuseColor.a.lessThan(t).or(t.lessThan(0)).discard();diffuseColor.a.assign(1);}
+    return r;};})();
 // ---- Only the instance ranges in view are drawn. An instanced mesh here holds everything round the camera (a pool of
 // grass tiles, the trees out to 400 m) or over the whole map (the far trees' impostors), and three draws all of it in
 // one call: 12 million triangles a frame went through the vertex stage, half of them behind the camera or off to the
 // side. A mesh handed to rangeCull is drawn as a few runs of its instance buffer instead: the patches of ground - each a
 // range of instances with a bounding sphere - that touch the camera's view. three has no such draw, so the WebGPU draw
-// of that mesh (for the scene's camera only) is issued once per run, starting at the run's first instance. The shadow
-// pass (the sun's camera) and the WebGL2 path draw the whole buffer.
-const RC={cur:null,on:false,off:false,pl:new Float64Array(16),m:new THREE.Matrix4(),lists:[]};   // (off: a switch for comparing with the whole buffers drawn)
+// of that mesh (for the scene's camera only) is issued once per run, starting at the run's first instance (WebGL2 knows no
+// first instance: there the per-instance attributes are pointed at the run's place in their buffers before each one). The
+// shadow pass (the sun's camera) draws the whole buffer.
+const RC={cur:null,on:false,off:false,pl:new Float64Array(16),m:new THREE.Matrix4(),lists:[],vis:[]};   // (off: a switch for comparing with the whole buffers drawn)
 (()=>{const P=RENDER_API==='WebGPU'&&window.GPURenderPassEncoder&&GPURenderPassEncoder.prototype,B=renderer.backend;if(!P||!B||typeof B.draw!=='function')return;
   RC.on=true;const di=P.drawIndexed,dr=P.draw,bd=B.draw;
-  P.drawIndexed=function(n,ic,fi,bv,f0){const R=RC.cur;if(!R)return di.call(this,n,ic,fi,bv,f0);for(let i=0;i<R.n;i++)di.call(this,n,R.c[i],fi,bv,R.s[i]);};
+  P.drawIndexed=function(n,ic,fi,bv,f0){const R=RC.cur;if(!R)return di.call(this,n,ic,fi,bv,f0);if(R.ix){for(let i=0;i<R.n;i++)di.call(this,R.c[i],ic,R.s[i],bv,f0);return;}for(let i=0;i<R.n;i++)di.call(this,n,R.c[i],fi,bv,R.s[i]);};
   P.draw=function(n,ic,fv,f0){const R=RC.cur;if(!R)return dr.call(this,n,ic,fv,f0);for(let i=0;i<R.n;i++)dr.call(this,n,R.c[i],fv,R.s[i]);};
   // (the runs are in force for exactly one mesh's own draw: three renders the shadow pass from inside the first sunlit
   // object's render, after that object's onBeforeRender, so anything wider would hand a pool's runs to the shadow casters)
-  B.draw=function(ro,info){const H=ro.object.userData.rc;RC.cur=H&&H.ok&&!RC.off&&ro.camera===camera?H:null;try{return bd.call(this,ro,info);}finally{RC.cur=null;}};})();
+  B.draw=function(ro,info){const H=ro.object.userData.rc;RC.cur=H&&H.ok&&!RC.off&&(H.ix||ro.camera===camera)?H:null;try{return bd.call(this,ro,info);}finally{RC.cur=null;}};})();
+(()=>{const B=renderer.backend,R=RENDER_API==='WebGL2'&&B.bufferRenderer,gl=B.gl;if(!R||!gl||typeof R.renderInstances!=='function')return;
+  RC.on=true;const bd=B.draw,ri=R.renderInstances,re=R.render;let A=null;
+  const point=k=>{for(let i=0;i<A.length;i++){const a=A[i],D=a.isInterleavedBufferAttribute?a.data:a;if(!(D.isInstancedBufferAttribute||D.isInstancedInterleavedBuffer))continue;
+      const d=B.get(a),z=d.bytesPerElement,st=(D===a?a.itemSize:D.stride)*z,of=(D===a?0:a.offset*z)+k*st;gl.bindBuffer(gl.ARRAY_BUFFER,d.bufferGPU);
+      if(d.isInteger)gl.vertexAttribIPointer(i,a.itemSize,d.type,st,of);else gl.vertexAttribPointer(i,a.itemSize,d.type,a.normalized,st,of);}
+    gl.bindBuffer(gl.ARRAY_BUFFER,null);};
+  R.renderInstances=function(s,n,c){const H=RC.cur;if(!H)return ri.call(this,s,n,c);
+    let at=0;for(let i=0;i<H.n;i++){if(H.s[i]!==at)point(at=H.s[i]);ri.call(this,s,n,H.c[i]);}if(at)point(0);};   // (the vertex array is shared: its pointers go back)
+  // (H.ix: runs of the index of a mesh drawn once, see pieces)
+  R.render=function(s,n){const H=RC.cur;if(!H)return re.call(this,s,n);const z=this.type===gl.UNSIGNED_INT?4:2;for(let i=0;i<H.n;i++)re.call(this,H.s[i]*z,H.c[i]);};
+  B.draw=function(ro,info){const H=ro.object.userData.rc;RC.cur=H&&H.ok&&!RC.off&&(H.ix||ro.camera===camera)?H:null;if(RC.cur)A=ro.getAttributes();try{return bd.call(this,ro,info);}finally{RC.cur=null;}};})();
 // (a handle: n runs, s their first instances, c their counts; ok once a frame's runs are in)
-function rangeCull(meshes,cap){const H={n:0,s:new Uint32Array(cap),c:new Uint32Array(cap),ok:false,g:0,far:1e9};
+function rangeCull(meshes,cap){const H={n:0,s:new Uint32Array(cap),c:new Uint32Array(cap),ok:false,g:0,far:1e9,gap:0};
   if(RC.on)for(const m of meshes)m.userData.rc=H;
+  // (gap: how many instances out of view may ride along between two runs. On WebGL2 a run costs a dozen calls, more than
+  // some thousands of triangles do)
+  if(RENDER_API==='WebGL2')H.gap=Math.round(3000/Math.max(...meshes.map(m=>(m.geometry.index||m.geometry.attributes.position).count/3)));
   return H;}
 // the camera's four side planes for this frame (world space, unit normals pointing in)
 RC.frame=()=>{camera.updateMatrixWorld();const e=RC.m.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).elements,p=RC.pl;
   for(let k=0;k<4;k++){const sg=k&1?-1:1,ax=k>>1,x=e[3]+sg*e[ax],y=e[7]+sg*e[4+ax],z=e[11]+sg*e[8+ax],l=1/Math.hypot(x,y,z);p[k*4]=x*l;p[k*4+1]=y*l;p[k*4+2]=z*l;p[k*4+3]=(e[15]+sg*e[12+ax])*l;}};
 RC.see=(x,y,z,r)=>{const p=RC.pl;return p[0]*x+p[1]*y+p[2]*z+p[3]>=-r&&p[4]*x+p[5]*y+p[6]*z+p[7]>=-r&&p[8]*x+p[9]*y+p[10]*z+p[11]>=-r&&p[12]*x+p[13]*y+p[14]*z+p[15]>=-r;};
 // the runs of a handle whose patches (H.g of them, in buffer order: sphere SP[4g..], range RG[2g..]) are in view and,
-// for a list drawn only out to H.far, in range; patches that adjoin in the buffer merge into one run
+// for a list drawn only out to H.far, in range; patches that adjoin in the buffer, or lie within H.gap instances of each other, merge into one run
 function rcRuns(H,SP,RG){let n=0,end=-1;const S=H.s,C=H.c,f=H.far,cx=camera.position.x,cz=camera.position.z;
   for(let g=0;g<H.g;g++){const j=g*4,r=SP[j+3];if(!RC.see(SP[j],SP[j+1],SP[j+2],r))continue;
     if(f<1e9&&(SP[j]-cx)**2+(SP[j+2]-cz)**2>(f+r)**2)continue;
-    const a=RG[g*2],c=RG[g*2+1];if(n&&a===end)C[n-1]+=c;else{S[n]=a;C[n]=c;n++;}end=a+c;}
+    const a=RG[g*2],c=RG[g*2+1];if(n&&a-end<=H.gap)C[n-1]=a+c-S[n-1];else{S[n]=a;C[n]=c;n++;}end=a+c;}
   H.n=n;H.ok=true;}
 // with a reversed depth buffer "nearer" is a larger depth, so decals' polygon offsets change sign
-const POFF=renderer.reversedDepthBuffer?-1:1;
+const POFF=(renderer.reversedDepthBuffer?-1:1)*(PHONE?0.3:1);   // (a phone's pixels are three times as big: the same pull in metres)
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5,Math.max(0.75,Math.sqrt(4.5e6/Math.max(1,innerWidth*innerHeight)))));
 renderer.setSize(app.clientWidth,app.clientHeight);
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
@@ -1771,7 +1868,7 @@ const LPI=Math.PI,PL=137;   // legacy -> physical light units (studio points: le
 const SUN_I=(NIGHT?0.4:WINTER?2.2:DESERT?3.6:3.5)*LPI,HEMI_I=(NIGHT?0.3:WINTER?1.05:DESERT?0.7:0.66)*LPI;
 const hemi=new THREE.HemisphereLight(C(NIGHT?'#6b788c':WINTER?'#c9d6e6':DESERT?'#bccbe0':'#b3c9e6'),C(NIGHT?'#6a7380':WINTER?'#c8ccd2':DESERT?'#a07f58':'#5b4f3b'),HEMI_I);scene.add(hemi);
 const sun=new THREE.DirectionalLight(C(NIGHT?'#c3cbd8':WINTER?'#ffe6cc':DESERT?'#ffe4bf':'#ffebcf'),SUN_I);
-sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);
+sun.castShadow=true;sun.shadow.mapSize.set(PHONE?2048:4096,PHONE?2048:4096);
 const sc=sun.shadow.camera;sc.left=-50;sc.right=50;sc.top=50;sc.bottom=-50;sc.near=1;sc.far=280;
 sc.layers.enable(1);   // (layer 1: shadow-only copies of models, which the cameras don't see)
 sun.shadow.bias=-0.0002;sun.shadow.normalBias=0.03;
@@ -1781,7 +1878,7 @@ const W=o=>{o.userData.world=true;return o;};
 
 // ---- cumulus: a layer from 1.9 to 4 km over the valley, ray-marched into a panorama (azimuth across, the sine of the
 // elevation up, so the rows crowd toward the horizon where clouds are thin slivers). One band of rows per frame.
-const CLOUD=(()=>{const W=1024,H=320,NB=8,BASE=1800,TOP=5200,SIG=0.03,STEPS=52;
+const CLOUD=(()=>{const W=1024,H=320,NB=PHONE?16:8,BASE=1800,TOP=5200,SIG=0.03,STEPS=52;
   const {Fn,If,Loop,Break,Discard,float,vec2,vec3,vec4,uniform,screenUV,texture3D,mix,smoothstep,clamp,max,min,exp,pow,dot,cos,sin,sqrt,floor,fract}=TSL;
   const rt=new THREE.RenderTarget(W,H,{type:THREE.HalfFloatType,depthBuffer:false});
   const tx=rt.texture;tx.minFilter=THREE.LinearFilter;tx.magFilter=THREE.LinearFilter;tx.generateMipmaps=false;tx.wrapS=THREE.RepeatWrapping;tx.wrapT=THREE.ClampToEdgeWrapping;
@@ -1998,7 +2095,7 @@ const PHOTO={on:TSL.uniform(0),lay:{},at:(k,uv)=>TSL.texture(PHOTO.lay[k][0],uv)
   for(const nm of[false,true]){const K=PHOTO_K.filter(k=>k.endsWith('_n')===nm),D=new Uint8Array(S*S*4*K.length).fill(128),t=new THREE.DataArrayTexture(D,S,S,K.length);
     K.forEach((k,i)=>{PHOTO.lay[k]=[t,i];if(imgs){x.drawImage(imgs[PHOTO_K.indexOf(k)],0,0,S,S);D.set(x.getImageData(0,0,S,S).data,i*S*S*4);}});
     t.colorSpace=nm?THREE.NoColorSpace:THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=renderer.getMaxAnisotropy();
-    t.onUpdate=()=>{t.image.data=null;};t.needsUpdate=true;}   // (once it is on the graphics card the copy here goes)
+    t.onUpdate=()=>{t.image.data=null;t.onUpdate=null;};t.needsUpdate=true;}   // (once it is on the graphics card the copy here goes)
   PHOTO.on.value=imgs?1:0;}
 const VEG=await Promise.race([VEGP,new Promise(r=>setTimeout(()=>r(null),20000))]);
 const terrMat=(()=>{const {Fn,If,float,vec2,vec3,vec4,attribute,texture,positionLocal,positionView,positionWorld,normalLocal,cameraViewMatrix,cameraPosition,
@@ -2309,16 +2406,36 @@ const NEARSETS=[],uNearR=TSL.uniform(55),uViewPos=TSL.uniform(new V3()),FARCELLS
 // (three r186: its instancing node clones instanceMatrix for the previous matrices and refreshes the clone with
 // array.set after each draw - the two hooks below; should a later three do it otherwise they simply stop mattering)
 function staticInst(m){const a=m.instanceMatrix;a.clone=()=>a;a.array.set=function(src,off){if(src!==this)Float32Array.prototype.set.call(this,src,off);};return m;}
+// a fade: on a phone as the share of the pixels kept (setupDiffuseColor above). Taken through the alpha test, as here, both
+// halves of a cross-fade thin out to the middles of their leaves, and the 4 samples of a pixel hide it
+const fadeBy=(mat,k,far)=>{const o=mat.opacityNode||TSL.float(1);if(!PHONE){mat.opacityNode=o.mul(k);return;}
+  const n=mat.opacityNode=o.mul(1);n.cov=o.cov?o.cov.mul(k):k;n.far=o.far||far;};   // (on the node, so that a clone of the material has it too)
 function fadeTree(mat,imp){if(mat.userData.fadeT)return mat;mat.userData.fadeT=1;
   const {float,vec2,fract,dot,screenCoordinate,smoothstep,length,attribute,select}=TSL;
-  const ip=attribute('ipos','vec3'),f=smoothstep(uNearR.mul(0.86),uNearR,length(ip.xz.sub(uViewPos.xz)));
+  const ip=attribute('ipos','vec3'),f=smoothstep(uNearR.mul(PHONE?0.93:0.86),uNearR,length(ip.xz.sub(uViewPos.xz)));
   const dith=fract(float(52.9829189).mul(fract(dot(screenCoordinate.xy,vec2(0.06711056,0.00583715)))));
-  mat.alphaToCoverage=true;const op=mat.opacityNode||float(1);
-  if(imp){mat.opacityNode=op.mul(f);const pn=mat.positionNode||TSL.positionLocal;mat.positionNode=select(f.greaterThan(0.0001),pn,ip);}
+  mat.alphaToCoverage=true;
+  if(imp){fadeBy(mat,f,true);const pn=mat.positionNode||TSL.positionLocal;mat.positionNode=select(f.greaterThan(0.0001),pn,ip);}
   // (and a tree the camera is in, or right beside, dithered away: in a dense stand the chase camera often ends up in a
   // crown. Its shadow stays, as the shadow pass measures from the light)
-  else mat.opacityNode=op.mul(float(1).sub(f)).mul(smoothstep(2.2,4.8,length(ip.xz.sub(TSL.cameraPosition.xz))));
+  else fadeBy(mat,float(1).sub(f).mul(smoothstep(2.2,4.8,length(ip.xz.sub(TSL.cameraPosition.xz)))));
   return mat;}
+// a phone's shadow casters, lighter than what is seen, alike in the shadow map's 5 cm texels. A tree: a third of its leaf cards,
+// each as much bigger, and half of its thin limbs. A vehicle's part: its vertices merged within 2.5 cm (u: a metre in its units)
+const casterTree=g=>{const I=g.index&&g.index.array,A=g.attributes;if(!I)return g;const F=Int32Array.from({length:A.position.count},(_,i)=>i),f=i=>{while(F[i]!==i)i=F[i]=F[F[i]];return i;};
+  for(let i=0;i<I.length;i+=3){const a=f(I[i]);F[f(I[i+1])]=a;F[f(I[i+2])]=a;}
+  const by=new Map(),J=[],P=A.position.clone(),h=new THREE.BufferGeometry();for(let i=0;i<I.length;i+=3){const a=f(I[i]);let L=by.get(a);if(!L)by.set(a,L=[]);L.push(I[i],I[i+1],I[i+2]);}
+  let c=0,w=0;for(const L of by.values()){if(L.length===6){if(c++%3)continue;const V=[...new Set(L)];let x=0,y=0,z=0;for(const i of V){x+=P.getX(i)/V.length;y+=P.getY(i)/V.length;z+=P.getZ(i)/V.length;}
+      for(const i of V)P.setXYZ(i,x+(P.getX(i)-x)*1.7,y+(P.getY(i)-y)*1.7,z+(P.getZ(i)-z)*1.7);}
+    else if(L.length<=54&&w++%2)continue;for(const i of L)J.push(i);}
+  for(const k in A)h.setAttribute(k,A[k]);h.setAttribute('position',P);h.setIndex(J);return h;};
+const casterPart=(g,u)=>{const p=g.attributes.position,B=g.attributes.skinIndex,I=g.index?g.index.array:null,n=I?I.length:p.count,K=new Map(),R=new Int32Array(p.count),J=[],q=40/u,h=new THREE.BufferGeometry();
+  for(let i=0;i<p.count;i++){const k=Math.round(p.getX(i)*q)+','+Math.round(p.getY(i)*q)+','+Math.round(p.getZ(i)*q)+(B?','+B.getX(i):''),r=K.get(k);if(r===undefined)K.set(k,i);R[i]=r===undefined?i:r;}
+  for(let i=0;i<n;i+=3){const a=R[I?I[i]:i],b=R[I?I[i+1]:i+1],c=R[I?I[i+2]:i+2];if(a!==b&&b!==c&&a!==c)J.push(a,b,c);}
+  h.setAttribute('position',p);if(B){h.setAttribute('skinIndex',B);h.setAttribute('skinWeight',g.attributes.skinWeight);}h.setIndex(J);return h;};
+const lightCasters=PHONE?root=>{const m=new THREE.MeshBasicNodeMaterial({side:THREE.DoubleSide}),v=new V3(),L=[];root.updateMatrixWorld(true);
+  root.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&o.castShadow&&(o.geometry.index||o.geometry.attributes.position).count>9000)L.push(o);});
+  for(const o of L){const g=casterPart(o.geometry,1/o.getWorldScale(v).x),s=o.isSkinnedMesh?new THREE.SkinnedMesh(g,m):new THREE.Mesh(g,m);if(o.isSkinnedMesh)s.bind(o.skeleton,o.bindMatrix);s.castShadow=true;s.layers.set(1);o.add(s);o.castShadow=false;}}:()=>{};
 function nearSet(list,parts,opt={}){
   // (opt.R: a radius of its own instead of the trees' one; opt.cast false: no shadow copies)
   const n=list.length,cap=Math.max(1,Math.min(n,9000)),GS=16,cells=new Map(),M=new THREE.Matrix4(),c=new THREE.Color();
@@ -2338,7 +2455,7 @@ function nearSet(list,parts,opt={}){
     // its shadow: the same model, material and instance buffers, seen only by the sun's shadow camera (layer 1) and
     // drawn only as far as the trees that can reach the shadow map, which come first in the buffers. (The trees cast
     // none themselves: every one out to 400 m went through the shadow pass, for a shadow map 100 m across.)
-    const s=W(new THREE.InstancedMesh(g,mat,cap));s.name=m.name+' shadow';s.instanceMatrix=m.instanceMatrix;s.instanceColor=m.instanceColor;
+    const s=W(new THREE.InstancedMesh(PHONE&&opt.cast!==false&&!opt.R?casterTree(g):g,mat,cap));s.name=m.name+' shadow';s.instanceMatrix=m.instanceMatrix;s.instanceColor=m.instanceColor;
     if(opt.cast!==false){s.count=0;s.frustumCulled=false;s.castShadow=true;s.layers.set(1);scene.add(s);shadows.push(s);}return m;});
   const DEF=new Int32Array(n),SHI=new Int32Array(n),TMP=new Int32Array(n),DK=new Float64Array(n),KS=2**Math.ceil(Math.log2(n+1));
   const H=rangeCull(meshes,100),SP=new Float32Array(400),RG=new Uint32Array(200);
@@ -3159,7 +3276,7 @@ function makeTiler(o){
   // of view may ride along between two in view - a draw call costs about what a couple of thousand triangles do)
   if(!o.geo.boundingSphere)o.geo.computeBoundingSphere();
   const H=rangeCull([m],NP),vis=new Uint8Array(NP),GR=o.geo.boundingSphere.center.length()+o.geo.boundingSphere.radius;
-  const GAP=Math.max(1,Math.min(6,Math.round(2000/(PG*(o.geo.index?o.geo.index.count:o.geo.attributes.position.count)/3))));
+  const GAP=H.gap?Math.ceil(H.gap/PG):Math.max(1,Math.min(6,Math.round(2000/(PG*(o.geo.index?o.geo.index.count:o.geo.attributes.position.count)/3))));
   const used=new Uint8Array(NP),own=new Array(NP).fill(null),dirtyA=new Set(),dirtyM=new Set();let top=0,low=0,nUsed=0;
   const alloc=()=>{while(low<NP&&used[low])low++;if(low>=NP)return -1;const p=low++;used[p]=1;nUsed++;if(p>=top)top=p+1;return p;};
   // a freed page under the top is cleared (the draw still covers it); the top one needs nothing, the draw stops short of it
@@ -3269,13 +3386,13 @@ const meadowMat=amp=>{const m=windy(new LeafMaterial({color:0xffffff,alphaTest:0
   const sv=mix(float(1),ic.z.div(ic.x),smoothstep(30,44,length(ip.xz.sub(shadowCenter.xz)))).toVarying();m.receivedShadowNode=Fn(([sh])=>sh.mul(sv));return m;};
 const meadowTint=(col,d,k,sun)=>col.setRGB(k,k*(1-0.5*d),k*Math.max(0.02,sun));
 const grassBand=(mat,a,b,inv)=>{const {attribute,length,smoothstep,float,cameraPosition}=TSL,d=length(attribute('ipos','vec3').xz.sub(cameraPosition.xz)),f=smoothstep(a,b,d);
-  mat.opacityNode=(mat.opacityNode||float(1)).mul(inv?float(1).sub(f):f);return mat;};
+  fadeBy(mat,inv?float(1).sub(f):f,!inv);return mat;};
 const grassPlace=(k,s,hs)=>(x,z,a,b,c,M,col)=>{const g=gInfo(x,z);if(c>grassD(g,x,z)*k)return false;const gh=grassH(g,x,z),gw=grassW(g);
     const sc=(0.75+b*0.7)*s,kk=(a*7.3)%1;_gQ.setFromAxisAngle(_gY,a*TAU);M.compose(_gP.set(x,terrainH(x,z)-0.03*s,z),_gQ,_gS.set(sc*gw,sc*hs*(0.85+kk*0.7)*gh,sc*gw));if(VEG)meadowTint(col,clamp(g.wd*0.7+kk*0.25,0,1),0.84+0.32*((a*3.1)%1),g.sun);else col.copy(gA).lerp(gB,clamp(g.wd*0.6+kk*0.3,0,1)).multiplyScalar(0.72+0.28*g.sun);return true;};
-const PM=VEG&&VEG.grass,grassT=makeTiler({size:14,radius:10,per:PM?760:1150,seed:1,ro:-3,rc:GX1+1,geo:PM?meadowGeo(3,1.3,0.75,0.1,0.05):tuftGeo(4,1.25,0.62),
+const PM=VEG&&VEG.grass,grassT=makeTiler({size:14,radius:PHONE?8:10,per:PM?760:1150,seed:1,ro:-3,rc:GX1+1,geo:PM?meadowGeo(3,1.3,0.75,0.1,0.05):tuftGeo(4,1.25,0.62),
   mat:tileCull(grassBand(fadeNear(PM?meadowMat(0.1):windy(new THREE.MeshStandardNodeMaterial({color:0xffffff,map:meadowTex,alphaTest:0.4,alphaToCoverage:true,roughness:1,envMapIntensity:0.55}),0.13,true)),GX0,GX1,true),ip=>aheadOf(ip,3).and(ip.xz.sub(TSL.cameraPosition.xz).length().greaterThan(uGB.x.mul(0.45))).and(within(ip,GX1+1))),
   place:grassPlace(1,1,1)});
-const grassF=makeTiler({size:28,radius:13,per:PM?760:900,seed:5,ro:0.5,rc:GF1+1,geo:PM?meadowGeo(3,1.3,0.75,0.05,0.05):tuftGeo(3,1.25,0.62),
+const grassF=makeTiler({size:28,radius:PHONE?8:13,per:PM?760:900,seed:5,ro:0.5,rc:GF1+1,geo:PM?meadowGeo(PHONE?2:3,PHONE?1.75:1.3,0.75,0.05,0.05):tuftGeo(3,1.25,0.62),
   mat:tileCull(grassBand(grassBand(PM?meadowMat(0.08):windy(new THREE.MeshStandardNodeMaterial({color:0xffffff,map:meadowTex,alphaTest:0.4,alphaToCoverage:true,roughness:1,envMapIntensity:0.55}),0.13,true),GX0,GX1,false),GF0,GF1,true),
     ip=>aheadOf(ip,3).and(ip.xz.sub(TSL.cameraPosition.xz).length().greaterThan(GX0-1)).and(within(ip,GF1+1))),
   place:grassPlace(0.6,1.9,0.7)});   // (wider, not much taller: a far tuft covers more ground, it is no bush)
@@ -3286,7 +3403,7 @@ const pebT=(()=>{
     let yy=y*0.6;if(yy<-0.1)yy=-0.1+(yy+0.1)*0.3;p.setXYZ(i,x,yy,z);const ao=0.6+0.4*smooth(-0.1,0.4,yy);cl.push(ao,ao,ao);}
   g.setAttribute('color',new THREE.Float32BufferAttribute(cl,3));g.computeVertexNormals();
   const PR=DESERT?[0.3,0.5,0.02,0.9,0.04,0.45,0.45,0]:[0.14,0.55,0.08,0.9,0.18,0.45,0.55,0],base=C(DESERT?'#6f5b49':'#817c73'),warm=C(DESERT?'#8a6f55':'#86725f'),red=C(DESERT?'#8e5a40':'#8e6a55');
-  return makeTiler({size:10,radius:7,per:150,seed:7,geo:g,mat:tileCull((()=>{const m=new THREE.MeshStandardNodeMaterial({vertexColors:true,roughness:0.92}),{positionWorld:q,texture,vec2,vec4,vec3}=TSL,t=s=>texture(detailTex,vec2(q.x.add(q.y.mul(0.7)),q.z.sub(q.y.mul(0.6))).mul(s)).x.sub(0.775);   // (grain and stains in the stone)
+  return makeTiler({size:10,radius:PHONE?4:7,per:150,seed:7,geo:g,mat:tileCull((()=>{const m=new THREE.MeshStandardNodeMaterial({vertexColors:true,roughness:0.92}),{positionWorld:q,texture,vec2,vec4,vec3}=TSL,t=s=>texture(detailTex,vec2(q.x.add(q.y.mul(0.7)),q.z.sub(q.y.mul(0.6))).mul(s)).x.sub(0.775);   // (grain and stains in the stone)
     m.colorNode=vec4(vec3(t(1.7).mul(2.4).add(t(0.31).mul(1.6)).add(1)),1);return m;})(),ip=>aheadOf(ip,1.5)),
     place(x,z,a,b,c,M,col){const g=gInfo(x,z);if(c>PR[g.sf]*(1-g.wm)*(1-g.tw*0.7))return false;
       const s=0.022+Math.pow(b,4)*0.17;_gE.set(a*0.6,a*TAU*3,b*0.5);_gQ.setFromEuler(_gE);M.compose(_gP.set(x,terrainH(x,z)-s*0.12,z),_gQ,_gS.set(s*(0.8+a*0.5),s,s*(0.8+c*0.5)));
@@ -3325,7 +3442,7 @@ const bladeT=(()=>{
    mat.alphaToCoverage=true;mat.opacityNode=k.mul(smoothstep(0.7,1.9,length(ipb.sub(cameraPosition))));   // (none right at the lens)
    if(!PM)mat.normalNode=normalize(mix(normalize(normalViewGeometry),cameraViewMatrix.mul(vec4(0,1,0,0)).xyz,0.6));}
   tileCull(mat,ip=>aheadOf(ip,1).and(within(ip,uGB.y.add(0.6))));
-  return makeTiler({size:6,radius:7,per:PM?250:680,seed:3,ro:-4,rc:()=>uGB.value.y+0.6,geo:g,mat,
+  return makeTiler({size:6,radius:PHONE?4:7,per:PM?250:680,seed:3,ro:-4,rc:()=>uGB.value.y+0.6,geo:g,mat,
     place(x,z,a,b,c,M,col){const gi=gInfo(x,z);if(c>grassD(gi,x,z))return false;const gh=grassH(gi,x,z),gw=grassW(gi);
       const sc=0.7+b*0.65;_gQ.setFromAxisAngle(_gY,a*TAU);M.compose(_gP.set(x,terrainH(x,z)-0.015,z),_gQ,_gS.set(sc*gw,sc*(0.8+((a*7.3)%1)*0.5)*gh,sc*gw));
       const d=clamp(gi.wd*0.8+((a*3.7)%1)*0.25,0,1),k=0.74+0.26*gi.sun;if(PM)meadowTint(col,d,0.84+0.32*((a*9.1)%1),gi.sun);else col.setRGB((1+0.55*d)*k,(1+0.22*d)*k,(1-0.35*d)*k);return true;}});
@@ -4937,9 +5054,9 @@ function hcBrakeGLB(w,wm,root){hcbMats();
 // hub-centred wheel for all four, its own brakes left out for these), scaled so its wheel arches sit on the hypercar's
 // wheels (its 3.12 m wheelbase in the file to 2.72 m), its hubs on the chassis' at rest, its wheels 2.4 cm out to its track.
 // (should a model not load, the procedural body stays)
-const MODEL=GTP1?{file:'p1.glb',s:0.871,p:[-0.0096,-0.4576,0.1832],W:['P1W_F','P1W_R'],drop:[[],[]],dx:[0.024,0.024],dy:[0,0],brakes:true}
-  :HC?{file:'revuelto.glb',s:1.0594,p:[0,-0.457,0.2517],W:['HCW_F','HCW_R'],drop:[['HCW_F_006','HCW_F_007'],['HCW_R_002','HCW_R_003']],dx:[0.004,-0.017],dy:[-0.002,0.0256],brakes:true}
-  :!SC?{file:'offroad.glb',s:1,p:[0,-1.0856,-0.23],W:['OW_F','OW_R'],drop:[[],[]],dx:[0,0],dy:[0,0],brakes:false,mirror:true,
+const MODEL=GTP1?{file:GLB('p1'),s:0.871,p:[-0.0096,-0.4576,0.1832],W:['P1W_F','P1W_R'],drop:[[],[]],dx:[0.024,0.024],dy:[0,0],brakes:true}
+  :HC?{file:GLB('revuelto'),s:1.0594,p:[0,-0.457,0.2517],W:['HCW_F','HCW_R'],drop:[['HCW_F_006','HCW_F_007'],['HCW_R_002','HCW_R_003']],dx:[0.004,-0.017],dy:[-0.002,0.0256],brakes:true}
+  :!SC?{file:GLB('offroad'),s:1,p:[0,-1.0856,-0.23],W:['OW_F','OW_R'],drop:[[],[]],dx:[0,0],dy:[0,0],brakes:false,mirror:true,
     hub:[[0.7392,0.4556,1.969],[0.7392,0.4556,-1.5089]],
     steer:{node:'OR_STEER',ax:[0,0.491,-0.871]}}:null;
 // a wheel's mirror image across its hub plane (as Blender's Mirror modifier makes the right-hand wheels from the left)
@@ -5040,10 +5157,10 @@ if(MODEL){
     for(const o of[...carGroup.children])if(o.isMesh)carGroup.remove(o);
     const b=gl.scene;b.scale.setScalar(MODEL.s);b.position.set(...MODEL.p);
     b.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;
-      if(MODEL.file==='offroad.glb')o.material=Array.isArray(o.material)?o.material.map(orSwap):orSwap(o.material);
+      if(!SC)o.material=Array.isArray(o.material)?o.material.map(orSwap):orSwap(o.material);
       for(const m of Array.isArray(o.material)?o.material:[o.material]){if(!m)continue;if(m.isMeshStandardMaterial)env(m,1);if(HC&&/Piant|Paint/i.test(m.name))HCP.push(m);}});
     const WN=MODEL.W.map(n=>b.getObjectByName(n));
-    let BRK=null;if(MODEL.brakes)try{BRK=(await ld.loadAsync('brake-ccb.glb')).scene;}catch(e){console.warn('brake model',e);}
+    let BRK=null;if(MODEL.brakes)try{BRK=(await ld.loadAsync(GLB('brake-ccb'))).scene;}catch(e){console.warn('brake model',e);}
     if(WN[0]&&WN[1]){WN.forEach((n,k)=>{n.parent.remove(n);for(const nm of MODEL.drop[k]){const d=n.getObjectByName(nm);if(d)d.parent.remove(d);}});
       for(const w of wheels){const wm=wheelMeshes[w.i],a=w.front?0:1;wm.g.traverse(o=>{if(o.isMesh)o.visible=false;});
         const mir=MODEL.mirror&&w.side<0,h=new THREE.Group();h.rotation.y=w.side<0&&!mir?Math.PI:0;const n=WN[a].clone();n.scale.setScalar(MODEL.s);n.position.set(mir?-MODEL.dx[a]:MODEL.dx[a],0,0);
@@ -5525,6 +5642,7 @@ function setPaint(i){paintIdx=i;M_.paint.color.copy(C(PAINTS[i][1]));for(const m
 // small parts (bolts, clips, hoses, brake lines) stay out of the shadow pass: a draw each for a shadow nobody sees
 (()=>{{carGroup.updateMatrixWorld(true);const sv=new V3();carGroup.traverse(o=>{if(!o.isMesh||!o.castShadow)return;const g=o.geometry;if(!g.boundingSphere)g.computeBoundingSphere();
   o.getWorldScale(sv);if(g.boundingSphere.radius*Math.max(sv.x,sv.y,sv.z)<0.16)o.castShadow=false;});}})();
+lightCasters(carGroup);for(const w of wheels)lightCasters(wheelMeshes[w.i].g);
 /* ================= STUDIO (car 3D view) ================= */
 const GY=700,FY=GY+0.1;
 const studio=new THREE.Group();studio.visible=false;scene.add(studio);
@@ -6558,9 +6676,12 @@ function poseGarage(dt){
 
 /* ================= INPUT ================= */
 const keys=Object.create(null);
-const touch={left:false,right:false,gas:false,brake:false};
+const TOUCH=!!(window.matchMedia&&matchMedia('(pointer: coarse)').matches);
+const touch={on:false,steer:0,gas:0,brake:0};   // steer -1 (left) .. 1, the pedals 0 .. 1
+// what the messages call a key, by the name of its button on a touch screen
+const words=TOUCH?t=>[['R 키로','복구 버튼으로'],['2 또는 3 키로','구동(4H) 버튼으로'],['L 키로','LOCK 버튼으로'],['3 키(4L)로','4L로'],['Shift로 스로틀을','가속 페달 아래쪽을 눌러 스로틀을'],['P 키로','공기압 버튼으로'],['S 키를','제동을'],[' · C: 조수석에서 보기',''],['휠 확대 · V로 닫기','두 손가락 확대'],['F로 다시 맡기기','초파리 버튼으로 다시 맡기기'],[' · F','']].reduce((s,[a,b])=>s.replace(a,b),t):t=>t;
 const gp={active:false,lx:0,rt:0,lt:0,prev:[]};
-const KEYLIST=(SC?k=>k.filter(([a])=>!/^(1 2 3|L|X|P)$/.test(a)):k=>k)([
+const KEYLIST=TOUCH?[['조향','왼쪽 패드에서 엄지를 좌우로 · 가운데가 직진'],['가속 제동','위쪽을 누를수록 세게 · 멈춘 뒤 제동을 계속 누르면 후진'],...(SC?[['그리드','하이퍼카 서킷 그리드로 이동 (랩 타임 기록)']]:[['4H','구동 방식 2H · 4H · 4L (4L은 10 km/h 이하)'],['LOCK 공기압','디퍼렌셜 잠금 · 타이어 공기압 낮추기']]),['지도','누르면 초파리 목적지 고르기'],['화면','한 손가락으로 둘러보기 · 두 손가락으로 확대']]:(SC?k=>k.filter(([a])=>!/^(1 2 3|L|X|P)$/.test(a)):k=>k)([
   ['W ↑','가속 · 후진 중에는 제동'],['S ↓','제동 · 정지 후 길게 누르면 후진'],['A D','조향'],['Shift','부드러운 스로틀 (40%)'],
   ['Space','사이드 브레이크'],['1 2 3','2H · 4H · 4L 저속 (4L은 10 km/h 이하)'],['L','디퍼렌셜 잠금'],['X','경사로 저속 제어(HDC) 켜기/끄기'],['T','트랙션·주행 안정 제어 켜기/끄기'],['P','타이어 공기압 35 ↔ 18 psi'],
   ['F','초파리 뇌 자율 주행 켜기/끄기'],['N','지도 · 초파리 목적지 고르기'],['B','하이퍼카 서킷 그리드로 이동 (랩 타임 기록)'],['C','카메라: 추적 · 운전석(초파리 운전 중엔 조수석) · 휠 · 자유'],['V','주행 중 3D 뷰 (드래그 회전)'],['G','차고 · 3D 쇼룸'],['K','차체 색상 바꾸기'],['R','차량 복구'],['M','소리 끄기'],['J','텔레메트리: 서스펜션 → 타이어'],['H','조작법 보기']]);
@@ -6581,7 +6702,8 @@ const cam={mode:0,pos:new V3(),look:new V3(),flat:new V3(0,0,1),yaw:2.4,pitch:0.
 function toggleOrbit(){if(cam.mode===3){cam.mode=cam.prev===3?0:cam.prev;}else{cam.prev=cam.mode;cam.mode=3;cam.dragT=0;}cam.init=false;toast(CAMS[cam.mode]);}
 function cycleCam(){cam.mode=(cam.mode+1)%CAMS.length;cam.init=false;toast(cam.mode===1&&FD.G.visible?'조수석 시점 · 운전하는 초파리':CAMS[cam.mode]);}
 function toggleHelp(){$('help').hidden=!$('help').hidden;if(!$('help').hidden&&tele.on)toggleTele();}
-function start(){if(garage.on)exitGarage();if(drive.started)return;drive.started=true;if(WINTER)setTimeout(()=>toast('혹한기 겨울밤 · 영하 24°C · 전조등 켬 · 눈길과 빙판, 접지력이 절반 · 강과 호수는 얼어 있어 위로 달릴 수 있습니다'),2800);if(DESERT)setTimeout(()=>toast('사막 · 41°C · 모래에서는 바퀴가 빠지니 탄력을 유지하세요, 자갈 평원은 단단합니다 · 강과 호수는 말라붙어 바닥으로 달릴 수 있습니다'),2800);drive.we=IDLE*TAU/60;snd.crankT=0.75;$('intro').hidden=true;initAudio();renderer.domElement.focus();toast(`시동 ON · ${GTP1?'V8 트윈터보 하이브리드':HC?'V12 하이브리드':'V8'} ${Math.round(SYS_KW)} kW${HC&&CIRC.on?' · 하이퍼카 서킷 그리드':''}`);setTimeout(()=>{try{flyLoad();}catch(_){}},2500);}
+function start(){if(garage.on)exitGarage();if(drive.started)return;drive.started=true;if(WINTER)setTimeout(()=>toast('혹한기 겨울밤 · 영하 24°C · 전조등 켬 · 눈길과 빙판, 접지력이 절반 · 강과 호수는 얼어 있어 위로 달릴 수 있습니다'),2800);if(DESERT)setTimeout(()=>toast('사막 · 41°C · 모래에서는 바퀴가 빠지니 탄력을 유지하세요, 자갈 평원은 단단합니다 · 강과 호수는 말라붙어 바닥으로 달릴 수 있습니다'),2800);drive.we=IDLE*TAU/60;snd.crankT=0.75;$('intro').hidden=true;initAudio();renderer.domElement.focus();toast(`시동 ON · ${GTP1?'V8 트윈터보 하이브리드':HC?'V12 하이브리드':'V8'} ${Math.round(SYS_KW)} kW${HC&&CIRC.on?' · 하이퍼카 서킷 그리드':''}`);if(TOUCH){if(!document.fullscreenElement)goFull();stayAwake();}
+  if(!PHONE)setTimeout(()=>{try{flyLoad();}catch(_){}},2500);}   // (a phone loads the brain when it is asked for)
 function toggleGarage(){if(garage.on){if(garage.fromIntro&&!drive.started)start();else exitGarage();}else enterGarage();}
 addEventListener('keydown',e=>{
   if(e.target&&e.target.tagName==='INPUT')return;
@@ -6605,40 +6727,60 @@ addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
 $('start').addEventListener('click',start);
 // the vehicle: chosen here, kept for the tab (or in the address's #), the page reloads to build it
 document.querySelectorAll('#vehPick button').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.veh===VEH));b.addEventListener('click',()=>{const v=b.dataset.veh;if(v===VEH)return;
-  const hs=v+(SEASON==='base'?'':'~'+SEASON);try{sessionStorage.setItem('vtVeh',v);}catch(_){}try{history.replaceState(null,'','#'+hs);}catch(_){try{location.hash=hs;}catch(__){}}
+  const hs=v+(SEASON==='base'&&!HASH3?'':'~'+SEASON)+(HASH3?'~'+HASH3:'');try{sessionStorage.setItem('vtVeh',v);}catch(_){}try{history.replaceState(null,'','#'+hs);}catch(_){try{location.hash=hs;}catch(__){}}
   document.querySelectorAll('#vehPick button,#seasonPick button').forEach(x=>{x.disabled=true;});$('start').textContent='차량 바꾸는 중…';location.reload();});});
 document.querySelectorAll('#seasonPick button').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.season===SEASON));b.addEventListener('click',()=>{const v=b.dataset.season;if(v===SEASON)return;
-  const hs=VEH+(v==='base'?'':'~'+v);try{sessionStorage.setItem('vtSeason',v);}catch(_){}try{history.replaceState(null,'','#'+hs);}catch(_){try{location.hash=hs;}catch(__){}}
+  const hs=VEH+(v==='base'&&!HASH3?'':'~'+v)+(HASH3?'~'+HASH3:'');try{sessionStorage.setItem('vtSeason',v);}catch(_){}try{history.replaceState(null,'','#'+hs);}catch(_){try{location.hash=hs;}catch(__){}}
   document.querySelectorAll('#vehPick button,#seasonPick button').forEach(x=>{x.disabled=true;});$('start').textContent='계절 바꾸는 중…';location.reload();});});
 (()=>{if(SC){document.querySelectorAll('#intro .lede').forEach(p=>{p.innerHTML=p.innerHTML.replace(/4링크 솔리드 액슬[^<]*?봅니다\./,'레부엘토는 바퀴마다 독립된 더블 위시본(바퀴별 비스프링 질량, 스트로크에 따라 변하는 캠버·토·롤 센터, 앤티 다이브·앤티 스쿼트, 앞뒤 스태빌라이저), 앞뒤 따로 맞춘 로우 프로파일 TMeasy 타이어, 차축별 다운포스와 액티브 윙·에어 브레이크, 7단 듀얼 클러치와 런치 컨트롤, 전자식 센터 커플링과 후륜 LSD, 온도에 따라 성능이 변하는 카본 세라믹 브레이크가 매 1/360초마다 계산됩니다. 차체의 강체 운동과 충돌은 Jolt Physics 솔버가 풉니다. 차고(G)에서 차체를 투시하면 V12 엔진과 위시본이 보이고, J 키로 서스펜션·타이어 텔레메트리를 봅니다. 낮은 차라 흙길과 바위는 피하세요 — 포장도로 위에서 출발합니다.');});
 }})();
 (()=>{if(HC){document.title='계곡 트레일 · 하이퍼카 서킷';{const b=document.querySelector('#status .brand');if(b)b.innerHTML='계곡 트레일 <b>HYPER</b>';}const e=document.querySelector('#intro .eyebrow');if(e)e.textContent='하이퍼카 전용 서킷 주행';
-  const h=document.querySelector('#intro h1 span');if(h)h.textContent='HYPER';const g=document.querySelector('#garage h2');if(g)g.innerHTML='Revuelto <span>V12 HPEV</span>';
+  const h=document.querySelector('#intro h1 span');if(h)h.textContent='HYPER';const g=document.querySelector('#garage h2');if(g)g.innerHTML=GTP1?'P1 GT <span>V8 하이브리드</span>':'Revuelto <span>V12 HPEV</span>';
   const p=document.querySelector('#intro .lede');if(p){p.innerHTML=p.innerHTML.replace('포장도로 위에서 출발합니다.','하이퍼카 서킷의 그리드에서 출발합니다.');
     const q=document.createElement('p');q.className='lede';q.innerHTML='<b>하이퍼카 서킷</b> — 지도 동쪽 계곡 바닥(실측 알프스 지형 위)에 새로 깐 7.6 km 서킷입니다. 1.5 km 메인 스트레이트, 14° 뱅크의 T1 볼, 이스트 에스, 노스 헤어핀과 웨스트 스트레이트가 이어지고, 빨강·흰색 연석과 그래블 트랩, 콘크리트 방호벽, 피트 레인과 개러지, 그랜드스탠드, 스타트 갠트리가 있습니다. 출발선을 지나면 랩 타임이 기록되고, 어느 차로든 <b>B</b> 키로 그리드에 설 수 있습니다. 차체는 람보르기니 레부엘토 모델(V12 + 전기 모터 3기, 1,006 PS)입니다.';
     p.parentNode.insertBefore(q,p);}}})();
 $('introView').addEventListener('click',enterGarage);
 $('gDrive').addEventListener('click',()=>{if(!drive.started)start();else exitGarage();});
-let drag=null;
-renderer.domElement.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};try{renderer.domElement.setPointerCapture(e.pointerId);}catch(_){}});
-renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
+// (a second finger zooms)
+let drag=null,pinch=null;
+const zoomBy=k=>{if(garage.on)garage.dist=clamp(garage.dist*k,3.2,14);else if(cam.mode===3)cam.dist=clamp(cam.dist*k,3.5,40);else if(cam.mode===0)cam.cd=clamp(cam.cd*k,4,16);};
+renderer.domElement.addEventListener('pointerdown',e=>{const f={id:e.pointerId,x:e.clientX,y:e.clientY};if(drag&&e.pointerType==='touch')pinch=f;else drag=f;try{renderer.domElement.setPointerCapture(e.pointerId);}catch(_){}});
+renderer.domElement.addEventListener('pointermove',e=>{const f=pinch&&e.pointerId===pinch.id?pinch:drag&&e.pointerId===drag.id?drag:null;if(!f)return;const dx=e.clientX-f.x,dy=e.clientY-f.y,gap=()=>Math.max(20,Math.hypot(drag.x-pinch.x,drag.y-pinch.y)),g0=pinch?gap():0;f.x=e.clientX;f.y=e.clientY;
+  if(pinch){zoomBy(g0/gap());return;}
   if(garage.on){garage.yaw-=dx*0.006;garage.pitch=clamp(garage.pitch+dy*0.005,-0.05,1.3);garage.top=false;$('gTop').setAttribute('aria-pressed','false');}
   else if(cam.mode===3){cam.yaw-=dx*0.006;cam.pitch=clamp(cam.pitch+dy*0.005,-0.1,1.4);cam.dragT=0;}
   else if(cam.mode===0){cam.cy-=dx*0.006;cam.cp=clamp(cam.cp+dy*0.004,-0.25,0.9);cam.dragT=0;}});
-renderer.domElement.addEventListener('pointerup',()=>{drag=null;});
+for(const t of['pointerup','pointercancel'])renderer.domElement.addEventListener(t,e=>{if(pinch&&e.pointerId===pinch.id)pinch=null;else if(drag&&e.pointerId===drag.id){drag=pinch;pinch=null;}});
 renderer.domElement.addEventListener('wheel',e=>{
   if(garage.on){garage.dist=clamp(garage.dist*(1+Math.sign(e.deltaY)*0.08),3.2,14);e.preventDefault();}
   else if(cam.mode===3){cam.dist=clamp(cam.dist*(1+Math.sign(e.deltaY)*0.1),3.5,40);e.preventDefault();}
   else if(cam.mode===0){cam.cd=clamp(cam.cd*(1+Math.sign(e.deltaY)*0.08),4,16);e.preventDefault();}},{passive:false});
-(()=>{if(window.matchMedia&&matchMedia('(pointer: coarse)').matches){
-  $('touch').hidden=false;
-  const hold=(id,k)=>{const b=$(id);const on=e=>{e.preventDefault();touch[k]=true;b.classList.add('on');};const off=()=>{touch[k]=false;b.classList.remove('on');};
-    b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off);};
-  hold('tLeft','left');hold('tRight','right');hold('tGas','gas');hold('tBrake','brake');
-  $('tRange').addEventListener('click',()=>setMode((drive.mode+1)%3));
-  $('tFly').addEventListener('click',flyToggle);$('tNav').addEventListener('click',npToggle);
-  $('tLock').addEventListener('click',toggleLock);$('tCam').addEventListener('click',cycleCam);$('tReset').addEventListener('click',recover);$('tView').addEventListener('click',toggleOrbit);
-}})();
+// Touch: the thumb slides on the steering pad as on a wheel's rim, straight ahead in its middle, gently around there and full
+// lock near its ends; a pedal presses harder the higher it is touched. Both keep hold of the thumb past their edges
+function thumbSteer(x){const p=clamp((x-0.5)/0.36,-1,1);return Math.sign(p)*Math.abs(p)**1.5;}
+function thumbPedal(y,min){return clamp(min+(y-0.15)/0.45*(1-min),min,1);}
+const goFull=()=>{const d=document;if(d.fullscreenElement)d.exitFullscreen().catch(()=>{});else if(d.fullscreenEnabled)d.documentElement.requestFullscreen({navigationUI:'hide'}).then(()=>screen.orientation.lock('landscape')).catch(()=>{});};
+const stayAwake=()=>{if(drive.started&&!document.hidden&&navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{});};
+if(TOUCH){
+  app.classList.add('mob');$('touch').hidden=false;
+  // f(x,y,box): where the thumb is, 0..1 across and up; f() once it lifts
+  const hold=(id,f)=>{const b=$(id);let p=null,r;
+    const mv=e=>{if(e.pointerId===p)f((e.clientX-r.left)/r.width,1-(e.clientY-r.top)/r.height,r);},up=e=>{if(e.pointerId!==p)return;p=null;b.classList.remove('on');f();};
+    b.addEventListener('pointerdown',e=>{e.preventDefault();if(p!==null)return;p=e.pointerId;r=b.getBoundingClientRect();try{b.setPointerCapture(p);}catch(_){}b.classList.add('on');if(fly.on)flyOff('수동 운전으로 전환');mv(e);});
+    b.addEventListener('pointermove',mv);for(const t of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(t,up);};
+  const knob=$('tSteer').firstElementChild,pedal=(id,k,min)=>hold(id,(x,y)=>{const v=x===undefined?0:thumbPedal(y,min);touch[k]=v;$(id).style.setProperty('--v',v.toFixed(2));});
+  hold('tSteer',(x,y,r)=>{touch.on=x!==undefined;touch.steer=touch.on?thumbSteer(x):0;knob.style.transform=touch.on?`translateX(${(clamp(x-0.5,-0.36,0.36)*r.width).toFixed(1)}px)`:'';});
+  pedal('tGas','gas',0.35);pedal('tBrake','brake',0.55);   // (the brake's least is enough to ask for reverse once stopped)
+  const tap=(id,f)=>$(id).addEventListener('click',f);
+  tap('tCam',cycleCam);tap('tReset',recover);tap('tLock',toggleLock);tap('tPsi',togglePsi);tap('tFly',flyToggle);tap('tGrid',circuitGo);tap('tFull',goFull);tap('mapbox',npToggle);
+  tap('tRange',()=>setMode(drive.mode===1&&Math.abs(car.vel.dot(car.fwd))>LOW_SHIFT_V?0:(drive.mode+1)%3));   // (4L only at a crawl: at speed between 2H and 4H)
+  for(const id of['tRange','tLock','tPsi'])$(id).hidden=SC;$('tGrid').hidden=!SC;$('tFull').hidden=!document.fullscreenEnabled;
+  $('startNote').textContent='소리가 켜집니다 · 화면은 가로가 넓습니다';$('npFly').textContent='초파리에게 맡기기';$('npClose').textContent='닫기';document.querySelector('.g-help').textContent='한 손가락: 회전 · 두 손가락: 확대/축소';
+  {const t=document.querySelector('.tip');t.innerHTML=t.innerHTML.replace('<b>3</b>(4L 저속)','<b>구동</b>(4L 저속)').replace('<b>L</b>','<b>LOCK</b>').replace('<b>P</b>','<b>공기압</b>').replace('<b>Shift</b>로','<b>가속 페달 아래쪽</b>을 눌러');}
+  document.querySelectorAll('#intro .lede').forEach(p=>{if(p.innerHTML.startsWith('<b>F</b> 키를'))p.innerHTML=p.innerHTML.replace('<b>F</b> 키를','<b>초파리</b> 버튼을');});
+  // out of sight (another app, the screen off) the engine falls silent; back in it, the screen is kept on again
+  document.addEventListener('visibilitychange',()=>{stayAwake();if(snd.ctx)snd.ctx[document.hidden?'suspend':'resume']();});
+}
 function pollGamepad(){
   const pads=navigator.getGamepads?navigator.getGamepads():[];const g=pads&&[...pads].find(p=>p&&p.connected);
   if(!g){gp.active=false;return;}
@@ -6694,11 +6836,12 @@ function steerStep(st,sIn,av,dt,S){const e=sIn-st,tau=(sIn===0||Math.sign(sIn)!=
 function handleInput(dt){
   ctl.hand=false;pollGamepad();
   const on=drive.started&&!garage.on;
-  const up=on&&(keys.KeyW||keys.ArrowUp||touch.gas),dn=on&&(keys.KeyS||keys.ArrowDown||touch.brake);
-  const lf=on&&(keys.KeyA||keys.ArrowLeft||touch.left),rt=on&&(keys.KeyD||keys.ArrowRight||touch.right);
+  const up=on&&(keys.KeyW||keys.ArrowUp),dn=on&&(keys.KeyS||keys.ArrowDown);
+  const lf=on&&(keys.KeyA||keys.ArrowLeft),rt=on&&(keys.KeyD||keys.ArrowRight);
   const gentle=keys.ShiftLeft||keys.ShiftRight;
   let aIn=up?(gentle?0.4:1):0,bIn=dn?1:0;
   if(gp.active&&on){aIn=Math.max(aIn,gp.rt);bIn=Math.max(bIn,gp.lt);}
+  if(on){aIn=Math.max(aIn,touch.gas&&drive.gear<0?1:touch.gas);bIn=Math.max(bIn,touch.brake);}   // (out of reverse at the lightest touch)
   // the fly's descending neurons press the pedals: forward walking (DNp09), landing (stop), moonwalking (reverse)
   const flying=on&&fly.on;
   if(flying){const o=fly.out;if(drive.gear>0){aIn=o.fwd;bIn=Math.max(o.brk,o.rev>0.05?1:0);}else{bIn=o.rev;aIn=Math.max(o.brk,o.fwd>0.05?1:0);}}
@@ -6733,6 +6876,7 @@ function handleInput(dt){
   if(garage.on)return;
   let sIn=(lf?1:0)-(rt?1:0);
   if(gp.active&&on&&Math.abs(gp.lx)>0.08)sIn=-gp.lx;
+  if(touch.on&&on)sIn=-touch.steer;
   if(flying)sIn=fly.out.steer;
   const av=Math.abs(vF);
   // (the old law was a steady 2.1 locks a second divided by 1 + speed/33, and that was what made the car slow to answer:
@@ -7290,7 +7434,7 @@ function tyreDraw(dt){
   $('teleDl').innerHTML=rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('');
 }
 let toastT=0;
-function toast(msg){hud.toast.textContent=msg;hud.toast.hidden=false;toastT=2;}
+function toast(msg){hud.toast.textContent=words(msg);hud.toast.hidden=false;toastT=2;}
 let lastHint='',flipT=0,stuckT=0;
 const setText=(el,v)=>{if(el._v!==v){el._v=v;el.textContent=v;}};
 const DIRS=['N','NE','E','SE','S','SW','W','NW'];
@@ -7312,8 +7456,9 @@ function hintFor(dt,vF,wade,pitch,roll){
   if(Math.abs(pitch)>36*Math.PI/180)return'급경사 — 4L 저속 기어로 일정한 속도를 유지하세요';
   return'';
 }
-let hudT=0;
+let hudT=0,hudP=0;
 function updateHUD(dt,vF,wade){
+  if(PHONE){hudP+=dt;if(hudP<0.066)return;dt=hudP;hudP=0;}   // (15 times a second: each change of the page over the picture costs a phone a layout and a paint)
   toastT-=dt;if(toastT<=0&&!hud.toast.hidden)hud.toast.hidden=true;
   if(garage.on)return;
   const pitch=Math.asin(clamp(car.fwd.y,-1,1)),roll=Math.asin(clamp(car.left.y,-1,1));
@@ -7324,7 +7469,8 @@ function updateHUD(dt,vF,wade){
   hud.arc.setAttribute('stroke',drive.rpm>6000?RED:AMB);
   hud.thr.style.width=(ctl.throttle*100).toFixed(0)+'%';hud.brk.style.width=(ctl.brake*100).toFixed(0)+'%';
   hud.chips.forEach((c,i)=>c.classList.toggle('on',i===drive.mode));hud.lock.classList.toggle('on',drive.lock);
-  const h=hintFor(dt,vF,wade,pitch,roll);if(h!==lastHint){lastHint=h;hud.hint.textContent=h;hud.hint.hidden=!h;}
+  if(TOUCH){setText($('tRange'),['2H','4H','4L'][drive.mode]);for(const[id,v]of[['tLock',drive.lock],['tPsi',drive.airDown],['tFly',fly.on||fly.wantOn]])$(id).setAttribute('aria-pressed',v);}
+  const h=hintFor(dt,vF,wade,pitch,roll);if(h!==lastHint){lastHint=h;hud.hint.textContent=words(h);hud.hint.hidden=!h;}
   hudT-=dt;if(hudT>0)return;hudT=1/30;
   let hdg=Math.atan2(car.fwd.x,-car.fwd.z)*DEG;if(hdg<0)hdg+=360;
   setText(hud.zone,zoneAt(car.pos.x,car.pos.z));
@@ -7343,7 +7489,7 @@ function updateHUD(dt,vF,wade){
   setText(hud.hdcv,drive.hdc>0?'HDC 작동 · 5 km/h':drive.hold&&drive.started?'오토 홀드':drive.mode===2?(drive.hdcOn?'HDC 대기':'HDC OFF'):'대기');
   hud.hdcv.className=drive.hdc>0?'warn':'';
   setText(hud.odo,`${(car.odo/1000).toFixed(2)} km`);
-  drawIncl(pitch,roll);drawWheels();drawMap();
+  if(!TOUCH){drawIncl(pitch,roll);drawWheels();}drawMap();
 }
 
 /* ================= VISUAL UPDATE / CAMERA ================= */
@@ -7510,8 +7656,13 @@ function updateCamera(dt){
     camera.position.copy(_m);
     _m.set(car.pos.x,cam.ry+0.3,car.pos.z);camera.lookAt(_m);camera.fov=48;
   }
+  if(PHONE&&!renderer.reversedDepthBuffer)camera.near=garage.on||cam.mode===1?0.12:0.3;   // (the ordinary depth: finer far away)
   camera.updateProjectionMatrix();
-  if(RC.on){RC.frame();for(const H of RC.lists)rcRuns(H,H.SP,H.RG);}
+  if(RC.on){RC.frame();for(const H of RC.lists)rcRuns(H,H.SP,H.RG);
+    if(!garage.on)for(const{m,P,H}of RC.vis){let n=0,end=-1;const p=camera.position;for(const{s,c,S,lod,x,z,w}of P){let v=false;for(let i=0;i<S.length&&!v;i+=4)v=RC.see(S[i],S[i+1],S[i+2],S[i+3]);
+        if(!v||lod!==undefined&&(Math.hypot(clamp(p.x,x,x+w)-p.x,clamp(p.z,z,z+w)-p.z)<220)!==(lod===0))continue;
+        if(s===end)H.c[n-1]+=c;else{H.s[n]=s;H.c[n++]=c;}end=s+c;}
+      H.n=n;H.ok=true;m.visible=n>0;}}
   sky.position.copy(camera.position);
   // snap the shadow frustum to whole shadow-map texels so shadows don't shimmer while moving
   {const tx=(sc.right-sc.left)/sun.shadow.mapSize.x,a=car.pos.dot(SUN_R),b=car.pos.dot(SUN_U);
@@ -7536,7 +7687,10 @@ const PFX=(()=>{
   const {Fn,Loop,float,vec2,vec3,vec4,uniform,pass,uv,screenCoordinate,rtt,getViewPosition,perspectiveDepthToViewZ,logarithmicDepthToViewZ,viewZToPerspectiveDepth,cameraNear,cameraFar,cameraProjectionMatrixInverse,
     dot,cross,normalize,abs,sign,cos,sin,select,mix,smoothstep,exp,exp2,log2,pow,max,min,clamp,fract,length,step,convertToTexture,renderOutput}=TSL;
   // occlusion, shafts, bloom and the scene's multisampling: all on (the quality is always the highest)
-  const P={level:2,ao:0.9,bloom:NIGHT?0.2:0.1,shaft:0.42,grade:1,dbg:0,dof:0,useAO:true,useSh:true,useBl:true,msaa:4};
+  // (RS, a phone: the scene and the passes that build on it - occlusion, bloom, shafts, the lit frame - are drawn at k of the
+  // drawing buffer's size each way; the temporal pass and the display stage after it at the whole of it)
+  const RS={k:1,L:[]},SS=v=>{renderer.getDrawingBufferSize(v);return RS.k===1?v:v.multiplyScalar(RS.k).floor();};
+  const P={level:2,ao:0.9,bloom:NIGHT?0.2:0.1,shaft:0.42,grade:1,dbg:0,dof:0,useAO:true,useSh:true,useBl:true,msaa:PHONE?0:4};
   const scenePass=pass(scene,camera,{samples:P.msaa});
   // motion vectors for the temporal anti-aliasing, written beside the colour
   // (and, for the global illumination, each pixel's normal and albedo: blended by the surface's coverage - 1 for
@@ -7559,6 +7713,9 @@ const PFX=(()=>{
    const c=uniform(taaP0).mul(cameraViewMatrix).mul(vec4(pp,1)).toVarying(),q=V.previousProjectionMatrix.mul(V.previousCameraViewMatrix).mul(vec4(pp,1)).toVarying();
    // (a puff at or behind the camera plane, now or a frame ago, gets none: no Inf/NaN for the TAA to keep)
    pMat.mrtNode=TSL.mrt({velocity:select(c.w.greaterThan(1e-3).and(q.w.greaterThan(1e-3)),c.xy.div(c.w).sub(q.xy.div(q.w)),vec2(0))});}
+  // (a phone's image leans on its history far more: under a faint puff's own motion the road's was fetched from elsewhere, and its
+  // tyre marks smeared away behind the car. There the puffs write no motion, and what is behind them keeps its own)
+  if(PHONE){const x=renderer.backend.drawBuffersIndexedExt;if(x){points.onBeforeRender=()=>x.colorMaskiOES(1,false,false,false,false);points.onAfterRender=()=>x.colorMaskiOES(1,true,true,true,true);}}
   const colRaw=scenePass.getTextureNode('output'),dep=scenePass.getTextureNode('depth');
   // ---- ray-traced global illumination: ThreeRT's (three-realtime-rt, MIT, Goldwin Stewart) one-bounce GI with its
   // temporal accumulation and a-trous denoiser, converted from WebGL/GLSL to this renderer's WebGPU/TSL. ThreeRT traces
@@ -7766,12 +7923,12 @@ const PFX=(()=>{
     class VTTAANode extends THREE.TempNode{
       static get type(){return 'VTTAANode';}
       constructor(beauty,depth,vel,cam){super('vec4');this.updateBeforeType=THREE.NodeUpdateType.FRAME;this.beautyNode=beauty;this.depthNode=depth;this.velocityNode=vel;this.camera=cam;
-        this.maxVelocityLength=128;this.ji=0;this.reset=true;this.jit=null;this._nf=uniform(new THREE.Vector2(0.1,1000));
+        this.maxVelocityLength=128;this.ji=0;this.reset=true;this.jit=null;this.uJ=uniform(new THREE.Vector2());this.uO=uniform(new THREE.Vector2(4,4));this.uK=uniform(0);this.Hn=null;this._nf=uniform(new THREE.Vector2(0.1,1000));
         this.hist=new THREE.RenderTarget(1,1,{depthBuffer:false,type:THREE.HalfFloatType});this.hist.texture.name='VTTAA.history';
         this.res=new THREE.RenderTarget(1,1,{depthBuffer:false,type:THREE.HalfFloatType});this.res.texture.name='VTTAA.resolve';
         this.mat=new THREE.NodeMaterial();this.mat.name='VTTAA.resolve';this.tex=passTexture(this,this.res.texture);this.P0=new THREE.Matrix4();this.vn=null;}
       getTextureNode(){return this.tex;}
-      updateBefore(frame){const r=frame.renderer,brt=this.beautyNode.isRTTNode?this.beautyNode.renderTarget:this.beautyNode.passNode.renderTarget,w=brt.texture.width,h=brt.texture.height;
+      updateBefore(frame){if(PHONE)return this.up(frame.renderer);const r=frame.renderer,brt=this.beautyNode.isRTTNode?this.beautyNode.renderTarget:this.beautyNode.passNode.renderTarget,w=brt.texture.width,h=brt.texture.height;
         this._nf.value.set(this.camera.near,this.camera.far);_st=THREE.RendererUtils.resetRendererState(r,_st);
         const restart=this.reset||this.hist.width!==w||this.hist.height!==h;this.hist.setSize(w,h);this.res.setSize(w,h);
         if(restart){r.initRenderTarget(this.hist);r.initRenderTarget(this.res);r.copyTextureToTexture(brt.texture,this.hist.texture);this.reset=false;}
@@ -7780,14 +7937,14 @@ const PFX=(()=>{
       setup(builder){
         if(builder.renderPipeline&&!builder.context.renderPipelineState.viewOffsetOwner){builder.context.renderPipelineState.viewOffsetOwner=this;
           // jitter: a sub-pixel Halton offset on top of whatever view offset the camera already has (the garage's)
-          OnBeforeRenderPipeline(()=>{const s=builder.renderer.getDrawingBufferSize(_sz),c=this.camera;c.updateProjectionMatrix();taaP0.copy(c.projectionMatrix);
-            const o=HO[this.ji],v=c.view&&c.view.enabled?Object.assign({},c.view):null;this.jit={v};
+          OnBeforeRenderPipeline(()=>{const s=SS(_sz),c=this.camera;c.updateProjectionMatrix();taaP0.copy(c.projectionMatrix);
+            const o=HO[this.ji],v=c.view&&c.view.enabled?Object.assign({},c.view):null;this.jit={v};this.uJ.value.set(o[0]-0.5,o[1]-0.5);uJit.value=(uJit.value+1)%61;
             if(v){const k=v.width/Math.max(1,s.width);c.setViewOffset(v.fullWidth,v.fullHeight,v.offsetX+(o[0]-0.5)*k,v.offsetY+(o[1]-0.5)*k,v.width,v.height);}
             else c.setViewOffset(s.width,s.height,o[0]-0.5,o[1]-0.5,s.width,s.height);});
           OnAfterRenderPipeline(()=>{if(!this.jit)return;const v=this.jit.v,c=this.camera;if(v)c.setViewOffset(v.fullWidth,v.fullHeight,v.offsetX,v.offsetY,v.width,v.height);else c.clearViewOffset();
             this.ji=(this.ji+1)%HO.length;this.jit=null;});}
         this.vn=builder.context.velocity!==undefined?builder.context.velocity:TSL.velocity;
-        const B=this.beautyNode,Hn=TSL.texture(this.hist.texture);
+        const B=this.beautyNode,Hn=this.Hn=TSL.texture(this.hist.texture);
         const varClip=Fn(([pt,cur,hist,gamma])=>{const m1=cur.toVar(),m2=cur.pow2().toVar();
           for(const[x,y]of[[-1,-1],[-1,1],[1,-1],[1,1],[1,0],[0,-1],[0,1],[-1,0]]){const nb=B.offset(ivec2(x,y)).load(pt).max(0);m1.addAssign(nb);m2.addAssign(nb.pow2());}
           const N=float(9),mean=m1.div(N),vr=m2.div(N).sub(mean.pow2()).max(0).sqrt().mul(gamma),mn=mean.sub(vr),mx=mean.add(vr);return clipAABB(mean.clamp(mn,mx),hist,mn,mx);});
@@ -7798,7 +7955,45 @@ const PFX=(()=>{
           const cur=B.sample(u),hist=Hn.sample(hu),mf=u.sub(hu).mul(ts).length().div(this.maxVelocityLength).saturate(),w=float(0.06).toVar();
           w.addAssign(subpix(off,ts).mul(0.25));w.assign(valid.select(w.add(mf).saturate(),1));
           return flicker(cur,varClip(pt,cur,hist,mix(0.5,1,mf.oneMinus().pow2())),w);});
-        this.mat.contextNode=context(builder.getSharedContext());this.mat.colorNode=resolve();return this.tex;}}
+        this.mat.contextNode=context(builder.getSharedContext());if(PHONE)this.mat.fragmentNode=this.upscale(B,Hn);else this.mat.colorNode=resolve();return this.tex;}
+      // ---- PHONE: the same accumulation, but into a history of the drawing buffer's size from a smaller frame. Each frame's
+      // samples lie at other places of a pixel (the jitter, uJ); an output pixel takes the 3 x 3 round it, weighted by how far
+      // each lies from its centre, and its history - followed back along the motion of the nearest surface and read through a
+      // Catmull-Rom filter, which keeps it sharp while it moves - gives way in proportion to how near the nearest sample came.
+      // The history's alpha counts what it has gathered, so what comes into view is filled in at once. Light is compressed
+      // (c/(1+max)) while it is averaged, so a glint does not swamp its pixel
+      up(r){r.getDrawingBufferSize(_sz);const w=_sz.x,h=_sz.y;_st=THREE.RendererUtils.resetRendererState(r,_st);
+        const fresh=this.reset||this.hist.width!==w||this.hist.height!==h;this.reset=false;this.hist.setSize(w,h);this.res.setSize(w,h);this.uO.value.set(w,h);this.uK.value=fresh?0:1;
+        this.Hn.value=this.hist.texture;r.setRenderTarget(this.res);_q.material=this.mat;_q.name='VTTAAU';_q.render(r);r.setRenderTarget(null);THREE.RendererUtils.restoreRendererState(r,_st);
+        const t=this.hist;this.hist=this.res;this.res=t;this.tex.value=WREFL.value=this.hist.texture;}
+      upscale(B,Hn){const {vec3,exp,min,abs,dot,clamp,smoothstep,select,length,floor}=TSL,m3=c=>max(c.r,max(c.g,c.b)),near=(a,b)=>renderer.reversedDepthBuffer?a.greaterThan(b):a.lessThan(b);
+        return Fn(()=>{const u=uv(),S=vec2(B.size()),q=u.mul(S).sub(this.uJ).toVar(),c0=clamp(floor(q),vec2(1),S.sub(2)).toVar(),f=q.sub(c0).sub(0.5).toVar(),ic=ivec2(c0).toVar();
+          const bp=ic.toVar(),bd=this.depthNode.load(ic).r.toVar(),fp=ic.toVar(),fd=bd.toVar();
+          for(const[x,y]of[[-1,-1],[1,-1],[-1,1],[1,1]]){const p=ic.add(ivec2(x,y)).toVar(),d=this.depthNode.load(p).r.toVar(),n=near(d,bd).toVar();bp.assign(select(n,p,bp));bd.assign(select(n,d,bd));const m=near(fd,d).toVar();fp.assign(select(m,p,fp));fd.assign(select(m,d,fd));}
+          const off=this.velocityNode.load(bp).xy.mul(vec2(0.5,-0.5)).toVar(),hu=u.sub(off).toVar(),O=this.uO,vl=length(off.mul(O)).toVar(),rim=(renderer.reversedDepthBuffer?bd.greaterThan(fd.mul(1.1)):float(1).sub(bd).greaterThan(float(1).sub(fd).mul(1.1))).toVar(),slip=length(this.velocityNode.load(fp).xy.mul(vec2(0.5,-0.5)).sub(off).mul(O)).greaterThan(1).toVar(),ok=hu.greaterThanEqual(0).all().and(hu.lessThanEqual(1).all());
+          // (the frame's own colour here twice: through a narrow filter, sharp where the count is high, and through a wide one, smooth
+          // where there is little or no history or it moves, which would show the smaller frame's pixels as blocks)
+          const m1=vec3(0).toVar(),m2=vec3(0).toVar(),cs=vec3(0).toVar(),ws=float(0).toVar(),cw=vec3(0).toVar(),ww=float(0).toVar();
+          for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){const c=clamp(B.load(ic.add(ivec2(x,y))).rgb,0,6e4).toVar(),t=c.div(m3(c).add(1)).toVar(),d=vec2(x,y).sub(f).toVar(),dd=dot(d,d).toVar(),k=exp(dd.mul(-4)).toVar(),k2=exp(dd.mul(-2)).toVar();
+            m1.addAssign(t);m2.addAssign(t.mul(t));cs.addAssign(t.mul(k));ws.addAssign(k);cw.addAssign(t.mul(k2));ww.addAssign(k2);}
+          const mv=smoothstep(0.5,6,vl).toVar(),conf=mix(exp(dot(f,f).mul(-4)),0.55,mv.mul(0.8)).toVar(),mean=m1.div(9).toVar();
+          const hp=hu.mul(O),tc=floor(hp.sub(0.5)).add(0.5).toVar(),r=hp.sub(tc).toVar(),w0=r.mul(r.mul(float(1).sub(r.mul(0.5))).sub(0.5)).toVar(),w1=r.mul(r).mul(r.mul(1.5).sub(2.5)).add(1),w2=r.mul(r.mul(float(2).sub(r.mul(1.5))).add(0.5)).toVar(),w3=r.mul(r).mul(r.mul(0.5).sub(0.5)).toVar(),w12=w1.add(w2).toVar();
+          const a0=tc.sub(1).div(O).toVar(),a3=tc.add(2).div(O).toVar(),aM=tc.add(w2.div(w12)).div(O).toVar(),h=vec3(0).toVar(),hw=float(0).toVar(),HC=Hn.sample(aM).toVar();
+          const tap=(c,k)=>{const t=max(c.rgb,0).toVar();h.addAssign(t.div(m3(t).add(1)).mul(k));hw.addAssign(k);};
+          tap(HC,w12.x.mul(w12.y).toVar());tap(Hn.sample(vec2(aM.x,a0.y)),w12.x.mul(w0.y).toVar());tap(Hn.sample(vec2(a0.x,aM.y)),w0.x.mul(w12.y).toVar());tap(Hn.sample(vec2(a3.x,aM.y)),w3.x.mul(w12.y).toVar());tap(Hn.sample(vec2(aM.x,a3.y)),w12.x.mul(w3.y).toVar());
+          // (kept within the spread of colour round it now: what was uncovered, or has changed, does not trail. Where nothing moves
+          // the spread is taken wider and the count goes on longer: a tree's leaves let the bright ground behind them through in
+          // other pixels of every frame, and a frame that shows none of it round here must not wipe the mean of those before. In the dark
+          // (rel) all of this counts by the brightness there, or a lamp's light would trail over it)
+          const still=float(1).sub(smoothstep(0.02,0.4,vl)).toVar(),rel=clamp(m3(mean).mul(6),0.005,1).toVar(),sd=max(m2.div(9).sub(mean.mul(mean)),0).sqrt().toVar(),e=sd.mul(mix(1.3,0.9,smoothstep(0,4,vl))).add(mix(0.02,0.14,still).mul(rel));
+          const ht=h.div(hw).toVar(),v=ht.sub(mean).toVar(),hc=mean.add(v.div(max(m3(abs(v.div(e))),1))).toVar();
+          // (rim: two surfaces within reach, a silhouette. What is kept there is a mix of both; where they move apart (slip) it is stored
+          // with a minus sign, for the ground uncovered next, no longer on the rim, to know it from its own and let it go: it left lines like
+          // a comb's behind a turning car. Among leaves, where one frame alone is all glints, it stays)
+          const Wm=mix(mix(mix(8,4,smoothstep(1,14,vl)),1,smoothstep(14,56,vl)),18,still).toVar(),W=select(ok,min(mix(max(HC.a,0.15),abs(HC.a),select(rim,1,smoothstep(0.4,0.8,m3(sd).div(max(m3(mean),0.002))))),Wm),0).mul(this.uK).div(max(m3(abs(ht.sub(hc))).div(rel).sub(0.08),0).mul(8).add(1)).toVar();
+          const cur=mix(mix(mean,cw.div(ww),smoothstep(0,0.6,W)),cs.div(ws),clamp(W.mul(0.33),0,1).mul(float(1).sub(mv)));   // (with next to no history: the mean of all nine, or single glints would sparkle there)
+          const o=clamp(mix(hc,cur,conf.div(W.add(conf))),0,0.99998).toVar();
+          return vec4(o.div(float(1).sub(m3(o))),min(W.add(conf),Wm).mul(select(slip,-1,1)));})();}}
     return VTTAANode;})();
   const final=Fn(()=>{const c=col.rgb.toVar();
     {const tx=uTx[0],nb=colRaw.sample(uv().add(vec2(tx.x,0))).rgb.add(colRaw.sample(uv().sub(vec2(tx.x,0))).rgb).add(colRaw.sample(uv().add(vec2(0,tx.y))).rgb).add(colRaw.sample(uv().sub(vec2(0,tx.y))).rgb);
@@ -7963,10 +8158,10 @@ const PFX=(()=>{
       if(taaN.jit){const v=taaN.jit.v;if(v)camera.setViewOffset(v.fullWidth,v.fullHeight,v.offsetX,v.offsetY,v.width,v.height);else camera.clearViewOffset();taaN.jit=null;}
       if(WD.mode==='plain'||lastFull===false)throw e;WD.fail('the display stage threw: '+(e&&e.message||e));}};
   // after a full frame: prove the graph on trial, admit the next waiting effect, and now and then send a probe
-  WD.after=()=>{WD.fr++;if(WD.mode==='plain'||lastFull!==true)return;
+  WD.after=()=>{if(LINK.n){if(!drive.started)taaN.reset=true;return;}WD.fr++;if(WD.mode==='plain'||lastFull!==true)return;
     if((WD.trial.length||WD.queue.length)&&WD.mode==='stage'&&WD.fr>=45&&WD.np>=(PRF?2:0)){for(const f of WD.trial)WD.ok.add(f);WD.trial=[];
       if(WD.queue.length){WD.trial.push(WD.queue.shift());lastFull=null;}}
-    if(!PRF||WD.busy||(++WD.pk&7))return;WD.busy=true;const v=WD.ver;
+    if(!PRF||WD.busy||(++WD.pk&(PHONE&&!WD.trial.length&&!WD.queue.length?127:7)))return;WD.busy=true;const v=WD.ver;
     try{THREE.RendererUtils.resetRendererState(renderer,WD.ps);renderer.setClearColor(0,0);renderer.setRenderTarget(prRT);prQ.render(renderer);THREE.RendererUtils.restoreRendererState(renderer,WD.ps);
       if(pend.p){pend.p=0;WD.busy=false;WD.fail('the display probe failed to build',v);return;}
       renderer.readRenderTargetPixelsAsync(prRT,0,0,PR,PR).then(a=>WD.read(a,v),()=>{WD.busy=false;});}
@@ -8001,7 +8196,7 @@ const PFX=(()=>{
   // get no streak of their own and lend none to their neighbours; the world round it still blurs
   const uCWm=uniform(new THREE.Matrix4()),uCarI=uniform(new THREE.Matrix4()),uCarLo=uniform(CARBOX.lo.clone()),uCarHi=uniform(CARBOX.hi.clone()),_cm=new THREE.Matrix4(),_c1=new V3(1,1,1);
   const mbO=new V3(),mbO0=new V3(),mbQ0=new THREE.Quaternion(),mbC0=new THREE.Quaternion();
-  P.mb={k:1,max:0.03};   // k: shutter scale (1 = 180 degrees), max: the longest streak, as a fraction of the screen
+  P.mb={k:1,max:PHONE?0.02:0.03};   // k: shutter scale (1 = 180 degrees), max: the longest streak, as a fraction of the screen
   P.addFX('motion blur',20,(x,S)=>{const {If,sqrt}=TSL,u=S.u,lm=uMBx.mul(max(uRes.x,uRes.y));
     // (1 inside the car's box, from 5 cm in from its faces; 0 from 3 cm outside them: the road 5 cm under its floor is out)
     const carIn=(c,d)=>{const vp=getViewPosition(c,LOGZ?viewZToPerspectiveDepth(viewZ(d),uNear,uFar):d,uPInv),pc=uCarI.mul(uCWm.mul(vec4(vp,1))).xyz,q=max(uCarLo.sub(pc),pc.sub(uCarHi));
@@ -8020,7 +8215,7 @@ const PFX=(()=>{
       const sm=x.toVar(),ws=float(1).toVar();
       // (a fixed 14 over a 40-60 px streak - the 3D view swung round, at 1080p - put each pixel's jittered taps ~4 px
       // apart, and the jitter showed as a grain moving over the streaked world: this runs after the TAA)
-      const n=clamp(L.mul(0.5).ceil(),14,32).toVar();
+      const n=clamp(L.mul(0.5).ceil(),PHONE?6:14,PHONE?10:32).toVar();
       Loop({start:0,end:n.toInt(),type:'int',condition:'<'},({i})=>{const t=float(i).add(j).div(n).sub(0.5),c=u.add(du.mul(t)),d=abs(t).mul(L).toVar();
         const dc=S.dep.sample(c).x,rY=length(bv(c)).mul(0.5).mul(float(1).sub(carIn(c,dc))).toVar(),dz=viewZ(dc).negate().sub(wX).div(ez).toVar();
         const bk=smoothstep(1,2,dz),fr=smoothstep(1,2,dz.negate());
@@ -8034,8 +8229,9 @@ const PFX=(()=>{
   // pixel sharpened only as far as its neighbourhood's headroom allows (so edges never ring), in a compressed range
   // (c/(1+c), so HDR highlights don't drive it); faded where the motion blur has streaked the pixel. It replaces the
   // unsharp mask before the TAA (uSharp, kept for the frame without TAA)
-  const uCAS=uniform(0.25);P.cas={k:0.25};   // k: 0 (CAS's 1/8 peak) .. 1 (its 1/5)
-  P.addFX('sharpen',40,(x,S)=>{const t=uTx[0],u=S.u,pc=v=>v.div(v.add(1)),c0=S.tap(u);
+  const uOT=uniform(new THREE.Vector2(0.01,0.01)),uCAS=uniform(0.25);   // (uOT: a pixel of the frame it sharpens)
+  P.cas={k:0.25};   // k: 0 (CAS's 1/8 peak) .. 1 (its 1/5)
+  P.addFX('sharpen',40,(x,S)=>{const t=uOT,u=S.u,pc=v=>v.div(v.add(1)),c0=S.tap(u);
     const c=pc(c0),n=pc(S.tap(u.add(vec2(0,t.y)))),s=pc(S.tap(u.sub(vec2(0,t.y)))),e=pc(S.tap(u.add(vec2(t.x,0)))),w=pc(S.tap(u.sub(vec2(t.x,0))));
     const mn=min(min(min(n,s),min(e,w)),c),mx=max(max(max(n,s),max(e,w)),c);
     const wt=clamp(min(mn,vec3(1).sub(mx)).div(max(mx,1e-4)),0,1).sqrt().mul(uCAS.mul(-0.075).sub(0.125));
@@ -8066,7 +8262,7 @@ const PFX=(()=>{
       const prj=Q=>{const cp=uPM.mul(vec4(Q,1)),w=max(cp.w,1e-4);return vec4(cp.x.div(w).mul(0.5).add(0.5),cp.y.div(w).mul(-0.5).add(0.5),cp.w,0);};
       const hit=float(0).toVar(),tLo=float(0).toVar(),tHi=float(0).toVar(),thk=float(0).toVar();
       let tt=0;
-      for(let i=0;i<24;i++){const st=0.35*Math.pow(1.17,i),tq=tt+st*0.5;tt+=st;
+      for(let i=0;i<(PHONE?12:24);i++){const st=PHONE?0.5*Math.pow(1.42,i):0.35*Math.pow(1.17,i),tq=tt+st*0.5;tt+=st;
         const Q=Pv.add(R.mul(tq)),c=prj(Q),q=c.xy;
         const ins=step(0,q.x).mul(step(q.x,1)).mul(step(0,q.y)).mul(step(q.y,1)).mul(step(1e-4,c.z));
         const zs=viewZ(S.dep.sample(clamp(q,0,1)).x).negate(),dz=Q.z.negate().sub(zs),th=zs.mul(0.03).add(st*1.2);
@@ -8154,6 +8350,8 @@ const PFX=(()=>{
   // node for updates only if its type isn't 'none' when the shader using it is built, so a pass off at the last
   // rebuild never rendered again (the shafts, if the sun was off screen then; the garage's depth of field)
   const gate=(n,on)=>{n.autoUpdate=false;n.textureNeedsUpdate=!!on;};
+  RS.L=[scenePass,beauty,shTex,...aoNodes,...bloomNodes,...dofNodes].map(n=>[n,n.getResolutionScale()]);
+  P.scale=k=>{RS.k=k;for(const[n,b]of RS.L)n.setResolutionScale(b*k);};
   P.setMSAA=n=>{if(n===P.msaa)return;P.msaa=n;scenePass.options.samples=n;pipe.needsUpdate=true;};
   P.render=fdt=>{
     // (the plain output has no TAA, so the water stops reflecting its frozen history)
@@ -8163,7 +8361,7 @@ const PFX=(()=>{
     const full=P.level>=2,useAO=full&&P.useAO;WREFL_ON.value=P.taa?1:0;
     uAO.value=useAO?P.ao:0;for(const n of aoNodes)gate(n,useAO);
     for(const n of bloomNodes)gate(n,P.useBl);
-    const e=camera.projectionMatrix.elements;renderer.getDrawingBufferSize(db);uRes.value.copy(db);for(let i=0;i<6;i++)uTx[i].value.set((1<<i)/Math.max(1,db.x),(1<<i)/Math.max(1,db.y));uP5.value=e[5];uPInv.value.copy(camera.projectionMatrixInverse);camera.updateMatrixWorld();uVM.value.copy(camera.matrixWorldInverse);uPM.value.copy(camera.projectionMatrix);uSSR.value=full&&!garage.on&&!(uDbg.value>0.5)?Math.max(0,Math.min(1,P.ssr.k??1)):0;uNear.value=camera.near;uFar.value=camera.far;uHT.value.set(2/Math.max(1,db.x),2/Math.max(1,db.y));
+    const e=camera.projectionMatrix.elements;uOT.value.set(1,1).divide(renderer.getDrawingBufferSize(db));SS(db);uRes.value.copy(db);for(let i=0;i<6;i++)uTx[i].value.set((1<<i)/Math.max(1,db.x),(1<<i)/Math.max(1,db.y));uP5.value=e[5];uPInv.value.copy(camera.projectionMatrixInverse);camera.updateMatrixWorld();uVM.value.copy(camera.matrixWorldInverse);uPM.value.copy(camera.projectionMatrix);uSSR.value=full&&!garage.on&&!(uDbg.value>0.5)?Math.max(0,Math.min(1,P.ssr.k??1)):0;uNear.value=camera.near;uFar.value=camera.far;uHT.value.set(2/Math.max(1,db.x),2/Math.max(1,db.y));
     renderer.getSize(s0);uAsp.value=s0.x/Math.max(1,s0.y);
     // the sun's place on screen, for the shafts and the glare (gn: the glare's reach, its centre within 0.16 screen
     // heights of the frame)
@@ -8220,7 +8418,7 @@ const PFX=(()=>{
 // 0.1 (to 0.7 at most: the TAA and the sharpening keep it close), back up by 0.05 after 6 s over 58. A step down that
 // gains under 5% (the CPU, not the GPU, holds the frame) is undone and the scale left alone for 2 min. Steps 2 s apart
 // (a change reallocates the render targets). Returns whether the scale changed
-const DR={s:1,t:-1e9,prev:0,last:1,hold:0,holdD:0,up:0,dn:0,rose:false,bad:9,badT:0,badD:0};
+const DR={s:PHONE?0.8:1,lo:PHONE?0.6:0.7,t:-1e9,prev:0,last:1,hold:0,holdD:0,up:0,dn:0,rose:false,bad:9,badT:0,badD:0};
 // The frame rate (read every half second) against the rate aimed for (T: 60, or what the pacing below draws when that
 // is less). Under 95 % of it two readings running, the resolution steps down a tenth (it used to wait for 50 fps, and
 // could sit at 52 for good); over 97 % for six seconds it steps back up a twentieth. A scale that proved too much is
@@ -8230,8 +8428,8 @@ const DR={s:1,t:-1e9,prev:0,last:1,hold:0,holdD:0,up:0,dn:0,rose:false,bad:9,bad
 // frame back - is undone, and tried again after two minutes, then four, then eight.)
 function drStep(D,fps,now,T=60){D.up=fps>T*0.97?D.up+1:0;D.dn=fps<T*0.95?D.dn+1:0;if(now<D.hold||now-D.t<2000)return false;
   if(D.prev){const gain=fps>=D.prev*1.05;D.prev=0;if(!gain){D.s=D.last;D.holdD=Math.min(480000,(D.holdD||60000)*2);D.hold=now+D.holdD;D.t=now;return true;}D.holdD=0;}
-  if(D.dn>=2&&D.s>0.7){D.badD=D.s===D.bad?Math.min(480000,D.badD*2):60000;D.bad=D.s;D.badT=now+D.badD;
-    const to=D.rose?D.last:Math.max(0.7,+(D.s-0.1).toFixed(2));D.rose=false;D.last=D.s;D.prev=fps;D.s=to;D.t=now;return true;}
+  if(D.dn>=2&&D.s>D.lo){D.badD=D.s===D.bad?Math.min(480000,D.badD*2):60000;D.bad=D.s;D.badT=now+D.badD;
+    const to=D.rose?D.last:Math.max(D.lo,+(D.s-0.1).toFixed(2));D.rose=false;D.last=D.s;D.prev=fps;D.s=to;D.t=now;return true;}
   if(D.up>=12&&D.s<1&&(+(D.s+0.05).toFixed(2)<D.bad||now>=D.badT)){D.last=D.s;D.s=Math.min(1,+(D.s+0.05).toFixed(2));D.rose=true;D.up=0;D.t=now;return true;}
   return false;}
 // The frame rate is held near 60. On a display that refreshes faster (120, 144, 165, 240 Hz) every refresh was a whole
@@ -8241,16 +8439,29 @@ function drStep(D,fps,now,T=60){D.up=fps>T*0.97?D.up+1:0;D.dn=fps<T*0.95?D.dn+1:
 // single refreshes, even while some frames run long), snapped to a rate displays have, and read again every 90
 // callbacks (a window dragged to another monitor); N changes only when two readings in a row agree. Up to 100 Hz there
 // is no even way down to about 60, and every refresh is drawn.
-const PACE={n:1,k:0,hz:60,last:0,d:new Float32Array(90),i:0,want:1};
+const PACE={n:1,k:0,hz:60,last:0,d:new Float32Array(90),i:0,want:1,drawn:0,slow:0,low:0,wait:30000,at:0,up:0};
 function pace(P,now){const dt=now-P.last;P.last=now;
   if(dt>2&&dt<50){P.d[P.i++]=dt;if(P.i===90){P.i=0;const raw=1000/Float32Array.from(P.d).sort()[22];let hz=60;
       for(const r of[50,72,75,90,100,120,144,165,180,200,240,300,360])if(Math.abs(r-raw)<Math.abs(hz-raw))hz=r;
       const n=Math.max(1,Math.floor((hz+15)/60));if(n===P.want){P.n=n;P.hz=hz;}P.want=n;}}
+  if(PHONE){if(now-P.drawn<AIM[P.slow]-3)return false;P.drawn=now;return true;}
   return ++P.k%P.n===0;}
+// A phone goes by the clock instead, for its screen changes between 60 and 120 Hz as it sees fit: 60 frames a second, or -
+// where even the smallest frame can't hold that (once warm, a phone runs at half its speed) - 40, then 30. They stay evenly
+// spaced on the screen's refreshes (40 is 30 on a 60 Hz screen: rate says what comes of an aim) rather than something uneven in
+// between. The faster aim is tried again, from the smallest frame, after half a minute, then after one, two, four. Returns
+// whether the frame's scale changed (fps: read every half second)
+const AIM=[1000/60,25,1000/30],rate=(P,i)=>{const u=1000/Math.max(60,P.hz);return Math.min(60,1000/(Math.ceil((AIM[i]-3)/u)*u));};
+function paceStep(P,D,fps,now){let n=P.slow+1;while(n<3&&rate(P,n)>rate(P,P.slow)-1)n++;
+  P.low=n<3&&fps<(rate(P,P.slow)+rate(P,n))/2&&(D.s<=D.lo||now<D.hold)?P.low+1:0;
+  if(P.low>=6){P.wait=now-P.up<15000?Math.min(240000,P.wait*2):30000;P.slow=n;P.low=0;P.at=now+P.wait;return false;}
+  if(P.slow&&now>P.at){P.slow--;P.up=now;P.at=now+30000;D.s=D.lo;D.prev=D.hold=0;D.t=now;return true;}
+  return false;}
 const QUAL=(()=>{
   const t={name:'최고',pr:2,px:8.3e6,msaa:4,blades:VEG?5:7,gb:VEG?[19,26]:[35,42.5],grass:10,grassFar:13,peb:7,near:VEG?(WINTER?80:95):WINTER?220:400,lodK:0};
+  if(PHONE)Object.assign(t,{name:'모바일',px:1.5e6,msaa:0,k:0.7,blades:4,gb:[15,20],grass:8,grassFar:8,peb:4,near:62,lodK:0.014});
   const Q={fps:0,fa:0,fn:0};
-  const setPR=()=>{const px=Math.max(1,innerWidth*innerHeight);renderer.setPixelRatio(Math.max(0.5,Math.min(window.devicePixelRatio||1,t.pr,Math.sqrt(t.px/px))*DR.s));};
+  const setPR=()=>{const px=Math.max(1,innerWidth*innerHeight);renderer.setPixelRatio(Math.max(0.5,Math.min(window.devicePixelRatio||1,t.pr,Math.sqrt(t.px/px))*(PHONE?1:DR.s)));if(PHONE)PFX.scale(t.k*DR.s);};
   Q.apply=()=>{setPR();
     PFX.useAO=PFX.useSh=PFX.useBl=true;if(PFX.setMSAA)PFX.setMSAA(t.msaa);
     uNearR.value=t.near;LOD_K=t.lodK;FAR_MAX=0;uGB.value.set(t.gb[0],t.gb[1]);
@@ -8259,7 +8470,7 @@ const QUAL=(()=>{
     resize();Q.show();};
   Q.show=()=>{const el=$('gfx');if(el)el.textContent=`${t.name} · ${Q.fps||'—'} fps${DR.s<1?` · 해상도 ${Math.round(DR.s*100)}%`:''}`;};
   Q.tick=raw=>{if(raw>0.25)return;
-    Q.fa+=raw;Q.fn++;if(Q.fa>=0.5){Q.fps=Math.round(Q.fn/Q.fa);Q.fa=Q.fn=0;if(drive.started&&!garage.on&&drStep(DR,Q.fps,performance.now(),Math.min(60,PACE.hz/PACE.n))){setPR();resize();}Q.show();}};
+    Q.fa+=raw;Q.fn++;if(Q.fa>=0.5){Q.fps=Math.round(Q.fn/Q.fa);Q.fa=Q.fn=0;{const now=performance.now();if(drive.started&&!garage.on&&(PHONE&&paceStep(PACE,DR,Q.fps,now)||drStep(DR,Q.fps,now,PHONE?rate(PACE,PACE.slow):Math.min(60,PACE.hz/PACE.n)))){setPR();resize();}}Q.show();}};
   return Q;})();
 function resize(){
   const w=app.clientWidth,h=app.clientHeight;renderer.setSize(w,h);PFX.resize();camera.aspect=w/h;camera.updateProjectionMatrix();
@@ -8744,8 +8955,8 @@ function npWorld(ev){const r=npCv.getBoundingClientRect();return[npV.cx-npV.e+((
 const npZoom=(f,u=0.5,v=0.5)=>{const wx=npV.cx-npV.e+u*2*npV.e,wz=npV.cz-npV.e+v*2*npV.e;npV.e*=f;npClampV();npV.cx=wx-(u-0.5)*2*npV.e;npV.cz=wz-(v-0.5)*2*npV.e;npClampV();npDraw();};
 npCv.addEventListener('wheel',ev=>{ev.preventDefault();const r=npCv.getBoundingClientRect();npZoom(Math.exp(clamp(ev.deltaY,-120,120)*0.0022),(ev.clientX-r.left)/r.width,(ev.clientY-r.top)/r.height);},{passive:false});
 const npDrag={on:false,x:0,y:0,moved:false};
-npCv.addEventListener('pointerdown',ev=>{npDrag.on=true;npDrag.x=ev.clientX;npDrag.y=ev.clientY;npDrag.moved=false;try{npCv.setPointerCapture(ev.pointerId);}catch(_){}});
-npCv.addEventListener('pointermove',ev=>{if(!npDrag.on)return;const dx=ev.clientX-npDrag.x,dy=ev.clientY-npDrag.y;if(!npDrag.moved&&Math.hypot(dx,dy)<5)return;
+npCv.addEventListener('pointerdown',ev=>{if(!ev.isPrimary)return;npDrag.on=true;npDrag.x=ev.clientX;npDrag.y=ev.clientY;npDrag.moved=false;try{npCv.setPointerCapture(ev.pointerId);}catch(_){}});
+npCv.addEventListener('pointermove',ev=>{if(!npDrag.on||!ev.isPrimary)return;const dx=ev.clientX-npDrag.x,dy=ev.clientY-npDrag.y;if(!npDrag.moved&&Math.hypot(dx,dy)<5)return;
   npDrag.moved=true;const r=npCv.getBoundingClientRect(),k=2*npV.e/r.width;npV.cx-=dx*k;npV.cz-=dy*k;npDrag.x=ev.clientX;npDrag.y=ev.clientY;npClampV();npDraw();});
 npCv.addEventListener('pointerup',()=>{npDrag.on=false;});npCv.addEventListener('pointercancel',()=>{npDrag.on=false;npDrag.moved=false;});
 npCv.addEventListener('keydown',ev=>{const k=ev.key,st=npV.e*0.25;let h=true;
@@ -8816,7 +9027,7 @@ function npDraw(){
   const[a,b]=P(car.pos.x,car.pos.z),ang=Math.atan2(car.fwd.x,car.fwd.z),s=dpr*1.3;
   c.save();c.translate(a,b);c.rotate(-ang);c.fillStyle=AMB;c.strokeStyle='#16130a';c.lineWidth=1.5*s;c.beginPath();c.moveTo(0,9*s);c.lineTo(-5*s,-5*s);c.lineTo(0,-2*s);c.lineTo(5*s,-5*s);c.closePath();c.stroke();c.fill();c.restore();
   for(const btn of $('npList').children)btn.setAttribute('aria-pressed',String(!!fly.goal&&fly.goal.id===btn.dataset.p));
-  setText($('npFly'),fly.on?'초파리 운전 멈추기 · F':'초파리에게 맡기기 · F');
+  setText($('npFly'),words(fly.on?'초파리 운전 멈추기 · F':'초파리에게 맡기기 · F'));
   setText($('npRoute'),R?(R.goal.loop?`${R.goal.label} · ${R.goal.circ?'서킷에 오르면 계속 랩을 돕니다':'고속도로에 오르면 계속 돕니다'}`:`${R.goal.label}까지 ${(R.s[R.n-1]/1000).toFixed(1)} km · ${R.goal.off?(R.end>=0?'도로에서 오프로드로':'오프로드로'):'도로와 트레일로'}`):fly.goal&&!fly.goal.loop?`${fly.goal.label} · 지형을 읽는 중, 곧 길을 잡습니다`:'목적지를 고르세요');
 }
 function npToggle(){const el=$('navpick');el.hidden=!el.hidden;if(!el.hidden){npSeeCar();if(!fly.route&&fly.goal)flyPlan(fly.goal);if(fly.state==='none')flyLoad();npDraw();}}
@@ -8947,7 +9158,7 @@ let errShown='';
 let errTimer=0;
 function showErr(err){const m=String(err&&err.message||err);if(m===errShown)return;errShown=m;const el=$('errBox');el.textContent='오류: '+m;el.hidden=false;
   clearTimeout(errTimer);errTimer=setTimeout(()=>{el.hidden=true;errShown='';},8000);}
-function frame(now){
+function frame(now){for(const n of TEXN)n.update();
   requestAnimationFrame(frame);
   if(!pace(PACE,now))return;   // (not this refresh: see PACE)
   try{tick(now);}catch(err){showErr(err);}
@@ -8983,7 +9194,7 @@ function tick(now){
 }
 // if the GPU driver drops the WebGL context (too much load), say so (no lighter reload: the quality stays the highest)
 const gpuLost=()=>{
-  const el=$('errBox');el.textContent='그래픽 장치가 렌더링을 멈췄습니다. 페이지를 새로고침해 주세요.';el.hidden=false;};
+  const el=$('errBox');el.textContent='그래픽 장치가 렌더링을 멈췄습니다. 여기를 누르면 다시 시작합니다.';el.onclick=()=>location.reload();el.hidden=false;};
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();gpuLost();},false);
 renderer.onDeviceLost=info=>{console.warn('GPU device lost',info&&info.message);if(info&&info.reason==='destroyed')return;gpuLost();};
 // ---- the Alps beyond the map ----------------------------------------------------------------------------------------
@@ -9033,7 +9244,7 @@ try{
   const TAP=dTex(new Uint8Array(ap.buffer),PW,PH),TBP=dTex(new Uint8Array(bp.buffer),PW,PH);
   // ring: warped onto the map's square edge, rings spaced in proportion to their radius out to 40 km; none of it where
   // the patch lies (a 300 m overlap at the patch's edge, where both surfaces are the same ground)
-  const NA=1024,NR=330,RO=40000,pos=new Float32Array(NA*(NR+1)*3),idx=[],inP=new Uint8Array(NA*(NR+1));
+  const NA=1024,NR=PHONE?165:330,RO=40000,pos=new Float32Array(NA*(NR+1)*3),idx=[],inP=new Uint8Array(NA*(NR+1));
   for(let a=0;a<NA;a++){const t=a/NA*TAU,c=Math.cos(t),sn=Math.sin(t),ri=SQ/Math.max(Math.abs(c),Math.abs(sn));
     for(let j=0;j<NR;j++){const r=ri*Math.pow(RO/ri,j/(NR-1)),x=c*r,z=sn*r,q=a*(NR+1)+j+1,k=q*3;pos[k]=x;pos[k+1]=hAtR(x,z);pos[k+2]=z;const [pa,pb]=pab(x,z);inP[q]=pEdge(pa,pb)>300?1:0;}
     const k=a*(NR+1)*3,k1=k+3;pos[k]=pos[k1];pos[k+1]=pos[k1+1]-40;pos[k+2]=pos[k1+2];}   // skirt under the seam
@@ -9042,7 +9253,7 @@ try{
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setIndex(idx);
   geo.boundingSphere=new THREE.Sphere(new V3(0,1500,0),60000);
   // patch: every other height sample, with a skirt hanging from its edge
-  const st=2,GA=Math.floor(PW/st),GB=Math.floor(PH/st),VA=GA+2,VB=GB+2,pp=new Float32Array(VA*VB*3),pidx=new Uint32Array((VA-1)*(VB-1)*6);
+  const st=PHONE?4:2,GA=Math.floor(PW/st),GB=Math.floor(PH/st),VA=GA+2,VB=GB+2,pp=new Float32Array(VA*VB*3),pidx=new Uint32Array((VA-1)*(VB-1)*6);
   for(let j=0;j<VB;j++)for(let i=0;i<VA;i++){const ci=clamp(i-1,0,GA-1),cj=clamp(j-1,0,GB-1),a=P.a0+(ci*st+st*0.5)*PA/PW,b=P.b0+(cj*st+st*0.5)*PB/PH,k=(i+j*VA)*3;
     pp[k]=P.O[0]+a*P.u[0]+b*P.v[0];pp[k+2]=P.O[1]+a*P.u[1]+b*P.v[1];pp[k+1]=pbil(a,b)-(i===0||j===0||i===VA-1||j===VB-1?150:0);}
   {let o=0;for(let j=0;j<VB-1;j++)for(let i=0;i<VA-1;i++){const p0=i+j*VA,p1=p0+1,p2=p0+VA,p3=p2+1;pidx[o++]=p0;pidx[o++]=p2;pidx[o++]=p1;pidx[o++]=p1;pidx[o++]=p2;pidx[o++]=p3;}}
@@ -9460,7 +9671,7 @@ const nearTrack=(x,z,r)=>{if(!AP.trk)return false;const ci=Math.floor(x/4),cj=Ma
 // baked visibility, plus the hemisphere), water under the lake's level, the car's own shade under it; the valley's roads,
 // the hypercar circuit's asphalt and the Alpine patch under the truck (their own geometry); the Alps (their own material, on a sparser index into the
 // same vertex buffer). A failed capture keeps the last good one; three in a row go back to the sky-and-ground capture.
-Object.assign(ENV,{dyn:false,rt2:null,quad:null,kU:null,tN:null,inG:false,stex:null,ap:null,st:4,fade:0,t0:-1e9,due:0,avg:4,fails:0,at:new V3(1e9,0,0),p:new V3(),every:1.8,idle:10,dist:60,apx:1e9,apz:1e9,
+Object.assign(ENV,{dyn:false,rt2:null,quad:null,kU:null,tN:null,inG:false,stex:null,ap:null,st:4,fade:0,t0:-1e9,due:0,avg:4,fails:0,at:new V3(1e9,0,0),p:new V3(),every:PHONE?5:1.8,idle:PHONE?30:10,dist:PHONE?150:60,apx:1e9,apz:1e9,
   build(){const E=ENV,{Fn,float,vec3,uniform,attribute,positionWorld,positionLocal,cameraPosition,normalize,mix,smoothstep,max,dot,pow,clamp,length,select,step,abs}=TSL;
     const U=E.U;U.sunE=uniform(new THREE.Color());U.skyE=uniform(new THREE.Color());U.gndE=uniform(new THREE.Color());
     const L=vec3(sunDir.x,sunDir.y,sunDir.z),one=float(1);
@@ -9668,13 +9879,38 @@ const geoXZ=(lat,lon)=>{const er=(lon-GEO.lon)*111320*Math.cos(GEO.lat*Math.PI/1
   for(const m of ms){if(!m||!m.isNodeMaterial||!m.positionNode||seen.has(m))continue;seen.add(m);const pn=m.positionNode;m.positionNode=Fn(()=>{const q=pn.toVar();positionPrevious.assign(q);return q;})();}});}})();
 // compile every shader now, behind the loading screen, instead of stalling the first frames
 // (never more than 8 s: whatever is not ready by then finishes compiling while you drive)
-try{if(!window.__vtNoCompile)await Promise.race([renderer.compileAsync(scene,camera).catch(e=>console.warn(e)),new Promise(r=>setTimeout(r,1500))]);}catch(e){console.warn(e);}
+try{if(!window.__vtNoCompile&&!LINK.can)await Promise.race([renderer.compileAsync(scene,camera).catch(e=>console.warn(e)),new Promise(r=>setTimeout(r,1500))]);}catch(e){console.warn(e);}
 {const init=J=>{if(J&&!JP.ok)try{jpInit(J);}catch(e){console.warn('Jolt init',e);}};
   await Promise.race([joltP.then(init),new Promise(r=>setTimeout(r,15000))]);joltP.then(init);}
 ENV.start();   // the reflections' world round the car: built and first captured behind the loading screen
+// a phone: the big meshes that were always drawn whole - the circuit, the ring of far mountains and the patch along the Mont
+// Blanc chain - have their triangles sorted into pieces of the ground, of which only those in view are drawn, as runs of the
+// index (updateCamera). lists: [index, material, lod] - with lod 0 or 1, drawn only where the piece's square of the ground
+// lies within, or beyond, 220 m of the camera; bin(x,z), for pieces too long for one bounding sphere, names the part of it a
+// sphere of its own covers
+if(PHONE&&RC.on)(()=>{const b=new THREE.Box3(),v=new V3(),sp=new THREE.Sphere();
+  const pieces=(o,lists,cell,key,bin)=>{const g=o.geometry,p=g.attributes.position,G=new THREE.Group(),M=new Map();o.updateWorldMatrix(true,false);
+    for(const[I,mat,lod]of lists){const by=new Map();let T=M.get(mat);if(!T)M.set(mat,T={I:[],P:[]});
+      for(let i=0;i<I.length;i+=3){const x=(p.getX(I[i])+p.getX(I[i+1])+p.getX(I[i+2]))/3,z=(p.getZ(I[i])+p.getZ(I[i+1])+p.getZ(I[i+2]))/3,cx=Math.floor(x/cell),cz=Math.floor(z/cell),k=key?key(x,z):cx*999+cz;
+        let L=by.get(k);if(!L)by.set(k,L={I:[],B:new Map(),x:cx*cell+o.matrixWorld.elements[12],z:cz*cell+o.matrixWorld.elements[14]});const n=bin?bin(x,z):0;let B=L.B.get(n);if(!B)L.B.set(n,B=[]);for(let q=i;q<i+3;q++){L.I.push(I[q]);B.push(I[q]);}}
+      for(const L of by.values()){const S=[];for(const B of L.B.values()){b.makeEmpty();for(const i of B)b.expandByPoint(v.fromBufferAttribute(p,i));if(bin)b.min.y-=200;b.getBoundingSphere(sp).applyMatrix4(o.matrixWorld);S.push(sp.center.x,sp.center.y,sp.center.z,sp.radius);}
+        T.P.push({s:T.I.length,c:L.I.length,S,lod,x:L.x,z:L.z,w:cell});for(const i of L.I)T.I.push(i);}}
+    for(const[mat,T]of M){const h=new THREE.BufferGeometry(),n=T.P.length;for(const a in g.attributes)h.setAttribute(a,g.attributes[a]);h.setIndex(T.I);
+      const m=new THREE.Mesh(h,mat);m.castShadow=o.castShadow;m.receiveShadow=o.receiveShadow;m.renderOrder=o.renderOrder;m.frustumCulled=false;G.add(m);
+      RC.vis.push({m,P:T.P,H:m.userData.rc={ix:true,n:0,s:new Uint32Array(n),c:new Uint32Array(n),ok:false}});}
+    G.position.copy(o.position);G.userData.world=o.userData.world;o.parent.add(G);o.visible=o.userData.world=false;};   // (o itself stays, unseen: the reflections' stand-ins use its buffers)
+  try{if(ALPS.ok){const rb=(x,z)=>Math.floor(Math.log2(Math.hypot(x,z)/3500)*1.5);
+      pieces(ALPS.mesh,[[ALPS.mesh.geometry.index.array,ALPS.mesh.material]],1,(x,z)=>Math.floor((Math.atan2(z,x)/TAU+0.5)*11.999),rb);pieces(ALPS.patch,[[ALPS.patch.geometry.index.array,ALPS.patch.material]],8000);}
+    if(CIRC.on&&CIRC.group)for(const o of[...CIRC.group.children]){if(!o.isMesh||o.isInstancedMesh)continue;const g=o.geometry,n=g.index?g.index.count:g.attributes.position.count,far=o.userData.lod||[];if(n<9000)continue;
+      const I=g.index?g.index.array:Uint32Array.from({length:n},(_,i)=>i),M=Array.isArray(o.material)?o.material:[o.material];
+      pieces(o,[...(g.groups.length?g.groups:[{start:0,count:n,materialIndex:0}]).map(q=>[I.slice(q.start,q.start+q.count),M[q.materialIndex||0],0]),...far.map((c,k)=>[c,M[k],1]).filter(Boolean)],450);}
+  }catch(e){console.warn('pieces',e);}})();
 QUAL.apply();
 requestAnimationFrame(frame);
-(()=>{for(const id of['start','introView'])$(id).disabled=false;})();$('start').textContent='시동 걸기';
+LINK.on=LINK.can;
+{const t0=performance.now();let ok=0;
+  (function open(){if(LINK.can&&performance.now()-t0<40000&&(ok=LINK.all&&!LINK.n?ok+1:0)<5){$('start').textContent=`그래픽 준비 중 ${LINK.all?Math.round(100-100*LINK.n/LINK.all):0}%`;return void setTimeout(open,100);}
+    for(const id of['start','introView'])$(id).disabled=false;$('start').textContent='시동 걸기';})();}
 }
 
 let booted=false;
@@ -9699,10 +9935,7 @@ requestAnimationFrame(()=>setTimeout(go,30));setTimeout(go,600);
 <script src="valley-assets/flybody-LICENSE.txt.js"></script>
 <script src="valley-assets/flybody.json.js"></script>
 <script src="valley-assets/flybrain.json.js"></script>
-<script src="valley-assets/offroad.glb.js"></script>
-<script src="valley-assets/p1.glb.js"></script>
-<script src="valley-assets/revuelto.glb.js"></script>
-<script src="valley-assets/brake-ccb.glb.js"></script>
+<script>for(const f of['offroad','p1','revuelto','brake-ccb'])document.write('<script src="valley-assets/'+f+(__vtPhone?'-m':'')+'.glb.js"><\/script>');</script>
 <script src="valley-assets/synth-worklet.js.js"></script>
 <script src="valley-assets/tex/asph.jpg.js"></script>
 <script src="valley-assets/tex/asph_n.jpg.js"></script>
