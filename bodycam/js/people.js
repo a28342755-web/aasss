@@ -79,7 +79,7 @@ export function inFront(sh, yaw) {
 }
 
 export function makeGun(P, sh, fade = 1) {
-  const g = new THREE.Group(), m = lit('SH', { ...P.T.gun, code: 'alb=max(alb,vec3(.028)); sk=mix(2.4,1.1,smoothstep(.44,.50,rough));', fade, extra: { uSH: { value: sh } } }), part = {};
+  const g = new THREE.Group(), m = lit('SH', { ...P.T.gun, code: 'alb=max(alb,vec3(.028)); sk=mix(2.4,1.1,smoothstep(.44,.50,rough)); metal=smoothstep(.2,.3,alb.r)*step(alb.g,.6);', fade, extra: { uSH: { value: sh } } }), part = {};
   for (const n of P.gun.parts) { part[n] = new THREE.Mesh(P.geo[n], m); part[n].frustumCulled = false; g.add(part[n]); }
   return { g, m, part };
 }

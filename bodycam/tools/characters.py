@@ -88,7 +88,11 @@ for name, sub in (('arms', 1), ('hands', 0)):
 g = meshes['arms']; parts = fit.islands(g['i']); sleeve = np.isin(parts, np.unique(parts[np.abs(g['p'][:, 0]) < .35])); im = Image.new('L', (1024, 1024)); d = ImageDraw.Draw(im); [d.polygon([(u * 1024, (1 - v) * 1024) for u, v in t], fill=255) for t in g['uv'][g['i'][sleeve[g['i']].all(1)]]]
 c = pics['arms', 'c'].copy(); k = np.asarray(im.filter(ImageFilter.MaxFilter(9)).resize(c.shape[1::-1]), 'f4')[..., None] / 255; lin = c ** 2.2; L = lin.mean(-1, keepdims=True); skin = np.clip((c[..., :1] - c[..., 2:] - .06) / .06, 0, 1) * (1 - k); cloth = k * (.060 + 3 * L) * [.78, .93, 1.30] + (1 - k) * (.085 + 3 * L) * [1.03, 1, .95]
 nx, ny = pics['arms', 'n'][..., 0], pics['arms', 'n'][..., 1]; bulge = lambda s: (lambda x: x / x.std())(np.gradient(gaussian_filter(nx, s), axis=1) - np.gradient(gaussian_filter(ny, s), axis=0)); s = c.shape[0] / 1024; cloth = cloth * np.exp(.5 * np.tanh(.42 * bulge(5 * s) + .34 * bulge(1.6 * s)))[..., None]          # folds and seams wear light on top and stay dark below
-texs['arms'] = ((lin * [1.5, 2.0, 2.5] * skin + cloth * (1 - skin)) ** (1 / 2.2), pics['arms', 'n'], pics['arms', 'r'][..., 1])
+# the fingers came painted, from white to rust: one even skin instead, with their creases, a blush where they were red, and nails
+on, Y, red = skin[..., 0], L[..., 0], lin[..., 0] / (lin[..., 1] + 1e-3); even = lambda x, r: gaussian_filter(x * on, r * s) / (gaussian_filter(on, r * s) + 1e-3) + 1e-3; spots = np.random.default_rng(5).standard_normal(Y.shape)
+nail = gaussian_filter((c.min(-1) > .74) * on, 1.2 * s); crease = np.clip(Y / even(Y, 13), .3, 1.5) ** .55; blush = np.clip(red / even(red, 45) - .97, 0, .4); mottled = 1 + .03 * sum((lambda x: x / x.std())(gaussian_filter(spots, r * s)) for r in (2, 7))
+flesh = (np.array([.46, .318, .232]) * (1 - blush[..., None] * [.1, .6, .65]) * mottled[..., None] * (1 - nail[..., None]) + np.array([.57, .42, .345]) * nail[..., None]) * crease[..., None]
+texs['arms'] = ((flesh * skin + cloth * (1 - skin)) ** (1 / 2.2), pics['arms', 'n'], pics['arms', 'r'][..., 1] * (1 - on) + on * (.54 - .22 * nail))
 
 # --- garments: scale and shift into metres on the floor, then the wearer's joints on the left side
 GARMENTS = dict(
