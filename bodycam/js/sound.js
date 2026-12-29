@@ -9,11 +9,11 @@ export async function loadSound() {
 
   function start() {                                     // only a click may open the audio device
     if (ctx) return ctx.resume(); ctx = new (window.AudioContext ?? window.webkitAudioContext)({ latencyHint: 'interactive' }); for (const n in sets) sets[n] = sets[n].map(buffer);
-    const limit = ctx.createDynamicsCompressor(); Object.entries({ threshold: -26, knee: 5, ratio: 14, attack: .0015, release: .26 }).forEach(([k, v]) => limit[k].value = v); const clip = node('WaveShaper', { curve: Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i - 512) / 512 * 2.1) / Math.tanh(2.1)) });
-    dry = gain(1); chain(dry, filter('highpass', 85), filter('peaking', 2400, 3.5), filter('lowpass', 8300), limit, gain(1.9), clip, gain(.85), ctx.destination);
+    const limit = ctx.createDynamicsCompressor(); Object.entries({ threshold: -10, knee: 6, ratio: 5, attack: .0015, release: .26 }).forEach(([k, v]) => limit[k].value = v); const clip = node('WaveShaper', { curve: Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i - 512) / 512 * 2.1) / Math.tanh(2.1)) });
+    dry = gain(1); chain(dry, filter('highpass', 85), filter('peaking', 2400, 3.5), filter('lowpass', 8300), limit, gain(.62), clip, gain(.85), ctx.destination);          // the limiter makes everything louder by itself: test/ measures what comes out
     const sr = ctx.sampleRate, n = sr * 1.7 | 0, ir = ctx.createBuffer(2, n, sr); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let y = 0; for (let i = 0; i < n; i++) { const t = i / sr; y += ((Math.random() * 2 - 1) * Math.exp(-t / .27) - y) * (.05 + .55 * Math.exp(-t * 4)); d[i] = t < .006 ? 0 : y; } for (let e = 1; e < 10; e++) d[(.0151 * e + .0009 * c * e) * sr | 0] += .55 * .74 ** e * (e & 1 ? -1 : 1); }      // 2.6 m between bare walls
     echo = gain(1); chain(echo, node('Convolver', { buffer: ir }), dry);
-    const loop = (b, v) => { const s = node('BufferSource', { buffer: b, loop: true }); chain(s, gain(v), dry); s.start(); }; loop(sets.wind[0], .07); const h = ctx.createBuffer(1, sr * 2, sr), d = h.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; loop(h, .0016); return ctx.resume();
+    const loop = (b, v) => { const s = node('BufferSource', { buffer: b, loop: true }); chain(s, gain(v), dry); s.start(); }; loop(sets.wind[0], .014); const h = ctx.createBuffer(1, sr * 2, sr), d = h.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; loop(h, .003); return ctx.resume();
   }
   /** `at` places it in the building; `blocked` means a wall is in between. */
   function play(name, { at, gain: g = 1, rate = 1, wet = .3, blocked = false, muffle = 850, delay = 0, from = 0 } = {}) {

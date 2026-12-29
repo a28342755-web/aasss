@@ -23,10 +23,16 @@ const server = http.createServer((q, a) => { const f = path.join(root, path.norm
     assert.deepEqual(await page.evaluate(() => [game.mode, game.suspects.filter(s => !s.dead).length, game.player.hp, game.player.rounds]), ['play', 7, 100, 15]);
     const m = await page.evaluate(() => {              // they know only what they saw or heard, take cover and change an empty magazine
       game.manual = true; const p = game.player, all = game.suspects, out = {}, off = s => Math.hypot(s.mind.mem.x - p.feet.x, s.mind.mem.z - p.feet.z); run(60); out.calm = all.filter(s => s.mode === 'calm').length; run(1, { fire: true }); run(150); const know = all.filter(s => s.mode !== 'calm' && s.mind.mem); out.warned = know.length; out.guess = Math.max(...know.map(off)); out.exact = know.filter(s => off(s) < .02).length;
-      run(480); out.exposed = all.filter(s => !s.vis && game.space.sees(p.eye, s.eye)).length; const s = all.find(s => s.mind.plan === 'hold' && !s.path.length) ?? all[0]; s.rounds = 0; s.mind.lost = 5; run(330); out.reloaded = s.rounds; game.manual = false; return out;
+      run(480); out.exposed = all.filter(s => !s.vis && game.space.sees(p.eye, s.eye)).length; const s = all.find(s => s.mind.plan === 'hold' && !s.path.length) ?? all[0]; s.rounds = 0; s.mind.lost = 5; run(330); out.reloaded = s.rounds; game.manual = false;
+      out.voices = ['see', 'body', 'lost', 'flank', 'reload', 'rush', 'hurt', 'listen'].flatMap(w => ['A', 'B', 'C'].map(v => game.sound.play(w + v, { gain: .01 }))).filter(Boolean).length; return out;
     });
-    assert.deepEqual([m.calm, m.warned, m.exact, m.reloaded], [7, 7, 0, 15], JSON.stringify(m)); assert(m.guess < 12 && m.exposed < 3, JSON.stringify(m));
+    assert.deepEqual([m.calm, m.warned, m.exact, m.reloaded, m.voices], [7, 7, 0, 15, 24], JSON.stringify(m)); assert(m.guess < 12 && m.exposed < 3, JSON.stringify(m));
+    const [quiet, shot] = await page.evaluate(async () => {          // the empty building stays far below a shot
+      const real = window.AudioContext; let c; window.AudioContext = function () { c = new OfflineAudioContext(2, 144000, 48000); Object.defineProperty(c, 'state', { value: 'running' }); c.resume = async () => {}; return c; };
+      const s = await (await import('/js/sound.js')).loadSound(); s.start(); window.AudioContext = real; s.play('shot', { gain: 3.2, wet: .8, delay: 1.5 }); const x = (await c.startRendering()).getChannelData(0); return [[24000, 67200], [72000, 76800]].map(([a, b]) => 10 * Math.log10(x.slice(a, b).reduce((q, v) => q + v * v, 0) / (b - a)));
+    });
+    assert(quiet < -35 && shot > -14, `quiet ${quiet} dB, shot ${shot} dB`);
     await page.evaluate(() => { game.manual = true; run(5); const p = game.player, V = p.dir.constructor, o = new V(p.feet.x, 1.4, p.feet.z + 1); for (let i = 0; i < 20 && !p.dead; i++) game.enemyShot(game.suspects[0], o, new V(p.eye.x, p.eye.y - .3, p.eye.z).sub(o).normalize(), 2); run(230); game.manual = false; return p.dead; }).then(dead => assert(dead, 'four or five hits kill the player'));
-    await done(); assert.equal(await text('#verdict'), '총에 맞아 쓰러졌다'); assert.deepEqual(errors, []); console.log('ok', r, m);
+    await done(); assert.equal(await text('#verdict'), '총에 맞아 쓰러졌다'); assert.deepEqual(errors, []); console.log('ok', r, m, { quiet, shot });
   } finally { await browser.close(); server.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
