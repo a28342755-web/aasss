@@ -21,7 +21,12 @@ const server = http.createServer((q, a) => { const f = path.join(root, path.norm
     assert(r.walked > 1, 'walks'); assert.equal(r.rounds, 14); assert.equal(r.reloaded, 15); assert(r.jump < .04, 'the hand never jumps while the magazine is changed'); assert(r.room > .45 && r.low < .1, 'there is room for a reload in front of a pillar'); assert(r.down && r.hits > 0, 'a suspect falls to aimed shots'); assert(r.fell < .5, 'the body reaches the floor'); assert(r.wrist < .25, 'no wrist turns over'); assert(r.slip < .02, 'the left hand stays on the pistol');
     await done(); assert.equal(await text('#verdict'), '3층을 확보했다'); await page.click('#again');
     assert.deepEqual(await page.evaluate(() => [game.mode, game.suspects.filter(s => !s.dead).length, game.player.hp, game.player.rounds]), ['play', 7, 100, 15]);
+    const m = await page.evaluate(() => {              // they know only what they saw or heard, take cover and change an empty magazine
+      game.manual = true; const p = game.player, all = game.suspects, out = {}, off = s => Math.hypot(s.mind.mem.x - p.feet.x, s.mind.mem.z - p.feet.z); run(60); out.calm = all.filter(s => s.mode === 'calm').length; run(1, { fire: true }); run(150); const know = all.filter(s => s.mode !== 'calm' && s.mind.mem); out.warned = know.length; out.guess = Math.max(...know.map(off)); out.exact = know.filter(s => off(s) < .02).length;
+      run(480); out.exposed = all.filter(s => !s.vis && game.space.sees(p.eye, s.eye)).length; const s = all.find(s => s.mind.plan === 'hold' && !s.path.length) ?? all[0]; s.rounds = 0; s.mind.lost = 5; run(330); out.reloaded = s.rounds; game.manual = false; return out;
+    });
+    assert.deepEqual([m.calm, m.warned, m.exact, m.reloaded], [7, 7, 0, 15], JSON.stringify(m)); assert(m.guess < 12 && m.exposed < 3, JSON.stringify(m));
     await page.evaluate(() => { game.manual = true; run(5); const p = game.player, V = p.dir.constructor, o = new V(p.feet.x, 1.4, p.feet.z + 1); for (let i = 0; i < 20 && !p.dead; i++) game.enemyShot(game.suspects[0], o, new V(p.eye.x, p.eye.y - .3, p.eye.z).sub(o).normalize(), 2); run(230); game.manual = false; return p.dead; }).then(dead => assert(dead, 'four or five hits kill the player'));
-    await done(); assert.equal(await text('#verdict'), '총에 맞아 쓰러졌다'); assert.deepEqual(errors, []); console.log('ok', r);
+    await done(); assert.equal(await text('#verdict'), '총에 맞아 쓰러졌다'); assert.deepEqual(errors, []); console.log('ok', r, m);
   } finally { await browser.close(); server.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

@@ -1,13 +1,13 @@
 // Where things are solid: oriented boxes for bodies and eyes, the real triangles for bullets, a grid for walking.
-const CELL = .25, NX = 112, NZ = 64, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const CELL = .25, NX = 112, NZ = 64, LOT = 144,          // LOT: corners of 48 triangles that are skipped together
+  clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
-/** Entry and exit of a ray through a box centred on the origin, or null. */
+/** Where a ray enters a box centred on the origin, or null. */
 function slab(ox, oy, oz, dx, dy, dz, hx, hy, hz, max) {
-  let a = 0, b = max;
-  for (const [o, d, h] of [[ox, dx, hx], [oy, dy, hy], [oz, dz, hz]]) {
-    if (Math.abs(d) < 1e-9) { if (Math.abs(o) > h) return null; continue; }
-    const p = (-h - o) / d, q = (h - o) / d; a = Math.max(a, Math.min(p, q)); b = Math.min(b, Math.max(p, q)); if (a > b) return null;
-  }
+  let a = 0, b = max, p, q;
+  if (dx > 1e-9 || dx < -1e-9) { p = (-hx - ox) / dx; q = (hx - ox) / dx; if (p > q) { a = Math.max(a, q); b = Math.min(b, p); } else { a = Math.max(a, p); b = Math.min(b, q); } if (a > b) return null; } else if (ox > hx || ox < -hx) return null;
+  if (dy > 1e-9 || dy < -1e-9) { p = (-hy - oy) / dy; q = (hy - oy) / dy; if (p > q) { a = Math.max(a, q); b = Math.min(b, p); } else { a = Math.max(a, p); b = Math.min(b, q); } if (a > b) return null; } else if (oy > hy || oy < -hy) return null;
+  if (dz > 1e-9 || dz < -1e-9) { p = (-hz - oz) / dz; q = (hz - oz) / dz; if (p > q) { a = Math.max(a, q); b = Math.min(b, p); } else { a = Math.max(a, p); b = Math.min(b, q); } if (a > b) return null; } else if (oz > hz || oz < -hz) return null;
   return a;
 }
 
@@ -17,6 +17,7 @@ export class Space {
     const [lx, ly, lz] = meta.lo, S = meta.hi.map((h, i) => (h - meta.lo[i]) / 65535); this.q = [lx, ly, lz, ...S]; this.names = meta.matNames;
     this.chunks = meshes.map(m => { const g = m.geometry, p = g.attributes.position.array, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < p.length; i++) { const k = i % 3, v = p[i]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; }
       return { p, i: g.index.array, n: g.attributes.normal.array, c: g.attributes.aCol?.array, glass: m.userData.glass, mid: lo.map((v, k) => (v + hi[k]) / 2), half: lo.map((v, k) => (hi[k] - v) / 2 + 1) }; });
+    for (const c of this.chunks) { const { p, i } = c, n = Math.ceil(i.length / LOT), b = c.lots = new Float32Array(n * 6); for (let k = 0; k < n; k++) for (let a = 0; a < 3; a++) { let lo = 1e9, hi = -1e9; for (let t = k * LOT, e = Math.min(i.length, t + LOT); t < e; t++) { const v = p[i[t] * 3 + a]; if (v < lo) lo = v; if (v > hi) hi = v; } b[k * 6 + a] = (lo + hi) / 2; b[k * 6 + 3 + a] = (hi - lo) / 2 + 1; } }
     // curtains and leaning mattresses are in no box: the space they fill, in cells of an eighth of a metre
     this.cloth = new Uint8Array(NX * NZ * 4 * 21); const soft = ['curtain', 'mattress'].map(n => this.names.indexOf(n)); for (const { p, i, c } of this.chunks) if (c) for (let k = 0; k < i.length; k += 3) if (soft.includes(c[i[k] * 4 + 3])) for (const [u, v] of [[0, 0], [1, 0], [0, 1], [.5, .5], [.5, 0], [0, .5], [.33, .33]]) {
       const at = [0, 1, 2].map(e => meta.lo[e] + S[e] * (p[i[k] * 3 + e] * (1 - u - v) + p[i[k + 1] * 3 + e] * u + p[i[k + 2] * 3 + e] * v)), n = this.fold(...at); if (n >= 0) this.cloth[n] = 1; }
@@ -57,8 +58,8 @@ export class Space {
   bullet(o, d, max) {
     const [lx, ly, lz, sx, sy, sz] = this.q, ox = (o.x - lx) / sx, oy = (o.y - ly) / sy, oz = (o.z - lz) / sz, dx = d.x / sx, dy = d.y / sy, dz = d.z / sz; let best = max, hit = null, panes = [];
     for (const c of this.chunks) {
-      const [mx, my, mz] = c.mid, near = slab(ox - mx, oy - my, oz - mz, dx, dy, dz, ...c.half, best); if (near === null) continue; const { p, i: ix } = c;
-      for (let k = 0; k < ix.length; k += 3) {
+      const [mx, my, mz] = c.mid, near = slab(ox - mx, oy - my, oz - mz, dx, dy, dz, ...c.half, best); if (near === null) continue; const { p, i: ix, lots: B } = c;
+      for (let m = 0, g = 0; m < B.length; m += 6, g += LOT) if (slab(ox - B[m], oy - B[m + 1], oz - B[m + 2], dx, dy, dz, B[m + 3], B[m + 4], B[m + 5], best) !== null) for (let k = g, end = Math.min(ix.length, g + LOT); k < end; k += 3) {
         const a = ix[k] * 3, b = ix[k + 1] * 3, e = ix[k + 2] * 3, ax = p[a], ay = p[a + 1], az = p[a + 2], ux = p[b] - ax, uy = p[b + 1] - ay, uz = p[b + 2] - az, vx = p[e] - ax, vy = p[e + 1] - ay, vz = p[e + 2] - az;
         const px = dy * vz - dz * vy, py = dz * vx - dx * vz, pz = dx * vy - dy * vx, det = ux * px + uy * py + uz * pz; if (det > -1e-9 && det < 1e-9) continue;
         const f = 1 / det, tx = ox - ax, ty = oy - ay, tz = oz - az, u = (tx * px + ty * py + tz * pz) * f; if (u < 0 || u > 1) continue;

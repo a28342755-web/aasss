@@ -1,7 +1,7 @@
 """The neighbourhood seen from the third-floor windows: modelled in metres, path-traced in the light of the day (daylight.py) and flattened onto
 simple shapes, which the game draws in place so that near and far move against each other as one walks past a window.
 python outside.py <Poly Haven folder> <fonts folder> <sky.hdr> <work folder> [look x,y,z,yaw,pitch[,fov];... | draft | final] [pack]"""
-import math, os, pickle, sys, time
+import math, os, pickle, sys, time, zlib
 from contextlib import contextmanager
 import bpy
 import numpy as np
@@ -122,7 +122,7 @@ def surface(name):
     if name == 'bark': q = g('TexNoise', g('Mapping', pos, None, None, (22, 22, 3.5)), Detail=5., out=0); g.put(b.inputs['Normal'], g('Bump', .8, .02, None, q)); g.put(b.inputs['Base Color'], g('VectorMath', c, None, None, g.ramp(q, .35, .65, .45, 1.25), operation='SCALE'))
     finish(g, b.outputs[0]); return m
 def text(s, w, h, bg, fg, font='NanumGothic-ExtraBold', px=110, small=None, vertical=False):      # a painted or printed sign as a surface
-    f = f'{TMP}/sign_{abs(hash((s, w, h, bg, fg, font, small))) % 10 ** 10}.png'; W, H = int(w * px), int(h * px); im = Image.new('RGB', (W, H), tuple(int(x * 255) for x in bg)); d = ImageDraw.Draw(im); fill = tuple(int(x * 255) for x in fg)
+    f = f'{TMP}/sign_{zlib.crc32(repr((s, w, h, bg, fg, font, small)).encode())}.png'; W, H = int(w * px), int(h * px); im = Image.new('RGB', (W, H), tuple(int(x * 255) for x in bg)); d = ImageDraw.Draw(im); fill = tuple(int(x * 255) for x in fg)
     if vertical:
         k = H / len(s) * .92; q = ImageFont.truetype(f'{FONTS}/{font}.ttf', int(min(k, W * .8))); [d.text((W / 2, H * .04 + k * (i + .5)), c, fill, q, 'mm') for i, c in enumerate(s)]
     else:

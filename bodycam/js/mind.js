@@ -5,7 +5,7 @@ const { hypot, atan2, sin, cos, abs, min, max, exp, random } = Math, rnd = (a, b
 
 export class Mind {
   constructor(who) {
-    Object.assign(this, { who, game: who.game, space: who.game.space, nerve: random(), wit: rnd(.8, 1.25), fear: 0, mem: null, lost: 99, seenFor: 0, told: [], plan: 'stand', left: rnd(1, 6), peeks: 0, watch: null, glance: 0, next: rnd(1, 4), hidden: false, goal: null, hide: null, peek: null, blind: 0, tick: random() * .2 });
+    Object.assign(this, { who, game: who.game, space: who.game.space, nerve: random(), wit: rnd(.8, 1.25), fear: 0, mem: null, lost: 99, seenFor: 0, told: [], plan: 'stand', left: rnd(1, 6), peeks: 0, watch: null, glance: 0, next: rnd(1, 4), hidden: false, goal: null, hide: null, peek: null, blind: 0, queue: 0, tick: random() * .2 });
     this.odds = new Float32Array(NX * NZ);             // where he might be now, cell by cell
   }
   get calm() { return this.who.mode === 'calm'; }
@@ -62,9 +62,16 @@ export class Mind {
 
   /** Something waist-high to duck behind, that I can shoot over. */
   nest(reach, from, axis = null) {
-    const { space, who } = this, D = space.field(who.p.x, who.p.z, reach, space.view(from), 1), all = []; for (let k = 0; k < D.length; k++) if (D[k] < reach && gap(space.spot(k), from) > 2.4) all.push(k); let best = null, bs = 1e9;
-    for (let n = 0; n < 60 && all.length; n++) { const k = any(all), c = space.spot(k); if (space.look(c, from, 2) || !space.look(c, from)) continue; const l = gap(c, from), near = { x: c.x + (from.x - c.x) * 1.1 / l, z: c.z + (from.z - c.z) * 1.1 / l }, s = D[k] * .5 + abs(l - 5) * .25 + this.crowd(c) * 2 + (space.look(c, near, 2) ? 2.5 : 0) - (axis ? abs(sin(way(from, axis) - way(from, c))) : 0) + random(); if (s < bs) { bs = s; best = c; } }
-    return best && bs < 7 ? { hide: best, peek: best, cost: 0 } : null;
+    const { space, who } = this, seen = space.view(from), hips = space.view(from, 0, Math.PI, 26, 2), D = space.field(who.p.x, who.p.z, reach, seen, 1); let best = null, bs = 7;
+    for (let k = 0; k < D.length; k++) { if (D[k] >= reach || !seen[k] || hips[k]) continue; const c = space.spot(k), l = gap(c, from); if (l < 2.4) continue; let s = D[k] * .5 + abs(l - 5) * .25 - (axis ? abs(sin(way(from, axis) - way(from, c))) : 0) + random(); if (s >= bs) continue;
+      s += this.crowd(c) * 2 + (space.look(c, { x: c.x + (from.x - c.x) * 1.1 / l, z: c.z + (from.z - c.z) * 1.1 / l }, 2) ? 2.5 : 0); if (s < bs) { bs = s; best = c; } }
+    return best && { hide: best, peek: best, cost: 0, low: true };
+  }
+  /** Failing both: a wall at my back, off his line, where he has to come into view, and no window behind me. */
+  wall(reach, from, axis) {
+    const { space, who } = this, seen = space.view(from), D = space.field(who.p.x, who.p.z, reach); let best = null, bs = 1e9;
+    for (let k = 0; k < D.length; k++) { if (D[k] >= reach || !seen[k] || !space.tight[k]) continue; const c = space.spot(k), l = gap(c, from); if (l < 2.2) continue; let s = D[k] * .3 - min(l, 8) * .4 - abs(sin(way(from, axis) - way(from, c))) * 2 + random(); if (s >= bs) continue; s += this.crowd(c) * 2 + (space.panes.some(b => gap(b, c) < 2.4 && abs(wrap(way(from, b) - way(from, c))) < .3) ? 1.6 : 0); if (s < bs) { bs = s; best = c; } }
+    return best && { hide: best, peek: best, cost: 0 };
   }
 
   // --- plans. Each says where to go; `left` is how long until he thinks again.
@@ -73,15 +80,15 @@ export class Mind {
   /** Wait beside a corner with the gun on the place where he has to show himself, or out of sight until he can be heard. */
   hold(reach = 8) {
     const { space, who } = this, at = this.likely(), w = at && this.bend(who.p, space.field(at.x, at.z)); this.plan = 'hold'; this.left = rnd(6, 14) * (1.5 - this.nerve * .6); this.low = random() > .35 + this.nerve * .5; this.hide = null; if (!w) return true;
-    const b = w[0], n = w[1] ?? at, t = min(1, 1.2 / max(.1, gap(b, n))), from = w[1] ? { x: b.x + (n.x - b.x) * t, z: b.z + (n.z - b.z) * t } : b, c = random() < .35 && this.nest(reach, from, n) || this.corner(reach, { from, axis: n }) || this.nest(reach, from, n);          // seen from just outside the door
-    if (!c) { who.path = []; return true; } this.hide = c.hide; this.peek = c.peek; this.lurk = random() < .55 - this.nerve * .4; this.go(this.lurk ? c.hide : c.peek); this.peeks = 0; return true;
+    const b = w[0], n = w[1] ?? at, t = min(1, 1.2 / max(.1, gap(b, n))), from = w[1] ? { x: b.x + (n.x - b.x) * t, z: b.z + (n.z - b.z) * t } : b, c = random() < .4 && this.nest(reach, from, n) || this.corner(reach, { from, axis: n }) || this.nest(reach, from, n) || this.wall(reach, from, n);          // seen from just outside the door
+    if (!c) { who.path = []; return true; } this.hide = c.hide; this.peek = c.peek; this.low ||= !!c.low; this.lurk = random() < .55 - this.nerve * .4; this.go(this.lurk ? c.hide : c.peek); this.peeks = 0; return true;
   }
   /** Go and look, slowly, stopping before every corner. */
   search() { const at = this.likely(); if (!at) return false; this.plan = 'search'; this.left = rnd(3, 5); this.go(at); this.goal = at; return true; }
   /** Away from him and out of his sight, towards the others if there are any. */
   back() { const { space, who, mem } = this, seen = space.view(mem), { D, out } = this.near(13, seen, 40), far = space.field(mem.x, mem.z); let best = null, bs = 1e9; for (const k of out) { if (seen[k]) continue; const c = space.spot(k), s = D[k] * .6 - min(far[k], 14) * .8 + random(); if (s < bs) { bs = s; best = c; } } if (!best) return false; Object.assign(this, { plan: 'back', left: rnd(5, 9), low: random() < .6 }); this.go(best); return true; }
   /** Stay and shoot, with a step aside now and then. */
-  stand() { const { who, space, mem } = this, t = way(who.p, mem), s = random() < .5 ? 1 : -1, q = d => ({ x: who.p.x + cos(t) * d * s - sin(t) * d * .35, z: who.p.z - sin(t) * d * s - cos(t) * d * .35 }); this.plan = 'stand'; this.left = rnd(.7, 1.6); const a = [q(1.3), q(-1.3), q(.7), q(-.7)].find(a => space.free[space.cell(a.x, a.z)] && space.walkable(who.p, a) && space.look(a, mem)); who.path = a && random() < .75 ? [a] : []; this.goal = a ?? null; return true; }
+  stand() { const { who, space, mem } = this, t = way(who.p, mem), s = random() < .5 ? 1 : -1, q = d => ({ x: who.p.x + cos(t) * d * s - sin(t) * d * .35, z: who.p.z - sin(t) * d * s - cos(t) * d * .35 }); this.plan = 'stand'; this.left = rnd(.7, 1.6); const ok = [q(1.3), q(-1.3), q(.7), q(-.7)].filter(a => space.free[space.cell(a.x, a.z)] && space.walkable(who.p, a) && space.look(a, mem)), open = p => who.open(gap(p, mem), p, way(p, mem)), a = ok.find(open) ?? ok[0]; who.path = a && (random() < .75 || !open(who.p)) ? [a] : []; this.goal = a ?? null; return true; }
   /** Nothing the matter: stand about, stroll, look out of a window, face whoever is near. */
   idle() {
     const { who, space } = this, { p } = who; this.left = rnd(4, 11); this.plan = 'stand'; const D = space.field(p.x, p.z, 8), w = any(space.panes.map(b => ({ x: b.x + (b.x < 1 ? .8 : b.x > 27 ? -.8 : 0), z: b.z + (b.z > -1 ? -.8 : b.z < -15 ? .8 : 0), out: b })).filter(c => D[space.cell(c.x, c.z)] < 8).concat(null)), mate = this.others().find(s => s.mode === 'calm' && gap(s.p, p) < 4.5 && space.look(p, s.p)), r = random();
@@ -113,7 +120,7 @@ export class Mind {
     for (const t of this.told) if ((t.in -= dt) < 0 && !(this.lost < 1)) { const e = 1; this.learn({ x: t.mem.x + rnd(-e, e), z: t.mem.z + rnd(-e, e) }, 1.4); this.close = gap(who.p, t.mem) < 13; if (who.mode === 'calm') { who.mode = 'alert'; this.plan = 'start'; who.path = []; } this.left = min(this.left, rnd(.1, .5)); } this.told = this.told.filter(t => t.in >= 0);
     if (vis && who.see >= 1) {
       const fresh = this.lost > 3 || who.mode !== 'fight', waiting = this.plan === 'hold' && this.hide && gap(who.p, this.peek) < .6; this.learn(pl.feet, .4, pl.vel.x, pl.vel.z); this.lost = 0; this.seenFor += dt; this.close = true;
-      if (fresh) { this.seenFor = 0; who.cool = (who.mode === 'calm' ? rnd(.5, .95) : rnd(.28, .6)) / this.wit; who.mode = 'fight'; game.shout?.(who, 'see'); }
+      if (fresh) { this.seenFor = waiting ? .7 : 0; who.cool = (who.mode === 'calm' ? rnd(.5, .95) : waiting ? rnd(.1, .3) : rnd(.28, .6)) / this.wit; who.mode = 'fight'; game.shout?.(who, 'see'); }
       if (waiting) Object.assign(this, { plan: 'cover', out: true, wait: rnd(.8, 2), peeks: 0, left: rnd(5, 8) });          // he shows himself where I was waiting for him: shoot, then duck
       else if (fresh) { this.left = rnd(.5, 1.3); this.plan = 'stand'; who.path = []; }
       else if (this.plan === 'search' || this.plan === 'hold' || this.plan === 'back' && this.peeks++ > 40) { this.left = min(this.left, rnd(.3, .9)); if (this.plan === 'search') { this.plan = 'stand'; who.path = []; } }
@@ -122,6 +129,8 @@ export class Mind {
     if ((this.tick -= dt) < 0) { this.tick = .2; if (who.mode !== 'calm') { if (this.lost > .5) this.spread(); } else this.notice(); }
     if (this.left <= 0) this.decide(); return who.mode === 'calm' ? this.rest(dt) : this.act(dt, vis, d);
   }
+  /** Nobody waits like a statue: eyes along the ways in, over the shoulder, a step to ease the legs. */
+  fidget(yaw) { const { who, space } = this, r = random(), a = rnd(-3.14, 3.14), c = { x: who.p.x + sin(a) * .34, z: who.p.z + cos(a) * .34 }; this.next = rnd(1.2, 3.6); this.glance = r < .35 ? 0 : r < .8 ? this.scan(yaw) : rnd(.6, 1.15) * (r < .9 ? -1 : 1); if (random() < .4 && !who.low && space.free[space.cell(c.x, c.z)] && gap(c, this.goal ?? who.p) < .5) who.path = [c]; }
   /** Time passes: he may have moved on, but not to where I can see that he is not. */
   spread() {
     const { odds, space, who } = this, { free } = space, seen = space.view(who.p, who.gaze, 1.05, 15); let sum = 0; for (let n = 0; n < 3; n++) { const was = odds.slice(); for (let j = 1; j < NZ - 1; j++) for (let i = 1; i < NX - 1; i++) { const k = j * NX + i; if (!free[k]) continue; const o = was[k]; if (o < 1e-5 && was[k - 1] + was[k + 1] + was[k - NX] + was[k + NX] < 1e-5) continue; let v = o, g = 0; for (const m of [k - 1, k + 1, k - NX, k + NX]) if (free[m]) { v += was[m] * .2; g += .2; } odds[k] = v - o * g; } }
@@ -144,15 +153,15 @@ export class Mind {
       if (!path.length && !there && !this.out && !shown) { if (this.stray = (this.stray ?? 0) + dt, this.stray > .7) { this.stray = 0; this.left = 0; } } else this.stray = 0;
       if (vis && there && !this.out && (this.caught = (this.caught ?? 0) + dt) > .5) this.caught = this.left = 0;          // he has come round to where I hide
       if (this.out) { speed = 1.5; this.wait -= dt; if (this.wait < 0 || who.rounds === 0) { this.out = false; who.path = [this.hide]; this.wait = rnd(.7, 2.4) + this.fear; this.peeks++; } else if (!vis && shown && this.lost > .5 && this.lost < 3.5 && who.rounds > 7 && !this.blind && random() < dt * .5) this.blind = rnd(1, 3.4) | 0; }
-      else if (there && !path.length) { this.wait -= dt; crouch = this.hide === this.peek || this.wait > .8 && this.nerve < .35; if (who.rounds < 6 && !vis) who.change?.(); if (this.wait < 0 && !(who.changing > 0)) { if (this.lost > 9 || this.peeks > 3 && random() < .6) this.left = 0; else { this.out = true; who.path = [this.peek]; this.wait = rnd(1.1, 2.6) * (.7 + this.nerve * .6); this.left = max(this.left, 3); } } }
+      else if (there && !path.length) { this.wait -= dt; crouch = this.hide === this.peek || this.wait > .8 && this.nerve < .35; if (who.rounds < 6 && !vis || !who.rounds) who.change?.(); if (this.wait < 0 && !(who.changing > 0)) { if (this.lost > 9 || this.peeks > 3 && random() < .6) this.left = 0; else { this.out = true; who.path = [this.peek]; this.wait = rnd(1.1, 2.6) * (.7 + this.nerve * .6); this.left = max(this.left, 3); } } }
       else if (path.length && speed > 2) look = null;
     } else if (this.plan === 'search') {
       speed = this.rush > 0 ? 2.6 : this.lost > 6 ? 1.05 : 1.45; const c = path[0], l = c ? gap(p, c) : 9;
       if (this.pause > 0) { this.pause -= dt; speed = 0; } else if (path.length > 1 && l < .9 && this.turned !== c) { this.turned = c; this.pause = this.rush > 0 ? 0 : rnd(.25, 1.1) * (1.4 - this.nerve * .7); }          // listens before going round
       if (!path.length && !vis) this.left = min(this.left, .15); if (vis) speed = 1; else if (this.next < 0) { this.next = rnd(.8, 1.7); this.glance = this.scan(look); }
     } else if (this.plan === 'hold' || this.plan === 'back') {
-      speed = this.lost < 5 || this.plan === 'back' ? 2.9 : 1.5; if (path.length && speed > 2) look = null; if (!path.length) { crouch = !!this.low && !vis; if (who.rounds < 9 && this.lost > 1.5) who.change?.(); if (!vis && this.lost > 3) up = .55; if (this.next < 0) { this.next = rnd(1.5, 4); this.glance = random() < .5 ? 0 : this.scan(look ?? who.face); } }
-    } else if (this.plan === 'start') { speed = 0; up = .5; } else { speed = 1.2; if (who.rounds === 0) this.left = 0; }
+      speed = this.lost < 5 || this.plan === 'back' ? 2.9 : 1.5; if (path.length && speed > 2) look = null; if (!path.length) { crouch = !!this.low && !vis; if (who.rounds < 9 && this.lost > 1.5) who.change?.(); if (!vis && this.lost > 3) up = this.lost > 8 ? .3 : .55; if (this.next < 0) this.fidget(look ?? who.face); }
+    } else if (this.plan === 'start') { speed = 0; up = .5; } else { speed = 1.2; if (who.rounds === 0) this.left = 0; if (vis && !path.length && !who.open(d)) { if ((this.queue += dt) > .35) { this.queue = 0; this.stand(); } } else this.queue = 0; }          // a friend in the way: step aside
     if (look === null && path[0]) look = way(p, path[0]); return { speed, look, up: this.who.changing > 0 ? .2 : up, crouch: crouch && d > 3, glance: !vis && (!path.length || this.plan === 'search') ? this.glance : 0, turn: true };
   }
 }
