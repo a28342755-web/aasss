@@ -20,7 +20,7 @@ async function load() {
   if (!canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' })) throw new Error('이 브라우저는 WebGL 2를 지원하지 않는다.');
   renderer = new THREE.WebGLRenderer({ canvas, context: canvas.getContext('webgl2'), antialias: false }); renderer.setPixelRatio(1); renderer.autoClear = false; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; view = game.view = new BodyCam(renderer, { lite }); U.uFlashCol.value.set(.65, .39, .175);
   const bar = [0, 0], show = () => $('bar').style.width = (bar[0] * 82 + bar[1] * 18) + '%';
-  const [world, P, sound] = await Promise.all([loadWorld(renderer, scene, { lite, onProgress: f => { bar[0] = f; show(); } }), loadPeople(f => { bar[1] = f; show(); }), loadSound()]);
+  const [world, P, sound] = await Promise.all([loadWorld(renderer, scene, { lite, onProgress: f => { bar[0] = f; show(); } }), loadPeople(f => { bar[1] = f; show(); }, lite), loadSound()]);
   const space = new Space(world.meta, [...world.solid.children, ...world.seeThrough.children.filter(m => m.userData.glass)]), physics = await loadPhysics(space.boxes), player = new Player(P, world, space, scene, cam);
   Object.assign(game, { P, world, space, physics, player, sound }); game.fx = new Effects({ P, scene, world, space, physics, player, noise: world.noise }); wire(); size(); populate(); player.spawn(world.meta.spawn.player); player.arms.root.visible = false; player.gun.g.removeFromParent();
   await Promise.all([renderer.compileAsync(scene, cam), view.ready()]); game.mode = 'menu'; requestAnimationFrame(frame); for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);      // the exposure settles before the picture is shown
@@ -54,7 +54,7 @@ function die() { const { player: pl, physics, sound } = game, g = pl.gun.g; pl.c
 function wire() {
   const { player: pl, sound, fx } = game; pl.on = {
     step: (sp, low) => { sound.play('step', { gain: low ? .10 : .13 + sp * .05, wet: .22 }); if (Math.random() < .4) sound.play('cloth', { gain: .07 + sp * .02, wet: .05 }); for (const s of game.suspects) if (!low) s.hear(pl.feet, sp > 3 ? 9 : 3.2); },
-    magOut: (mag, vel) => { sound.play('magout', { gain: .4, wet: .12 }); drop(mag, vel); }, magIn: () => sound.play('magin', { gain: .5, wet: .12 }), slide: () => sound.play('slide', { gain: .5, wet: .15 }), dry: () => sound.play('dry', { gain: .45, wet: .1 }), cloth: () => sound.play('cloth', { gain: .2, wet: .05 }),
+    magOut: () => sound.play('magout', { gain: .4, wet: .12 }), letGo: drop, magIn: () => sound.play('magin', { gain: .5, wet: .12 }), slide: () => sound.play('slide', { gain: .5, wet: .15, from: .16 }), dry: () => sound.play('dry', { gain: .45, wet: .1 }), cloth: () => sound.play('cloth', { gain: .2, wet: .05 }),
     shot: (muzzle, dir) => {
       const d = dir.clone(), o = muzzle.clone(); if (touch) { let best = 2.6 * D; for (const s of game.suspects) if (!s.dead && !behind(s.eye)) { const c = s.rig.bone('Spine2').getWorldPosition(new V()).sub(o).normalize(), a = c.angleTo(dir); if (a < best) { best = a; d.copy(c); } } }          // thumbs get a little help
       fx.shot(o, dir, pl.gun, pl.vel); sound.play('shot', { gain: 1.5, wet: .8 }); game.quiet = 0; for (const s of game.suspects) s.hear(pl.feet, 45);
@@ -63,7 +63,7 @@ function wire() {
 }
 function drop(mag, vel) {                                 // the empty magazine falls out of the grip
   const { P, player: pl, physics, scene } = game, o = new THREE.Mesh(mag.geometry, game.steel ??= makeGun(P, pl.arms.sh).m), g = pl.gun.g, b = mag.geometry.boundingBox ?? (mag.geometry.computeBoundingBox(), mag.geometry.boundingBox), mid = b.getCenter(new V()); scene.add(o);
-  physics.drop(o, b.getSize(new V()).multiplyScalar(.5).toArray(), .09, g.position.clone(), g.quaternion.clone(), new V(P.gun.magAxis[0], P.gun.magAxis[1], P.gun.magAxis[2]).applyQuaternion(g.quaternion).multiplyScalar(1.3).add(vel), new V(rnd(-3, 3), rnd(-2, 2), rnd(-3, 3)), mid);
+  physics.drop(o, b.getSize(new V()).multiplyScalar(.5).toArray(), .09, mag.getWorldPosition(new V()), g.quaternion.clone(), new V().fromArray(P.gun.magAxis).applyQuaternion(g.quaternion).multiplyScalar(1.8).add(vel), new V(rnd(-3, 3), rnd(-2, 2), rnd(-3, 3)), mid);
 }
 let hush; function say(t) { $('say').textContent = t; clearTimeout(hush); if (t) hush = setTimeout(() => $('say').textContent = '', 2600); }
 

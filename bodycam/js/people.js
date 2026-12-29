@@ -8,9 +8,11 @@ const V = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4, Z_UP = new Q(
 const POLE = { R: new V(-.6, -1, -.1), L: new V(.65, -1, -.1) }, v0 = new V(), v1 = new V(), v2 = new V(), q0 = new Q(), q1 = new Q(), q2 = new Q(), m0 = new M4();
 const CLOTH = ['arms', 'gun', 'hoodie', 'worn', 'army', 'camo', 'vest', 'jeans', 'camopants', 'cargo', 'denim', 'boots', 'slit', 'knit', 'hood', 'face0', 'face1'];
 
-export async function loadPeople(tick) {
+export async function loadPeople(tick, lite) {
   const [body, gun, M] = await Promise.all([loadPack('assets/people.json'), loadPack('assets/gun.json'), loadMotion()]), { meta, a } = body, tl = new THREE.TextureLoader(), T = {}; let done = 0;
-  await Promise.all(CLOTH.map(async n => { const [c, d] = await Promise.all(['c', 'n'].map(s => tl.loadAsync(`assets/p_${n}_${s}.jpg`))); c.colorSpace = THREE.SRGBColorSpace; c.anisotropy = d.anisotropy = 8; T[n] = { a: c, b: d }; tick(++done / CLOTH.length); })); T.hands = T.arms;
+  await Promise.all(CLOTH.map(async n => { const [c, d] = await Promise.all(['c', 'n'].map(s => tl.loadAsync(`assets/p_${n}_${s}.jpg`)));
+    if (lite && n !== 'arms' && n !== 'gun') for (const t of [c, d]) { const k = Object.assign(document.createElement('canvas'), { width: 512, height: 512 }); k.getContext('2d').drawImage(t.image, 0, 0, 512, 512); t.image = k; }          // phones have little memory for pictures
+    c.colorSpace = THREE.SRGBColorSpace; c.anisotropy = d.anisotropy = 8; T[n] = { a: c, b: d }; tick(++done / CLOTH.length); })); T.hands = T.arms;
   const geo = {}, build = (src, n, skin) => { const g = new THREE.BufferGeometry(), A = (k, s, f, norm) => g.setAttribute(k, new THREE.BufferAttribute(src[`${n}.${f}`], s, norm)); A('position', 3, 'p'); A('normal', 3, 'n', true); A('uv', 2, 'uv'); if (skin) { A('skinIndex', 4, 'j'); A('skinWeight', 4, 'w', true); A('aCol', src[n + '.o'].length * 3 / src[n + '.p'].length, 'o', true); } g.setIndex(new THREE.BufferAttribute(src[`${n}.i`], 1)); return geo[n] = g; };
   for (const n in meta.mesh) build(a, n, true); for (const n of gun.meta.parts) build(gun.a, n);
   const P = { meta, a, T, geo, gun: gun.meta, M, hand: {}, finger: {} }; P.at = Object.fromEntries(meta.bones.map((n, i) => [n, i]));
@@ -37,7 +39,7 @@ export class Rig {
   turn(b, q) { this.world(b, q2.copy(q).multiply(b.getWorldQuaternion(q1))); b.updateWorldMatrix(false, true); }
   swing(b, from, to) { this.turn(b, new Q().setFromUnitVectors(from, to)); }
   /** Fifteen finger bones of one hand: a solved pose, or somewhere on the way to another. */
-  fingers(s, a, b, w = 0) { this.P.finger[s].forEach((k, i) => { const q = this.bones[k].quaternion.fromArray(a, i * 4); if (w > 0) q.slerp(q0.fromArray(b, i * 4), w); }); }
+  fingers(s, a, b, w = 0) { this.P.finger[s].forEach((k, i) => { const q = this.bones[k].quaternion.fromArray(a, i * 4).normalize(); if (w > 0) q.slerp(q0.fromArray(b, i * 4), w); }); }
 
   /** Hand of side `s` to world position T and orientation R, elbow towards the pole, `out` times as far from the ribs. */
   reach(s, T, R, yaw, out = 1, share = .55) {
@@ -55,7 +57,7 @@ export class Rig {
 }
 
 export function makeGun(P, sh, fade = 1) {
-  const g = new THREE.Group(), m = lit('SH', { ...P.T.gun, metal: 0, spec: 1.3, rough: .78, code: 'alb*=mix(.62,1.,smoothstep(.12,.35,lum(alb)));', fade, extra: { uSH: { value: sh } } }), part = {};
+  const g = new THREE.Group(), m = lit('SH', { ...P.T.gun, metal: 0, spec: 1.3, rough: .78, code: 'alb=max(alb*mix(.62,1.,smoothstep(.12,.35,lum(alb))),vec3(.036,.0355,.034));', fade, extra: { uSH: { value: sh } } }), part = {};
   for (const n of P.gun.parts) { part[n] = new THREE.Mesh(P.geo[n], m); part[n].frustumCulled = false; g.add(part[n]); }
   return { g, m, part };
 }
