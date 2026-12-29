@@ -4,7 +4,7 @@ from contextlib import contextmanager
 import numpy as np
 
 rng = np.random.default_rng(41)
-parts = []      # (kind, material, points, normals, uvs, triangles, chart)   kind: LM lightmapped, VX lit per vertex, DC decal, GL glass, EM light
+parts = []      # (kind, material, points, normals, uvs, triangles, chart, or 'even' for one light value)   kind: LM lightmapped, VX lit per vertex, DC decal, GL glass, EM light
 charts = []     # planar lightmap rectangles: origin, u axis, v axis, width, height, normal
 colliders = []  # [centre xyz, half xyz, yaw, material]
 stack = [np.eye(4)]
@@ -33,7 +33,7 @@ def grid(nu, nv, base=0, flip=False):
 
 def box(mat, c, h, bevel=.004, cell=.22, kind='VX', hit=None, grain=None, skip=(), uv0=None):
     """Chamfered box centred at c with half sizes h. grain: axis whose direction becomes texture V. skip: faces like '-z' never seen."""
-    c, h = np.asarray(c, float), np.asarray(h, float); b = min(bevel, h.min() * .45); inner = h - b
+    c, h = np.asarray(c, float), np.asarray(h, float); b = min(bevel, h.min() * .45) if bevel > .001 else 0; inner = h - b       # a thinner chamfer is never seen
     n = np.maximum(1, np.ceil(2 * inner / cell).astype(int)); P, N, T, F = [], [], [], []; count = 0; o = rng.random(2) * 3 if uv0 is None else np.asarray(uv0)
     g = [np.linspace(-inner[k], inner[k], n[k] + 1) for k in range(3)]
     def uv(p, a):
@@ -51,14 +51,14 @@ def box(mat, c, h, bevel=.004, cell=.22, kind='VX', hit=None, grain=None, skip=(
             if ('-' if s < 0 else '+') + 'xyz'[a] in skip: continue
             U, V = np.meshgrid(g[u], g[v], indexing='ij'); p = np.zeros((U.size, 3)); p[:, a] = s * h[a]; p[:, u] = U.ravel(); p[:, v] = V.ravel()
             nn = np.zeros_like(p); nn[:, a] = s; push(p, nn, a, grid(n[u], n[v], 0, s < 0))
-    for e in range(3):
+    for e in range(3 if b else 0):
         a, q = (e + 1) % 3, (e + 2) % 3
         for sa in (-1, 1):
             for sq in (-1, 1):
                 m = len(g[e]); p = np.zeros((2 * m, 3)); nn = np.zeros((2 * m, 3)); p[:m, e] = p[m:, e] = g[e]
                 p[:m, a] = sa * h[a]; p[:m, q] = sq * inner[q]; nn[:m, a] = sa; p[m:, a] = sa * inner[a]; p[m:, q] = sq * h[q]; nn[m:, q] = sq
-                i = np.arange(m - 1); f = np.stack([i, i + m, i + 1, i + 1, i + m, i + m + 1], -1).reshape(-1, 3); push(p, nn, a, f[:, ::-1] if sa * sq > 0 else f)
-    for s in np.ndindex(2, 2, 2):
+                i = np.arange(m - 1); f = np.stack([i, i + m, i + 1, i + 1, i + m, i + m + 1], -1).reshape(-1, 3); push(p, nn, a, f if sa * sq > 0 else f[:, ::-1])
+    for s in np.ndindex(2, 2, 2) if b else ():
         s = np.array(s) * 2 - 1; p = np.tile(s * inner, (3, 1)); nn = np.diag(s).astype(float)
         for k in range(3): p[k, k] = s[k] * h[k]
         push(p, nn, 2, [[0, 1, 2]] if s.prod() > 0 else [[0, 2, 1]])
@@ -81,7 +81,7 @@ def tube(mat, path, r, seg=8, closed=False, caps=True, bend=0):
     R = np.broadcast_to(np.asarray(r, float), (m,)); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
     P = (p[:, None] + C * R[:, None, None]); UV = np.stack([np.broadcast_to(a / (2 * math.pi) * (2 * math.pi * R.max()), (m, seg + 1)), np.broadcast_to(L[:, None], (m, seg + 1))], -1)
     if closed: P = np.concatenate([P, P[:1]]); C = np.concatenate([C, C[:1]]); UV = np.concatenate([UV, UV[:1] + [0, L[-1]]]); m += 1
-    add(mat, P.reshape(-1, 3), C.reshape(-1, 3), UV.reshape(-1, 2), grid(m - 1, seg))
+    add(mat, P.reshape(-1, 3), C.reshape(-1, 3), UV.reshape(-1, 2), grid(m - 1, seg, 0, True))
     if caps and not closed:
         for k, s in ((0, -1), (m - 1, 1)):
             f = np.stack([np.zeros(seg - 1, int), np.arange(1, seg), np.arange(2, seg + 1)], 1); f = f[:-1] if len(f) > 1 else f

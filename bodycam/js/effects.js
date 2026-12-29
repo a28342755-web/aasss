@@ -1,10 +1,10 @@
 // What bullets leave behind: holes, cracked panes, blood, dust, smoke, spent brass.
 import * as THREE from '../vendor/three.min.js';
-import { U, SHADOWS, lit, setProbe } from './shade.js';
+import { U, SHADOWS, FIT, lit, setProbe } from './shade.js';
 
 const V = THREE.Vector3, Q = THREE.Quaternion, rnd = (a, b) => a + Math.random() * (b - a), MARKS = 140, PUFFS = 260, CASES = 24, UP = new V(0, 1, 0);
 const PLASTER = 0, METAL = 1, WOOD = 2, GLASS = 3, BLOOD = 4, SOFT = 5, SIZE = [.075, .034, .05, .26, .3, .02];
-const kindOf = n => /steel|frame|alu|tbar|duct|pipe|rebar|lamp_tube/.test(n) ? METAL : /wood|laminate|plank|^door/.test(n) ? WOOD : /glass|mirror|shard/.test(n) ? GLASS : /seat|mattress|curtain|vinyl_black|rubber|cable|hose|paper|cardboard/.test(n) ? SOFT : PLASTER;
+const kindOf = n => /steel|frame|alu|tbar|duct|pipe|rebar|lamp_tube|scan\dm|scan[25]/.test(n) ? METAL : /wood|laminate|plank|^door/.test(n) ? WOOD : /glass|mirror|shard/.test(n) ? GLASS : /seat|mattress|curtain|vinyl_black|rubber|cable|hose|paper|cardboard|scan[134]/.test(n) ? SOFT : PLASTER;
 
 // marks multiply what is already on the screen (result = 2 x source x destination), so they are lit like the wall under them
 const MARK = { vertexShader: 'in vec2 e; in vec4 k; out vec2 q; flat out vec4 m; void main(){ q=e; m=k; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
@@ -28,12 +28,12 @@ const MARK = { vertexShader: 'in vec2 e; in vec4 k; out vec2 q; flat out vec4 m;
     o=vec4(clamp(mix(vec3(1),c,1.-smoothstep(.93,1.,max(abs(q.x),abs(q.y))))*.5,0.,1.),1); }` };
 const PUFF = { vertexShader: /* glsl */`precision highp sampler2D; ${SHADOWS} uniform sampler2D tExpo; uniform vec3 uSunCol, uFlashCol; uniform vec4 uFlash[2]; in vec4 iP, iC, iK; in vec3 iE; out vec2 q; flat out vec4 c, k;
   void main(){ q=position.xy; float s=sin(iK.x), z=cos(iK.x); vec2 e=mat2(z,s,-s,z)*position.xy*iP.w; mat4 M=viewMatrix; vec3 p=iP.xyz, w=p+vec3(M[0][0],M[1][0],M[2][0])*e.x+vec3(M[0][1],M[1][1],M[2][1])*e.y;
-    vec3 L=iE+uSunCol*sunAt(p,1.)*.22; vec3 l=p-uSpotPos; float d=dot(l,l); L+=uSpotCol*cone(l*inversesqrt(d))/(d+.05)*spotAt(p,1.)*.3; for(int i=0;i<2;i++){ vec3 f=p-uFlash[i].xyz; L+=uFlashCol*uFlash[i].w*.22/(dot(f,f)+.02); }
+    vec3 L=iE+uSunCol*sunAt(p,vec2(0),1.)*.22; vec3 l=p-uSpotPos; float d=dot(l,l); L+=uSpotCol*cone(l*inversesqrt(d))/(d+.05)*spotAt(p,1.)*.3; for(int i=0;i<2;i++){ vec3 f=p-uFlash[i].xyz; L+=uFlashCol*uFlash[i].w*.22/(dot(f,f)+.02); }
     c=vec4(iC.rgb*(iK.z>1.5?vec3(1):L)*texelFetch(tExpo,ivec2(0),0).r,iC.a); k=iK; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
-  fragmentShader: /* glsl */`precision highp float; in vec2 q; flat in vec4 c, k; uniform sampler2D tNoise; layout(location=0) out highp vec4 o;
+  fragmentShader: /* glsl */`precision highp float; in vec2 q; flat in vec4 c, k; uniform sampler2D tNoise; layout(location=0) out highp vec4 o; ${FIT}
   void main(){ float r=dot(q,q); vec3 n=texture(tNoise,q*.17+k.y).rgb, m=texture(tNoise,q*.55+k.y*3.).rgb; float a;
-    if(k.z<.5) a=smoothstep(0.,.85,(1.-r)*(.55+n.r*.9)-m.g*.35*k.w)*c.a; else if(k.z<1.5) a=step(max(abs(q.x)*(1.+k.y),abs(q.y)+abs(q.x)*.6),.8); else { float f=pow(max(0.,1.-r*(1.1+3.4*n.r*n.r+.8*m.g)),3.)*(.35+1.3*m.r)+exp(-r*55.)*2.; o=vec4(min(c.rgb*f,vec3(48)),0); return; }
-    if(a<.004) discard; o=vec4(min(c.rgb,vec3(48))*a,a); }` };
+    if(k.z<.5) a=smoothstep(0.,.85,(1.-r)*(.55+n.r*.9)-m.g*.35*k.w)*c.a; else if(k.z<1.5) a=step(max(abs(q.x)*(1.+k.y),abs(q.y)+abs(q.x)*.6),.8); else { float f=pow(max(0.,1.-r*(1.1+3.4*n.r*n.r+.8*m.g)),3.)*(.35+1.3*m.r)+exp(-r*55.)*2.; o=vec4(fit(c.rgb*f),0); return; }
+    if(a<.004) discard; o=vec4(fit(c.rgb)*a,a); }` };
 const over = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
 
 export class Effects {

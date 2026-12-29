@@ -9,9 +9,10 @@ const u = value => ({ value });
 const LUM = 'float lum(vec3 c){ return dot(c,vec3(.2126,.7152,.0722)); }';
 
 const VOLUME = `${SHADOWS}
-uniform sampler2D tDepth, tExpo; uniform mat4 uInv; uniform vec3 uCam, uSunDir, uSunCol, uHaze; uniform vec4 uFlash[2]; uniform vec3 uFlashCol; uniform float uSeed;
+uniform sampler2D tDepth, tExpo; uniform mat4 uInv; uniform vec3 uCam, uSunDir, uSunCol, uHaze; uniform vec4 uFlash[2]; uniform vec3 uFlashCol;
 void main(){
-  vec4 q=uInv*vec4(uv0*2.-1.,texture(tDepth,uv0).r*2.-1.,1.); vec3 d=q.xyz/q.w-uCam; float L=min(length(d),22.); d=normalize(d);
+  vec4 q=uInv*vec4(uv0*2.-1.,texture(tDepth,uv0).r*2.-1.,1.); vec3 d=q.xyz/q.w-uCam; float L=length(d); d/=L;
+  vec3 e0=(vec3(0,0,-16)+step(0.,d)*vec3(28,1,16)-uCam)/(d+1e-5); L=min(L,max(0.,min(e0.x,e0.z)));      // only the air indoors: bright haze past a window would bleed over its frame
   float j=fract(ign(gl_FragCoord.xy)+uSeed), s=L/float(STEPS), cs=dot(d,uSunDir), ph=.045+.16*pow(max(0.,cs),6.)+.05*cs*cs; vec3 a=vec3(0);
   for(int i=0;i<STEPS;i++){ vec3 p=uCam+d*(float(i)+j)*s;
     vec3 m=uSunMat[3].xyz; a+=uSunCol*ph*texture(tSun,clamp((uSunMat*vec4(p,1)).xyz,0.,1.));
@@ -26,7 +27,7 @@ void main(){
   vec2 p=(uv0*2.-1.)*vec2(uAspect,1.); p+=uRoll*(uv0.y-.5); float r=length(p); vec2 q=r>1e-4?p/r*tan(min(r*uK,1.45)):p*uK; vec2 s=q/uTan*.5+.5;
   vec4 c=uReproj*vec4(s*2.-1.,texture(tDepth,s).r*2.-1.,1.); vec2 v=(s-(c.xy/c.w*.5+.5))*uShutter; float me=texture(tHDR,s).a; v*=me; v*=min(1.,.07/max(length(v),1e-5));
   float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uSeed)-.5; vec3 a=vec3(0), w=vec3(0);
-  for(int i=0;i<TAPS;i++){ float t=(float(i)+.5+j*.9)/float(TAPS)-.5; vec4 h=texture(tHDR,s+v*t+(s-.5)*r*r*.0042*t);
+  for(int i=0;i<TAPS;i++){ float t=(float(i)+.5+j*.9)/float(TAPS)-.5; vec4 h=texture(tHDR,s+v*t+(s-.5)*r*r*.0042*t); h.rgb/=max(1.-max(h.r,max(h.g,h.b)),.02);
     vec3 k=(.08+max(vec3(0),1.-abs(t-vec3(.33,0,-.33))*2.2))*mix(1.,h.a+.02,me); a+=h.rgb*k; w+=k; }
   vec2 z=1.3/vec2(textureSize(tVol,0)); vec3 f=texture(tVol,s).rgb*2.; for(int i=0;i<4;i++){ vec2 d=vec2(i&1,i>>1)*2.-1.; f+=texture(tVol,s+d*z).rgb+texture(tVol,s+vec2(i<2?d.x:0.,i<2?0.:d.x)*z*1.4).rgb*.5; }
   o=vec4(a/w+f*.125,1);
@@ -59,7 +60,7 @@ void main(){
   float g=clamp(sqrt(e.r/uIso),.35,3.2); ivec2 x=ivec2(gl_FragCoord.xy); float l=lum(c);
   c+=(gauss(x,0u).x*.8+gauss(x,3u)*.3)*(sqrt(l*.0022)+.0026*g)*g*.95+soft(gl_FragCoord.xy/3.7,6u)*vec3(.9,.45,1.1)*(.0034*g*g+sqrt(l)*.0016*g);
   c=max(c-.0035,0.); vec3 y=1.099*pow(c,vec3(.45))-.099*step(.018,c)-(1.-step(.018,c))*(1.099*pow(c,vec3(.45))-4.5*c);
-  y=mix(y,.8+.2*(1.-exp(-(y-.8)*5.)),step(.8,y)); y=mix(y,y*y*(3.-2.*y),.26); float s=lum(y); y=mix(vec3(s),y,.60+.26*smoothstep(.04,.35,s)); y=y*.965+.018;
+  y=mix(y,.66+.34*(1.-exp(-(y-.66)*2.2)),step(.66,y)); y=mix(y,y*y*(3.-2.*y),.26); float s=lum(y); y=mix(vec3(s),y,.60+.26*smoothstep(.04,.35,s)); y=y*.965+.018;
   vec2 q=(uv0-uOverBox.xy)/uOverBox.zw; if(all(greaterThan(q,vec2(0)))&&all(lessThan(q,vec2(1)))){ vec4 t=texture(tOver,q); y=mix(y,t.rgb,t.a); }
   o=vec4(clamp(y,0.,1.),1);
 }`;
@@ -103,7 +104,7 @@ export class BodyCam {
     this.over = document.createElement('canvas'); this.over.width = 512; this.over.height = 96; this.overTex = new THREE.CanvasTexture(this.over); this.overTex.colorSpace = THREE.NoColorSpace; this.stamp = '';
     const d = { STEPS: lite ? 10 : 20 }, t = { TAPS: lite ? 6 : 10 };
     this.m = {
-      vol: mat(VOLUME, { ...U, tDepth: u(null), uInv: u(new THREE.Matrix4()), uHaze: u(new THREE.Vector3(.007, .008, .0095)), uSeed: u(0) }, d),
+      vol: mat(VOLUME, { ...U, tDepth: u(null), uInv: u(new THREE.Matrix4()), uHaze: u(new THREE.Vector3(.007, .008, .0095)) }, d),
       lens: mat(LENS, { tHDR: u(null), tDepth: u(null), tVol: u(null), uReproj: u(new THREE.Matrix4()), uTan: u(new THREE.Vector2()), uRoll: u(new THREE.Vector2()), uK: u(.5), uAspect: u(1), uShutter: u(.6), uSeed: u(0) }, t),
       meter: mat(METER, { tIn: u(null), tExpo: u(null), uDt: u(0), uKey: u(.21), uCut: u(1), uLim: u(new THREE.Vector2(.04, 9)) }),
       down: mat(DOWN, { tIn: u(null), uPx: u(new THREE.Vector2()) }), up: mat(UP, { tIn: u(null), tAdd: u(null), uPx: u(new THREE.Vector2()), uW: u(.6) }),
@@ -141,10 +142,10 @@ export class BodyCam {
     lines.forEach((l, i) => { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillText(l, 509, 33 + i * 34); g.fillStyle = 'rgba(238,240,236,.93)'; g.fillText(l, 507, 31 + i * 34); }); this.overTex.needsUpdate = true;
   }
   render(scene, cam, dt, { spin = { x: 0, y: 0 }, hurt = 0, dead = 0, motion = 0 } = {}) {
-    const { m, r } = this, seed = (this.frame * .61803) % 1; this.fit(cam); cam.updateMatrixWorld(); U.uCam.value.copy(cam.position);
+    const { m, r } = this, seed = (this.frame * .61803) % 1; this.fit(cam); cam.updateMatrixWorld(); U.uCam.value.copy(cam.position); U.uSeed.value = seed;
     const vp = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), inv = vp.clone().invert(); if (this.cut) this.prevVP.copy(vp);
     r.setRenderTarget(this.hdr); r.clear(); r.render(scene, cam);
-    m.vol.uniforms.tDepth.value = this.hdr.depthTexture; m.vol.uniforms.uInv.value.copy(inv); m.vol.uniforms.uSeed.value = seed; this.pass(m.vol, this.vol);
+    m.vol.uniforms.tDepth.value = this.hdr.depthTexture; m.vol.uniforms.uInv.value.copy(inv); this.pass(m.vol, this.vol);
     let x = m.lens.uniforms; x.tHDR.value = this.hdr.texture; x.tDepth.value = this.hdr.depthTexture; x.tVol.value = this.vol.texture; x.uReproj.value.multiplyMatrices(this.prevVP, inv); x.uK.value = this.k; x.uAspect.value = this.aspect; x.uSeed.value = seed;
     x.uShutter.value = Math.min(1, .0165 / Math.max(dt, .004)); x.uRoll.value.set(-spin.y * .021 / this.k, -spin.x * .021 / this.k); this.pass(m.lens, this.lens); this.prevVP.copy(vp);
     x = m.meter.uniforms; x.tIn.value = this.lens.texture; x.tExpo.value = this.expo[0].texture; x.uDt.value = dt; x.uCut.value = this.cut ? 1 : 0; this.pass(m.meter, this.expo[1]); this.expo.reverse(); U.tExpo.value = this.expo[0].texture;

@@ -3,6 +3,8 @@ import math
 import numpy as np
 from geo import *
 from decals import RECT, SIZE
+from scans import NPZ, STONES
+SCANS = dict(np.load(NPZ))
 
 H, CEIL = 3.0, 2.62                 # structural slab, suspended ceiling
 CY0, CY1, T = 6.6, 9.2, .15         # corridor, partition thickness
@@ -145,21 +147,45 @@ def paper(x, y, z=.004, seed=0, mat='paper'):
     r = np.random.default_rng(seed); a, b, c = r.normal(size=3) * .02; k = r.random() * .05
     with at(x, y, z, float(r.random() * 360), float(r.normal() * 1.5), float(r.normal() * 1.5)): sheet(mat, lambda u, v: ((u - .5) * .21, (v - .5) * .297, max(0, a * (u - .5) + b * (v - .5) + k * abs(u - .5) ** 1.5 * (v > .4) + .012 * max(0, u + v - 1.7) * (1 + c))), 4, 5, (1, 1))
 
+def scan(name, x, y, z=0, yaw=0, pitch=0, roll=0, k=1, hit=None):         # an object from scans.py, its front towards -Y
+    V = [(key.split('/')[1], v, SCANS[key[:-1] + 'f']) for key, v in SCANS.items() if key.startswith(name + '/') and key.endswith('v')]; k = np.broadcast_to(k, 3)
+    with at(x, y, z, yaw, pitch, roll):
+        for m, v, f in V: add(m, v[:, :3] * k, v[:, 3:6] / k, v[:, 6:], f)
+        if hit: q = np.concatenate([v[:, :3] for _, v, _ in V]) * k; lo, hi = q.min(0), q.max(0); solid((lo + hi) / 2, (hi - lo) / 2, hit)
+
+def heap(x, y, rad, h, r):                                           # broken plaster and concrete, its relief measured on the scan
+    a = np.linspace(-1.4, 1.4, int(2.8 * rad / .035) + 1) * rad; X, Y = np.meshgrid(a, a, indexing='ij'); t, f, c = r.random(5) * 6.28, r.uniform(1.5, 5, 5), r.random(5) * 6.28
+    W = sum(np.sin((X * math.cos(i) + Y * math.sin(i)) * j + k) for i, j, k in zip(t, f, c)) / 2.5; e = np.clip(1 - (X ** 2 + Y ** 2) / (1.25 * rad) ** 2 + .28 * W, 0, 1.2); D = SCANS['debris'] / 255.; n = len(D)
+    Z = -.03 + h * e ** 1.4 * (.8 + .3 * W) + .085 * (D[(-1 - (Y + y) * n / 2).astype(int) % n, ((X + x) * n / 2).astype(int) % n] - .3) * np.minimum(1, e * 4); g = np.gradient(Z, a[1] - a[0]); F = grid(len(a) - 1, len(a) - 1)
+    add('debris', np.stack([X + x, Y + y, Z], -1).reshape(-1, 3), np.stack([-g[0] * .7, -g[1] * .7, np.ones_like(Z)], -1).reshape(-1, 3), np.stack([X + x, Y + y], -1).reshape(-1, 2), F[(Z.ravel()[F] > -.012).any(1)])
+
 def rubble(x, y, rad, n, mats=('rubble',), lo=.015, hi=.12, seed=0, mound=0):
     r = np.random.default_rng(seed)
-    if mound: 
-        q = r.random((9, 9)); sheet('dust', lambda u, v: (x + (u - .5) * 2.6 * rad, y + (v - .5) * 2.6 * rad, -.01 + mound * max(0, 1 - 4 * ((u - .5) ** 2 + (v - .5) ** 2)) ** 1.5 * (.6 + .8 * q[int(u * 8), int(v * 8)])), 18, 18, (2.6 * rad, 2.6 * rad), two_sided=False)
+    if mound: heap(x, y, rad, mound, r)
     for i in range(n):
-        d = abs(r.normal()) * rad * .62; a = r.random() * 6.283; s = lo + (hi - lo) * r.random() ** 3.2; hgt = mound * max(0, 1 - (d / rad / 1.25) ** 2) ** 1.5
-        chunk(str(r.choice(mats)), (x + math.cos(a) * d, y + math.sin(a) * d, hgt + s * .32), (s, s * (.6 + .4 * r.random()), s * (.4 + .4 * r.random())), int(r.integers(1 << 30)))
+        d = abs(r.normal()) * rad * .62; a = r.random() * 6.283; s = lo + (hi - lo) * r.random() ** 3.2; hgt = mound * max(0, 1 - (d / rad / 1.25) ** 2) ** 1.5; c = (x + math.cos(a) * d, y + math.sin(a) * d, hgt + s * .32)
+        if s > .035: scan(str(r.choice(STONES)) + ('' if s > .075 else 's'), *c, *(r.random(3) * 360), k=s * r.uniform(.75, 1.2, 3))
+        else: chunk(str(r.choice(mats)), c, (s, s * (.6 + .4 * r.random()), s * (.4 + .4 * r.random())), int(r.integers(1 << 30)))
 
-def tile_debris(x, y, seed):                                         # a fallen ceiling tile in pieces
-    r = np.random.default_rng(seed)
-    for i in range(r.integers(3, 8)):
-        n = r.integers(4, 7); a = np.sort(r.random(n)) * 6.283; s = .04 + r.random() ** 1.6 * .24; p = np.stack([np.cos(a), np.sin(a)], 1) * s * (.6 + .5 * r.random((n, 1))); z = .006 + r.random() * .008
-        P = np.concatenate([np.c_[p, np.full(n, z)], np.c_[p, np.full(n, z - .012)]]); top = [[0, k, k + 1] for k in range(1, n - 1)]; c = np.array([x, y, 0]) + np.r_[r.normal(size=2) * .3, 0]
-        add('ceiling_tile', P[:n] + c, np.tile([r.normal() * .06, r.normal() * .06, 1], (n, 1)), p, top)
-        for k in range(n): q = (k + 1) % n; e = p[q] - p[k]; m = [e[1], -e[0], 0]; add('gypsum', np.array([P[k], P[q], P[q + n], P[k + n]]) + c, np.tile(m, (4, 1)), [[0, 0], [.1, 0], [.1, .02], [0, .02]], [[0, 2, 1], [0, 3, 2]])
+def tile_debris(x, y, seed):                                         # a fallen ceiling tile: straight factory edges outside, ragged breaks inside
+    r = np.random.default_rng(seed); S = r.random((r.integers(4, 9), 2)) * .6 - .3
+    for i, c in enumerate(S):
+        if r.random() < .25: continue
+        q = np.array([[-.297, -.297], [.297, -.297], [.297, .297], [-.297, .297]]); cut = np.zeros(4, bool)
+        for o in np.delete(S, i, 0):                                 # the part of the tile nearer to this point than to any other
+            m, w = o - c, (o @ o - c @ c) / 2; k = q @ m - w; Q, C = [], []
+            for j in range(len(q)):
+                t = (j + 1) % len(q)
+                if k[j] <= 0: Q.append(q[j]); C.append(cut[j])
+                if k[j] * k[t] < 0: Q.append(q[j] + (q[t] - q[j]) * k[j] / (k[j] - k[t])); C.append(k[j] <= 0 or cut[j])
+            q, cut = np.array(Q), np.array(C)
+            if len(q) < 3: break
+        if len(q) < 3: continue
+        P = np.concatenate([a + (b - a) * u + (r.normal(size=(len(u), 2)) * .006 * (u > 0) if e else 0) for a, b, e in zip(q, np.roll(q, -1, 0), cut) for u in [np.arange(0, 1, 1 / max(1, round(np.linalg.norm(b - a) / .045)))[:, None]]]); n = len(P); m = P.mean(0); j = np.arange(n); t = (j + 1) % n
+        out = P - m; out /= np.linalg.norm(out, axis=1, keepdims=True) + 1e-9; face_up = r.random() < .7
+        with at(x + r.normal() * .22, y + r.normal() * .22, .014 + .01 * r.random(), r.random() * 360, r.normal() * 2.5, r.normal() * 2.5):
+            add('ceiling_tile' if face_up else 'gypsum', np.c_[np.r_[[m], P] - m, np.zeros(n + 1)], np.tile([0, 0, 1.], (n + 1, 1)), np.r_[[m], P] + .3, np.stack([0 * j, j + 1, t + 1], 1), chart='even')
+            add('gypsum', np.c_[np.r_[P, P] - m, np.r_[np.zeros(n), np.full(n, -.014)]], np.c_[np.r_[out, out], np.full(2 * n, .15)], np.c_[np.r_[j, j] * .045, np.r_[np.zeros(n), np.full(n, .014)]], np.concatenate([np.stack([j, j + n, t + n], 1), np.stack([j, t + n, t], 1)]), chart='even')
 
 def flakes(n, seed):                                                 # paint flakes: dense along walls, sparse in the open
     r = np.random.default_rng(seed); P, N, UV, F = {}, {}, {}, {}
@@ -176,7 +202,7 @@ def bed(x, y, yaw=0, mattress=True, tip=0):
         z = .48
         for s in (-1, 1):
             tube('steel_cream', [(-.98, s * .42, z), (.98, s * .42, z)], .019, 8); [bar('steel_cream', (e * .9, s * .42, z), (e * .9, s * .42, .09), .016, 8) for e in (-1, 1)]
-            for e in (-1, 1): tube('rubber', [(e * .9 + .055 * math.cos(a), s * .42, .062 + .055 * math.sin(a)) for a in np.linspace(0, 6.283, 13)[:-1]], .013, 6, closed=True); box('steel', (e * .9, s * .42, .085), (.018, .02, .03), .004)
+            for e in (-1, 1): tube('rubber', [(e * .9 + .055 * math.cos(a), s * .42, .062 + .055 * math.sin(a)) for a in np.linspace(0, 6.283, 21)[:-1]], .013, 8, closed=True); bar('steel_dark', (e * .9, s * .42 - .008, .062), (e * .9, s * .42 + .008, .062), .046, 16); box('steel', (e * .9, s * .42, .085), (.018, .02, .03), .004)
             tube('steel', [(-.42, s * .47, z + .04), (-.42, s * .47, z + .36), (.42, s * .47, z + .36), (.42, s * .47, z + .04)], .011, 8, bend=.06); [bar('steel', (q, s * .47, z + .05), (q, s * .47, z + .35), .007, 6) for q in (-.21, 0, .21)]
         for q in np.linspace(-.85, .85, 9): box('steel_cream', (q, 0, z + .012), (.03, .41, .004), .002, .4)
         for e in (-1, 1):
@@ -225,7 +251,7 @@ def fcu(x, y, yaw=0, w=1.2):                                         # fan-coil 
 def hydrant(x, y, yaw):                                              # fire hose cabinet, its door ajar
     with at(x, y, .35, yaw):
         for c, h in (((0, 0, 0), (.4, .1, .012)), ((0, 0, 1.2), (.4, .1, .012)), ((-.4, 0, .6), (.012, .1, .61)), ((.4, 0, .6), (.012, .1, .61)), ((0, .09, .6), (.4, .008, .6))): box('red_steel', c, h, .003, .25)
-        with at(-.4, -.1, 0, -28): box('red_steel', (.4, -.004, .6), (.4, .009, .6), .004, .2); box('steel', (.72, -.02, .6), (.012, .01, .05), .003)
+        with at(-.4, -.1, 0, -28): box('red_steel', (.4, -.004, .6), (.4, .009, .6), .004, .2); box('steel', (.72, -.02, .6), (.012, .01, .05), .003); decal('hydrant', .4, -.0132, .93); decal('splat', .22, -.0131, .3, 0, 0, 0, .55); decal('drip2', .52, -.013, .62, k=.85)
         tube('hose', [(-.27 + .034 * (i // 2) + (.0 if i % 2 else .0), -.035 + .010 * math.sin(i), .34 if (i // 2 + i) % 2 else .96) for i in range(26)], .021, 7, bend=.016)
         bar('steel', (.2, .02, .95), (.2, .02, 1.12), .03, 12); tube('red_steel', [(.2, .02, .9), (.2, .02, 1.0), (.05, .02, 1.05)], .02, 10, bend=.04); solid((0, 0, .6), (.41, .1, .62), 'metal')
 
@@ -262,7 +288,7 @@ def op_table(x, y, yaw):
 def trolley(x, y, yaw):
     with at(x, y, 0, yaw):
         for sx in (-1, 1):
-            for sy in (-1, 1): bar('steel', (sx * .33, sy * .22, .08), (sx * .33, sy * .22, .88), .0115, 8); tube('rubber', [(sx * .33 + .035 * math.cos(a), sy * .22, .04 + .035 * math.sin(a)) for a in np.linspace(0, 6.283, 13)[:-1]], .010, 6, closed=True)
+            for sy in (-1, 1): bar('steel', (sx * .33, sy * .22, .08), (sx * .33, sy * .22, .88), .0115, 8); tube('rubber', [(sx * .33 + .035 * math.cos(a), sy * .22, .04 + .035 * math.sin(a)) for a in np.linspace(0, 6.283, 17)[:-1]], .010, 8, closed=True); bar('steel_dark', (sx * .33, sy * .22 - .006, .04), (sx * .33, sy * .22 + .006, .04), .029, 14)
         for z in (.25, .82): box('steel', (0, 0, z), (.34, .23, .008), .004, .2); [box('steel', (0, s * .228, z + .02), (.34, .004, .018), .002) for s in (-1, 1)]
         solid((0, 0, .44), (.34, .23, .44), 'metal')
 
@@ -272,10 +298,22 @@ def basin(x, y, yaw):
             a = 6.283 * u; k = 1 - v; e = .5 + .5 * k; return (.25 * math.cos(a) * e if v < .5 else .25 * math.cos(a) * (.75 - (v - .5) * 1.35), (.19 * math.sin(a)) * (e if v < .5 else (.75 - (v - .5) * 1.35)), (-.0 if v < .1 else -.16 * math.sin(min(1, (v - .1) / .75) * 1.57)))
         sheet('ceramic', f, 28, 12, (1, .4), thick=.012); box('ceramic', (0, .2, -.02), (.27, .045, .035), .014, .1); tube('steel', [(0, .2, .02), (0, .2, .13), (0, .07, .12)], .011, 10, bend=.03); tube('steel', [(0, 0, -.17), (0, 0, -.32), (0, .2, -.32)], .016, 10, bend=.05); solid((0, .05, -.1), (.27, .22, .12), 'tile')
 
-def stairs(x, y):
-    for i in range(9): box('concrete', (x, y + i * .28, .08 + i * .165), (.62, .15, .0825), .006, .3, hit='concrete')
-    for i in range(0, 9, 2): bar('steel_dark', (x + .58, y + i * .28, .165 + i * .165), (x + .58, y + i * .28, 1.02 + i * .165), .012, 8)
-    tube('rail_wood', [(x + .58, y - .15, .92), (x + .58, y + 8 * .28 + .1, 1.02 + 8 * .165)], .026, 12)
+def stairs(x, y):                                                     # nine steps; stairwell() closes off the rest
+    for i in range(9): box('concrete', (x, y + i * .28, .08 + i * .165), (.56, .15, .0825), .006, .15, hit='concrete')
+
+def stairwell():
+    """The flight runs up between two walls and is boarded over; the steel door under it leads down, the way the officer came."""
+    m = ('paint_grey', 'paint_white'); d = (4.3, 5.2, 0, DH); face(m, 'e', (0, 2.96, 1.6, 6.45), [d]); face(m, 'w', (3.08, 4.2, 1.6, 6.45))
+    for k, a, b in (('paint_grey', 0, 1.22), ('paint_white', 1.22, H)): box(k, (3.02, 1.655, (a + b) / 2), (.07, .065, (b - a) / 2), .008, .2, hit='concrete')
+    box('skirting', (3.02, 1.655, .05), (.077, .072, .05), .003, .3)
+    with at(3.02, 0, 0, 90): door(4.3, 0, .9, 1, 0, 'steel_door', panel=False, thick=.12)
+    with at(2.96, 4.75, 2.38, -90): box('steel_white', (0, -.02, 0), (.26, .02, .11), .004, .3)
+    decal('exit', 2.92, 4.75, 2.38, -90); decal('f3', 2.96, 3.3, 1.75, -90)
+    for i in range(9): box('rubber', (3.64, 1.53 + i * .28, .164 + i * .165), (.53, .022, .003), .0015, .3)                # non-slip strips
+    tube('rail_wood', [(4.12, 1.1, 1.0), (4.12, 1.45, 1.0), (4.12, 3.96, 2.48)], .022, 12, bend=.1); [bar('steel_dark', (4.2, q, z - .07), (4.12, q, z - .015), .007, 6) for q, z in ((1.25, 1.0), (2.45, 1.59), (3.6, 2.27))]
+    for i in range(8):
+        with at(3.64, 3.93 + .003 * (i % 2), 1.575 + i * .187, roll=float(rng.normal() * 1.1)): box('plank', (0, 0, 0), (.553, .011, .088), .002, .3, hit='wood', grain=0)
+    plate('stop', 3.62, 3.914, 2.2, 0)
 
 def decal(name, x, y, z, yaw=0, pitch=0, roll=0, k=1):                 # centred quad facing -Y before the turn
     w, h, a, b, c, d = RECT[name]
@@ -361,17 +399,17 @@ def build():
         for yy in (6.95, 7.8, 8.4): bar('steel', (q, yy, CEIL + .02), (q, yy, H), .0025, 4)
     for a, b in (((3, 8.2, 2.96), (6, 7.6, 2.7)), ((9, 7.4, 2.95), (12.4, 8.3, 2.66)), ((14, 7.3, 2.95), (15.6, 7.9, 2.5)), ((22, 8.0, 2.95), (24.4, 7.3, 2.62))): cable(a, b, .25, .006)
     for x, y, d in ((7.3, 7.9, .75), (12.9, 7.6, .95), (15.2, 3.4, .8), (18.8, 7.9, .55), (8.3, 3.1, .9), (14.0, 12.8, 1.0), (3.2, 12.2, .6), (24.2, 7.5, .7)):
-        a = rng.random() * 6.28; cable((x, y, H), (x + .06 * math.cos(a), y + .06 * math.sin(a), H - d), .0, .0045); cable((x + .03, y, H), (x + .1 * math.cos(a + 1), y + .1 * math.sin(a), H - d * .8), .02, .003, 'cable_white')
+        a = rng.random() * 6.28; cable((x, y, H), (x + .06 * math.cos(a), y + .06 * math.sin(a), H - d), .0, .007); cable((x + .03, y, H), (x + .1 * math.cos(a + 1), y + .1 * math.sin(a), H - d * .8), .02, .0055, 'cable_white')
     for x, y, yaw, d, t in ((3.0, 7.9, 0, 0, 0), (6.6, 7.9, 0, .34, 19), (10.8, 7.9, 0, 0, 0), (16.2, 7.9, 0, .5, -27), (20.4, 7.9, 0, 0, 0), (24.6, 7.9, 0, .18, 9), (13.2, 3.3, 90, 0, 0), (17.6, 3.0, 90, .42, 22), (7.6, 3.4, 0, 0, 0), (24, 3.2, 0, 0, 0), (3.4, 12.7, 90, .3, -16), (14.5, 12.6, 90, 0, 0)): troffer(x, y, yaw, d, t)
     # --- corridor
     for a, b in ((0.1, .95), (3.05, 5.05), (6.3, 7.35), (8.35, 11.0), (20.15, 25.1), (26.4, 27.9)): rail(a, b, CY0, 1)
     for a, b in ((.1, 4.3), (6.1, 8.1), (9.4, 11.9), (13.7, 17.0), (18.2, 21.0), (23.0, 27.9)): rail(a, b, CY1, -1)
-    hydrant(17.6, 9.1, 0); hydrant(7.85, 6.7, 180); decal('hydrant', 17.6, 9.0, 1.72, 0); decal('hydrant', 7.85, 6.8, 1.72, 180); bed(9.9, 7.12, 3); chairs(24.0, 6.98, 180, 4, missing=(2,)); trolley(19.2, 8.85, 12)
+    hydrant(17.6, 9.1, 0); hydrant(7.85, 6.7, 180); bed(9.9, 7.12, 3); chairs(24.0, 6.98, 180, 4, missing=(2,)); trolley(19.2, 8.85, 12)
     # --- lobby
     for w in (11.8, 14.6, 17.4): fcu(w + 1, .13, 180, 1.5)
     chairs(13.2, 2.55, 0, 4); chairs(13.0, 4.25, 4, 4, missing=(0,)); chairs(16.9, 3.7, 97, 3); 
-    with at(18.6, 5.2, 0, 90):                                                                                          # reception counter
-        box('laminate_wood', (-1.2, 0, .5), (1.7, .02, .5), .004, .2, grain=0); box('laminate_wood', (-1.2, .24, 1.03), (1.78, .3, .02), .006, .2, grain=0); box('laminate', (-1.2, .46, .73), (1.7, .24, .012), .004, .2); [box('laminate', (q, .34, .5), (.01, .34, .5), .003, .2) for q in (-2.88, -1.2, .48)]; box('steel', (-1.2, -.022, .08), (1.7, .002, .08), .001, .3); solid((-1.2, .2, .52), (1.75, .32, .53), 'wood')
+    with at(18.2, 2.8, 0, -90):                                                                                         # reception counter
+        box('laminate_wood', (-1.2, 0, .5), (1.7, .02, .5), .004, .2, grain=0); box('laminate_wood', (-1.2, .24, 1.02), (1.78, .3, .02), .006, .2, grain=0); box('laminate', (-1.2, .46, .73), (1.7, .24, .012), .004, .2); [box('laminate', (q, .34, .5), (.01, .34, .5), .003, .2) for q in (-2.88, -1.2, .48)]; box('steel', (-1.2, -.022, .08), (1.7, .002, .08), .001, .3); solid((-1.2, .2, .52), (1.75, .32, .53), 'wood')
     cabinet(19.7, 1.9, -90, .9, .42, 1.8, open_=(1,)); rubble(11.35, 2.95, .85, 330, ('rubble', 'block', 'gypsum'), .012, .17, 5, .16); rubble(10.75, 2.9, .55, 170, ('rubble', 'block', 'gypsum'), .012, .15, 6, .09)
     # --- exam room
     for w in (5.0, 8.2): fcu(w + .95, .13, 180, 1.4)
@@ -393,7 +431,7 @@ def build():
         with at(x, 15.65, 0): box('ceramic', (0, .2, .56), (.19, .085, .17), .02, .1); sheet('ceramic', lambda u, v: ((.13 + .06 * v) * math.cos(6.283 * u), -.08 + (.18 + .06 * v) * math.sin(6.283 * u), .4 * v), 20, 6, (1, .4)); sheet('ceramic', lambda u, v: ((.19 - .07 * v) * math.cos(6.283 * u), -.08 + (.24 - .08 * v) * math.sin(6.283 * u), .4 - .16 * v * v), 20, 6, (1, .4)); solid((0, .05, .3), (.19, .3, .3), 'tile')
     # --- operating theatre
     slab('paint_white', 18.15, 28, 9.35, 16, 2.78, up=False); surgical_lamp(22.6, 12.7); op_table(23.6, 13.3, 12); trolley(21.4, 14.3, 30); trolley(25.6, 11.2, 75); cabinet(19.2, 15.72, 0, 1.6, .45, 2.0, 'steel_grey', doors=4, open_=(1,)); cabinet(27.72, 12.4, -90, 1.8, .45, .9, 'steel_grey', doors=4, open_=(0, 3)); chairs(26.5, 9.8, 180, 2)
-    stairs(.75, .3)
+    stairs(3.64, 1.65)
     # --- things on the floor
     k = 0
     for cells in E.values():
@@ -408,6 +446,16 @@ def build():
         for i in range(16):
             c = np.array([rng.uniform(a, b), y + s * (.3 + abs(rng.normal()) * .5), .004]); q = c + np.c_[rng.normal(size=(3, 2)) * .028, np.zeros(3)]; nn = np.cross(q[1] - q[0], q[2] - q[0]); q = q if nn[2] > 0 else q[::-1]; add('shard', q, np.tile([0, 0, 1.], (3, 1)), q[:, :2], [[0, 1, 2]])
 
+    # --- things people left behind
+    scan('wheelchair_01', 4.35, 7.12, 0, -122, hit='metal'); scan('korean_fire_extinguisher_01', 7.18, 6.86, 0, 176, hit='metal'); scan('korean_fire_extinguisher_01', 18.32, 8.98, 0, 5, hit='metal'); scan('korean_fire_extinguisher_01', 24.9, 6.28, 0, -4, hit='metal')
+    with at(11.15, 5.35, 1.0, 90): box('steel_grey', (0, -.17, -.012), (.25, .17, .012), .003, .2); [box('steel_grey', (q, -.16, -.1), (.008, .13, .08), .002, .2) for q in (-.2, .2)]
+    scan('korean_public_payphone_01', 11.27, 5.38, 1.0, 90); scan('television_02', 18.42, 4.9, 1.04, -84); scan('wall_clock', 19.997, 3.35, 2.08, -90, 0, 4); scan('wall_clock', 15.9, 9.197, 2.12, 0, 0, -9)
+    scan('security_camera_01', 14.5, 8.9, 2.2); scan('power_box_01', 19.75, 9.15, 1.55); scan('medical_box', 4.63, 1.2, .862, 78); scan('vintage_crutches_01', 11.45, 10.7, .012, 90, -8); scan('metal_stool_02', 7.45, 3.6, 0, 30, hit='metal'); scan('metal_stool_02', 22.75, 12.1, .22, 70, 90, 0)
+    scan('plastic_monobloc_chair_01', 27.15, 7.2, 0, 235, hit='wood'); scan('plastic_monobloc_chair_01', 12.6, 6.0, .32, 25, 0, 90); scan('plastic_monobloc_chair_01', 3.4, 15.4, 0, 20, hit='wood')
+    for x, y, a in ((.42, 6.05, 20), (.62, 5.5, 130), (15.0, 8.9, 80), (15.52, 8.94, 200), (15.24, 8.48, 310), (6.6, 9.75, 45), (27.6, 5.95, 160)): scan('trashbag', x, y, -.004, a, k=(1, 1, .92 + .1 * math.sin(a)), hit='wood')
+    for x, y, z, a in ((.36, 4.85, 0, 8), (23.75, 6.12, 0, 93), (23.79, 6.1, .335, 84), (24.32, 6.14, 0, 88), (19.68, .42, 0, 4), (19.7, .45, .335, -9), (10.76, 6.1, 0, 95), (.45, 15.6, 0, 12)): scan('cardboard_box_01', x, y, z + .006, a, hit='wood')
+    for i, (x, y, z) in enumerate([(q + dx, r_ + dy, .745) for q, r_ in ((22.5, 2.4), (24.3, 2.5), (9.8, 5.6)) for dx, dy in ((-.35, .05), (-.12, -.1), (.2, .08))] + [(18.44, 3.0, 1.045), (18.4, 4.1, 1.045), (18.5, 2.5, 1.045)]): paper(x, y, z + i * 1e-4, 900 + i, ('paper', 'paper2')[i % 2])
+
     # --- signs, paint, water marks
     for n, x, y, yaw in (('r302', 6.55, CY0, 180), ('r305', 26.6, CY0, 180), ('r303', 4.2, CY1, 0), ('wc', 9.55, CY1, 0), ('r304', 13.85, CY1, 0)): plate(n, x, y, 1.62, yaw)
     plate('or', 22.0, CY1, 2.34, 0); plate('stop', 23.25, CY1, 1.58, 0)
@@ -417,7 +465,7 @@ def build():
     decal('exit', 3.566, 7.9, 2.44, -90); decal('exit', 3.634, 7.9, 2.44, 90)
     with at(26.9, 7.9, 2.44, -90): box('steel_white', (0, 0, 0), (.26, .035, .11), .004, .3); [bar('steel', (s * .2, 0, .11), (s * .2, 0, .2), .005, 6) for s in (-1, 1)]
     decal('exit', 26.866, 7.9, 2.44, -90)
-    decal('f3', 3.55, 6.45, 1.75, 0); decal('graf1', 15.6, CY1, 1.75, 0); decal('graf2', 25.2, 9.35, 1.55, 180); decal('graf3', 9.6, 6.45, 1.5, 0); decal('cross', 11.15, 12.4, 1.5, 90)
+    decal('graf1', 15.6, CY1, 1.75, 0); decal('graf2', 25.2, 9.35, 1.55, 180); decal('graf3', 9.6, 6.45, 1.5, 0); decal('cross', 11.15, 12.4, 1.5, 90)
     decal('notice', 10.3, CY0, 1.5, 180, 0, 2); decal('notice', 18.0, CY1, 1.52, 0, 0, -3); decal('wash', 7.15, 9.9, 1.55, 90, 0, 1); decal('calendar', 20.15, 5.75, 1.6, 90, 0, -2); decal('calendar', 11, 5.2, 1.6, -90); decal('soot', 20.6, 9.35, .75, 180); decal('soot', 28, 3.4, .7, -90)
     r = np.random.default_rng(77)
     for i in range(46):                                                                                                 # runs under the ceiling, blotches on walls and floors
@@ -427,11 +475,13 @@ def build():
         decal(n, x, y, z, yaw)
     for i in range(26):
         k = list(ROOMS.values())[r.integers(8)] if i % 2 else (0, 28, CY0, CY1); decal('splat', k[0] + .8 + r.random() * (k[1] - k[0] - 1.6), k[2] + .7 + r.random() * (k[3] - k[2] - 1.4), .001 + i * 6e-5, r.random() * 360, -90, 0, .5 + r.random() * .9)
-    work_light(26.2, 14.2, 113)
+    work_light(26.2, 14.2, 113); stairwell()
     return [c for v in E.values() for c in v]
 
 SPAWN = dict(player=[2.0, 5.2, 0], suspects=[[26.6, 7.9], [23.6, 11.0], [19.4, 14.6], [14.6, 14.8], [2.2, 10.3], [8.9, 11.6], [22.2, 4.4], [26.3, 1.4], [19.35, 5.7], [12.2, 1.4], [9.6, 1.5], [16.9, 8.2], [4.6, 15.0]])
 if __name__ == '__main__':
     build(); tri = {}
     for k, m, P, _, _, F, _ in parts: tri[k, m] = tri.get((k, m), 0) + len(F)
+    for k, m, P, N, _, F, _ in parts:                                # a face wound against its normals would be invisible
+        g = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); assert ((g * N[F].sum(1)).sum(1) < -1e-7).mean() < .2 or k == 'GL', (k, m)
     print('triangles', sum(tri.values()), 'colliders', len(colliders)); print('charts', len(charts), 'm2', round(sum(c[3] * c[4] for c in charts))); print(sorted(((v, *k) for k, v in tri.items()), reverse=True)[:12])

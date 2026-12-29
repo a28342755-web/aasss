@@ -18,7 +18,7 @@ const game = window.game = { mode: 'load', suspects: [], time: 0, hits: 0, taken
 let renderer, view, cam = new THREE.PerspectiveCamera(90, 1, .03, 90), scene = game.scene = new THREE.Scene();
 async function load() {
   if (!canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' })) throw new Error('이 브라우저는 WebGL 2를 지원하지 않는다.');
-  renderer = new THREE.WebGLRenderer({ canvas, context: canvas.getContext('webgl2'), antialias: false }); renderer.setPixelRatio(1); renderer.autoClear = false; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; view = game.view = new BodyCam(renderer, { lite }); U.uFlashCol.value.set(1, .6, .27).multiplyScalar(3.2);
+  renderer = new THREE.WebGLRenderer({ canvas, context: canvas.getContext('webgl2'), antialias: false }); renderer.setPixelRatio(1); renderer.autoClear = false; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; view = game.view = new BodyCam(renderer, { lite }); U.uFlashCol.value.set(.65, .39, .175);
   const bar = [0, 0], show = () => $('bar').style.width = (bar[0] * 82 + bar[1] * 18) + '%'; let n = 0;
   const [world, P, sound] = await Promise.all([loadWorld(renderer, scene, { lite, onProgress: f => { bar[0] = f; show(); } }), loadPeople(() => { bar[1] = ++n / 10; show(); }), loadSound()]);
   const space = new Space(world.meta, [...world.solid.children, ...world.seeThrough.children.filter(m => m.userData.glass)]), physics = await loadPhysics(space.boxes), player = new Player(P, world, space, scene, cam);

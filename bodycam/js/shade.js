@@ -6,7 +6,7 @@ export const OCC = 16;                       // body spheres that darken their s
 const v3 = () => ({ value: new THREE.Vector3() }), m4 = () => ({ value: new THREE.Matrix4() }), tx = () => ({ value: null });
 
 export const U = {                           // uniforms shared by every material
-  uCam: v3(), tExpo: tx(),
+  uCam: v3(), tExpo: tx(), uSeed: { value: 0 },
   uSunDir: v3(), uSunCol: v3(), tSun: tx(), uSunMat: m4(), tSunDyn: tx(), uSunDynMat: m4(),
   uSpotPos: v3(), uSpotDir: v3(), uSpotCol: v3(), tSpot: tx(), uSpotMat: m4(), uBouncePos: v3(), uBounceCol: v3(),
   uFlash: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uFlashCol: v3(),
@@ -14,20 +14,27 @@ export const U = {                           // uniforms shared by every materia
   uLmRange: { value: new THREE.Vector2(14, 8) }, uGradScale: { value: 2 },
 };
 
+// antialiasing averages samples: compressed first, one glaring sample cannot drown the others; the lens pass undoes it
+export const FIT = 'vec3 fit(vec3 c){ c=min(c,vec3(48)); return c/(1.+max(c.r,max(c.g,c.b))); }';
 export const SHADOWS = /* glsl */`
 precision highp sampler2DShadow;
 uniform sampler2DShadow tSun, tSunDyn, tSpot;
 uniform mat4 uSunMat, uSunDynMat, uSpotMat;
 uniform vec3 uSpotPos, uSpotDir, uSpotCol;
+uniform float uSeed;                                          // moves every frame, so sampling noise flickers like the sensor's
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
-float pcf(sampler2DShadow t, vec3 q, float r, float a){       // rotated 5-tap filter, the grain disappears in the sensor noise
+float pcf(sampler2DShadow t, vec3 q, vec2 r, vec2 g, float a, int n){       // rotated taps, their grain disappears in the sensor noise; g: how the surface recedes across the map
   if(any(lessThan(q,vec3(0)))||any(greaterThan(q,vec3(1)))) return 1.;
-  float s=0.; for(int i=0;i<5;i++){ float f=a+float(i)*2.39996; s+=texture(t,vec3(q.xy+vec2(cos(f),sin(f))*r*sqrt((float(i)+.5)/5.),q.z)); } return s*.2; }
-float sunAt(vec3 p, float a){ return pcf(tSun,(uSunMat*vec4(p,1)).xyz,.00075,a)*pcf(tSunDyn,(uSunDynMat*vec4(p,1)).xyz,.0016,a); }
+  float s=0.; for(int i=0;i<n;i++){ float f=a+float(i)*2.39996; vec2 o=vec2(cos(f),sin(f))*r*sqrt((float(i)+.5)/float(n)); s+=texture(t,vec3(q.xy+o,q.z+dot(o,g))); } return s/float(n); }
+vec2 tilt(vec3 N){ mat3 m=transpose(mat3(uSunMat)); return vec2(dot(m[0],N)/dot(m[0],m[0]),dot(m[1],N)/dot(m[1],m[1]))*length(m[2])/max(-dot(m[2],N)/length(m[2]),.12); }
+float sunAt(vec3 p, vec2 g, float a){                         // the sun is half a degree wide: edges soften with the distance to the window it came through
+  if(p.y>2.44) return 0.;                                     // above the window heads the filter would only pick up light from over the roof
+  vec3 q=(uSunMat*vec4(p,1)).xyz; vec2 r=clamp(min(-p.z*.0055,p.x*.0104),.004,.05)*vec2(.0294,.0625); float s=pcf(tSun,q,r,g,a,6); if(s>.004&&s<.996) s=max(0.,pcf(tSun,q,r,g,a,24)*1.2-.2);      // the fine filter only inside an edge; its faint tail would leak through thin panels
+  q=(uSunDynMat*vec4(p,1)).xyz; r=vec2(.0016); float d=pcf(tSunDyn,q,r,vec2(0),a,5); if(d>.01&&d<.99) d=pcf(tSunDyn,q,r,vec2(0),a,20); return s*d; }
 float cone(vec3 l){                                           // reflector flashlight: hot spot, spill, faint rings
   float c=acos(clamp(dot(l,uSpotDir),-1.,1.)); float hot=exp(-c*c*95.), spill=.13*smoothstep(.60,.42,c);
   return (hot+spill)*(1.+.06*sin(c*70.)*smoothstep(.02,.1,c)); }
-float spotAt(vec3 p, float a){ vec4 q=uSpotMat*vec4(p,1); return q.w<=0.?0.:pcf(tSpot,q.xyz/q.w,.0022,a); }
+float spotAt(vec3 p, float a){ vec4 q=uSpotMat*vec4(p,1); return q.w<=0.?0.:pcf(tSpot,q.xyz/q.w,vec2(.0022),vec2(0),a,5); }
 `;
 
 const VERT = /* glsl */`
@@ -71,6 +78,7 @@ const FRAG = /* glsl */`
 #include <common>
 in vec3 vW; centroid in vec3 vN; in vec2 vUv; centroid in vec2 vUv1; centroid in vec4 vC; flat in float vExpo;
 layout(location=0) out highp vec4 oCol;
+${FIT}
 uniform sampler2D tLM, tLG, tMask, tNoise;
 #ifdef TABLE
   flat in vec4 vM0, vM1, vM2; uniform mediump sampler2DArray tA, tB;
@@ -104,7 +112,7 @@ void main(){
       float dirt=clamp(M.r*(.35+1.3*det),0.,1.); alb=mix(alb,mix(alb*vec3(.40,.34,.25),vec3(.235,.21,.175),flr),dirt*mix(.62,.72,flr)); rough=mix(rough,.95,dirt*.75);
       float damp=smoothstep(.22,.62,M.g+(n1.r-.5)*.5)*vM2.z, pool=smoothstep(.70,.78,M.g+(n1.r-.5)*.22+(n2.b-.5)*.2)*flr*vM2.z; alb*=mix(vec3(1),vec3(.56,.52,.46),damp); rough=mix(rough,rough*.55,damp); rough=mix(rough,.045,pool); nx*=1.-pool*.96; alb*=1.-pool*.25;
     #else                                                     // dust settles on whatever faces up
-      float dust=smoothstep(.55,.95,Ng.y)*smoothstep(.30,.72,det)*.72; alb=mix(alb,vec3(.25,.225,.19),dust); rough=mix(rough,.96,dust); metal*=1.-dust; nx*=1.-dust*.5;
+      float dust=smoothstep(.55,.95,Ng.y)*(.20+.46*smoothstep(.25,.75,n2.g*.65+n1.g*.35)); alb=mix(alb,vec3(.25,.225,.19),dust); rough=mix(rough,.96,dust); metal*=1.-dust; nx*=1.-dust*.5;
     #endif
     rough=clamp(rough,.045,1.);
   #else
@@ -117,34 +125,37 @@ void main(){
   #endif
   gN=normalize(basis(Ng,vW,vUv)*vec3(nx,sqrt(max(.05,1.-dot(nx,nx)))));
   NoV=max(dot(gN,gV),.02);
-  float jit=ign(gl_FragCoord.xy)*6.2832;
+  float jit=fract(ign(gl_FragCoord.xy)+uSeed)*6.2832;
   vec3 E;
   #if defined(LM)
     vec3 g=(texture(tLG,vUv1).rgb*2.-1.)*uGradScale;
     E=exp2(texture(tLM,vUv1).rgb*uLmRange.x-uLmRange.y)*max(.12,1.+dot(g,gN-Ng*dot(gN,Ng)));
   #elif defined(VX)
-    E=vC.rgb*vC.rgb*16.*(.7+.3*dot(gN,Ng));
+    E=exp2(vC.rgb*14.-10.)*(.7+.3*dot(gN,Ng));
   #else
     E=sh(gN); ao*=vC.a;
   #endif
   for(int i=0;i<uOccN;i++){ vec3 d=uOcc[i].xyz-vW; float l=dot(d,d); ao*=1.-clamp(dot(Ng,d)*inversesqrt(l)*uOcc[i].w*uOcc[i].w/l,0.,.85); }
   F0=mix(vec3(.04*uSpecK),alb,metal); a2=rough*rough; kg=a2*.5; a2*=a2; diff=E*ao; spec=vec3(0);
-  float fine=1.-smoothstep(.5,1.5,length(fwidth(Ng)));        // chamfers thinner than a pixel would glint as dashes
-  float sv=dot(Ng,uSunDir); if(sv>0.) light(uSunDir,uSunCol*sunAt(vW+Ng*.012,jit)*min(sv*8.,1.)*fine);
+  float bend=length(fwidth(Ng)), fine=1.-smoothstep(.5,1.5,bend), graze=1.;      // chamfers thinner than a pixel would glint as dashes
+  #ifdef TABLE
+    graze-=smoothstep(.1,.5,bend);                              // and so would the last pixel of a rail or cable at a grazing angle
+  #endif
+  float sv=dot(Ng,uSunDir); if(sv>0.) light(uSunDir,uSunCol*sunAt(vW+Ng*.012,tilt(Ng),jit)*min(sv*8.,1.)*fine);
   vec3 l=uSpotPos-vW; float d2=dot(l,l); l*=inversesqrt(d2);
   if(uSpotCol.x>0.){ float c=cone(-l); if(c>.001) light(l,uSpotCol*c/(d2+.05)*spotAt(vW+Ng*.02,jit));
     vec3 b=uBouncePos-vW; float e=dot(b,b); diff+=uBounceCol*(.35+.65*max(0.,dot(gN,b)*inversesqrt(e)))/(e+.35)*ao; }
-  for(int i=0;i<2;i++) if(uFlash[i].w>0.){ vec3 f=uFlash[i].xyz-vW; float e=dot(f,f); light(f*inversesqrt(e),uFlashCol*uFlash[i].w/(e+.03)); diff+=uFlashCol*uFlash[i].w*.05/(e+4.); }
+  for(int i=0;i<2;i++) if(uFlash[i].w>0.){ vec3 f=uFlash[i].xyz-vW; float e=dot(f,f); light(f*inversesqrt(e),uFlashCol*uFlash[i].w/(e+.45)); diff+=uFlashCol*uFlash[i].w*.05/(e+4.); }
   vec3 R=reflect(-gV,gN), t=(mix(uEnvMin,uEnvMax,step(0.,R))-vW)/R; float k=min(t.x,min(t.y,t.z));
   vec3 Q=textureLod(tEnv,mix(R,vW+R*max(k,0.)-uEnvPos.xyz,step(.001,uEnvMax.x-uEnvMin.x)),sqrt(rough)*6.2).rgb;
   Q*=clamp(lum(diff)/max(uEnvPos.w,1e-4),.05,1.6)*.7+.3*ao;     // reflections fade where the baked light says it is dark
   vec4 r=rough*vec4(-1,-.0275,-.572,.022)+vec4(1,.0425,1.04,-.04); float a4=min(r.x*r.x,exp2(-9.28*NoV))*r.x+r.y;
-  spec+=Q*(F0*(-1.04*a4+r.z)+(1.04*a4+r.w)*min(1.,uSpecK));
+  spec+=Q*(F0*(-1.04*a4+r.z)+(1.04*a4+r.w)*min(1.,uSpecK)*graze);
   vec3 c=alb*(1.-metal)*diff+spec;
   #ifdef DECAL
-    oCol=vec4(min(c*vExpo,vec3(48)),A.a);
+    oCol=vec4(fit(c*vExpo),A.a);
   #else
-    oCol=vec4(min(c*vExpo,vec3(48)),uFade);
+    oCol=vec4(fit(c*vExpo),uFade);
   #endif
 }`;
 

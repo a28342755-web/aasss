@@ -51,6 +51,10 @@ python materials.py <표면 사진 폴더>
 ```
 
 ```bash
+python scans.py <Poly Haven 모델 폴더> <Poly Haven 표면 사진 폴더>
+```
+
+```bash
 python decals.py <글꼴 폴더>
 ```
 
@@ -70,4 +74,4 @@ python sounds.py <game-sound-effects 폴더>/public/sounds
 python bake.py <하늘.hdr> <임시 폴더> 0.02 128
 ```
 
-건물 배치는 `tools/level.py`에 있다. 배치를 바꾸면 마지막 명령으로 빛을 다시 구워야 하며 CPU로 25분쯤 걸린다. `0.06 8`을 주면 시험용으로 1분 안에 끝난다.
+건물 배치는 `tools/level.py`에 있다. 배치를 바꾸면 마지막 명령으로 빛을 다시 구워야 하며 CPU로 40분쯤 걸린다. `0.06 8`을 주면 시험용으로 1분 안에 끝난다.

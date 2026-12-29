@@ -10,7 +10,7 @@ const wave = (t, a) => Math.sin(t * 1.13 + a) * .5 + Math.sin(t * 2.31 + a * 2.7
 
 export class Player {
   constructor(P, world, space, scene, cam) {
-    Object.assign(this, { P, world, space, cam }); this.arms = new Rig(P).wear([['arms', 'arms']], { fade: 0, norm: 1.25, code: 'alb=mix(mix(vec3(lum(alb)),alb,.62)*mix(.8,1.8,smoothstep(.10,.03,lum(alb))),alb*vec3(5.2,5.9,7.4)+vec3(.008,.011,.018),smoothstep(.16,.07,lum(alb))*step(.172,vUv.y));' }); const gun = makeGun(P, this.arms.sh, 0); this.gun = gun; this.arms.mats.push(gun.m);
+    Object.assign(this, { P, world, space, cam }); this.arms = new Rig(P).wear([['arms', 'arms']], { fade: 0, norm: 1.25, code: 'alb=mix(mix(vec3(lum(alb)),alb,.62)*mix(.8,1.8,smoothstep(.10,.03,lum(alb))),alb*vec3(3.6,4.4,6.6)+vec3(.007,.011,.019),smoothstep(.16,.07,lum(alb))*step(.172,vUv.y));' }); const gun = makeGun(P, this.arms.sh, 0); this.gun = gun; this.arms.mats.push(gun.m);
     this.lamp = new THREE.MeshBasicMaterial({ color: 0x10100f }); gun.part.lens.material = this.lamp; this.spare = new THREE.Mesh(P.geo.mag, gun.m); this.spare.frustumCulled = false;
     this.body = new Rig(P).wear([['body3', 'body3'], ['head3', 'mask']]); this.body.root.visible = false; this.scene = scene; scene.add(this.arms.root, this.spare, this.body.root);
     this.s = Object.fromEntries(['kick', 'side', 'back', 'roll', 'cp', 'cr', 'cy', 'dy'].map(n => [n, { x: 0, v: 0 }])); this.gp = new V(); this.gq = new Q(); this.muzzle = new V(); this.dir = new V(); this.feet = new V(); this.on = {}; this.left = { p: new V(), q: new Q() };
@@ -57,7 +57,7 @@ export class Player {
     const kick = spring(s.kick, 420, 23, dt), side = spring(s.side, 380, 24, dt), back = clamp(spring(s.back, 620, 38, dt), -.02, .07), roll = spring(s.roll, 380, 20, dt);
     const by = this.by = this.cy + (this.ay - this.cy) * .45, pitch = this.ap + kick + (wave(b * .8, 7) * .55 + Math.sin(ph * 2) * .5 * w) * calm * D - clamp(this.wy * .012, -.05, .05) * calm - low * 50 * D + R * 13 * D + tap * 5 * D, yaw = this.ay + side + (wave(b * .7, 11) * .6 + Math.sin(ph) * .8 * w) * calm * D + clamp(this.wx * .014, -.07, .07) * calm + R * 9 * D;
     gq.setFromAxisAngle(Y, yaw + Math.PI).multiply(new Q().setFromAxisAngle(X, -pitch)).multiply(new Q().setFromAxisAngle(Z, roll + this.lean * .5 + R * 36 * D + clamp(this.wx * .02, -.09, .09) + (1 - ads) * 2 * D));
-    const off = new V(THREE.MathUtils.lerp(-.036, 0, ads), THREE.MathUtils.lerp(.012, .0520, ads), THREE.MathUtils.lerp(.475, .455, ads)); off.lerp(new V(-.015, -.13, .335), low); off.x += R * .035 + Math.sin(ph) * .006 * w * calm; off.y += R * .068 + Math.abs(Math.cos(ph)) * .007 * w * calm; off.z -= back + R * .015;
+    const off = new V(THREE.MathUtils.lerp(-.026, 0, ads), THREE.MathUtils.lerp(-.008, .0520, ads), THREE.MathUtils.lerp(.490, .468, ads)); off.lerp(new V(-.015, -.13, .335), low); off.x += R * .035 + Math.sin(ph) * .006 * w * calm; off.y += R * .068 + Math.abs(Math.cos(ph)) * .007 * w * calm; off.z -= back + R * .07;
     const piv = new V(0, -.10, .12).applyAxisAngle(Y, by).add(cam.position); gp.copy(off).applyQuaternion(new Q().setFromAxisAngle(Y, yaw + Math.PI).multiply(new Q().setFromAxisAngle(X, -(pitch - kick * .8 - R * 13 * D)))).add(piv);
     const { g, part } = this.gun; g.position.copy(gp); g.quaternion.copy(gq); g.updateMatrixWorld(true); this.muzzle.set(...P.gun.muzzle).applyMatrix4(g.matrixWorld); this.dir.set(0, 0, 1).applyQuaternion(gq); part.slide.position.z = this.locked ? -.037 : -.044 * Math.max(0, this.since < .022 ? this.since / .022 : 1 - (this.since - .022) / .045); part.trigger.rotation.x = this.since < .12 ? -.16 : 0;
     // --- the support hand leaves for a fresh magazine
@@ -74,7 +74,7 @@ export class Player {
   }
   /** Lights that hang on the weapon. */
   glow(dt) {
-    if (this.light) { const p = U.uSpotPos.value.set(...this.P.gun.light).applyMatrix4(this.gun.g.matrixWorld), d = U.uSpotDir.value.copy(this.dir), r = this.space.ray(p.x, p.y, p.z, d.x, d.y, d.z, 24, this.space.boxes); U.uSpotCol.value.set(3.5, 3.4, 3.15); U.uBouncePos.value.copy(p).addScaledVector(d, Math.max(.05, r - .25)); U.uBounceCol.value.set(3.5, 3.35, 3).multiplyScalar(.016); this.lamp.color.setRGB(40, 39, 36); } else { U.uSpotCol.value.set(0, 0, 0); U.uBounceCol.value.set(0, 0, 0); this.lamp.color.setRGB(.06, .06, .06); }
+    if (this.light) { const p = U.uSpotPos.value.set(...this.P.gun.light).applyMatrix4(this.gun.g.matrixWorld), d = U.uSpotDir.value.copy(this.dir), r = this.space.ray(p.x, p.y, p.z, d.x, d.y, d.z, 24, this.space.boxes); U.uSpotCol.value.set(3.5, 3.4, 3.15); U.uBouncePos.value.copy(p).addScaledVector(d, Math.max(.05, r - .25)); U.uBounceCol.value.set(3.5, 3.35, 3).multiplyScalar(.016); this.lamp.color.setRGB(.98, .955, .88); } else { U.uSpotCol.value.set(0, 0, 0); U.uBounceCol.value.set(0, 0, 0); this.lamp.color.setRGB(.06, .06, .06); }
     U.uFlash.value[0].set(this.muzzle.x + this.dir.x * .08, this.muzzle.y + this.dir.y * .08, this.muzzle.z + this.dir.z * .08, this.flash); this.flash = this.flash > .5 ? this.flash * .32 : 0;
   }
   /** Dying: the legs go, the camera hits the floor with the chest it is clipped to. */

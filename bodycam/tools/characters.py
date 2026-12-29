@@ -116,9 +116,9 @@ def tex(rel, key, part, name, size, grade=lambda a: a):
     c, n, s = grade(im('color')), im('normal'), im('specular').mean(-1)
     n[..., 2] = np.clip(.93 - .55 * s, .3, 1)
     for a, suf in ((c, 'c'), (n, 'n')): Image.fromarray((np.clip(a, 0, 1) * 255).round().astype('u1')).save(f'{OUT}p_{name}_{suf}.jpg', quality=88, subsampling=0, optimize=True)
-def dark_hoodie(a):  # charcoal instead of beige, skin and shoes untouched
-    lum = a.mean(-1, keepdims=True); sat = a.max(-1, keepdims=True) - a.min(-1, keepdims=True)
-    m = np.clip((lum - .3) / .15, 0, 1) * np.clip((.16 - sat) / .05, 0, 1); return a * (1 - m) + (lum * np.array([.36, .37, .40])) * m
+def dark_hoodie(a):  # charcoal instead of beige, picked by hue: folds are dyed too, skin (redder) and trousers (neutral) are not
+    lum = a.mean(-1, keepdims=True); w = (a[..., :1] - a[..., 2:]) / np.maximum(lum, .02)
+    m = np.clip((w - .06) / .03, 0, 1) * np.clip((.36 - w) / .06, 0, 1); return a * (1 - m) + lum * np.array([.36, .37, .40]) * m
 def black_shirt(a):  # the shirt under the jacket; the hands sit in the bottom sixth of the sheet
     r = a[..., :1] - a[..., 2:]; m = np.clip((r - .07) / .06, 0, 1); m[int(len(a) * .82):] = 0; lum = a.mean(-1, keepdims=True)
     return a * (1 - m) + lum * np.array([.42, .42, .46]) * m
@@ -127,7 +127,10 @@ def no_badge(a):  # paint out every yellow service patch
     from scipy.ndimage import binary_dilation, gaussian_filter
     m = gaussian_filter(binary_dilation(m[..., 0], iterations=max(2, len(a) // 110)).astype('f4'), 2)[..., None]
     return a * (1 - m) + np.array([.085, .085, .088]) * m
+def dark_seam(a):  # white stitching of the balaclava dyed like the cloth; the eyeball sits in the top middle of the sheet
+    n = len(a); lum = a.mean(-1); m = (lum > .15) & (a.max(-1) - a.min(-1) < .1); m[:n // 8, int(n * .41):int(n * .59)] = False
+    return a * np.where(m, .125 / np.maximum(lum, .125), 1)[..., None]
 for k, ((rel, key), g) in enumerate(zip(SUSPECTS, (dark_hoodie, black_shirt, lambda a: a, no_badge))):
     tex(rel, key, 'body', f'body{k}', 1024, g)
     if key != 'm158': tex(rel, key, 'head', f'neck{k}', 256)
-tex(*MASK, 'head', 'mask', 512); tex(*MASK, 'body', 'arms', 2048)
+tex(*MASK, 'head', 'mask', 512, dark_seam); tex(*MASK, 'body', 'arms', 2048)

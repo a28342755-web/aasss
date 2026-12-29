@@ -68,7 +68,7 @@ export class Rig {
 }
 
 export function makeGun(P, sh, fade = 1) {
-  const g = new THREE.Group(), m = lit('SH', { ...P.T.gun, metal: 0, spec: 1.6, fade, extra: { uSH: { value: sh } } }), part = {};
+  const g = new THREE.Group(), m = lit('SH', { ...P.T.gun, metal: 0, spec: 1.3, rough: .78, code: 'alb*=mix(.35,1.,smoothstep(.12,.35,lum(alb)));', fade, extra: { uSH: { value: sh } } }), part = {};
   for (const n of P.gun.parts) { part[n] = new THREE.Mesh(P.geo[n], m); part[n].frustumCulled = false; g.add(part[n]); }
   return { g, m, part };
 }

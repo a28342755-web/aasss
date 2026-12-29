@@ -7,7 +7,7 @@ from scipy import ndimage as nd
 from scipy.spatial import cKDTree
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'tex')
-BIG = ['paint', 'plaster', 'concrete', 'terrazzo', 'ptile', 'ceramic', 'mosaic', 'walltile', 'greentile', 'slab']     # 1024 px, architecture
+BIG = ['paint', 'plaster', 'concrete', 'terrazzo', 'ptile', 'ceramic', 'mosaic', 'walltile', 'greentile', 'slab', 'debris', *(f'scan{i}' for i in range(1, 7))]     # 1024 px, architecture and scans
 SMALL = ['enamel', 'bare', 'alu', 'galv', 'wood', 'veneer', 'plank', 'laminate', 'rubber', 'fabric', 'plastic', 'vinyl', 'porcelain', 'marble', 'ceiling', 'stained', 'gypsum', 'block', 'dust', 'rust', 'paper', 'paper2', 'card', 'plain']
 
 #  name: layer, metres per repeat, tint, normal strength, roughness factor, metalness, [layer under the paint, how easily it flakes, how it takes water]
@@ -16,7 +16,7 @@ T = {
     'paint_grey': ('paint', 2, (.56, .58, .57), 1, .85, 0, 'plaster', .9, .5), 'concrete': ('concrete', 2, (1, 1, 1), 1, 1, 0, 'concrete', 0, .8), 'slab_ceiling': ('slab', 2.4, (1, 1, 1), 1, 1, 0, 'concrete', 0, .5),
     'floor_vinyl': ('ptile', 1.2, (1, 1, 1), 1, 1, 0, 'concrete', .7, 1), 'terrazzo': ('terrazzo', 1.2, (1, 1, 1), 1, 1, 0, 'concrete', .12, 1), 'floor_tile': ('ceramic', 1.2, (1, 1, 1), 1, 1, 0, 'concrete', .3, 1),
     'floor_mosaic': ('mosaic', .6, (1, 1, 1), 1, 1, 0, 'concrete', .4, 1), 'tile_wall': ('walltile', 1.2, (1, 1, 1), 1, 1, 0, 'plaster', .45, .3), 'tile_green': ('greentile', 1.2, (1, 1, 1), 1, 1, 0, 'plaster', .4, .3),
-    'steel_cream': ('enamel', 1, (.90, .86, .74), 1, 1, 0), 'steel_grey': ('enamel', 1, (.60, .62, .62), 1, 1, 0), 'steel_white': ('enamel', 1, (.95, .95, .92), .8, .9, 0), 'steel_dark': ('enamel', .7, (.15, .15, .16), 1, 1, 0), 'red_steel': ('enamel', 1, (.80, .10, .07), 1, .8, 0),
+    'steel_cream': ('enamel', 1, (.90, .86, .74), 1, 1, 0), 'steel_grey': ('enamel', 1, (.60, .62, .62), 1, 1, 0), 'steel_white': ('enamel', 1, (.95, .95, .92), .8, .9, 0), 'steel_dark': ('enamel', .7, (.15, .15, .16), 1, 1, 0), 'red_steel': ('enamel', 1, (.62, .13, .10), 1, .9, 0),
     'frame': ('enamel', 1, (.70, .71, .66), 1, 1, 0), 'steel_door': ('enamel', 1.3, (.58, .63, .62), 1, 1, 0), 'steel': ('bare', .5, (1, 1, 1), 1, 1, 1), 'alu': ('alu', .6, (1, 1, 1), 1, 1, .9), 'tbar': ('enamel', 1, (.88, .88, .85), .5, 1, 0), 'duct': ('galv', .8, (1, 1, 1), 1, 1, .8), 'pipe_white': ('enamel', .8, (.85, .84, .78), 1, 1, 0),
     'rail_wood': ('wood', .8, (.62, .42, .28), 1, .75, 0), 'door': ('veneer', 1, (.86, .74, .58), 1, .9, 0), 'laminate_wood': ('veneer', 1, (.78, .62, .44), 1, .8, 0), 'plank': ('plank', .9, (1, .93, .85), 1, 1, 0), 'laminate': ('laminate', 1, (.88, .88, .84), 1, 1, 0),
     'rubber': ('rubber', .5, (.16, .16, .16), 1, 1, 0), 'cable': ('rubber', .3, (.10, .10, .10), .5, .8, 0), 'cable_white': ('rubber', .3, (.72, .70, .64), .5, .8, 0), 'hose': ('fabric', .25, (.86, .80, .66), 1, 1, 0), 'curtain': ('fabric', .5, (.72, .86, .80), 1, 1, 0),
@@ -24,6 +24,7 @@ T = {
     'render': ('gypsum', 1.2, (.92, .91, .86), .7, .9, 0), 'skirting': ('rubber', .6, (.24, .22, .20), 1, .8, 0), 'ceiling_tile': ('ceiling', .6, (1, 1, 1), 1, 1, 0), 'ceiling_stain': ('stained', .6, (1, 1, 1), 1, 1, 0), 'gypsum': ('gypsum', .5, (.97, .96, .92), 1, 1, 0),
     'block': ('block', .5, (1, 1, 1), 1, 1, 0), 'rubble': ('block', .6, (1.08, 1.05, 1), 1, 1, 0), 'dust': ('dust', .5, (1, 1, 1), 1, 1, 0), 'rebar': ('rust', .2, (1, 1, 1), 1, 1, 0), 'paper': ('paper', 1, (1, 1, 1), .6, 1, 0), 'paper2': ('paper2', 1, (1, 1, 1), .6, 1, 0), 'cardboard': ('card', .5, (1, 1, 1), 1, 1, 0),
     'flake_white': ('gypsum', .3, (.96, .95, .90), .5, .7, 0), 'flake_green': ('gypsum', .3, (.52, .67, .57), .5, .6, 0), 'mirror': ('plain', 1, (.86, .88, .87), 0, .16, 1), 'lamp_tube': ('plain', 1, (.93, .94, .92), 0, .3, 0), 'lamp_glass': ('plain', 1, (.7, .7, .66), 0, .15, 0), 'shard': ('plain', 1, (.50, .55, .53), 0, .13, 0),
+    'debris': ('debris', 2, (.90, .92, .93), 1, 1, 0), **{f'scan{i}{m}': (f'scan{i}', 4, (1, 1, 1), 1, 1, int(m == 'm')) for i in range(1, 7) for m in ('', 'm')},      # drawn by scans.py
 }
 FLAT = {'glass': (.02, .02, .02)}
 

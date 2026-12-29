@@ -105,8 +105,12 @@ key = np.round(np.concatenate([vP * 500, vN * 8], 1)).astype(np.int32); _, first
 g = np.stack(np.meshgrid(np.arange(.5, 28), np.arange(.5, 16), [.35, 1.2, 2.1], indexing='ij'), -1).reshape(-1, 3); k = np.arange(48) + .5; ph = np.arccos(1 - 2 * k / 48); th = math.pi * (1 + 5 ** .5) * k; DIR = np.stack([np.cos(th) * np.sin(ph), np.sin(th) * np.sin(ph), np.cos(ph)], 1)      # probes: 48 directions each
 SN[np.linalg.norm(SN, axis=1) < .5] = [0, 0, 1]; nS = len(SP); SP = np.concatenate([SP, (g[:, None] + DIR * .01).reshape(-1, 3)]); SN = np.concatenate([SN, np.tile(DIR, (len(g), 1))]); m = len(SP); sw = 1024; sh = -(-m // sw); t1 = np.cross(SN, np.where(np.abs(SN[:, 2:]) < .9, [[0, 0, 1.]], [[1., 0, 0]])); t1 /= np.linalg.norm(t1, axis=1, keepdims=True); t2 = np.cross(SN, t1)
 tri = np.stack([SP - t1 * .0004 - t2 * .0004, SP + t1 * .0008 - t2 * .0004, SP - t1 * .0004 + t2 * .0008], 1).reshape(-1, 3); ij = np.stack([np.arange(m) % sw, np.arange(m) // sw], 1); tuv = (ij[:, None] + np.array([[.2, .2], [1.4, .2], [.2, 1.4]])).reshape(-1, 2) / [sw, sh]
-so = mesh('samples', tri, np.arange(3 * m).reshape(-1, 3), [mat('white', (.8, .8, .8))], None, tuv, hidden=True); sc.render.bake.margin = 0; d, i = light(so, sw, sh, SPP); e = (d + i).reshape(-1, 3)[:m]; VE, PE = e[:nS][inv], e[nS:].reshape(len(g), 48, 3); log('props traced', nS, 'points')
+so = mesh('samples', tri, np.arange(3 * m).reshape(-1, 3), [mat('white', (.8, .8, .8))], None, tuv, hidden=True); sc.render.bake.margin = 0; d, i = light(so, sw, sh, SPP * 4); e = (d + i).reshape(-1, 3)[:m]; VE, PE = e[:nS][inv], e[nS:].reshape(len(g), 48, 3); log('props traced', nS, 'points')
 ed = np.concatenate([vF[:, [0, 1]], vF[:, [1, 2]], vF[:, [2, 0]]]); s, q = VE.copy(), np.ones(len(VE)); [(np.add.at(s, ed[:, a], VE[ed[:, b]]), np.add.at(q, ed[:, a], 1)) for a, b in ((0, 1), (1, 0))]; VE = VE * .5 + s / q[:, None] * .5     # takes the last noise out along edges
+o = 0
+for p in vx:
+    n = len(p[2]); o += n
+    if p[6] == 'even': VE[o - n:o] = VE[o - n:o].mean(0)
 from scipy.spatial import cKDTree
 c = np.flatnonzero(vVM == mid['curtain']); side = lambda k: np.concatenate([vP[c], vN[c] * k * .1], 1); VE[c] += VE[c[cKDTree(side(1)).query(side(-1))[1]]] * .3     # thin cloth glows with the light behind it
 x, y, z = DIR.T; X, Y, Z = x, z, -y; Bs = np.stack([np.ones(48), Y, Z, X, X * Y, Y * Z, 3 * Z * Z - 1, X * Z, X * X - Y * Y], 1); SH = np.einsum('kd,pdc->pkc', np.linalg.pinv(Bs), PE)           # Y up, order of js/shade.js
@@ -142,7 +146,7 @@ def chunk(kind, P, N, UV, F, extra, z=None):
         f = F[fz == k]; v, ix = np.unique(f, return_inverse=True); nme = f'{kind}{k}'; p = up(P[v]); arr[nme + '.p'] = q16(P[v]); arr[nme + '.n'] = s8(N[v]); arr[nme + '.uv'] = np.round(UV[v] * (4096 if kind == 'DC' else 1000)).clip(-32767, 32767).astype('i2')
         for e, a in extra.items(): arr[f'{nme}.{e}'] = a[v]
         arr[nme + '.i'] = ix.reshape(-1).astype('u4' if len(v) > 65535 else 'u2'); chunks.append(dict(name=nme, kind=kind, zone=int(k), min=np.round(p.min(0), 2).tolist(), max=np.round(p.max(0), 2).tolist()))
-col = np.concatenate([np.round(np.sqrt(np.clip(VE, 0, 16) / 16) * 255), vVM[:, None]], 1).astype('u1'); isdc = vFM == mid['decal']
+col = np.concatenate([np.round((np.log2(np.clip(VE, 2 ** -10, 16)) + 10) / 14 * 255), vVM[:, None]], 1).astype('u1'); isdc = vFM == mid['decal']
 chunk('LM', P, N, UV, F, {'uv1': np.round(L1 * 65535).astype('u2'), 'c': np.stack([VM * 0, VM * 0, VM * 0, VM], 1).astype('u1')}); isbig = np.array([T[m][0] in materials.BIG for m in MATS] + [False])[vFM]; chunk('VX', vP, vN, vUV, vF[~isdc & ~isbig], {'c': col}); chunk('VB', vP, vN, vUV, vF[isbig], {'c': col}); chunk('DC', vP, vN, vUV, vF[isdc], {'c': col})
 for kd in ('GL', 'EM', 'SC'):
     q = [p for p in parts if p[0] == kd]; off = np.cumsum([0] + [len(p[2]) for p in q]); chunk(kd, np.concatenate([p[2] for p in q]), np.concatenate([p[3] for p in q]), np.concatenate([p[4] for p in q]), np.concatenate([p[5] + o for p, o in zip(q, off)]), {}, *((np.zeros(sum(len(p[5]) for p in q), int),) if kd == 'SC' else ()))

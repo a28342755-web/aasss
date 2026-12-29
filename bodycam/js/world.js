@@ -1,7 +1,7 @@
 // The hospital floor: geometry chunks per room, texture arrays, sun and flashlight shadow maps, reflection and light probes.
 import * as THREE from '../vendor/three.min.js';
 import { loadPack } from './pack.js';
-import { U, lit, setProbe, SHADOWS } from './shade.js';
+import { U, lit, setProbe, SHADOWS, FIT } from './shade.js';
 
 const T = 'assets/tex/', wait = () => new Promise(r => setTimeout(r));
 const pixels = async (url, size) => {
@@ -22,17 +22,17 @@ const single = async (url, { srgb = false, mip = true, repeat = false } = {}) =>
 export const SKY = { GAIN: 2.2 };
 const skyMat = tex => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.BackSide, depthWrite: false, uniforms: { tSky: { value: tex }, tExpo: U.tExpo, uSunDir: U.uSunDir, uSunCol: U.uSunCol },
   vertexShader: 'out vec3 d; void main(){ d=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position=p.xyww; }',
-  fragmentShader: `precision highp float; in vec3 d; uniform sampler2D tSky, tExpo; uniform vec3 uSunDir, uSunCol; layout(location=0) out highp vec4 o;
+  fragmentShader: `precision highp float; in vec3 d; uniform sampler2D tSky, tExpo; uniform vec3 uSunDir, uSunCol; layout(location=0) out highp vec4 o; ${FIT}
   void main(){ vec3 n=normalize(d); vec2 q=vec2(.5-atan(-n.z,n.x)/6.2831853,.5+asin(clamp(n.y,-1.,1.))/3.1415927); float c=dot(n,uSunDir);
-    vec3 s=textureGrad(tSky,q,vec2(.001,0),vec2(0,.001)).rgb*${SKY.GAIN}+uSunCol*(.10*pow(max(c,0.),24.)+.9*pow(max(c,0.),400.)+60.*smoothstep(.99975,.9999,c)); o=vec4(min(s*texelFetch(tExpo,ivec2(0),0).r,vec3(48)),1); }` });
+    vec3 s=textureGrad(tSky,q,vec2(.001,0),vec2(0,.001)).rgb*${SKY.GAIN}+uSunCol*(.10*pow(max(c,0.),24.)+.9*pow(max(c,0.),400.)+60.*smoothstep(.99975,.9999,c)); o=vec4(fit(s*texelFetch(tExpo,ivec2(0),0).r),1); }` });
 const glassMat = (noise, sky) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   uniforms: { ...U, tNoise: { value: noise }, tEnv: { value: null } },
   vertexShader: 'out vec3 w, n; out vec2 q; void main(){ vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; n=normal; q=uv*.001; gl_Position=projectionMatrix*viewMatrix*p; }',
-  fragmentShader: `precision highp float; in vec3 w, n; in vec2 q; layout(location=0) out highp vec4 o; uniform sampler2D tNoise, tExpo; uniform samplerCube tEnv; uniform vec3 uCam, uSunDir, uSunCol; ${SHADOWS}
+  fragmentShader: `precision highp float; in vec3 w, n; in vec2 q; layout(location=0) out highp vec4 o; uniform sampler2D tNoise, tExpo; uniform samplerCube tEnv; uniform vec3 uCam, uSunDir, uSunCol; ${SHADOWS} ${FIT}
   void main(){ vec3 V=normalize(uCam-w), N=normalize(n); N=dot(N,V)<0.?-N:N; vec3 a=texture(tNoise,q*.9).rgb, b=texture(tNoise,q*vec2(3.1,.33)).rgb, m=texture(tNoise,q*.17+.2).rgb;
     float dirt=clamp(.10+.55*smoothstep(.42,.78,a.r*.6+b.g*.4)+.35*smoothstep(.5,.75,m.r),0.,.92), F=.04+.96*pow(1.-max(dot(N,V),0.),5.), c=max(dot(-V,uSunDir),0.);
     vec3 s=textureLod(tEnv,-V,3.5).rgb*.5+textureLod(tEnv,N,5.).rgb*.5; s+=uSunCol*min(1.,dot(s,vec3(3.)))*(.012+.10*pow(c,8.)+.5*pow(c,90.)); vec3 l=uSpotPos-w; float d=dot(l,l); s+=uSpotCol*cone(-l*inversesqrt(d))/(d+.05)*.25;
-    o=vec4(min((s*dirt*.55+textureLod(tEnv,reflect(-V,N),1.5).rgb*F)*texelFetch(tExpo,ivec2(0),0).r,vec3(48)),(1.-dirt*.75)*(1.-F)); }` });
+    o=vec4(fit((s*dirt*.55+textureLod(tEnv,reflect(-V,N),1.5).rgb*F)*texelFetch(tExpo,ivec2(0),0).r),(1.-dirt*.75)*(1.-F)); }` });
 
 export async function loadWorld(renderer, scene, { lite, onProgress }) {
   const { meta, a } = await loadPack('assets/world.json'); let done = 0; const total = 2 * (meta.big.length + meta.small.length) + 7, tick = () => onProgress(++done / total); tick();
@@ -44,7 +44,7 @@ export async function loadWorld(renderer, scene, { lite, onProgress }) {
   U.uSunDir.value.set(...meta.sunDir); U.uSunCol.value.set(...meta.sun);
   const lo = new THREE.Vector3(...meta.lo), size = new THREE.Vector3(...meta.hi).sub(lo), zones = Object.values(meta.zones), solid = new THREE.Group(), seeThrough = new THREE.Group(), mats = [], perZone = {};
   const make = { LM: () => lit('LM', { a: bigA, b: bigB, table, noise, lm, lg, mask, uvk: .001 }), VB: () => lit('VX', { a: bigA, b: bigB, table, noise, uvk: .001 }), VX: () => lit('VX', { a: smA, b: smB, table, noise, uvk: .001 }), DC: () => lit('VX', { a: decals, rough: .6, decal: true, uvk: 1 / 4096 }),
-    SC: () => new THREE.MeshBasicMaterial({ color: 0, side: THREE.DoubleSide }), GL: () => glassMat(noise), EM: () => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { tExpo: U.tExpo, c: { value: new THREE.Vector3(...meta.lamp) } }, vertexShader: 'void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'precision highp float; uniform sampler2D tExpo; uniform vec3 c; layout(location=0) out highp vec4 o; void main(){ o=vec4(min(c*texelFetch(tExpo,ivec2(0),0).r,vec3(48)),1); }' }) };
+    SC: () => new THREE.MeshBasicMaterial({ color: 0, side: THREE.DoubleSide }), GL: () => glassMat(noise), EM: () => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { tExpo: U.tExpo, c: { value: new THREE.Vector3(...meta.lamp) } }, vertexShader: 'void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `precision highp float; uniform sampler2D tExpo; uniform vec3 c; layout(location=0) out highp vec4 o; ${FIT} void main(){ o=vec4(fit(c*texelFetch(tExpo,ivec2(0),0).r),1); }` }) };
   for (const c of meta.chunks) {
     const g = new THREE.BufferGeometry(), n = c.name; g.setAttribute('position', new THREE.BufferAttribute(a[n + '.p'], 3, true)); g.setAttribute('normal', new THREE.BufferAttribute(a[n + '.n'], 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(a[n + '.uv'], 2));
     if (a[n + '.uv1']) g.setAttribute('uv1', new THREE.BufferAttribute(a[n + '.uv1'], 2, true)); if (a[n + '.c']) g.setAttribute('aCol', new THREE.BufferAttribute(a[n + '.c'], 4, true)); g.setIndex(new THREE.BufferAttribute(a[n + '.i'], 1));
@@ -74,7 +74,7 @@ export async function loadWorld(renderer, scene, { lite, onProgress }) {
     renderer.setRenderTarget(target); if (clear) renderer.clear(); renderer.render(scene, cam); hide.forEach(c => c.visible = true); scene.overrideMaterial = o;
   }
   const sunCam = (cx, cy, cz, r, near, far) => { const c = new THREE.OrthographicCamera(-r, r, r, -r, near, far), d = U.uSunDir.value; c.position.set(cx, cy, cz).addScaledVector(d, far * .5); c.lookAt(cx, cy, cz); return c; };
-  const sunMap = shadow(lite ? 2048 : 4096), sc = sunCam(14, 1.5, -8, 15.2, 1, 60); Object.assign(sc, { top: 8, bottom: -8 }); sc.updateProjectionMatrix(); drawShadow(sunMap, sc, [solid], U.uSunMat); U.tSun.value = sunMap.depthTexture;
+  const sunMap = shadow(lite ? 2048 : 4096), sc = sunCam(14, 1.5, -8, 17, 1, 60); Object.assign(sc, { top: 8, bottom: -8 }); sc.updateProjectionMatrix(); drawShadow(sunMap, sc, [solid], U.uSunMat); U.tSun.value = sunMap.depthTexture;
   const dynMap = shadow(1024), dc = sunCam(0, 0, 0, 7, .5, 40), spotMap = shadow(lite ? 512 : 1024), spot = new THREE.PerspectiveCamera(74, 1, .12, 30); U.tSunDyn.value = dynMap.depthTexture; U.tSpot.value = spotMap.depthTexture;
   function shadows(focus, movers, torch, own) {          // every frame: moving bodies in the sun, everything in the flashlight; `own` only darkens the sun
     const d = U.uSunDir.value; dc.position.set(focus.x, 1, focus.z).addScaledVector(d, 20); dc.lookAt(focus.x, 1, focus.z); if (own) own.visible = true; drawShadow(dynMap, dc, own ? [...movers, own] : movers, U.uSunDynMat); if (own) own.visible = false;
