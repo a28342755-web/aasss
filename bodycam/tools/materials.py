@@ -97,9 +97,9 @@ def main(src):
     fit, aen = f'{src}/fitout', f'{src}/aenv'; B, M = 1024, 512
     # --- architecture
     pl = scan(f'{fit}/wall.plaster-white_0.png', B); L = lum(pl); L /= L.mean(); pn = scan(f'{fit}/wall.plaster-white_1.png', B)[..., :2] * 2 - 1; soft = blur(L, 3); fine = L / soft
-    peel = noise(B, 170, 420, .5, 1); crack, _ = cells(B, 11, 9); hair = step(1.1, .1, (crack[..., 1] - crack[..., 0]) / 2) * step(.1, .9, noise(B, 1, 6, 2, 3))
+    orange = noise(B, 170, 420, .5, 1); crack, _ = cells(B, 11, 9); hair = step(1.1, .1, (crack[..., 1] - crack[..., 0]) / 2) * step(.1, .9, noise(B, 1, 6, 2, 3))
     c = rgb(.86 * (1 + (soft - 1) * .32) * (1 + (fine - 1) * .5) * (1 + noise(B, 1, 30, 2.2, 4) * .012), (1, .992, .97)); c = mix(c, (.36, .33, .28), hair * .55); c = mix(c, (.45, .40, .33), lines(B, 160, 5, .004, .10) * .25)
-    save('paint', c, peel * .035 + noise(B, 6, 80, 2.2, 6) * .10 - hair * .35, 2, .44 + .06 * noise(B, 2, 60, 1.6, 7) + .25 * hair, pn * .25)
+    save('paint', c, orange * .035 + noise(B, 6, 80, 2.2, 6) * .10 - hair * .35, 2, .44 + .06 * noise(B, 2, 60, 1.6, 7) + .25 * hair, pn * .25)
     c = rgb(.60 * (1 + (soft - 1) * .9) * (1 + (fine - 1) * 1.3) * (1 + noise(B, 40, None, .8, 8) * .05), (1, .955, .89)); save('plaster', c, noise(B, 30, None, 1.5, 10) * .16, 2, .92, pn * .8)
     cf = lum(scan(f'{fit}/floor.concrete_0.png', B)); cf /= blur(cf, 120); pit = step(1.6, 2.6, noise(B, 90, 260, .5, 11)); c = rgb(.50 * np.clip(cf, .3, 1.8) ** .75 * (1 + noise(B, 60, None, .5, 12) * .045) * (1 - pit * .3), (1, .985, .95))
     save('concrete', c, noise(B, 12, None, 1.8, 13) * .14 - pit * .5, 2, .78 - .10 * step(.9, 1.3, cf))
