@@ -87,7 +87,9 @@ for name, sub in (('arms', 1), ('hands', 0)):
 # black cloth in the picture is darker than any real cloth: navy sleeves, dark grey gloves
 g = meshes['arms']; parts = fit.islands(g['i']); sleeve = np.isin(parts, np.unique(parts[np.abs(g['p'][:, 0]) < .35])); im = Image.new('L', (1024, 1024)); d = ImageDraw.Draw(im); [d.polygon([(u * 1024, (1 - v) * 1024) for u, v in t], fill=255) for t in g['uv'][g['i'][sleeve[g['i']].all(1)]]]
 c = pics['arms', 'c'].copy(); k = np.asarray(im.filter(ImageFilter.MaxFilter(9)).resize(c.shape[1::-1]), 'f4')[..., None] / 255; lin = c ** 2.2; L = lin.mean(-1, keepdims=True); skin = np.clip((c[..., :1] - c[..., 2:] - .06) / .06, 0, 1) * (1 - k); cloth = k * (.060 + 3 * L) * [.78, .93, 1.30] + (1 - k) * (.085 + 3 * L) * [1.03, 1, .95]
-nx, ny = pics['arms', 'n'][..., 0], pics['arms', 'n'][..., 1]; bulge = lambda s: (lambda x: x / x.std())(np.gradient(gaussian_filter(nx, s), axis=1) - np.gradient(gaussian_filter(ny, s), axis=0)); s = c.shape[0] / 1024; cloth = cloth * np.exp(.5 * np.tanh(.42 * bulge(5 * s) + .34 * bulge(1.6 * s)))[..., None]          # folds and seams wear light on top and stay dark below
+def handled(c, n, much=.5):                                    # folds and seams wear light on top and stay dark below
+    s = n.shape[0] / 1024; bulge = lambda r: (lambda x: x / x.std())(np.gradient(gaussian_filter(n[..., 0], r * s), axis=1) - np.gradient(gaussian_filter(n[..., 1], r * s), axis=0)); return c * np.exp(much * np.tanh(.42 * bulge(5) + .34 * bulge(1.6)))[..., None]
+cloth = handled(cloth, pics['arms', 'n']); s = c.shape[0] / 1024
 # the fingers came painted, from white to rust: one even skin instead, with their creases, a blush where they were red, and nails
 on, Y, red = skin[..., 0], L[..., 0], lin[..., 0] / (lin[..., 1] + 1e-3); even = lambda x, r: gaussian_filter(x * on, r * s) / (gaussian_filter(on, r * s) + 1e-3) + 1e-3; spots = np.random.default_rng(5).standard_normal(Y.shape)
 nail = gaussian_filter((c.min(-1) > .74) * on, 1.2 * s); crease = np.clip(Y / even(Y, 13), .3, 1.5) ** .55; blush = np.clip(red / even(red, 45) - .97, 0, .4); mottled = 1 + .03 * sum((lambda x: x / x.std())(gaussian_filter(spots, r * s)) for r in (2, 7))
@@ -159,25 +161,37 @@ def clone(a, box, off):
     r, c, v = [I.ravel()], [I.ravel()], [np.full(h * w, 4.)]; b = 4 * src[1:-1, 1:-1] - src[:-2, 1:-1] - src[2:, 1:-1] - src[1:-1, :-2] - src[1:-1, 2:]; b = b.copy()
     for p, q in ((I[1:], I[:-1]), (I[:-1], I[1:]), (I[:, 1:], I[:, :-1]), (I[:, :-1], I[:, 1:])): r.append(p.ravel()); c.append(q.ravel()); v.append(np.full(p.size, -1.))
     b[0] += hole[0, 1:-1]; b[-1] += hole[-1, 1:-1]; b[:, 0] += hole[1:-1, 0]; b[:, -1] += hole[1:-1, -1]; A = linalg.splu(coo_matrix((np.concatenate(v), (np.concatenate(r), np.concatenate(c)))).tocsc()); a[y0:y1, x0:x1] = np.stack([A.solve(b[..., k].ravel()).reshape(h, w) for k in range(3)], -1)
-def woodland(name, k=1024):
-    """The net printed on these clothes gives way to the four colours of old army uniforms, painted in space so that the pattern runs on over every seam."""
-    g, P, cross = meshes[name], np.full((k, k, 3), np.nan), lambda p, q: p[..., 0] * q[..., 1] - p[..., 1] * q[..., 0]
+def laid(name, k=1024):
+    """For every pixel of a garment's picture the point of the cloth under it and the two ways the picture runs there, right and up; and which pixels are cloth."""
+    g, P, cross = meshes[name], np.full((k, k, 9), np.nan), lambda p, q: p[..., 0] * q[..., 1] - p[..., 1] * q[..., 0]
     for t in g['i']:
         a, b, c = g['uv'][t] * [k, -k] + [0, k]; lo, hi = np.maximum(np.floor(np.min([a, b, c], 0)).astype(int), 0), np.minimum(np.ceil(np.max([a, b, c], 0)).astype(int) + 1, k); y, x = np.mgrid[lo[1]:hi[1], lo[0]:hi[0]]; area = cross(b - a, c - a)
         if abs(area) < 1e-9 or not y.size: continue
-        q = np.stack([x + .5, y + .5], -1); u, v = cross(q - a, c - a) / area, cross(b - a, q - a) / area; m = (u > -.02) & (v > -.02) & (u + v < 1.02); P[y[m], x[m]] = np.stack([1 - u - v, u, v], -1)[m] @ g['p'][t]
-    P = P[tuple(distance_transform_edt(np.isnan(P[..., 0]), return_distances=False, return_indices=True))]; rng = np.random.default_rng(7)
+        q = np.stack([x + .5, y + .5], -1); u, v = cross(q - a, c - a) / area, cross(b - a, q - a) / area; m = (u > -.02) & (v > -.02) & (u + v < 1.02); p = g['p'][t]; P[y[m], x[m]] = np.c_[np.stack([1 - u - v, u, v], -1)[m] @ p, np.tile((fit.unit(np.linalg.solve(np.stack([b - a, c - a]), p[1:] - p[0])) * [[1], [-1]]).ravel(), (m.sum(), 1))]
+    on = ~np.isnan(P[..., 0]); return P[tuple(distance_transform_edt(~on, return_distances=False, return_indices=True))], on
+def woodland(name, k=1024):
+    """The net printed on these clothes gives way to the four colours of old army uniforms, painted in space so that the pattern runs on over every seam."""
+    P = laid(name, k)[0][..., :3]; rng = np.random.default_rng(7)
     def blobs(cell): n = gaussian_filter(rng.normal(size=(64, 64, 64)), 1, mode='wrap'); return map_coordinates(n / n.std(), (P / cell * [1, 1, 1.7]).reshape(-1, 3).T, order=1, mode='grid-wrap').reshape(k, k)
     fine = .30 * blobs(.011) + .16 * blobs(.0045); out = np.full((k, k, 3), [.47, .45, .37])
     for tone, cell, least in (([.28, .30, .23], .030, -.55), ([.30, .26, .21], .026, .28), ([.13, .13, .12], .020, .95)): s = np.clip((blobs(cell) + fine - least) / .10 + .5, 0, 1)[..., None]; out = out * (1 - s) + np.array(tone) * s
     return out * (1 + .05 * blobs(.05) + .035 * blobs(.002))[..., None]
 for n in ('camo', 'camopants', 'hood'): texs[n] = (woodland(n), *texs[n][1:])
+# the plain blue trousers take the folds and the fading of the photographed jeans, each pixel from the nearest point of theirs
+small = lambda a: np.stack([np.asarray(Image.fromarray(a[..., i].astype('f4')).resize((1024, 1024), Image.LANCZOS)) for i in range(3)], -1); (A, _), (B, on) = laid('denim'), laid('jeans'); near = np.argwhere(on)[cKDTree(B[on][:, :3]).query(A[..., :3].reshape(-1, 3))[1]]; take = lambda a: a[near[:, 0], near[:, 1]].reshape(1024, 1024, -1)
+c, n = (small(a) for a in texs['jeans'][:2]); fold = take((n[..., :1] * 2 - 1) * B[..., 3:6] + (n[..., 1:2] * 2 - 1) * B[..., 6:]); fade = take(gaussian_filter(c.mean(-1), .7)[..., None]) ** 2.2; c, n = (small(a) for a in texs['denim'][:2])
+n[..., :2] += .75 * np.stack([(fold * A[..., 3:6]).sum(-1), (fold * A[..., 6:]).sum(-1)], -1); g = c.mean(-1, keepdims=True); texs['denim'] = ((g + (c - g) * .45) * np.clip(fade / np.median(fade), .1, 5) ** .36, n, None)          # and not that blue
+c, n = (small(a) for a in texs['cargo'][:2]); texs['cargo'] = (handled(c, n, .13), n, None)
 c = texs['vest'][0]; texs['vest'] = (c * np.minimum(1, .25 / np.maximum(c.max(-1, keepdims=True), .01)), *texs['vest'][1:])          # white net and white patches on the vest sink into its dark cloth
-HOLES = dict(hoodie=[((196, 222, 404, 434), (440, -143))], army=[((636, 402, 718, 458), (-576, -154)), ((712, 482, 780, 522), (-640, -220)), ((484, 874, 558, 952), (76, 0))], worn=[((10, 326, 84, 372), (240, -206))], knit=[((60, 884, 138, 1000), (82, 0))])
+HOLES = dict(hoodie=[((196, 222, 404, 434), (440, -143))], army=[((636, 402, 718, 458), (-576, -154)), ((712, 482, 780, 522), (-640, -220)), ((484, 874, 558, 952), (76, 0)), ((334, 490, 374, 511), (-250, -250))], worn=[((10, 326, 84, 372), (240, -206))], knit=[((60, 884, 138, 1000), (82, 0))])
 SIZE = dict(arms=2048, slit=512, hood=512, face0=512, face1=512)
 for name, (c, n, r) in texs.items():
-    for box, off in HOLES.get(name, ()): clone(c, box, off); clone(n, box, off)
     k = SIZE.get(name, 1024); n = n.copy(); fitted = lambda a: np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype('u1')).resize((k, k), Image.LANCZOS)); n[..., 2] = np.clip(r, .25, 1) if r is not None else .92
+    for box, off in HOLES.get(name, ()): clone(c, box, off); clone(n, box, off)
+    if name == 'army':                                  # left unpainted beside the zip, where a fold opens: the cloth around it runs on
+        y, x = np.mgrid[:1024, :1024]; bare = gaussian_filter(((c.mean(-1) > .29) & (x > 553) & (x < 636) & (y > 256) & (y < 452)).astype(float), 1.5) > .15; grown = lambda a: gaussian_filter(a * ~bare, 13) / gaussian_filter((~bare).astype(float), 13); grain = c - np.stack([gaussian_filter(c[..., i], 13) for i in range(3)], -1)
+        for i in range(3): c[..., i] = np.where(bare, grown(c[..., i]) + np.roll(grain[..., i], 440, 1), c[..., i])
+        n[..., 2] = np.where(bare, grown(n[..., 2]), n[..., 2])
     for a, suf in ((c, 'c'), (n, 'n')): Image.fromarray(fitted(a)).save(f'{OUT}p_{name}_{suf}.jpg', quality=86, subsampling=0, optimize=True)
 
 def whole(w): q = (w * 255).round().astype(int); q[np.arange(len(q)), q.argmax(1)] += 255 - q.sum(1); return q.astype('u1')                # weights that add up to less than one pull a vertex off the surface
