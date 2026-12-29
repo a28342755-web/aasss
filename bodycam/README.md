@@ -1,0 +1,73 @@
+# 한빛병원 3층
+
+경찰 몸에 단 카메라로 보는 1인칭 총격 게임이다. 폐쇄된 병원 3층에서 무장한 일곱 명을 모두 제압하면 끝난다. 브라우저에서 바로 돌아가고 빌드 과정이 없다.
+
+## 실행
+
+`bodycam` 폴더에서 정적 서버를 켜고 `http://localhost:8000`을 연다. 파일을 직접 여는 방식(`file://`)으로는 실행되지 않는다.
+
+```bash
+python3 -m http.server
+```
+
+WebGL 2가 되는 브라우저가 필요하다. 느린 기기에서는 해상도가 저절로 내려가고, 주소 끝에 `?lite`를 붙이면 처음부터 가벼운 화질로 시작한다.
+
+## 조작
+
+| 키 | 동작 |
+| --- | --- |
+| W A S D | 이동 |
+| 마우스 | 조준과 시선 |
+| 왼쪽 버튼 | 발사 |
+| 오른쪽 버튼 | 정조준 |
+| R | 재장전 |
+| F | 손전등 |
+| Shift | 달리기 |
+| C | 앉기 |
+| Q, E | 몸 기울이기 |
+
+휴대폰에서는 왼쪽 화면으로 걷고 오른쪽 화면으로 겨눈다.
+
+## 시험
+
+Playwright가 설치된 곳에서 실행한다. 이동, 사격, 재장전, 승리, 패배, 다시 시작을 확인한다.
+
+```bash
+node test/smoke.cjs
+```
+
+## 구조
+
+- `js/main.js` 규칙과 입력, `player.js` 경찰, `suspects.js` 상대, `physics.js` 쓰러지는 몸, `effects.js` 탄흔과 연기, `sound.js` 소리
+- `js/world.js` 건물, `shade.js` 조명 셰이더, `post.js` 몸 카메라의 렌즈와 센서와 영상 압축
+- `assets/` 아래 파일은 모두 `tools/`가 만든 결과물이다
+
+## 자료를 다시 만들 때
+
+Python 3.13과 `pip install bpy numpy scipy pillow soundfile`이 필요하다. 원본 자료는 저장소에 넣지 않았고 출처는 `CREDITS.txt`에 있다. `tools` 폴더에서 실행한다.
+
+```bash
+python materials.py <표면 사진 폴더>
+```
+
+```bash
+python decals.py <글꼴 폴더>
+```
+
+```bash
+python characters.py <Microsoft-Rocketbox 폴더>
+```
+
+```bash
+python weapon.py
+```
+
+```bash
+python sounds.py <game-sound-effects 폴더>/public/sounds
+```
+
+```bash
+python bake.py <하늘.hdr> <임시 폴더> 0.02 128
+```
+
+건물 배치는 `tools/level.py`에 있다. 배치를 바꾸면 마지막 명령으로 빛을 다시 구워야 하며 CPU로 25분쯤 걸린다. `0.06 8`을 주면 시험용으로 1분 안에 끝난다.

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>한빛병원 3층</title>
+<meta name="claude:search" content="A first-person shooter seen through a police body camera. The player clears the third floor of a closed hospital of armed suspects with a pistol. Photorealistic look with a fisheye chest camera, video compression, noise and a burned-in timestamp. Also described as a bodycam FPS or tactical shooter, playable with mouse and keyboard or touch.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-mode="load">
+<canvas id="view" aria-label="게임 화면"></canvas>
+<p id="say" role="status"></p>
+
+<main id="menu" class="sheet">
+  <h1>한빛병원 3층</h1>
+  <p>폐쇄된 한빛종합병원 3층에 무장한 사람 일곱 명이 숨어 있다. 모두 제압하면 끝난다. 네댓 발 맞으면 쓰러진다.</p>
+  <p id="wait"><span id="status">불러오는 중</span><i><b id="bar"></b></i></p>
+  <button id="start" disabled>시작</button>
+  <dl class="keys">
+    <dt>W A S D</dt><dd>이동</dd><dt>마우스</dt><dd>조준과 시선</dd><dt>왼쪽 버튼</dt><dd>발사</dd><dt>오른쪽 버튼</dt><dd>정조준</dd><dt>R</dt><dd>재장전</dd><dt>F</dt><dd>손전등</dd><dt>Shift</dt><dd>달리기</dd><dt>C</dt><dd>앉기</dd><dt>Q E</dt><dd>몸 기울이기</dd>
+  </dl>
+  <p class="thumbs">왼쪽 화면을 밀어 걷고 끝까지 밀면 달린다. 오른쪽 화면을 밀어 겨눈다. 소리를 켜고 화면을 가로로 두는 편이 좋다.</p>
+</main>
+
+<section id="pause" class="sheet">
+  <h2>멈춤</h2>
+  <label>시선 감도 <input id="sense" type="range" min=".3" max="2.5" step=".05" value="1"></label>
+  <button id="resume">계속</button> <button id="restart" class="quiet">처음부터</button>
+</section>
+
+<section id="end" class="sheet">
+  <h2 id="verdict"></h2>
+  <p id="facts"></p>
+  <button id="again">다시 시작</button>
+</section>
+
+<div id="touch">
+  <div id="stick"><i id="knob"></i></div>
+  <button id="fire">발사</button><button id="aim" aria-pressed="false">조준</button><button id="low" aria-pressed="false">앉기</button><button id="mag">장전</button><button id="lamp">전등</button><button id="halt">멈춤</button>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
