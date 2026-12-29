@@ -2077,7 +2077,7 @@ const waterNormals=(()=>{
   const t=new THREE.DataTexture(data,S,S,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t;
 })();
 // the frame's time, shared by the wind, the water and the puddles
-const windU={uTime:TSL.uniform(0)};
+const windU={uTime:TSL.uniform(0),uWas:TSL.uniform(0)};
 // the sun is scaled by a baked visibility term (terrain self-shadow + tree shadows) outside the real-time shadow box
 const shadowCenter=TSL.uniform(new V3());
 // triplanar sample of a texture (world position p, normal n, scale s)
@@ -2285,7 +2285,8 @@ function windy(mat,amp,shadeBase,foliage){
   // sway grows with height above the base (the model's own height). r186 runs positionNode after instancing, so
   // positionLocal here is already the placed (world) position: gusts roll across the ground as one
   const ip=positionLocal,t=windU.uTime,hh=max(positionGeometry.y,0);
-  const wv=sin(t.mul(1.9).add(ip.x.mul(0.31)).add(ip.z.mul(0.23))).add(sin(t.mul(3.3).add(ip.x.mul(0.8)).sub(ip.z.mul(0.6))).mul(0.5));
+  const gust=t=>sin(t.mul(1.9).add(ip.x.mul(0.31)).add(ip.z.mul(0.23))).add(sin(t.mul(3.3).add(ip.x.mul(0.8)).sub(ip.z.mul(0.6))).mul(0.5)),wv=gust(t);
+  if(PHONE)mat._gust=wv.sub(gust(windU.uWas)).mul(amp).mul(hh);   // (how far it has swayed since the last frame, for the motion vectors)
   mat.positionNode=positionLocal.add(vec3(wv.mul(amp).mul(hh),0,wv.mul(amp*0.6).mul(hh)));
   // (tufts brightened to the ground's own grass tone, so the field reads as one meadow rather than dark clumps)
   if(shadeBase){mat.colorNode=vec4(materialColor.rgb.mul(mix(0.95,1.95,clamp(uv().y.mul(1.25),0,1))),materialColor.a);
@@ -5860,7 +5861,7 @@ const trackNrm=(()=>{const {W_,H_,hgt}=TRK;
 const trackGeo=new THREE.BufferGeometry();
 (()=>{{
   const n=TSEG*4,idx=new Uint16Array(TSEG*6);
-  for(let s=0;s<TSEG;s++){const b=s*4,o=s*6;idx[o]=b;idx[o+1]=b+2;idx[o+2]=b+1;idx[o+3]=b+1;idx[o+4]=b+2;idx[o+5]=b+3;}
+  for(let s=0;s<TSEG;s++){const b=s*4,o=s*6;idx[o]=b;idx[o+1]=b+1;idx[o+2]=b+2;idx[o+3]=b+1;idx[o+4]=b+3;idx[o+5]=b+2;}
   trackGeo.setIndex(new THREE.BufferAttribute(idx,1));
   for(const[nm,k]of[['position',3],['normal',3],['uv',2],['color',3],['tf',1]])trackGeo.setAttribute(nm,new THREE.BufferAttribute(new Float32Array(n*k),k));
   trackGeo.setDrawRange(0,0);
@@ -9165,7 +9166,7 @@ function frame(now){for(const n of TEXN)n.update();
 }
 function tick(now){
   const raw=Math.max(0,(now-last)/1000),dt=Math.min(0.05,raw);last=now;clock+=dt;adapt(raw);
-  windU.uTime.value=clock;skyMat.uniforms.uTime.value=clock;
+  windU.uWas.value=windU.uTime.value;windU.uTime.value=clock;skyMat.uniforms.uTime.value=clock;
   waterMat.uniforms.uTime.value=clock;
   try{flyUpdate(dt);}catch(err){showErr(err);}
   handleInput(dt);
@@ -9876,7 +9877,7 @@ const geoXZ=(lat,lon)=>{const er=(lon-GEO.lon)*111320*Math.cos(GEO.lat*Math.PI/1
   bgRun(ovJob(),ovDone);}})();
 
 (()=>{{const {Fn,positionPrevious}=TSL,seen=new Set();scene.traverse(o=>{const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];
-  for(const m of ms){if(!m||!m.isNodeMaterial||!m.positionNode||seen.has(m))continue;seen.add(m);const pn=m.positionNode;m.positionNode=Fn(()=>{const q=pn.toVar();positionPrevious.assign(q);return q;})();}});}})();
+  for(const m of ms){if(!m||!m.isNodeMaterial||!m.positionNode||seen.has(m))continue;seen.add(m);const pn=m.positionNode;m.positionNode=Fn(()=>{const g=m._gust&&m._gust.toVar(),q=pn.toVar();positionPrevious.assign(g?q.sub(TSL.vec3(g,0,g.mul(0.6))):q);return q;})();}});}})();
 // compile every shader now, behind the loading screen, instead of stalling the first frames
 // (never more than 8 s: whatever is not ready by then finishes compiling while you drive)
 try{if(!window.__vtNoCompile&&!LINK.can)await Promise.race([renderer.compileAsync(scene,camera).catch(e=>console.warn(e)),new Promise(r=>setTimeout(r,1500))]);}catch(e){console.warn(e);}
