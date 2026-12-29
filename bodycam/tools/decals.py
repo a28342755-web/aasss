@@ -36,13 +36,13 @@ def draw(fonts, out):
     im, d, w, h = new('f3', (0, 0, 0, 0)); d.text((w / 2, h / 2), '3', font=f(230), fill=(38, 78, 66, 235), anchor='mm'); d.text((w * .84, h * .84), '층', font=f(44), fill=(38, 78, 66, 235), anchor='mm'); put('f3', im, .8)
     im, d, w, h = new('notice', (236, 234, 224, 255)); d.rectangle([12, 12, w - 12, h - 12], outline=(40, 40, 44), width=3); d.text((w / 2, 62), '공    고', font=f(46), fill=(30, 30, 34), anchor='mm')
     for i, t in enumerate(('본 병원은 경영상의 사유로', '모든 진료를 종료하였습니다.', '', '의무기록 사본이 필요하신 분은', '관할 보건소로 문의하시기 바랍니다.', '', '무단 출입 시 관련 법령에 따라', '처벌받을 수 있습니다.')): d.text((28, 118 + i * 30), t, font=f(18, 'NanumGothic-Bold'), fill=(40, 40, 44), anchor='lm')
-    d.text((w / 2, h - 52), '한 빛 종 합 병 원', font=f(24), fill=(30, 30, 34), anchor='mm'); d.ellipse([w - 88, h - 82, w - 30, h - 24], outline=(190, 40, 34), width=4); d.text((w - 59, h - 53), '병원\n장인', font=f(14), fill=(190, 40, 34), anchor='mm', align='center'); put('notice', im, 1)
+    d.text((w / 2, h - 52), '병   원   장', font=f(24), fill=(30, 30, 34), anchor='mm'); d.ellipse([w - 88, h - 82, w - 30, h - 24], outline=(190, 40, 34), width=4); d.text((w - 59, h - 53), '병원\n장인', font=f(14), fill=(190, 40, 34), anchor='mm', align='center'); put('notice', im, 1)
     im, d, w, h = new('wash', (222, 232, 232, 255)); d.rectangle([0, 0, w, 84], fill=(34, 104, 128)); d.text((w / 2, 42), '올바른 손 씻기', font=f(32), fill=(240, 244, 242), anchor='mm')
     for i, t in enumerate(('손바닥을 마주 문지릅니다', '손등과 손바닥을 문지릅니다', '깍지를 끼고 문지릅니다', '손톱 밑을 문지릅니다', '흐르는 물에 30초 헹굽니다')): d.ellipse([22, 112 + i * 56, 54, 144 + i * 56], fill=(34, 104, 128)); d.text((38, 128 + i * 56), str(i + 1), font=f(19), fill=(240, 244, 242), anchor='mm'); d.text((66, 128 + i * 56), t, font=f(16, 'NanumGothic-Bold'), fill=(44, 60, 66), anchor='lm')
     put('wash', im, 1)
     im, d, w, h = new('calendar', (238, 236, 228, 255)); d.rectangle([0, 0, w, 96], fill=(150, 44, 40)); d.text((w / 2, 46), '3', font=f(64), fill=(242, 238, 230), anchor='mm')
     for i in range(31): c = (i + 3) % 7; d.text((26 + c * 35, 136 + (i + 3) // 7 * 42), str(i + 1), font=f(19, 'NanumGothic-Bold'), fill=(176, 44, 38) if c == 0 else (52, 54, 60), anchor='mm')
-    d.text((w / 2, h - 18), '한빛약품', font=f(14), fill=(70, 70, 76), anchor='mm'); put('calendar', im, 1)
+    d.text((w / 2, h - 18), '의약품 도매', font=f(14), fill=(70, 70, 76), anchor='mm'); put('calendar', im, 1)
     def spray(n, items, col):                               # soft overspray, dense core, drips
         w, h = RECT[n][4:]; core = Image.new('L', (w, h)); d = ImageDraw.Draw(core)
         for it in items:

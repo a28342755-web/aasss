@@ -118,7 +118,7 @@ def main(src):
     gb = lambda s, b='Regular': ImageFont.truetype(f'{src}/fonts/NanumGothic-{b}.ttf', s); pen = lambda s: ImageFont.truetype(f'{src}/fonts/NanumPenScript-Regular.ttf', s); W = '환자 성명 병실 담당 간호 기록 투약 혈압 체온 맥박 호흡 검사 결과 처방 주사 수액 배액 섭취 관찰 상태 안정 수면 통증 호소 교환 드레싱 보호자 설명 퇴원 예정 외래 재진 확인'.split()
     for nm, k in (('paper', 1), ('paper2', 2)):
         im = Image.new('RGB', (724, 1024), (236, 233, 222)); g = ImageDraw.Draw(im); ink = (52, 50, 54); blue = (42, 52, 110); q = np.random.default_rng(k)
-        g.text((362, 62), ('간 호 기 록 지', '투 약 및 처 치 기 록')[k - 1], font=gb(40, 'Bold'), fill=ink, anchor='mm'); g.text((60, 112), '한빛종합병원', font=gb(19, 'Bold'), fill=ink)
+        g.text((362, 62), ('간 호 기 록 지', '투 약 및 처 치 기 록')[k - 1], font=gb(40, 'Bold'), fill=ink, anchor='mm'); g.text((60, 112), '입원 병동', font=gb(19, 'Bold'), fill=ink)
         for i in range(24): yy = 142 + i * 35; g.line([55, yy, 669, yy], fill=ink, width=2 if i in (0, 2, 23) else 1)
         for xx in ((55, 160, 290, 560, 669) if k == 1 else (55, 200, 318, 436, 554, 669)): g.line([xx, 142, xx, 142 + 23 * 35], fill=ink, width=1)
         for i in range(23):
