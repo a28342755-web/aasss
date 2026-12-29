@@ -1,7 +1,7 @@
 // The officer: feet, a camera clipped to the collar, and both arms on a pistol that is pointed independently of the camera.
 import * as THREE from '../vendor/three.min.js';
 import { U, lit } from './shade.js';
-import { Rig, makeGun, row } from './people.js';
+import { Rig, inFront, makeGun, row } from './people.js';
 import { Mover } from './motion.js';
 
 const V = THREE.Vector3, Q = THREE.Quaternion, D = Math.PI / 180, X = new V(1, 0, 0), Y = new V(0, 1, 0), Z = new V(0, 0, 1), clamp = THREE.MathUtils.clamp, ease = t => t * t * (3 - 2 * t), ramp = (t, a, b) => ease(clamp((t - a) / (b - a), 0, 1));
@@ -80,7 +80,7 @@ export class Player {
     if (n >= 0) {
       arms.hold(gp, gq, by + Math.PI, arms.swap(n, gp, gq, this.left)); if (this.spare.visible) arms.carry(this.spare, n);
     } else { arms.grip.y = 1; arms.fingers('L', F['hand.support']); arms.hold(gp, gq, by + Math.PI); }
-    arms.light(this.world, cam.position.x - Math.sin(this.cy) * .3, cam.position.y - .1, cam.position.z - Math.cos(this.cy) * .3); this.lit = arms.sh[0].y;          // how brightly he stands there
+    arms.light(this.world, cam.position.x - Math.sin(this.cy) * .3, cam.position.y - .1, cam.position.z - Math.cos(this.cy) * .3); this.lit = arms.sh[0].y; inFront(arms.sh, this.cy);          // how brightly he stands there
     // --- the shadow on the floor belongs to a whole person
     const B = this.walk; B.step(dt, { x: this.vel.x, z: this.vel.z, yaw: by + Math.PI, kinds: this.h > .3 ? FRONT.low : sp > 2.6 ? FRONT.run : FRONT.stand }); B.p.set(this.feet.x + Math.sin(by) * .12, 0, this.feet.z + Math.cos(by) * .12); B.yaw = by + Math.PI; B.show(dt, false);
   }

@@ -173,7 +173,7 @@ void main(){
   vec3 l=uSpotPos-vW; float d2=dot(l,l); l*=inversesqrt(d2);
   if(uSpotCol.x>0.){ float c=cone(-l); if(c>.001) light(l,uSpotCol*c/(d2+.05)*spotAt(vW+Ng*.02,jit));
     vec3 b=uBouncePos-vW; float e=dot(b,b); diff+=uBounceCol*(.35+.65*max(0.,dot(gN,b)*inversesqrt(e)))/(e+.35)*ao; }
-  for(int i=0;i<2;i++) if(uFlash[i].w>0.){ vec3 f=uFlash[i].xyz-vW; float e=dot(f,f); light(f*inversesqrt(e),uFlashCol*uFlash[i].w/(e+.45)); diff+=uFlashCol*uFlash[i].w*.05/(e+4.); }
+  for(int i=0;i<2;i++) if(uFlash[i].w>0.){ vec3 f=uFlash[i].xyz-vW; float e=dot(f,f); f*=inversesqrt(e); light(f,uFlashCol*uFlash[i].w*clamp(dot(Ng,f)*4.,0.,1.)/(e+.45)); diff+=uFlashCol*uFlash[i].w*.05/(e+4.); }
   vec3 R=reflect(-gV,gN), t=(mix(uEnvMin,uEnvMax,step(0.,R))-vW)/R; float k=min(t.x,min(t.y,t.z));
   vec3 Q=textureLod(tEnv,mix(R,vW+R*max(k,0.)-uEnvPos.xyz,step(.001,uEnvMax.x-uEnvMin.x)),sqrt(rough)*uEnvLod).rgb;
   Q*=mix(ao,clamp(lum(diff)/max(uEnvPos.w,1e-4),.05,1.6)*.7+.3*ao,smoothstep(.15,.7,rough));     // broad reflections fade where the baked light says it is dark

@@ -70,6 +70,14 @@ export class Rig {
   light(world, x, y, z) { world.sampleSH(x, y, z, this.sh); const p = world.probes[world.zoneAt(x, z)]; if (p !== this.probe) { this.probe = p; for (const m of this.mats) setProbe(m, p); } }
 }
 
+const AROUND = Array.from({ length: 64 }, (_, i) => { const y = 1 - (i + .5) / 32, r = Math.sqrt(1 - y * y), a = i * 2.39996, x = Math.cos(a) * r, z = Math.sin(a) * r; return [x, y, z, [1, y, z, x, x * y, y * z, 3 * z * z - 1, x * z, x * x - y * y]]; }), BAND = [1, 1.5, 1.5, 1.5, 4, 4, 4, 4, 4], NORM = [1, 3, 3, 3, 15, 15, 1.25, 15, 3.75];
+/** The wearer's chest and head stand between his arms and whatever shines from behind him: takes that part out of the nine light coefficients. */
+export function inFront(sh, yaw) {
+  const out = sh.map(() => [0, 0, 0]), bx = Math.sin(yaw) * .98, bz = Math.cos(yaw) * .98;
+  for (const [x, y, z, B] of AROUND) { const t = Math.min(1, Math.max(0, (x * bx + z * bz - y * .2 - .3) / .45)), v = (1 - .94 * t * t * (3 - 2 * t)) / 64; for (const c of [0, 1, 2]) { let l = 0; for (let k = 0; k < 9; k++) l += sh[k].getComponent(c) * BAND[k] * B[k]; l = Math.max(0, l) * v; for (let k = 0; k < 9; k++) out[k][c] += l * B[k] * NORM[k] / BAND[k]; } }
+  sh.forEach((s, k) => s.fromArray(out[k]));
+}
+
 export function makeGun(P, sh, fade = 1) {
   const g = new THREE.Group(), m = lit('SH', { ...P.T.gun, code: 'alb=max(alb,vec3(.028)); sk=mix(2.4,1.1,smoothstep(.44,.50,rough));', fade, extra: { uSH: { value: sh } } }), part = {};
   for (const n of P.gun.parts) { part[n] = new THREE.Mesh(P.geo[n], m); part[n].frustumCulled = false; g.add(part[n]); }

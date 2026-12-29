@@ -27,6 +27,10 @@ const server = http.createServer((q, a) => { const f = path.join(root, path.norm
       out.voices = ['see', 'body', 'lost', 'flank', 'reload', 'rush', 'hurt', 'listen'].flatMap(w => ['A', 'B', 'C'].map(v => game.sound.play(w + v, { gain: .01 }))).filter(Boolean).length; return out;
     });
     assert.deepEqual([m.calm, m.warned, m.exact, m.reloaded, m.voices], [7, 7, 0, 15, 24], JSON.stringify(m)); assert(m.guess < 12 && m.exposed < 3, JSON.stringify(m));
+    const [back, front] = await page.evaluate(async () => {        // his own body keeps light from behind off his arms, and leaves light from ahead alone
+      const { inFront } = await import('./js/people.js'), { Vector3 } = await import('./vendor/three.min.js'); return [.6, -.6].map(z => { const sh = Array.from({ length: 9 }, (_, i) => new Vector3().setScalar(i ? i === 2 ? z : 0 : 1)); inFront(sh, 0); const n = Math.sign(z); return sh[0].x + sh[2].x * n + sh[6].x * 2; });
+    });
+    assert(back < .7 && front > 1.3, `arms lit from behind ${back}, from ahead ${front}`);
     const [quiet, shot] = await page.evaluate(async () => {          // the empty building stays far below a shot
       const real = window.AudioContext; let c; window.AudioContext = function () { c = new OfflineAudioContext(2, 144000, 48000); Object.defineProperty(c, 'state', { value: 'running' }); c.resume = async () => {}; return c; };
       const s = await (await import('/js/sound.js')).loadSound(); s.start(); window.AudioContext = real; s.play('shot', { gain: 3.2, wet: .8, delay: 1.5 }); const x = (await c.startRendering()).getChannelData(0); return [[24000, 67200], [72000, 76800]].map(([a, b]) => 10 * Math.log10(x.slice(a, b).reduce((q, v) => q + v * v, 0) / (b - a)));

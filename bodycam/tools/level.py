@@ -1,6 +1,7 @@
 """The third floor of a closed hospital, 28 x 16 m. South is -Y (sun side), the corridor runs west to east."""
 import math, os
 import numpy as np
+from scipy.ndimage import gaussian_filter
 from geo import *
 from decals import RECT, SIZE
 from scans import NPZ, STONES
@@ -159,6 +160,15 @@ def heap(x, y, rad, h, r):                                           # broken pl
     Z = -.03 + h * e ** 1.4 * (.8 + .3 * W) + .085 * (D[(-1 - (Y + y) * n / 2).astype(int) % n, ((X + x) * n / 2).astype(int) % n] - .3) * np.minimum(1, e * 4); g = np.gradient(Z, a[1] - a[0]); F = grid(len(a) - 1, len(a) - 1)
     add('debris', np.stack([X + x, Y + y, Z], -1).reshape(-1, 3), np.stack([-g[0] * .7, -g[1] * .7, np.ones_like(Z)], -1).reshape(-1, 3), np.stack([X + x, Y + y], -1).reshape(-1, 2), F[(Z.ravel()[F] > -.012).any(1)])
 
+def torn(x, hs, r, m=8):                                              # broken block and plaster round a hole knocked through a wall 15 cm thick
+    q = np.array([(a, z) for a, _, *zz in hs for z in zz] + [(b, z) for _, b, *zz in hs[::-1] for z in zz[::-1]]); s = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T) + 1e-6)]; c = np.stack([np.interp(np.arange(0, s[-1], .012), s, k) for k in q.T], 1)
+    g = np.gradient(gaussian_filter(c, (3, 0)), axis=0); n = np.stack([g[:, 1], -g[:, 0]], 1) / np.maximum(np.hypot(*g.T), 1e-9)[:, None]; e = len(c) - 1; at_ = lambda i, o, dx: (x + dx, c[i, 0] + n[i, 0] * o, max(0, c[i, 1] + n[i, 1] * o))
+    jag = lambda w: np.interp(np.arange(e + 1), np.cumsum(r.uniform(.3, 1.7, 2 * e) * w) - w, r.random(2 * e))          # straight breaks of about w steps, 0 to 1
+    ends = [.004 + .035 * jag(9) + .012 * jag(2), .012 + .075 * jag(8) + .02 * jag(2.5), .012 + .075 * jag(8) + .02 * jag(2.5), .004 + .035 * jag(9) + .012 * jag(2)]; d = np.array([np.interp(np.linspace(0, 1, m + 1), [0, .3, .7, 1], k) for k in np.stack(ends, 1)]) + r.random((e + 1, m + 1)) * .005
+    sheet('block', lambda u, v: at_(round(u * e), d[round(u * e), round(v * m)], (v - .5) * .152), e, m, (s[-1], .3), two_sided=False)
+    for k, j in ((-1, 0), (1, m)):                                   # where the plaster came off the wall around it
+        o = .004 + .13 * jag(11) ** 2.2 + .022 * jag(2.5); sheet('rubble', lambda u, v: at_(round(u * e), d[round(u * e), j] if (v < .5) == (k > 0) else -o[round(u * e)], k * .076), e, 1, (s[-1], .08), two_sided=False)
+
 def rubble(x, y, rad, n, mats=('rubble',), lo=.015, hi=.12, seed=0, mound=0):
     r = np.random.default_rng(seed)
     if mound: heap(x, y, rad, mound, r)
@@ -198,7 +208,7 @@ def flakes(n, seed):                                                 # paint fla
     for m in P: add(m, np.concatenate(P[m]), np.concatenate(N[m]), np.concatenate(UV[m]), np.concatenate(F[m]))
 
 def bed(x, y, yaw=0, mattress=True, tip=0):
-    with at(x, y, 0 if not tip else .52, yaw, 0, tip):
+    with at(x, y, .431 if tip else 0, yaw, tip):                      # tipped: on its side, resting on a guard rail and two castors
         z = .48
         for s in (-1, 1):
             tube('steel_cream', [(-.98, s * .42, z), (.98, s * .42, z)], .019, 8); [bar('steel_cream', (e * .9, s * .42, z), (e * .9, s * .42, .09), .016, 8) for e in (-1, 1)]
@@ -208,7 +218,7 @@ def bed(x, y, yaw=0, mattress=True, tip=0):
         for e in (-1, 1):
             t = .52 if e < 0 else .36; tube('steel_cream', [(e * .99, -.42, z - .1), (e * .99, -.42, z + t), (e * .99, .42, z + t), (e * .99, .42, z - .1)], .018, 8, bend=.09); box('laminate', (e * .99, 0, z + t * .52), (.009, .39, t * .36), .006, .2)
         if mattress: box('mattress', (.01, .01, z + .075), (.94, .41, .055), .03, .12)
-        solid((0, 0, z / 2 + .06), (1.0, .47, z / 2 + .06), 'metal')
+        solid((0, 0, z / 2 + .06), (1.0, .30, .47) if tip else (1.0, .47, z / 2 + .06), 'metal')
 
 def chairs(x, y, yaw=0, n=4, mat='seat', missing=()):
     with at(x, y, 0, yaw):
@@ -378,9 +388,7 @@ def build():
     slab('concrete', 20, 20.15, *SIDE_DOOR[1:], .001)
     for x, hs in ((11.075, BREAK_EL), (18.075, BREAK_BT)):                                                             # raw block ends inside the holes
         slab('concrete', x - .075, x + .075, hs[0][0], hs[0][1], .002)
-        for i, (a, b, z0, z1) in enumerate(hs):
-            for y, s in ((a, -1), (b, 1)): k = .02 + rng.random() * .05; box('block', (x, y + s * (.06 - k), (z0 + z1) / 2), (.071 + rng.random() * .003, .06, .096), .008, .1)
-            if i == len(hs) - 1: box('block', (x, (a + b) / 2, z1 + .05), (.072, (b - a) / 2 + .05, .05), .01, .1)
+        torn(x, hs, np.random.default_rng(int(x)))
         for i in range(7): z = .3 + i * .27; y, s = (hs[min(len(hs) - 1, int(z / .2))][i % 2], 1 if i % 2 == 0 else -1); tube('rebar', [(x, y - s * .05, z), (x + .01, y + s * .1, z - .01), (x + rng.normal() * .1, y + s * (.18 + rng.random() * .12), z - .05 - rng.random() * .15)], .0055, 6, bend=.04)
     # --- openings
     ym0, ym1 = (6.45 + CY0) / 2, (CY1 + 9.35) / 2
@@ -420,7 +428,7 @@ def build():
     # --- wards
     for w in (.9, 4.1): fcu(w + .95, 15.87, 0, 1.4)
     for w in (12.0, 15.2): fcu(w + .95, 15.87, 0, 1.4)
-    bed(1.2, 14.0, 2); bed(1.25, 11.7, -4, mattress=False); bed(5.6, 14.1, 181); bed(4.2, 11.6, 60, tip=86); curtain(1); curtain(2); cabinet(6.7, 12.3, -90, .45, .42, .85, 'steel_cream', drawers=2, open_=(1,))
+    bed(1.2, 14.0, 2); bed(1.25, 11.7, -4, mattress=False); bed(5.6, 14.1, 181); bed(3.8, 12.0, 32, tip=84.7); curtain(1); curtain(2); cabinet(6.7, 12.3, -90, .45, .42, .85, 'steel_cream', drawers=2, open_=(1,))
     bed(12.4, 14.2, 1); bed(12.45, 11.65, 176, mattress=False); bed(16.8, 14.4, 175); curtain(3); curtain(4); chairs(16.4, 9.75, 180, 3, missing=(1,)); rubble(18.0, 12.4, .8, 300, ('rubble', 'block', 'gypsum'), .012, .16, 9, .13)
     # --- wash room
     for i in range(3): basin(10.73, 10.75 + i * .95, -90)
