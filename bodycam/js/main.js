@@ -102,7 +102,7 @@ game.tick = (dt, inp) => {
 const spheres = [['Pelvis', .19], ['Spine2', .21], ['L Foot', .11], ['R Foot', .11]], at = new V();
 function draw(dt) {
   const { player: pl, world, suspects } = game, list = suspects.map(s => [near(s.dead ? s.doll.parts[0].p : s.p), s]).sort((a, b) => a[0] - b[0]).slice(0, OCC / 4); let n = 0; for (const [, s] of list) for (const [b, r] of spheres) { s.rig.bone(b).getWorldPosition(at); U.uOcc.value[n++].set(at.x, at.y, at.z, r); } for (const m of world.mats) if (m.uniforms?.uOccN) m.uniforms.uOccN.value = n;
-  pl.glow(dt); world.wind.value += dt; world.nearFirst(cam); world.shadows(cam.position, suspects.flatMap(s => s.dead ? [s.root, s.gun.g] : [s.root]), pl.light && !pl.dead, pl.dead || game.mode === 'menu' ? null : pl.body.root); if (pl.dead) pl.light = false;
+  pl.glow(dt); world.wind.value += dt; world.brush(dt, [...pl.dead ? [] : [cam.position], ...suspects.filter(s => !s.dead).map(s => s.p)], p => heard('cloth', { x: p.x, y: 1.2, z: p.z }, { gain: .5 })); world.nearFirst(cam); world.shadows(cam.position, suspects.flatMap(s => s.dead ? [s.root, s.gun.g] : [s.root]), pl.light && !pl.dead, pl.dead || game.mode === 'menu' ? null : pl.body.root); if (pl.dead) pl.light = false;
   const t = 55387 + game.time | 0, p = v => String(v).padStart(2, '0'); view.label([`2026-12-29 T${p(t / 3600 | 0)}:${p((t / 60 | 0) % 60)}:${p(t % 60)} +09`, 'BWC-7 #04172']); view.k = .50 - .11 * pl.ads; view.render(scene, cam, dt, { spin: pl.spin, hurt: game.mode === 'menu' ? 0 : pl.blood, dead: game.dead ?? 0, motion: Math.hypot(pl.spin.x, pl.spin.y) + pl.speed * .3 });
 }
 game.draw = draw; let last = 0, idle = 0; const pace = [];

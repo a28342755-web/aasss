@@ -272,8 +272,9 @@ def rail(x0, x1, y, side):                                           # wooden bu
     box('rail_wood', ((x0 + x1) / 2, y + side * .062, .86), (L / 2, .017, .065), .014, .25, grain=0); [box('steel', (q, y + side * .025, .85), (.018, .026, .03), .004) for q in np.arange(x0 + .2, x1 - .1, 1.2)]
 
 CURTAINS = [(4.5, 7.6, 3.95, .55), (.2, 2.7, 12.85, .55), (4.4, 6.9, 12.9, .4), (11.4, 13.8, 12.7, .55), (15.3, 17.9, 13.2, .7)]          # from, to, y, how much of the rail is covered
+HUNG = []                                                            # west end, east end and plane of each, in the game's axes
 def curtain(i, z1=2.34):                                             # hanging as drape.py let it settle
-    x0, x1, y, _ = CURTAINS[i]; G = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'curtains.npz'))[f'c{i}'].astype(float); nu, nv = len(G) - 1, G.shape[1] - 1
+    x0, x1, y, _ = CURTAINS[i]; G = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'curtains.npz'))[f'c{i}'].astype(float); nu, nv = len(G) - 1, G.shape[1] - 1; HUNG.append([round(x0 + G[..., 0].min(), 3), round(x0 + G[..., 0].max(), 3), -y])
     sheet('curtain', lambda u, v: G[round(u * nu), round(v * nv)] + (x0, y, z1), nu, nv, ((nu / 12) * .21, 1.92)); bar('alu', (x0 - .1, y, z1 + .02), (x1 + .1, y, z1 + .02), .011, 8)
     for p in G[::12, 0]: abs(p[2]) < .01 and bar('steel', (x0 + p[0], y, z1 + .02), (x0 + p[0], y + p[1], z1 - .012), .0022, 5)
 

@@ -10,7 +10,7 @@ export const U = {                           // uniforms shared by every materia
   uSunDir: v3(), uSunCol: v3(), tSun: tx(), uSunMat: m4(), tSunDyn: tx(), uSunDynMat: m4(),
   uSpotPos: v3(), uSpotDir: v3(), uSpotCol: v3(), tSpot: tx(), uSpotMat: m4(), uBouncePos: v3(), uBounceCol: v3(),
   uFlash: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uFlashCol: v3(),
-  uOcc: { value: Array.from({ length: OCC }, () => new THREE.Vector4()) },
+  uOcc: { value: Array.from({ length: OCC }, () => new THREE.Vector4()) }, uCloth: { value: Array.from({ length: 5 }, () => new THREE.Vector4()) },
   uEnvLod: { value: 7.2 }, uLmRange: { value: new THREE.Vector2(14, 8) }, uGradScale: { value: 2 },
 };
 
@@ -41,7 +41,7 @@ const VERT = /* glsl */`
 #include <common>
 #include <skinning_pars_vertex>
 in vec2 uv1; in vec4 aCol;
-uniform vec2 uGrip; uniform sampler2D tExpo; uniform highp sampler2D tTable;
+uniform vec2 uGrip; uniform sampler2D tExpo; uniform highp sampler2D tTable; uniform vec4 uCloth[5];
 out vec3 vW; centroid out vec3 vN; out vec2 vUv; centroid out vec2 vUv1; centroid out vec4 vC; flat out float vExpo;   // centroid: slivers must not extrapolate light
 #ifdef TABLE
   flat out vec4 vM0, vM1, vM2, vM3;      // layer, repeats per metre, relief, roughness | tint, metal | layer below, flaking, wetting | width and height of a tile, whether water came through
@@ -69,6 +69,9 @@ void main(){
   #endif
   #ifdef TABLE
     int id=int(aCol.a*255.+.5); vM0=texelFetch(tTable,ivec2(0,id),0); vM1=texelFetch(tTable,ivec2(1,id),0); vM2=texelFetch(tTable,ivec2(2,id),0); vM3=texelFetch(tTable,ivec2(3,id),0);
+  #endif
+  #ifdef CLOTH
+    if(id==CLOTH){ float k=smoothstep(2.32,1.5,w.y); for(int i=0;i<5;i++){ vec4 c=uCloth[i]; float d=(w.x-c.x)/.42; if(abs(w.z-c.y)<.4) w.z+=c.z*k*exp(-d*d); } vW=w.xyz; }
   #endif
   vUv1=uv1; vC=aCol;
   #ifdef SH

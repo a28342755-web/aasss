@@ -62,12 +62,17 @@ export async function loadWorld(renderer, scene, { lite, onProgress }) {
   for (const c of meta.chunks) {
     const g = new THREE.BufferGeometry(), n = c.name; g.setAttribute('position', new THREE.BufferAttribute(a[n + '.p'], 3, true)); g.setAttribute('normal', new THREE.BufferAttribute(a[n + '.n'], 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(a[n + '.uv'], 2));
     if (a[n + '.uv1']) g.setAttribute('uv1', new THREE.BufferAttribute(a[n + '.uv1'], 2, true)); if (a[n + '.c']) g.setAttribute('aCol', new THREE.BufferAttribute(a[n + '.c'], 4, true)); g.setIndex(new THREE.BufferAttribute(a[n + '.i'], 1));
-    const m = perZone[c.kind + c.zone] ??= make[c.kind](), o = new THREE.Mesh(g, m); m.userData.zone = c.zone; mats.push(m); o.position.copy(lo); o.scale.copy(size); o.updateMatrixWorld(); o.matrixAutoUpdate = false; g.computeBoundingBox(); const b = g.boundingBox; g.boundingSphere = new THREE.Sphere(b.getCenter(new THREE.Vector3()), b.getSize(new THREE.Vector3()).multiply(size).length() / 2 / Math.max(size.x, size.y, size.z)); o.userData.box = b.clone().applyMatrix4(o.matrixWorld); (c.kind === 'GL' || c.kind === 'DC' || c.kind === 'EM' ? seeThrough : solid).add(o); if (c.kind === 'GL') { o.renderOrder = 2; o.userData.glass = true; } if (c.kind === 'DC') o.renderOrder = 1;
+    const m = perZone[c.kind + c.zone] ??= make[c.kind](), o = new THREE.Mesh(g, m); if (c.kind === 'VX') m.defines.CLOTH = meta.matNames.indexOf('curtain'); m.userData.zone = c.zone; mats.push(m); o.position.copy(lo); o.scale.copy(size); o.updateMatrixWorld(); o.matrixAutoUpdate = false; g.computeBoundingBox(); const b = g.boundingBox; g.boundingSphere = new THREE.Sphere(b.getCenter(new THREE.Vector3()), b.getSize(new THREE.Vector3()).multiply(size).length() / 2 / Math.max(size.x, size.y, size.z)); o.userData.box = b.clone().applyMatrix4(o.matrixWorld); (c.kind === 'GL' || c.kind === 'DC' || c.kind === 'EM' ? seeThrough : solid).add(o); if (c.kind === 'GL') { o.renderOrder = 2; o.userData.glass = true; } if (c.kind === 'DC') o.renderOrder = 1;
   }
   const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), skyMat(sky)); dome.frustumCulled = false; dome.renderOrder = -4; town.g.add(dome); scene.add(town.g, solid, seeThrough); sky.wrapS = THREE.RepeatWrapping;
 
   const frustum = new THREE.Frustum(), both = new THREE.Matrix4();
   const nearFirst = cam => { for (const o of solid.children) o.renderOrder = o.userData.box.distanceToPoint(cam.position); cam.updateMatrixWorld(); frustum.setFromProjectionMatrix(both.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); town.g.visible = town.windows.some(w => frustum.intersectsBox(w)); };          // so that walls hide the rooms behind them before those are shaded, and nothing outside is drawn while no window is in view
+
+  // --- curtains: pushed along by whoever walks into one, slipping off him when it can give no more, then swinging out
+  const hung = meta.curtains.map(([a, b, z], i) => ({ a, b, z, v: 0, u: U.uCloth.value[i].set(0, z, 0, 0) }));
+  const brush = (dt, people, rustle) => { for (const c of hung) { const { u } = c, was = u.z; c.v -= (25 * was + 1.6 * c.v) * dt; u.z += c.v * dt;
+    for (const p of people) { const gap = c.z + u.z - p.z, side = Math.sign(gap); if (p.x < c.a - .1 || p.x > c.b + .1 || Math.abs(gap) > .3) continue; if (Math.abs(u.z) < .02) rustle(p); u.x = p.x; u.z = p.z + side * .3 - c.z; c.v = THREE.MathUtils.clamp((u.z - was) / dt, -2, 2); if (Math.abs(u.z) > .5) { u.z -= side * .6; c.v = 0; } } } };
 
   // --- light probes: 9 coefficients at every metre, read by everything that moves
   const [nx, ny, nh] = meta.probeGrid.n, hs = meta.probeGrid.y, sh = a['probe.sh'], pz = a['probe.zone'], buf = new Float32Array(27);
@@ -108,5 +113,5 @@ export async function loadWorld(renderer, scene, { lite, onProgress }) {
   const caught = []; U.uSpotCol.value.set(0, 0, 0); await renderer.compileAsync(scene, new THREE.PerspectiveCamera());
   for (const p of probes) { const rt = new THREE.WebGLCubeRenderTarget(lite ? 64 : 256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), c = new THREE.CubeCamera(.05, 60, rt); c.position.set(...p.pos); U.uCam.value.copy(c.position); scene.add(c); c.update(renderer, scene); scene.remove(c); caught.push(rt.texture); await wait(); }
   probes.forEach((p, i) => p.tex = caught[i]); for (const m of mats) if (m.uniforms?.uEnvPos) setProbe(m, probes[m.userData.zone]); else if (m.uniforms?.tEnv) m.uniforms.tEnv.value = probes[m.userData.zone].tex;
-  U.tExpo.value = keep; renderer.setRenderTarget(null); return { meta, noise, mats, nearFirst, solid, seeThrough, probes, zoneAt, sampleSH, shadows, zones, wind: town.uTime };
+  U.tExpo.value = keep; renderer.setRenderTarget(null); return { meta, noise, mats, nearFirst, solid, seeThrough, probes, zoneAt, sampleSH, shadows, zones, brush, wind: town.uTime };
 }
