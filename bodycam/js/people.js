@@ -8,6 +8,12 @@ const V = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4, Z_UP = new Q(
 const POLE = { R: new V(-.6, -1, -.1), L: new V(.65, -1, -.1) }, v0 = new V(), v1 = new V(), v2 = new V(), q0 = new Q(), q1 = new Q(), q2 = new Q(), m0 = new M4();
 const CLOTH = ['arms', 'gun', 'hoodie', 'worn', 'army', 'camo', 'vest', 'jeans', 'camopants', 'cargo', 'denim', 'boots', 'slit', 'knit', 'hood', 'face0', 'face1'];
 
+/** Row `f` of a table `w` numbers wide, on a smooth curve through its neighbours. */
+export function row(F, w, f) {
+  const e = F.length / w - 1, x = Math.max(0, Math.min(f, e - .001)), i = x | 0, t = x - i;
+  return Array.from({ length: w }, (_, c) => { const [a, b, d, g] = [Math.max(0, i - 1), i, i + 1, Math.min(e, i + 2)].map(r => F[r * w + c]); return b + .5 * t * (d - a + t * (2 * a - 5 * b + 4 * d - g + t * (3 * (b - d) + g - a))); });
+}
+
 export async function loadPeople(tick, lite) {
   const [body, gun, M] = await Promise.all([loadPack('assets/people.json'), loadPack('assets/gun.json'), loadMotion()]), { meta, a } = body, tl = new THREE.TextureLoader(), T = {}; let done = 0;
   await Promise.all(CLOTH.map(async n => { const [c, d] = await Promise.all(['c', 'n'].map(s => tl.loadAsync(`assets/p_${n}_${s}.jpg`)));
@@ -52,6 +58,11 @@ export class Rig {
   }
   /** Both hands on a gun given by position and orientation; `left` overrides the support hand while it is busy. */
   hold(gp, gq, yaw, left) { const h = this.P.hand; this.reach('R', h.R.p.clone().applyQuaternion(gq).add(gp), gq.clone().multiply(h.R.q), yaw); if (left) this.reach('L', left.p, left.q, yaw); else this.reach('L', h.L.p.clone().applyQuaternion(gq).add(gp), gq.clone().multiply(h.L.q), yaw); }
+
+  /** The left hand `n` seconds into a magazine change: a path worked out beforehand around the pistol, by way of the belt (tools/grips.py). Returns where it belongs. */
+  swap(n, gp, gq, out) { const F = this.P.a, r = row(F['swap.at'], 7, n * 30); out.p.fromArray(r).applyQuaternion(gq).add(gp); out.q.fromArray(r, 3).normalize().premultiply(gq); this.grip.y = row(F['swap.shut'], 1, n * 30)[0]; this.fingers('L', row(F['swap.fingers'], 60, n * 30)); return out; }
+  /** The fresh magazine in that hand. */
+  carry(spare, n) { const r = row(this.P.a['swap.mag'], 7, n * 30); spare.matrix.compose(v0.fromArray(r), q0.fromArray(r, 3).normalize(), v1.set(1, 1, 1)).premultiply(this.bone('L Hand').matrixWorld); spare.matrixWorldNeedsUpdate = true; }
 
   light(world, x, y, z) { world.sampleSH(x, y, z, this.sh); const p = world.probes[world.zoneAt(x, z)]; if (p !== this.probe) { this.probe = p; for (const m of this.mats) setProbe(m, p); } }
 }

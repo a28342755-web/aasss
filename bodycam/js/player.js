@@ -1,7 +1,7 @@
 // The officer: feet, a camera clipped to the collar, and both arms on a pistol that is pointed independently of the camera.
 import * as THREE from '../vendor/three.min.js';
 import { U, lit } from './shade.js';
-import { Rig, makeGun } from './people.js';
+import { Rig, makeGun, row } from './people.js';
 import { Mover } from './motion.js';
 
 const V = THREE.Vector3, Q = THREE.Quaternion, D = Math.PI / 180, X = new V(1, 0, 0), Y = new V(0, 1, 0), Z = new V(0, 0, 1), clamp = THREE.MathUtils.clamp, ease = t => t * t * (3 - 2 * t), ramp = (t, a, b) => ease(clamp((t - a) / (b - a), 0, 1));
@@ -18,15 +18,12 @@ export class Player {
     this.s = Object.fromEntries(['kick', 'side', 'back', 'roll', 'cp', 'cr', 'cy', 'dy'].map(n => [n, { x: 0, v: 0 }])); this.gp = new V(); this.gq = new Q(); this.muzzle = new V(); this.dir = new V(); this.feet = new V(); this.on = {}; this.left = { p: new V(), q: new Q() }; this.trig = 0;
   }
   spawn([x, y, yaw]) {
-    Object.assign(this, { ay: yaw, ap: -.05, cy: yaw, cp: -.05, by: yaw, vel: new V(), h: 0, lean: 0, leanTo: 0, phase: 0, ads: 0, low: 1, run: 0, hp: 100, blood: 0, rounds: ROUNDS, reload: -1, cool: 0, slide: 0, flash: 0, light: false, dead: false, since: 9, near: 9, wx: 0, wy: 0, t: 0, breath: 0, shots: 0, spin: { x: 0, y: 0 }, seat: true, jolt: 0 });
+    Object.assign(this, { ay: yaw, ap: -.05, cy: yaw, cp: -.05, by: yaw, vel: new V(), h: 0, lean: 0, leanTo: 0, phase: 0, ads: 0, low: 1, run: 0, hp: 100, blood: 0, rounds: ROUNDS, reload: -1, cool: 0, slide: 0, flash: 0, light: false, lit: .3, dead: false, since: 9, near: 9, wx: 0, wy: 0, t: 0, breath: 0, shots: 0, spin: { x: 0, y: 0 }, seat: true, jolt: 0 });
     this.feet.set(x, 0, -y); for (const k in this.s) this.s[k].x = this.s[k].v = 0; this.scene.add(this.gun.g); this.arms.root.visible = true; this.locked = false; this.spare.visible = false; this.gun.part.mag.visible = true; this.gun.part.mag.position.set(0, 0, 0); this.body.root.visible = false; this.cam.quaternion.identity(); this.walk.place(yaw + Math.PI, FRONT.stand);
   }
   get eye() { return this.cam.position; }
-  /** The magazine change is a set of tables with 30 rows a second: the row of table `k`, `w` numbers wide, for this moment, on a smooth curve through its neighbours; zeros while nothing is changed. */
-  row(k, w) {
-    const F = this.P.a[k], e = F.length / w - 1, f = Math.min(this.reload * 30, e - .001), i = f | 0, t = f - i; if (f < 0) return new Array(w).fill(0);
-    return Array.from({ length: w }, (_, c) => { const [a, b, d, g] = [Math.max(0, i - 1), i, i + 1, Math.min(e, i + 2)].map(r => F[r * w + c]); return b + .5 * t * (d - a + t * (2 * a - 5 * b + 4 * d - g + t * (3 * (b - d) + g - a))); });
-  }
+  /** The magazine change is a set of tables with 30 rows a second: the row of table `k` for this moment; zeros while nothing is changed. */
+  row(k, w) { return this.reload < 0 ? new Array(w).fill(0) : row(this.P.a[k], w, this.reload * 30); }
 
   /** in: {x, z, yaw, pitch, fire, aim, sprint, crouch, lean} */
   update(dt, inp) {
@@ -77,15 +74,13 @@ export class Player {
     const piv = new V(0, -.10, .12).applyAxisAngle(Y, by).add(cam.position); gp.copy(off).applyQuaternion(new Q().setFromAxisAngle(Y, yaw - T[4] * D + Math.PI).multiply(new Q().setFromAxisAngle(X, -(pitch - kick * .8 - T[3] * D)))).add(piv);
     const { g, part } = this.gun; g.position.copy(gp); g.quaternion.copy(gq); g.updateMatrixWorld(true); this.muzzle.set(...P.gun.muzzle).applyMatrix4(g.matrixWorld); this.dir.set(0, 0, 1).applyQuaternion(gq); part.slide.position.z = this.locked ? -.037 : -.044 * Math.max(0, this.since < .022 ? this.since / .022 : 1 - (this.since - .022) / .045); part.trigger.rotation.x = this.since < .12 ? -.16 : 0;
     const { arms } = this, root = arms.root, bq = new Q().setFromAxisAngle(Y, by + Math.PI).multiply(new Q().setFromAxisAngle(X, -this.cp * .5)); root.quaternion.copy(bq); root.position.copy(cam.position).sub(this.neck.clone().applyQuaternion(bq)); arms.bones.forEach((b, i) => b.quaternion.copy(this.still[i])); root.updateMatrixWorld(true);
-    // --- changing the magazine: a path worked out beforehand around the pistol, by way of the belt (tools/grips.py)
-    const F = P.a; let left = null; this.trig += ((this.ads > .4 || this.since < .9 && n < 0 ? 1 : 0) - this.trig) * Math.min(1, dt * 22); const drop = n < 0 ? 0 : ramp(n, .1, OUT) * (1 - ramp(n, OUT + .06, .55));
+    // --- fingers, and changing the magazine
+    const F = P.a; this.trig += ((this.ads > .4 || this.since < .9 && n < 0 ? 1 : 0) - this.trig) * Math.min(1, dt * 22); const drop = n < 0 ? 0 : ramp(n, .1, OUT) * (1 - ramp(n, OUT + .06, .55));
     if (drop) arms.fingers('R', F['hand.beside'], F['hand.catch'], drop); else arms.fingers('R', F['hand.beside'], F['hand.trigger'], this.trig);
     if (n >= 0) {
-      const at = (k, p, q) => { const r = this.row(k, 7); p.fromArray(r); q.fromArray(r, 3).normalize(); }, f = this.row('swap.fingers', 60); left = this.left; at('swap.at', left.p, left.q); left.p.applyQuaternion(gq).add(gp); left.q.premultiply(gq);
-      arms.grip.y = this.row('swap.shut', 1)[0]; arms.fingers('L', f); arms.hold(gp, gq, by + Math.PI, left);
-      if (this.spare.visible) { const p = new V(), q = new Q(); at('swap.mag', p, q); this.spare.matrix.compose(p, q, new V(1, 1, 1)).premultiply(arms.bone('L Hand').matrixWorld); this.spare.matrixWorldNeedsUpdate = true; }
+      arms.hold(gp, gq, by + Math.PI, arms.swap(n, gp, gq, this.left)); if (this.spare.visible) arms.carry(this.spare, n);
     } else { arms.grip.y = 1; arms.fingers('L', F['hand.support']); arms.hold(gp, gq, by + Math.PI); }
-    arms.light(this.world, cam.position.x - Math.sin(this.cy) * .3, cam.position.y - .1, cam.position.z - Math.cos(this.cy) * .3);
+    arms.light(this.world, cam.position.x - Math.sin(this.cy) * .3, cam.position.y - .1, cam.position.z - Math.cos(this.cy) * .3); this.lit = arms.sh[0].y;          // how brightly he stands there
     // --- the shadow on the floor belongs to a whole person
     const B = this.walk; B.step(dt, { x: this.vel.x, z: this.vel.z, yaw: by + Math.PI, kinds: this.h > .3 ? FRONT.low : sp > 2.6 ? FRONT.run : FRONT.stand }); B.p.set(this.feet.x + Math.sin(by) * .12, 0, this.feet.z + Math.cos(by) * .12); B.yaw = by + Math.PI; B.show(dt, false);
   }

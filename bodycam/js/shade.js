@@ -11,7 +11,7 @@ export const U = {                           // uniforms shared by every materia
   uSpotPos: v3(), uSpotDir: v3(), uSpotCol: v3(), tSpot: tx(), uSpotMat: m4(), uBouncePos: v3(), uBounceCol: v3(),
   uFlash: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uFlashCol: v3(),
   uOcc: { value: Array.from({ length: OCC }, () => new THREE.Vector4()) },
-  uLmRange: { value: new THREE.Vector2(14, 8) }, uGradScale: { value: 2 },
+  uEnvLod: { value: 7.2 }, uLmRange: { value: new THREE.Vector2(14, 8) }, uGradScale: { value: 2 },
 };
 
 // antialiasing averages samples: compressed first, one glaring sample cannot drown the others; the lens pass undoes it
@@ -44,7 +44,7 @@ in vec2 uv1; in vec4 aCol;
 uniform vec2 uGrip; uniform sampler2D tExpo; uniform highp sampler2D tTable;
 out vec3 vW; centroid out vec3 vN; out vec2 vUv; centroid out vec2 vUv1; centroid out vec4 vC; flat out float vExpo;   // centroid: slivers must not extrapolate light
 #ifdef TABLE
-  flat out vec4 vM0, vM1, vM2;           // layer, repeats per metre, relief, roughness | tint, metal | layer below, flaking, wetting
+  flat out vec4 vM0, vM1, vM2, vM3;      // layer, repeats per metre, relief, roughness | tint, metal | layer below, flaking, wetting | width and height of a tile, layers at all
 #endif
 void main(){
   vec3 transformed=position, objectNormal=normal;
@@ -68,7 +68,7 @@ void main(){
     vUv=uv;
   #endif
   #ifdef TABLE
-    int id=int(aCol.a*255.+.5); vM0=texelFetch(tTable,ivec2(0,id),0); vM1=texelFetch(tTable,ivec2(1,id),0); vM2=texelFetch(tTable,ivec2(2,id),0);
+    int id=int(aCol.a*255.+.5); vM0=texelFetch(tTable,ivec2(0,id),0); vM1=texelFetch(tTable,ivec2(1,id),0); vM2=texelFetch(tTable,ivec2(2,id),0); vM3=texelFetch(tTable,ivec2(3,id),0);
   #endif
   vUv1=uv1; vC=aCol;
   #ifdef SH
@@ -85,11 +85,11 @@ layout(location=0) out highp vec4 oCol;
 ${FIT}
 uniform sampler2D tLM, tLG, tMask, tNoise;
 #ifdef TABLE
-  flat in vec4 vM0, vM1, vM2; uniform mediump sampler2DArray tA, tB;
+  flat in vec4 vM0, vM1, vM2, vM3; uniform mediump sampler2DArray tA, tB; uniform sampler2D tPeel;
 #else
   uniform sampler2D tA, tB;
 #endif
-uniform samplerCube tEnv; uniform vec4 uEnvPos; uniform vec3 uEnvMin, uEnvMax;
+uniform samplerCube tEnv; uniform vec4 uEnvPos; uniform vec3 uEnvMin, uEnvMax; uniform float uEnvLod;
 uniform vec3 uCam, uTint, uSunDir, uSunCol, uBouncePos, uBounceCol, uFlashCol, uSH[9];
 uniform vec4 uFlash[2], uOcc[${OCC}]; uniform int uOccN;
 uniform vec2 uLmRange; uniform float uGradScale, uNorm, uMetal, uRough, uSpecK, uFade;
@@ -99,23 +99,41 @@ mat3 basis(vec3 N, vec3 p, vec2 uv){
   vec3 T=bp*c.x+ap*d.x, B=bp*c.y+ap*d.y; return mat3(T,B,N*sqrt(max(max(dot(T,T),dot(B,B)),1e-20))); }
 float lum(vec3 c){ return dot(c,vec3(.2126,.7152,.0722)); }
 vec3 sh(vec3 n){ return max(vec3(0), uSH[0]+uSH[1]*n.y+uSH[2]*n.z+uSH[3]*n.x+uSH[4]*n.x*n.y+uSH[5]*n.y*n.z+uSH[6]*(3.*n.z*n.z-1.)+uSH[7]*n.x*n.z+uSH[8]*(n.x*n.x-n.y*n.y)); }
+#ifdef TABLE
+  // paint is lost chip by chip and tiles as a whole; r: which goes first, g: distance to the crack round it, b: how far it stands off
+  vec3 chip(vec2 u){ vec3 p=texture(tPeel,u/3.).rgb; if(vM3.x>0.){ vec2 c=floor(u/vM3.xy); p.r=mix(p.r,fract(sin(dot(c,vec2(127.1,311.7)))*43758.5453),.82); } return p; }
+  float gone(float r, float w, float e){ return smoothstep(r-e,r+e,w); }
+#endif
 vec3 diff, spec; vec3 F0; float a2, kg, NoV; vec3 gN, gV;
 void light(vec3 L, vec3 c){                                   // Lambert + GGX; c is radiance over pi
   float nl=dot(gN,L); if(nl<=0.) return; vec3 H=normalize(L+gV); float nh=max(dot(gN,H),0.), vh=max(dot(gV,H),0.);
   float d=nh*nh*(a2-1.)+1., D=a2/(d*d), G=.25/((nl*(1.-kg)+kg)*(NoV*(1.-kg)+kg));
   diff+=c*nl; spec+=c*nl*D*G*(F0+(1.-F0)*pow(1.-vh,5.)); }
 void main(){
-  vec3 Ng=normalize(gl_FrontFacing?vN:-vN); gV=normalize(uCam-vW); float ao=1.;
+  vec3 Ng=normalize(gl_FrontFacing?vN:-vN); gV=normalize(uCam-vW); float ao=1.; mat3 TB=basis(Ng,vW,vUv);
+  #ifdef LM
+    vec3 lean=(texture(tLG,vUv1).rgb*2.-1.)*uGradScale;          // where most of the baked light comes from
+  #endif
   #ifdef TABLE
     vec3 q=vec3(vUv*vM0.y,vM0.x); vec4 A=texture(tA,q); vec3 B=texture(tB,q).xyz, alb=A.rgb*vM1.rgb; float rough=B.z*vM0.w, metal=vM1.a; vec2 nx=(B.xy*2.-1.)*vM0.z;
     vec3 n1=texture(tNoise,vUv*.73).rgb, n2=texture(tNoise,vUv*.083+.37).rgb; float det=n1.g*.62+n2.g*.38, flr=step(.5,Ng.y);
     alb*=.80+.40*n2.r;
-    #ifdef LM                                                 // baked wear: grime, water, paint loss at one texel every 2 cm, sharpened by noise
-      vec3 M=texture(tMask,vUv1).rgb; float pl=M.b*vM2.y+(det-.5)*.62, loss=smoothstep(.47,.495,pl), rim=smoothstep(.40,.47,pl)*(1.-loss);
-      vec3 qu=vec3(vUv*.5,vM2.x); alb=mix(alb*(1.-rim*.22),texture(tA,qu).rgb*vec3(.86,.83,.78),loss); vec3 Bu=texture(tB,qu).xyz; nx=mix(nx,Bu.xy*2.-1.,loss); rough=mix(rough,Bu.z,loss);
-      float dirt=clamp(M.r*(.35+1.3*det),0.,1.); alb=mix(alb,mix(alb*vec3(.40,.34,.25),vec3(.235,.21,.175),flr),dirt*mix(.62,.72,flr)); rough=mix(rough,.95,dirt*.75);
+    #ifdef LM                                                 // baked wear, one texel every 2 cm: grime, water, and how much of the paint has gone
+      vec3 M=texture(tMask,vUv1).rgb; float px=max(length(fwidth(vUv)),1e-5), w=M.b*vM2.y+(n2.b-.5)*.36-.17, e=mix(.012,.30,clamp(log2(px/.0015)/6.,0.,1.)), h=max(px,.0016);
+      vec3 P=chip(vUv); float loss=gone(P.r,w,e); vec2 rim=vec2(gone(chip(vUv+vec2(h,0)).r,w,e),gone(chip(vUv+vec2(0,h)).r,w,e))-loss;
+      vec3 qu=vec3(vUv*.5,vM2.x), U=texture(tA,qu).rgb, Bu=texture(tB,qu).xyz; float deep=smoothstep(-.02,.05,w*1.5-.42-texture(tPeel,vUv*.21+.37).r*.62), tile=step(.001,vM3.x);
+      vec3 under=mix(mix(vec3(lum(U)),U,.45)*vec3(1.34,1.33,1.30),U*vec3(.74,.75,.77),max(deep,tile));                       // filler first, cement behind it
+      vec2 to=normalize(vec2(dot(TB[0],lean),dot(TB[1],lean))+vec2(1e-5,2e-5)); under*=1.-.62*(1.-gone(chip(vUv+to*max(.0035,px)).r,w,e));                       // the edge of the paint throws a shadow
+      float near=smoothstep(.16,.0,P.r-w)*(1.-loss)*(1.-tile), crack=smoothstep(.22,.02,P.g)*near;
+      nx+=(vec2(P.b,fract(P.b*7.31))-.5)*near*.55; alb*=1.-.62*crack; alb*=1.+(P.b-.5)*.22*near;                             // chips about to fall stand off the wall
+      alb=mix(alb,under,loss); nx=mix(nx,Bu.xy*2.-1.,loss)+rim*mix(.75,1.4,tile); rough=mix(rough,Bu.z,loss);
+      float dirt=clamp(M.r*(.35+1.3*det),0.,1.), run=smoothstep(.50,.74,texture(tNoise,vUv*vec2(1.9,.09)+.13).r*.7+n1.g*.3)*(1.-flr);
+      alb=mix(alb,mix(alb*vec3(.44,.39,.31),vec3(.235,.215,.185),flr),dirt*mix(.62,.62,flr)); alb*=1.-run*vec3(.20,.24,.30)*clamp(M.r+M.g+.15,0.,1.); rough=mix(rough,mix(.90,.62,flr),dirt*mix(.6,.8,flr)); rough*=1.-flr*.45*smoothstep(.62,.30,n2.g*.6+n1.b*.4)*(1.-loss);
       float damp=smoothstep(.22,.62,M.g+(n1.r-.5)*.5)*vM2.z, pool=smoothstep(.70,.78,M.g+(n1.r-.5)*.22+(n2.b-.5)*.2)*flr*vM2.z; alb*=mix(vec3(1),vec3(.56,.52,.46),damp); rough=mix(rough,rough*.55,damp); rough=mix(rough,.045,pool); nx*=1.-pool*.96; alb*=1.-pool*.25;
+      float mould=smoothstep(.56,.74,M.g*.55+n1.g*.36+n2.g*.22)*(1.-flr)*vM2.z; alb=mix(alb,alb*vec3(.26,.27,.23),mould*.85);
     #else                                                     // dust settles on whatever faces up
+      if(vM2.y>0.){ vec3 P=texture(tPeel,vUv*.9).rgb; float px=length(fwidth(vUv)), w=vM2.y*(.10+.9*smoothstep(.50,.80,n2.b*.55+n1.r*.45)), e=mix(.010,.20,clamp(log2(max(px,1e-5)/.0004)/6.,0.,1.)), loss=smoothstep(P.r-e,P.r+e,w), halo=smoothstep(P.r-.10,P.r,w+.02)*(1.-loss);
+        vec3 qu=vec3(vUv*3.,vM2.x); alb=mix(alb*(1.-halo*vec3(.18,.30,.42)),texture(tA,qu).rgb*vec3(.80,.78,.76),loss); rough=mix(rough,.88,loss); nx=mix(nx,texture(tB,qu).xy*2.-1.,loss); metal*=1.-loss; }
       float dust=smoothstep(.55,.95,Ng.y)*(.20+.46*smoothstep(.25,.75,n2.g*.65+n1.g*.35)); alb=mix(alb,vec3(.25,.225,.19),dust); rough=mix(rough,.96,dust); metal*=1.-dust; nx*=1.-dust*.5;
     #endif
     rough=clamp(rough,.045,1.);
@@ -127,13 +145,12 @@ void main(){
     vec3 B=texture(tB,vUv).xyz, alb=A.rgb*uTint; float rough=clamp(B.z*uRough,.06,1.), metal=uMetal; vec2 nx=(B.xy*2.-1.)*uNorm;
     CODE
   #endif
-  gN=normalize(basis(Ng,vW,vUv)*vec3(nx,sqrt(max(.05,1.-dot(nx,nx)))));
+  gN=normalize(TB*vec3(nx,sqrt(max(.05,1.-dot(nx,nx)))));
   NoV=max(dot(gN,gV),.02);
   float jit=fract(ign(gl_FragCoord.xy)+uSeed)*6.2832;
   vec3 E;
   #if defined(LM)
-    vec3 g=(texture(tLG,vUv1).rgb*2.-1.)*uGradScale;
-    E=exp2(texture(tLM,vUv1).rgb*uLmRange.x-uLmRange.y)*max(.12,1.+dot(g,gN-Ng*dot(gN,Ng)));
+    E=exp2(texture(tLM,vUv1).rgb*uLmRange.x-uLmRange.y)*max(.12,1.+dot(lean,gN-Ng*dot(gN,Ng)));
   #elif defined(VX)
     E=exp2(vC.rgb*14.-10.)*(.7+.3*dot(gN,Ng));
   #else
@@ -151,8 +168,8 @@ void main(){
     vec3 b=uBouncePos-vW; float e=dot(b,b); diff+=uBounceCol*(.35+.65*max(0.,dot(gN,b)*inversesqrt(e)))/(e+.35)*ao; }
   for(int i=0;i<2;i++) if(uFlash[i].w>0.){ vec3 f=uFlash[i].xyz-vW; float e=dot(f,f); light(f*inversesqrt(e),uFlashCol*uFlash[i].w/(e+.45)); diff+=uFlashCol*uFlash[i].w*.05/(e+4.); }
   vec3 R=reflect(-gV,gN), t=(mix(uEnvMin,uEnvMax,step(0.,R))-vW)/R; float k=min(t.x,min(t.y,t.z));
-  vec3 Q=textureLod(tEnv,mix(R,vW+R*max(k,0.)-uEnvPos.xyz,step(.001,uEnvMax.x-uEnvMin.x)),sqrt(rough)*6.2).rgb;
-  Q*=clamp(lum(diff)/max(uEnvPos.w,1e-4),.05,1.6)*.7+.3*ao;     // reflections fade where the baked light says it is dark
+  vec3 Q=textureLod(tEnv,mix(R,vW+R*max(k,0.)-uEnvPos.xyz,step(.001,uEnvMax.x-uEnvMin.x)),sqrt(rough)*uEnvLod).rgb;
+  Q*=mix(ao,clamp(lum(diff)/max(uEnvPos.w,1e-4),.05,1.6)*.7+.3*ao,smoothstep(.15,.7,rough));     // broad reflections fade where the baked light says it is dark
   vec4 r=rough*vec4(-1,-.0275,-.572,.022)+vec4(1,.0425,1.04,-.04); float a4=min(r.x*r.x,exp2(-9.28*NoV))*r.x+r.y;
   spec+=Q*(F0*(-1.04*a4+r.z)+(1.04*a4+r.w)*min(1.,uSpecK)*graze);
   vec3 c=alb*(1.-metal)*diff+spec;
@@ -168,13 +185,13 @@ const flat = (() => { const t = new THREE.DataTexture(new Uint8Array([128, 128, 
 
 /** kind: LM (lightmap), VX (light baked per vertex) or SH (probe grid). `table` picks the surface per vertex from texture arrays.
  *  `fade` is 1 for the world and 0 for things carried with the camera; `code` may edit alb, rough, metal, nx before lighting. */
-export function lit(kind, { a = white, b = flat, table = null, noise = null, tint = [1, 1, 1], norm = 1, metal = 0, rough = 1, spec = 1, lm = null, lg = null, mask = null, code = '', fade = 1, cutout = false, decal = false, uvk = 0, side = THREE.FrontSide, extra = {} } = {}) {
+export function lit(kind, { a = white, b = flat, table = null, noise = null, peel = null, tint = [1, 1, 1], norm = 1, metal = 0, rough = 1, spec = 1, lm = null, lg = null, mask = null, code = '', fade = 1, cutout = false, decal = false, uvk = 0, side = THREE.FrontSide, extra = {} } = {}) {
   const defines = { [kind]: '' };
   if (uvk) { defines.WORLD = ''; defines.UVK = uvk; } if (table) defines.TABLE = ''; if (cutout) defines.CUTOUT = ''; if (decal) defines.DECAL = '';
   const m = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG.replace('CODE', code), defines, side,
     uniforms: {
-      ...U, tA: { value: a }, tB: { value: b }, tTable: { value: table }, tNoise: { value: noise }, tLM: { value: lm }, tLG: { value: lg }, tMask: { value: mask },
+      ...U, tA: { value: a }, tB: { value: b }, tTable: { value: table }, tNoise: { value: noise }, tPeel: { value: peel }, tLM: { value: lm }, tLG: { value: lg }, tMask: { value: mask },
       tEnv: tx(), uEnvPos: { value: new THREE.Vector4(0, 0, 0, 1) }, uEnvMin: v3(), uEnvMax: v3(),
       uTint: { value: new THREE.Vector3(...tint) }, uNorm: { value: norm }, uMetal: { value: metal }, uRough: { value: rough }, uSpecK: { value: spec },
       uFade: { value: fade }, uOccN: { value: 0 }, uSH: { value: Array.from({ length: 9 }, () => new THREE.Vector3()) }, uGrip: { value: new THREE.Vector2() }, ...extra,

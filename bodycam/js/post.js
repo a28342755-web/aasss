@@ -51,16 +51,16 @@ vec3 gauss(ivec2 p, uint s){ return rnd(p,s)+rnd(p,s+1u)+rnd(p,s+2u)-1.5; }
 vec3 soft(vec2 f, uint s){ ivec2 i=ivec2(floor(f)); vec2 t=fract(f); t*=t*(3.-2.*t); return mix(mix(gauss(i,s),gauss(i+ivec2(1,0),s),t.x),mix(gauss(i+ivec2(0,1),s),gauss(i+1,s),t.x),t.y); }
 void main(){
   vec4 e=texelFetch(tExpo,ivec2(0),0); vec3 c=texture(tIn,uv0).rgb, n=vec3(0); for(int i=0;i<4;i++) n+=texture(tIn,uv0+(vec2(i&1,i>>1)*2.-1.)*uPx).rgb;
-  c=max(c+clamp(c-n*.25,-.35*c,.35*c)*.95,0.);                                        // in-camera sharpening halo
-  vec3 b=texture(tBloom,uv0).rgb; vec4 d=texture(tDirt,uv0); c=mix(c,b,.075*uGlow)+b*d.r*.10*uGlow;
+  c=max(c+clamp(c-n*.25,-.12*c,.16*c)*.6,0.);                                        // in-camera sharpening halo
+  vec3 b=texture(tBloom,uv0).rgb; vec4 d=texture(tDirt,uv0); c=mix(c,b,.10*uGlow)+b*d.r*.10*uGlow;
   c=mix(c,vec3(.30,.012,.006)*(b*.7+.02),clamp(uHurt*1.6-d.g*1.6,0.,.93));            // out-of-focus drops on the housing
-  c*=clamp(pow((lum(texture(tWide,uv0).rgb)+.03)/.21,-.34),.62,2.1);               // local tone mapping, as every current camera chip does
-  vec2 p=(uv0*2.-1.)*vec2(uAspect,1.); float r=dot(p,p)/(1.+uAspect*uAspect); c*=mix(1.,.42,smoothstep(.22,1.15,r))*(1.-.55*smoothstep(.86,1.02,r));
-  c*=mix(vec3(1),vec3(e.y,1.,e.z),.42)*vec3(1.01,1.,.965);
+  c*=clamp(pow((lum(texture(tWide,uv0).rgb)+.03)/.21,-.16),.75,1.45);               // local tone mapping, as every current camera chip does
+  vec2 p=(uv0*2.-1.)*vec2(uAspect,1.); float r=dot(p,p)/(1.+uAspect*uAspect); c*=mix(1.,.58,smoothstep(.22,1.15,r))*(1.-.45*smoothstep(.88,1.02,r));
+  c*=mix(vec3(1),vec3(e.y,1.,e.z),.72);
   float g=clamp(sqrt(e.r/uIso),.35,2.5); ivec2 x=ivec2(gl_FragCoord.xy); float l=lum(c);
   c+=(gauss(x,0u).x*.8+gauss(x,3u)*.3)*(sqrt(l*.0022)+.0026*g)*g*.62+soft(gl_FragCoord.xy/3.7,6u)*vec3(.9,.45,1.1)*(.0034*g*g+sqrt(l)*.0016*g)*.55;
   c=max(c-.0035,0.); vec3 y=1.099*pow(c,vec3(.45))-.099*step(.018,c)-(1.-step(.018,c))*(1.099*pow(c,vec3(.45))-4.5*c);
-  y=mix(y,.66+.34*(1.-exp(-(y-.66)*2.2)),step(.66,y)); y=mix(y,y*y*(3.-2.*y),.26); float s=lum(y); y=mix(vec3(s),y,.60+.26*smoothstep(.04,.35,s)); y=y*.965+.018;
+  y=mix(y,.66+.34*(1.-exp(-(y-.66)*2.2)),step(.66,y)); y=mix(y,y*y*(3.-2.*y),.26); float s=lum(y); y=mix(vec3(s),y,.74+.20*smoothstep(.04,.35,s)); y=y*.98+.010;
   vec2 q=(uv0-uOverBox.xy)/uOverBox.zw; if(all(greaterThan(q,vec2(0)))&&all(lessThan(q,vec2(1)))){ vec4 t=texture(tOver,q); y=mix(y,t.rgb,t.a); }
   o=vec4(clamp(y,0.,1.),1);
 }`;
@@ -118,8 +118,8 @@ export class BodyCam {
   async ready() { for (const m of Object.values(this.m)) { this.quad.material = m; await this.r.compileAsync(this.stage, this.eye); } }
   pass(m, target) { this.quad.material = m; this.r.setRenderTarget(target); this.r.render(this.stage, this.eye); }
 
-  resize(cssW, cssH) {                                 // the recording is 720p class whatever the screen is
-    const a = Math.min(2.3, Math.max(1.25, cssW / cssH)), h = this.lite ? 544 : 720, w = Math.round(h * a / 16) * 16;
+  resize(cssW, cssH) {                                 // the recording is 1080p class whatever the screen is
+    const a = Math.min(2.3, Math.max(1.25, cssW / cssH)), h = this.lite ? 544 : 1080, w = Math.round(h * a / 16) * 16;
     this.aspect = w / h; this.w = w; this.h = h;
     for (const t of this.targets ?? []) t.dispose();
     const rt = (w, h, o = {}) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, ...o }), near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
@@ -154,7 +154,7 @@ export class BodyCam {
     x = m.sensor.uniforms; x.tIn.value = this.lens.texture; x.tBloom.value = this.blu[0].texture; x.tWide.value = this.blu[4].texture; x.tExpo.value = this.expo[0].texture; x.uPx.value.set(1.15 / this.w, 1.15 / this.h); x.uFrame.value = this.frame; x.uAspect.value = this.aspect; x.uHurt.value = hurt;
     const bw = 400 / this.w * this.h / 720, bh = 75 / 720; x.uOverBox.value.set(1 - bw - .018, 1 - bh - .022, bw, bh); this.pass(m.sensor, this.raw);
     m.resid.uniforms.tIn.value = this.raw.texture; m.resid.uniforms.tPrev.value = this.dec[0].texture; this.pass(m.resid, this.c0);
-    this.q = (this.q ?? .07) + ((.055 + Math.min(.075, motion * .03)) - (this.q ?? .07)) * Math.min(1, dt * 7); m.fv.uniforms.uQ.value = this.cut ? .02 : this.q;
+    this.q = (this.q ?? .03) + ((.022 + Math.min(.05, motion * .02)) - (this.q ?? .03)) * Math.min(1, dt * 7); m.fv.uniforms.uQ.value = this.cut ? .02 : this.q;
     for (const [k, a, b] of [['fh', 'c0', 'c1'], ['fv', 'c1', 'c0'], ['iv', 'c0', 'c1']]) { m[k].uniforms.tIn.value = this[a].texture; this.pass(m[k], this[b]); }
     m.ih.uniforms.tIn.value = this.c1.texture; m.ih.uniforms.tPrev.value = this.dec[0].texture; this.pass(m.ih, this.dec[1]); this.dec.reverse();
     m.show.uniforms.tIn.value = this.dec[0].texture; m.show.uniforms.uRes.value.set(this.w, this.h); m.show.uniforms.uDead.value = dead; this.pass(m.show, null);

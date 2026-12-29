@@ -26,6 +26,12 @@ T = {
     'flake_white': ('gypsum', .3, (.96, .95, .90), .5, .7, 0), 'flake_green': ('gypsum', .3, (.52, .67, .57), .5, .6, 0), 'mirror': ('plain', 1, (.86, .88, .87), 0, .16, 1), 'lamp_tube': ('plain', 1, (.93, .94, .92), 0, .3, 0), 'lamp_glass': ('plain', 1, (.7, .7, .66), 0, .15, 0), 'shard': ('plain', 1, (.50, .55, .53), 0, .13, 0),
     'debris': ('debris', 2, (.90, .92, .93), 1, 1, 0), **{f'scan{i}{m}': (f'scan{i}', 4, (1, 1, 1), 1, 1, int(m == 'm')) for i in range(1, 7) for m in ('', 'm')},      # drawn by scans.py
 }
+TILE = {'ptile': (.3, .3), 'ceramic': (.2, .2), 'mosaic': (.05, .05), 'walltile': (.2, .24), 'greentile': (.15, .15)}      # metres; these come off as a whole
+RUST = {'steel_cream': .10, 'steel_grey': .08, 'steel_white': .05, 'steel_dark': .05, 'red_steel': .06, 'frame': .10, 'steel_door': .09, 'pipe_white': .12}      # share of the paint gone from steel
+for k, v in RUST.items(): T[k] = (*T[k], 'rust', v, 0)
+def rows(T=T):                                               # one line of the shader's table per surface
+    lay = {n: i for L in (BIG, SMALL) for i, n in enumerate(L)}
+    return [[lay[t[0]], round(1 / t[1], 4), t[3], t[4], *(round(x ** 2.2, 4) for x in t[2]), t[5], *((lay[t[6]], t[7], t[8]) if len(t) > 6 else (0, 0, 0)), float(t[0] in BIG), *TILE.get(t[0], (0, 0)), 0, 0] for t in T.values()]
 FLAT = {'glass': (.02, .02, .02)}
 
 def noise(n, lo=1, hi=None, beta=2., seed=0, sx=1., sy=1.):
@@ -92,9 +98,9 @@ def main(src):
     glazed('ceramic', B, 1.2, 6, 6, (.63, .64, .58), 3.4, 41, .5, .24, .05, (.27, .25, .21), .03); glazed('mosaic', B, .6, 12, 12, (.56, .66, .68), 4.2, 43, .5, .2, .03, (.40, .38, .34), .07); glazed('walltile', B, 1.2, 6, 5, (.86, .86, .82), 2.6, 45, 1.6, .10, .03, (.52, .49, .43), .012); glazed('greentile', B, 1.2, 8, 8, (.38, .58, .50), 2.8, 47, 1.5, .11, .04, (.44, .42, .37), .035)
     ws = scan(f'{fit}/wall.concrete_0.png', B); l = lum(ws); l /= l.mean(); c = rgb(.47 * l ** .8 * (1 + noise(B, 40, None, .7, 51) * .05), (1, .975, .93)); wn = scan(f'{fit}/wall.concrete_1.png', B)[..., :2] * 2 - 1; pit = step(1.9, 2.7, noise(B, 60, 200, .6, 52)); save('slab', mix(c, (.12, .11, .1), pit * .6), -pit * .8, 2.4, .88, wn)
     # --- metals and coatings
-    ch = noise(M, 5, 110, 1.35, 61) + .6 * noise(M, 1, 5, 2, 62); chip = step(2.35, 2.55, ch); halo = step(1.7, 2.5, ch); sc = lines(M, 130, 63, .01, .16); grime = noise(M, 1, 60, 2, 64)
-    rst = rgb(.24 * (1 + noise(M, 20, None, 1, 65) * .28), (1, .60, .38)); c = rgb(.90 * (1 + grime * .018 + noise(M, 60, None, .3, 66) * .006)); c = mix(c, (.62, .50, .36), halo * .45); c = mix(c, (.55, .53, .49), sc * .4); c = c * (1 - chip[..., None]) + rst * chip[..., None]
-    save('enamel', c, noise(M, 60, 170, .6, 67) * .014 - chip * .12 + chip * noise(M, 40, None, 1, 68) * .05, 1, .40 + .05 * grime + .4 * chip + .1 * sc)
+    sc = lines(M, 130, 63, .01, .16); fine = lines(M, 900, 68, .004, .05); grime = noise(M, 1, 60, 2, 64); wipe = noise(M, 2, 90, 1.7, 65)
+    c = rgb(.90 * (1 + grime * .022 + noise(M, 60, None, .3, 66) * .006)); c = mix(c, (.60, .53, .43), step(.4, 2.2, wipe) * .28); c = mix(c, (.55, .53, .49), sc * .4 + fine * .12)
+    save('enamel', c, noise(M, 60, 170, .6, 67) * .014 - sc * .01, 1, .36 + .06 * grime + .16 * step(.2, 2, wipe) + .12 * sc)
     for nm, f, tone, tint, rg, dirt in (('bare', 'Metal009', .66, (1, .985, .955), .30, .35), ('alu', 'Metal009', .60, (.985, .99, 1), .40, .5)):
         a = lum(scan(f'{aen}/{f}_2K-JPG/{f}_2K_Color.jpg', M)); a /= a.mean(); g = noise(M, 1, 90, 1.7, 70 + len(nm)); sp = step(1.6, 2.6, noise(M, 20, None, 1, 71 + len(nm))); c = rgb(tone * (1 + (a - 1) * 1.2) * (1 - dirt * .28 * step(-.6, 1.8, g)), tint); c = mix(c, (.40, .36, .30), sp * dirt * .7); save(nm, c, lines(M, 300, 72, .02, .3, 1, 0) * -.004, .5, np.clip(rg + .12 * step(-.5, 1.6, g) + .35 * sp * dirt + (a - 1) * .6 + .08 * lines(M, 200, 73, .02, .2), .1, 1))
     _, i = cells(M, 420, 75); z = r.random(420)[i[..., 0]]; c = rgb(.52 + .12 * z + noise(M, 2, 40, 2, 76) * .02, (.98, 1, 1.01)); save('galv', c, noise(M, 3, 14, 2, 77) * .12, .8, .38 + .14 * z + .06 * noise(M, 2, 60, 1.6, 78))

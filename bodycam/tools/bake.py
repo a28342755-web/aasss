@@ -150,8 +150,8 @@ col = np.concatenate([np.round((np.log2(np.clip(VE, 2 ** -10, 16)) + 10) / 14 * 
 chunk('LM', P, N, UV, F, {'uv1': np.round(L1 * 65535).astype('u2'), 'c': np.stack([VM * 0, VM * 0, VM * 0, VM], 1).astype('u1')}); isbig = np.array([T[m][0] in materials.BIG for m in MATS] + [False])[vFM]; chunk('VX', vP, vN, vUV, vF[~isdc & ~isbig], {'c': col}); chunk('VB', vP, vN, vUV, vF[isbig], {'c': col}); chunk('DC', vP, vN, vUV, vF[isdc], {'c': col})
 for kd in ('GL', 'EM', 'SC'):
     q = [p for p in parts if p[0] == kd]; off = np.cumsum([0] + [len(p[2]) for p in q]); chunk(kd, np.concatenate([p[2] for p in q]), np.concatenate([p[3] for p in q]), np.concatenate([p[4] for p in q]), np.concatenate([p[5] + o for p, o in zip(q, off)]), {}, *((np.zeros(sum(len(p[5]) for p in q), int),) if kd == 'SC' else ()))
-arr['probe.sh'] = np.round(SH * 2048).clip(-32767, 32767).astype('i2'); arr['probe.zone'] = zone(g).astype('u1'); lay = {n: i for i, n in enumerate(materials.BIG)} | {n: i for i, n in enumerate(materials.SMALL)}
-mt = [[lay[t[0]], round(1 / t[1], 4), t[3], t[4], *np.round(lin(t[2]), 4).tolist(), t[5], *((lay[t[6]], t[7], t[8]) if len(t) > 6 else (0, 0, 0)), float(t[0] in materials.BIG)] for t in T.values()]
+arr['probe.sh'] = np.round(SH * 2048).clip(-32767, 32767).astype('i2'); arr['probe.zone'] = zone(g).astype('u1')
+mt = materials.rows()
 fix = lambda c: [c[0], c[2], -c[1], c[3], c[5], c[4], c[6], c[7]]        # centre, half size, turn about Y, material
 pack.write(f'{ROOT}/world.json', dict(lo=LO3.tolist(), hi=HI3.tolist(), chunks=chunks, mats=mt, matNames=MATS, big=materials.BIG, small=materials.SMALL, zones={k: [v[0], v[1], -v[3], -v[2]] for k, v in level.ZONES.items()}, colliders=[fix(c) for c in colliders], sunDir=[SUN_DIR[0], SUN_DIR[2], -SUN_DIR[1]], sun=SUN.tolist(), lamp=LAMP.tolist(), probeGrid=dict(n=[28, 16, 3], y=[.35, 1.2, 2.1]), spawn=level.SPAWN, avg={m: np.round(AVG[m], 3).tolist() for m in T}), arr)
 log('done; E0 percentiles', np.round(np.percentile(E0[M[..., 0] != 0] @ LUM, [5, 25, 50, 75, 95, 99.5]), 4), 'gradient', np.round(np.percentile(np.abs(G), [50, 90, 99]), 2))

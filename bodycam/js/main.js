@@ -22,7 +22,7 @@ async function load() {
   const bar = [0, 0], show = () => $('bar').style.width = (bar[0] * 82 + bar[1] * 18) + '%';
   const [world, P, sound] = await Promise.all([loadWorld(renderer, scene, { lite, onProgress: f => { bar[0] = f; show(); } }), loadPeople(f => { bar[1] = f; show(); }, lite), loadSound()]);
   const space = new Space(world.meta, [...world.solid.children, ...world.seeThrough.children.filter(m => m.userData.glass)]), physics = await loadPhysics(space.boxes), player = new Player(P, world, space, scene, cam);
-  Object.assign(game, { P, world, space, physics, player, sound }); game.fx = new Effects({ P, scene, world, space, physics, player, noise: world.noise }); wire(); size(); populate(); player.spawn(world.meta.spawn.player); player.arms.root.visible = false; player.gun.g.removeFromParent();
+  Object.assign(game, { P, world, space, physics, player, sound, beam: U.uBouncePos.value }); game.fx = new Effects({ P, scene, world, space, physics, player, noise: world.noise }); wire(); size(); populate(); player.spawn(world.meta.spawn.player); player.arms.root.visible = false; player.gun.g.removeFromParent();
   await Promise.all([renderer.compileAsync(scene, cam), view.ready()]); game.mode = 'menu'; requestAnimationFrame(frame); for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);      // the exposure settles before the picture is shown
   document.body.dataset.mode = 'menu'; $('start').disabled = false;
 }
@@ -38,7 +38,7 @@ const near = p => Math.hypot(p.x - cam.position.x, p.z - cam.position.z), behind
 const heard = (name, p, o = {}) => game.sound.play(name, { at: p, blocked: behind(p), ...o });
 function strike(o, d, from) {                            // one bullet, whoever fired it: glass first, then whatever stops it
   const { space, fx } = game, { hit, panes } = space.bullet(o, d, 60); let best = null; for (const s of game.suspects) if (s !== from) { const h = s.struck(o, d, hit?.t ?? 60); if (h && (!best || h.t < best.t)) best = h; }
-  for (const g of panes) if (!best || g.t < best.t) { const p = o.clone().addScaledVector(d, g.t); fx.pane(p, new V(...g.n)); heard('glass', p, { gain: .5 }); } return { hit, best };
+  for (const g of panes) if (!best || g.t < best.t) { const p = o.clone().addScaledVector(d, g.t); if (g.mat === 'glass') { fx.pane(p, new V(...g.n)); heard('glass', p, { gain: .5 }); } else fx.impact(p, new V(...g.n), g.mat, d); } return { hit, best };
 }
 function wall(hit, o, d) { const p = o.clone().addScaledVector(d, hit.t), k = game.fx.impact(p, new V(...hit.n), hit.mat, d); heard(['wall', 'metal', 'wood', 'glass', 'wall', 'cloth'][k], p, { gain: k === 1 ? .35 : .5 }); }
 game.enemyShot = (s, muzzle, aim, dist) => {
@@ -46,25 +46,28 @@ game.enemyShot = (s, muzzle, aim, dist) => {
   // distance between the bullet's path and the officer's upright axis
   const e = pl.eye, u = new V(e.x - pl.feet.x, e.y - .1, e.z - pl.feet.z), w = o.clone().sub(new V(pl.feet.x, .15, pl.feet.z)), b = d.dot(u), c = u.dot(u), q = clamp((u.dot(w) - b * d.dot(w)) / (c - b * b), 0, 1), t = b * q - d.dot(w), miss = o.clone().addScaledVector(d, t).sub(new V(pl.feet.x, .15, pl.feet.z).addScaledVector(u, q)).length();
   if (!pl.dead && t > 0 && t < end && miss < .20) { game.taken++; game.quiet = 0; game.sound.play('flesh', { gain: 1, wet: .1 }); game.sound.play('gasp', { gain: .5, wet: .1, delay: .06 }); if (pl.hurt(rnd(20, 30))) die(); return; }
+  for (const s2 of game.suspects) if (s2 !== s && !s2.dead) s2.mind.hear(s.p, 'friend', 45);
   if (best) { best.who.hit(best, d, o.clone().addScaledVector(d, best.t)); return; } if (hit) wall(hit, o, d); if (!pl.dead && t > 0 && t < end && miss < 1.1) { game.sound.play('near', { gain: .55, wet: .2 }); pl.jolt = Math.max(pl.jolt, .7); }
 };
-game.shout = s => { for (const o of game.suspects) if (o !== s && Math.hypot(o.p.x - s.p.x, o.p.z - s.p.z) < 9) o.hear(game.player.feet, 99); };
+game.shout = (s, what) => { for (const o of game.suspects) if (o !== s && !o.dead && Math.hypot(o.p.x - s.p.x, o.p.z - s.p.z) * (game.space.look(o.p, s.p) ? 1 : 1.35) < 15) what === 'body' ? o.mind.hear(s.p, 'friend', 99) : o.mind.tell(s, s.mind.mem); };
+game.noise = (s, name) => heard(name, s.muzzle, { gain: .45, wet: .3 });
 game.step = (s, sp) => { const r = near(s.p); if (r < 16) heard('step', { x: s.p.x, y: .1, z: s.p.z }, { gain: sp > 2 ? .5 : .28, wet: .25 }); };
 function die() { const { player: pl, physics, sound } = game, g = pl.gun.g; pl.collapse(); game.over = 1e-3; g.updateMatrixWorld(true); const v = pl.dir.clone().multiplyScalar(1.2); physics.drop(g, [.014, .058, .092], .85, g.position.clone(), g.quaternion.clone(), v, new V(rnd(-3, 3), rnd(-3, 3), rnd(-3, 3)), new V(0, -.03, .075)); sound.play('fall', { gain: .9, wet: .2, delay: .45 }); }
 function wire() {
-  const { player: pl, sound, fx } = game; pl.on = {
-    step: (sp, low) => { sound.play('step', { gain: low ? .10 : .13 + sp * .05, wet: .22 }); if (Math.random() < .4) sound.play('cloth', { gain: .07 + sp * .02, wet: .05 }); for (const s of game.suspects) if (!low) s.hear(pl.feet, sp > 3 ? 9 : 3.2); },
-    magOut: () => sound.play('magout', { gain: .4, wet: .12 }), letGo: drop, magIn: () => sound.play('magin', { gain: .5, wet: .12 }), slide: () => sound.play('slide', { gain: .5, wet: .15, from: .16 }), dry: () => sound.play('dry', { gain: .45, wet: .1 }), cloth: () => sound.play('cloth', { gain: .2, wet: .05 }),
+  const { player: pl, sound, fx } = game, alarm = (kind, reach) => { for (const s of game.suspects) s.mind.hear(pl.feet, kind, reach); }; pl.on = {
+    step: (sp, low) => { sound.play('step', { gain: low ? .10 : .13 + sp * .05, wet: .22 }); if (Math.random() < .4) sound.play('cloth', { gain: .07 + sp * .02, wet: .05 }); if (!low) alarm('step', sp > 3 ? 10 : 3.6); },
+    magOut: () => { sound.play('magout', { gain: .4, wet: .12 }); alarm('mag', 9); }, letGo: game.drop, magIn: () => sound.play('magin', { gain: .5, wet: .12 }), slide: () => sound.play('slide', { gain: .5, wet: .15, from: .16 }), dry: () => sound.play('dry', { gain: .45, wet: .1 }), cloth: () => sound.play('cloth', { gain: .2, wet: .05 }),
     shot: (muzzle, dir) => {
       const d = dir.clone(), o = muzzle.clone(); if (touch) { let best = 2.6 * D; for (const s of game.suspects) if (!s.dead && !behind(s.eye)) { const c = s.rig.bone('Spine2').getWorldPosition(new V()).sub(o).normalize(), a = c.angleTo(dir); if (a < best) { best = a; d.copy(c); } } }          // thumbs get a little help
-      fx.shot(o, dir, pl.gun, pl.vel); sound.play('shot', { gain: 1.5, wet: .8 }); game.quiet = 0; for (const s of game.suspects) s.hear(pl.feet, 45);
-      const back = cam.position.clone().lerp(o, .35), { hit, best } = strike(back, o.clone().addScaledVector(d, 12).sub(back).normalize()); const q = o.clone().addScaledVector(d, 12).sub(back).normalize(); if (!best) return hit && wall(hit, back, q); game.hits++; const p = back.clone().addScaledVector(q, best.t); fx.blood(p, q); heard('flesh', p, { gain: .5 }); if (best.who.hit(best, q, p)) { heard('fall', best.who.p, { gain: .7, delay: .55 }); setTimeout(() => best.who.doll && game.suspects.includes(best.who) && fx.pool(best.who), 2600); const n = left(); say(n ? `남은 인원 ${n}명` : '모두 제압했다'); }
+      fx.shot(o, dir, pl.gun, pl.vel); sound.play('shot', { gain: 1.5, wet: .8 }); game.quiet = 0; alarm('shot', 45);
+      const back = cam.position.clone().lerp(o, .35), { hit, best } = strike(back, o.clone().addScaledVector(d, 12).sub(back).normalize()); const q = o.clone().addScaledVector(d, 12).sub(back).normalize(), end = Math.min(hit?.t ?? 60, best?.t ?? 60); for (const s of game.suspects) if (!s.dead && s !== best?.who) { const w = s.eye.clone().sub(back), t = Math.min(end, w.dot(q)); if (t > 0 && w.addScaledVector(q, -t).length() < 1) s.mind.scare(.42); }
+      if (!best) return hit && wall(hit, back, q); game.hits++; const p = back.clone().addScaledVector(q, best.t); fx.blood(p, q); heard('flesh', p, { gain: .5 }); if (best.who.hit(best, q, p)) { heard('fall', best.who.p, { gain: .7, delay: .55 }); setTimeout(() => best.who.doll && game.suspects.includes(best.who) && fx.pool(best.who), 2600); const n = left(); say(n ? `남은 인원 ${n}명` : '모두 제압했다'); }
     } };
 }
-function drop(mag, vel) {                                 // the empty magazine falls out of the grip
-  const { P, player: pl, physics, scene } = game, o = new THREE.Mesh(mag.geometry, game.steel ??= makeGun(P, pl.arms.sh).m), g = pl.gun.g, b = mag.geometry.boundingBox ?? (mag.geometry.computeBoundingBox(), mag.geometry.boundingBox), mid = b.getCenter(new V()); scene.add(o);
+game.drop = (mag, vel, gun = game.player.gun) => {        // the empty magazine falls out of the grip
+  const { P, player: pl, physics, scene } = game, o = new THREE.Mesh(mag.geometry, game.steel ??= makeGun(P, pl.arms.sh).m), g = gun.g, b = mag.geometry.boundingBox ?? (mag.geometry.computeBoundingBox(), mag.geometry.boundingBox), mid = b.getCenter(new V()); scene.add(o);
   physics.drop(o, b.getSize(new V()).multiplyScalar(.5).toArray(), .09, mag.getWorldPosition(new V()), g.quaternion.clone(), new V().fromArray(P.gun.magAxis).applyQuaternion(g.quaternion).multiplyScalar(1.8).add(vel), new V(rnd(-3, 3), rnd(-2, 2), rnd(-3, 3)), mid);
-}
+};
 let hush; function say(t) { $('say').textContent = t; clearTimeout(hush); if (t) hush = setTimeout(() => $('say').textContent = '', 2600); }
 
 // --- controls
@@ -90,14 +93,14 @@ game.tick = (dt, inp) => {
   const { player: pl, fx, physics, sound, world } = game; game.time += dt; game.quiet += dt;
   if (pl.dead) pl.fall(dt); else { pl.update(dt, inp); if (game.quiet > 5 && pl.hp < 70) pl.hp = Math.min(70, pl.hp + dt * 5); pl.blood = Math.max(pl.hp < 40 ? .3 : 0, pl.blood - dt * .035); }
   for (const s of game.suspects) s.dead ? s.settle(dt) : s.update(dt); physics.step(dt, (k, v) => k.brass ? v > 1 && (k.rang = (k.rang ?? 0) + 1) < 4 && heard('case', k.obj.position, { gain: Math.min(.3, v * .07), wet: .3 }) : heard('metal', k.obj.position, { gain: Math.min(.4, v * .1), rate: .8 })); fx.update(dt);
-  if (game.quiet > 30 && !game.over) { game.quiet = 12; const s = game.suspects.filter(s => !s.dead).sort((a, b) => near(a.p) - near(b.p))[0]; if (s) { s.nerve = 1; s.hear(pl.feet, 99); } }          // nobody waits in a corner forever
+  if (game.quiet > 30 && !game.over) { game.quiet = 12; const s = game.suspects.filter(s => !s.dead).sort((a, b) => near(a.p) - near(b.p))[0]; if (s) { s.mind.nerve = 1; s.mind.hear(pl.feet, 'shot', 99); } }          // nobody waits in a corner forever
   game.air = (game.air ?? 0) - dt * (1 + pl.breath * 1.2 + (pl.hp < 60 ? .5 : 0)); if (game.air < 0 && !pl.dead) { game.air = 2.3; const g = Math.max(pl.breath * .5, pl.hp < 60 ? .28 : 0); if (g > .06) sound.play('breath', { gain: g, wet: .04, rate: .95 + pl.breath * .25 }); } game.drip = (game.drip ?? 3) - dt; if (game.drip < 0) { game.drip = rnd(1.5, 7); heard('drip', { x: 9, y: .4, z: -12.6 }, { gain: .3, wet: .8 }); }
   if (!game.over && !left()) game.over = 1e-3; if (game.over) game.over += dt;
 };
 const spheres = [['Pelvis', .19], ['Spine2', .21], ['L Foot', .11], ['R Foot', .11]], at = new V();
 function draw(dt) {
   const { player: pl, world, suspects } = game, list = suspects.map(s => [near(s.dead ? s.doll.parts[0].p : s.p), s]).sort((a, b) => a[0] - b[0]).slice(0, OCC / 4); let n = 0; for (const [, s] of list) for (const [b, r] of spheres) { s.rig.bone(b).getWorldPosition(at); U.uOcc.value[n++].set(at.x, at.y, at.z, r); } for (const m of world.mats) if (m.uniforms?.uOccN) m.uniforms.uOccN.value = n;
-  pl.glow(dt); world.nearFirst(cam.position); world.shadows(cam.position, suspects.flatMap(s => s.dead ? [s.root, s.gun.g] : [s.root]), pl.light && !pl.dead, pl.dead || game.mode === 'menu' ? null : pl.body.root); if (pl.dead) pl.light = false;
+  pl.glow(dt); world.wind.value += dt; world.nearFirst(cam); world.shadows(cam.position, suspects.flatMap(s => s.dead ? [s.root, s.gun.g] : [s.root]), pl.light && !pl.dead, pl.dead || game.mode === 'menu' ? null : pl.body.root); if (pl.dead) pl.light = false;
   const t = 55387 + game.time | 0, p = v => String(v).padStart(2, '0'); view.label([`2026-12-29 T${p(t / 3600 | 0)}:${p((t / 60 | 0) % 60)}:${p(t % 60)} +09`, 'BWC-7 #04172']); view.k = .50 - .11 * pl.ads; view.render(scene, cam, dt, { spin: pl.spin, hurt: game.mode === 'menu' ? 0 : pl.blood, dead: game.dead ?? 0, motion: Math.hypot(pl.spin.x, pl.spin.y) + pl.speed * .3 });
 }
 game.draw = draw; let last = 0, idle = 0; const pace = [];
