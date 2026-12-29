@@ -71,7 +71,7 @@ export async function loadWorld(renderer, scene, { lite, onProgress }) {
 
   // --- curtains: pushed along by whoever walks into one, slipping off him when it can give no more, then swinging out
   const hung = meta.curtains.map(([a, b, z], i) => ({ a, b, z, v: 0, u: U.uCloth.value[i].set(0, z, 0, 0) }));
-  const brush = (dt, people, rustle) => { for (const c of hung) { const { u } = c, was = u.z; c.v -= (25 * was + 1.6 * c.v) * dt; u.z += c.v * dt;
+  const brush = (dt, people, rustle) => { dt = Math.min(dt, .05); for (const c of hung) { const { u } = c, was = u.z; c.v -= (25 * was + 1.6 * c.v) * dt; u.z += c.v * dt;
     for (const p of people) { const gap = c.z + u.z - p.z, side = Math.sign(gap); if (p.x < c.a - .1 || p.x > c.b + .1 || Math.abs(gap) > .3) continue; if (Math.abs(u.z) < .02) rustle(p); u.x = p.x; u.z = p.z + side * .3 - c.z; c.v = THREE.MathUtils.clamp((u.z - was) / dt, -2, 2); if (Math.abs(u.z) > .5) { u.z -= side * .6; c.v = 0; } } } };
 
   // --- light probes: 9 coefficients at every metre, read by everything that moves

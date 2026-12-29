@@ -88,7 +88,7 @@ for name, sub in (('arms', 1), ('hands', 0)):
 g = meshes['arms']; parts = fit.islands(g['i']); sleeve = np.isin(parts, np.unique(parts[np.abs(g['p'][:, 0]) < .35])); im = Image.new('L', (1024, 1024)); d = ImageDraw.Draw(im); [d.polygon([(u * 1024, (1 - v) * 1024) for u, v in t], fill=255) for t in g['uv'][g['i'][sleeve[g['i']].all(1)]]]
 c = pics['arms', 'c'].copy(); k = np.asarray(im.filter(ImageFilter.MaxFilter(9)).resize(c.shape[1::-1]), 'f4')[..., None] / 255; lin = c ** 2.2; L = lin.mean(-1, keepdims=True); skin = np.clip((c[..., :1] - c[..., 2:] - .06) / .06, 0, 1) * (1 - k); cloth = k * (.060 + 3 * L) * [.78, .93, 1.30] + (1 - k) * (.085 + 3 * L) * [1.03, 1, .95]
 nx, ny = pics['arms', 'n'][..., 0], pics['arms', 'n'][..., 1]; bulge = lambda s: (lambda x: x / x.std())(np.gradient(gaussian_filter(nx, s), axis=1) - np.gradient(gaussian_filter(ny, s), axis=0)); s = c.shape[0] / 1024; cloth = cloth * np.exp(.5 * np.tanh(.42 * bulge(5 * s) + .34 * bulge(1.6 * s)))[..., None]          # folds and seams wear light on top and stay dark below
-texs['arms'] = ((lin * [1.5, 1.72, 1.85] * skin + cloth * (1 - skin)) ** (1 / 2.2), pics['arms', 'n'], pics['arms', 'r'][..., 1])
+texs['arms'] = ((lin * [1.5, 2.0, 2.5] * skin + cloth * (1 - skin)) ** (1 / 2.2), pics['arms', 'n'], pics['arms', 'r'][..., 1])
 
 # --- garments: scale and shift into metres on the floor, then the wearer's joints on the left side
 GARMENTS = dict(
@@ -133,7 +133,7 @@ V[:, :2] -= (V[:, :2] - [-.117, .034]) * np.clip((V[:, 2:] - .075) / .07, 0, 1) 
 X = np.zeros((len(V), len(bones))); toe = np.clip((-.075 - V[:, 1]) / .05, 0, 1) * np.clip((.09 - V[:, 2]) / .03, 0, 1); calf = np.clip((V[:, 2] - .11) / .06, 0, 1) * .6; X[:, ix['R Toe0']] = toe; X[:, ix['R Calf']] = calf; X[:, ix['R Foot']] = 1 - toe - calf; J, W = fit.top4(X)
 swap = np.array([ix[b.replace('R ', 'L ')] for b in bones]); emit('boots', np.concatenate([V, V * [-1, 1, 1]]), np.concatenate([F, F[:, ::-1] + len(V)]), np.concatenate([uv, uv]), np.concatenate([J, swap[J]]), np.concatenate([W, W])); texs['boots'] = (pics['defaultMat1', 'c'], pics['defaultMat1', 'n'], pics['defaultMat1', 'r'][..., 1])
 
-def pale(c): g = c.mean(2, keepdims=True); return g + (c - g) * .62          # the photographs are far more orange than the hands
+def pale(c): g = c.mean(2, keepdims=True); return g + (c - g) * .36          # between black cloth and through the camera, the photographs would come out orange
 # --- heads: a photographed face shows through the eye openings, the rest of it shrinks away under the mask
 EYES = np.array([[.0325, -.097, 1.686], [-.0325, -.097, 1.686]])
 def rigid(V, *on): X = np.zeros((len(V), len(bones))); [X.__setitem__((slice(None), ix[b]), k) for b, k in on]; return fit.top4(X)
